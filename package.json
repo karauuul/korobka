@@ -1,0 +1,32 @@
+{
+  "name": "korobka",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "dev:server": "node --watch src/server/main.ts",
+    "dev:client": "vite",
+    "build": "vite build",
+    "start": "node src/server/main.ts",
+    "check": "tsc --noEmit && node --test \"src/**/*.test.ts\" && node --run lint:text && node --run lint:words",
+    "lint:text": "node scripts/lint-text.ts",
+    "lint:words": "node scripts/lint-words.ts",
+    "e2e": "vite build && playwright test"
+  },
+  "dependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "ws": "8.22.0",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.0",
+    "@types/node": "24.19.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
+    "@vitejs/plugin-react": "6.1.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.3"
+  }
+}

@@ -1,0 +1,20 @@
+// Текстові хелпери: спільні для клієнта і сервера (spec 1.3, 1.8, 3.7, 4.6).
+
+// control (крім пробілів, їх стискаємо нижче), bidi-керування, soft hyphen, zero-width, BOM
+const JUNK = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u{AD}\u{61C}\u{180E}\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{206F}\u{FEFF}]/gu;
+const NBSP = '\u{A0}';
+
+/** NFC, без control/bidi/zero-width/U+00AD, будь-який апостроф стає ’, пробіли стиснуті. */
+export function cleanText(s: string): string {
+  return s.normalize('NFC').replace(JUNK, '').replace(/['`\u{2BC}\u{2018}]/gu, '’').replace(/\s+/gu, ' ').trim();
+}
+
+/** Слово словника: cleanText і нижній регістр за українськими правилами. */
+export function normalizeWord(s: string): string {
+  return cleanText(s).toLocaleLowerCase('uk');
+}
+
+/** Нерозривний пробіл після однолітерних слів (і, й, в, у, з, а, о, я) і після «№». */
+export function nb(s: string): string {
+  return s.replace(/(?<=^|[\s(«])([ійвузаоя№]) /giu, '$1' + NBSP);
+}

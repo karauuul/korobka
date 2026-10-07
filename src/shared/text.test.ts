@@ -1,0 +1,30 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cleanText, normalizeWord, nb } from './text.ts';
+import { wordEm } from './fit.ts';
+
+const S = '\u{A0}';
+const APOS = '\x27';
+
+test('cleanText', () => {
+  assert.equal(cleanText(`  м${APOS}яч\u{200B}  і\u{AD}гра \u{202E}ok `), 'м’яч ігра ok');
+  assert.equal(cleanText('пам\x60ять \u{2BC} \u{2018}'), 'пам’ять ’ ’');
+  assert.equal(cleanText('e\u{301}'), '\u{E9}');
+});
+
+test('normalizeWord', () => {
+  assert.equal(normalizeWord(' ЇЖАК '), 'їжак');
+  assert.equal(normalizeWord(`М${APOS}ЯЧ`), 'м’яч');
+});
+
+test('nb', () => {
+  assert.equal(nb('Ти і я в коробці'), `Ти і${S}я${S}в${S}коробці`);
+  assert.equal(nb('№ 01 · А ще'), `№${S}01 · А${S}ще`);
+  assert.equal(nb('вікно'), 'вікно');
+});
+
+test('wordEm', () => {
+  assert.ok(Math.abs(wordEm('ііі') - wordEm('ІІІ')) < 1e-9);
+  assert.ok(wordEm('електричка') < 3.807);
+  assert.ok(wordEm('\u{2605}') >= wordEm('щ')); // невідомий символ рахується найширшим
+});
