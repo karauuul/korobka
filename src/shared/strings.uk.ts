@@ -1,5 +1,5 @@
 // Увесь текст інтерфейсу (spec 1.8). Перевіряє scripts/lint-text.ts.
-import { GAMES } from '../games/meta.ts';
+import { GAMES, type GameId } from '../games/meta.ts';
 
 const NB = '\u{A0}';
 /** «№ 01» з нерозривним пробілом (рішення 30). */
@@ -25,8 +25,12 @@ export const S = {
     'для своїх',
   ),
 
+  sound: 'Звук',
+  gamesAria: 'Ігри',
+
   // лендінг: відсіки
-  gameStrip: (id: keyof typeof GAMES) => {
+  title: (id: GameId) => GAMES[id].title,
+  gameStrip: (id: GameId) => {
     const g = GAMES[id];
     return strip(no(g.no), players(g.min, g.max), `${g.minutes[1]} хв`);
   },
@@ -35,7 +39,7 @@ export const S = {
     detective: 'Слово бачать усі, крім одного. Кожен двічі кладе картку-асоціацію. Потім голосування: хто блефував?',
   },
   newRoom: 'Нова кімната',
-  newRoomAria: (title: string) => `Нова кімната: ${title}`,
+  newRoomAria: (id: GameId) => `Нова кімната: ${GAMES[id].title}`,
   rules: 'Правила',
   roomsTooMany: 'Забагато нових кімнат. Зачекай хвилину.',
   roomsFull: 'Зараз забагато кімнат. Спробуй пізніше.',
@@ -52,6 +56,8 @@ export const S = {
   offline: 'Немає зв’язку. Перевір інтернет.',
   gone: 'Цієї кімнати вже немає. Відкрий нову коробку.',
   back: 'Повернутися в',
+  backMeta: (id: GameId, count: number) => strip(no(GAMES[id].no), `за столом ${count}`),
+  backAria: (code: string, id: GameId, count: number) => `Повернутися в кімнату ${code}, ${GAMES[id].title}, за столом ${count}`,
 
   // хедер і футер
   homeAria: 'коробка, на головну',

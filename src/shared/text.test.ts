@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanText, normalizeWord, nb } from './text.ts';
+import { cleanText, normalizeWord, nb, roomCode } from './text.ts';
 import { wordEm } from './fit.ts';
 
 const S = '\u{A0}';
@@ -27,4 +27,12 @@ test('wordEm', () => {
   assert.ok(Math.abs(wordEm('ііі') - wordEm('ІІІ')) < 1e-9);
   assert.ok(wordEm('електричка') < 3.807);
   assert.ok(wordEm('\u{2605}') >= wordEm('щ')); // невідомий символ рахується найширшим
+});
+
+test('roomCode', () => {
+  assert.equal(roomCode('https://korobka.katr.net/r/4821'), '4821');
+  assert.equal(roomCode('глянь korobka.katr.net/r/0193?x=1 го'), '0193');
+  assert.equal(roomCode(' 48-21 '), '4821');
+  assert.equal(roomCode('482199'), '4821');
+  assert.equal(roomCode('аб'), '');
 });

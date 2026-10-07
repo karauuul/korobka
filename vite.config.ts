@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { renderIndex } from './src/server/boot.ts';
+import { S } from './src/shared/strings.uk.ts';
+import { nb } from './src/shared/text.ts';
 
 const BUILD = process.env.BUILD_ID ?? 'dev';
 const API = `http://localhost:${process.env.PORT ?? 3000}`;
@@ -29,6 +31,17 @@ const devPages = (): Plugin => ({
   },
 });
 
+// Тексти статичної розмітки беремо з strings.uk.ts: %key% або %key:arg% (функція чи об’єкт з аргументом).
+const strings = (): Plugin => ({
+  name: 'korobka-strings',
+  transformIndexHtml: (html) => html.replace(/%(\w+)(?::(\w+))?%/g, (m, key: string, arg = '') => {
+    const v: unknown = (S as Record<string, unknown>)[key];
+    const out = typeof v === 'function' ? v(arg) : typeof v === 'object' && v ? (v as Record<string, unknown>)[arg] : v;
+    if (typeof out !== 'string') throw new Error(`strings.uk.ts: немає ${m}`);
+    return nb(out);
+  }),
+});
+
 // Той самий BUILD для клієнта (__BUILD__) і сервера (dist/build.txt).
 const buildId = (): Plugin => ({
   name: 'korobka-build-id',
@@ -39,7 +52,7 @@ const buildId = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [react(), devPages(), buildId()],
+  plugins: [react(), strings(), devPages(), buildId()],
   define: { __BUILD__: JSON.stringify(BUILD) },
   server: {
     // Об’єктна форма зберігає Host (рядкова вмикає changeOrigin), тож перевірка Origin бачить той самий origin, що й браузер.

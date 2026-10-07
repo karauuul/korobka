@@ -22,10 +22,14 @@
 .is-loading .kb-lid{animation:kb-load 1.2s var(--ease-settle) infinite}
 @media (prefers-reduced-motion:reduce){.is-loading .kb-lid{animation:none}}
 
+/* Перехід між сторінками: смуга кришки стоїть нерухомо (spec 2.7) */
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none}}
+
 /* Хедер: прикріплена смуга кришки з локапом (spec 1.4, 2.7, 4.4) */
 .band{box-sizing:border-box;display:flex;align-items:center;gap:var(--s-4);width:min(860px,100% - 2 * var(--gutter));height:var(--header-h);
   margin:0 auto;padding:0 var(--s-4);background:var(--paper);color:var(--ink);border-radius:0 0 14px 14px;
-  box-shadow:0 3px 0 var(--board-core),var(--sh-rest)}
+  box-shadow:0 3px 0 var(--board-core),var(--sh-rest);view-transition-name:lid-band}
 .lockup{display:inline-flex;align-items:baseline;gap:.26em;font:400 28px/1 var(--font-display);letter-spacing:var(--track-display);
   color:var(--ink);text-decoration:none;border-radius:var(--r-label)}
 .lockup svg{position:relative;top:.031em;width:1.25em;height:1em;overflow:visible} /* низ основи (y=62 з 64) на базовій лінії */
@@ -38,7 +42,8 @@
 .icon{width:24px;height:24px;flex:none}
 
 /* Фішка: торець це фон кнопки, грань опускається на 2 px при натисканні (spec 1.5) */
-.chit{border:0;padding:0;background:var(--board-core);border-radius:var(--r-chit);min-height:var(--chit-h);touch-action:manipulation;
+[hidden]{display:none !important}
+.chit{display:inline-block;border:0;padding:0;background:var(--board-core);color:inherit;text-decoration:none;border-radius:var(--r-chit);min-height:var(--chit-h);touch-action:manipulation;
   cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .chit__face{display:flex;align-items:center;justify-content:center;gap:var(--s-2);min-height:calc(var(--chit-h) - 3px);padding:0 var(--s-4);
   border-radius:inherit;background:var(--paper);color:var(--ink);transform:translateY(-3px);transition:transform var(--d-press) var(--ease-press);
@@ -51,8 +56,8 @@
 .chit--tertiary{background:none;min-height:var(--tap)}
 .chit--tertiary .chit__face{min-height:var(--tap);padding:0 var(--s-1);background:none;color:inherit;transform:none;
   font:400 var(--t-body)/var(--lh-body) var(--font-body);letter-spacing:normal;text-transform:none}
-.chit--tertiary:focus-visible .chit__face{background:var(--highlight);color:var(--ink)}
-@media (hover:hover){.chit--tertiary:hover .chit__face{background:var(--highlight);color:var(--ink)}}
+.chit--tertiary:focus-visible .chit__face{background:linear-gradient(var(--highlight) 0 0) 50% 60%/100% 1.1em no-repeat;color:var(--ink)}
+@media (hover:hover){.chit--tertiary:hover .chit__face{background:linear-gradient(var(--highlight) 0 0) 50% 60%/100% 1.1em no-repeat;color:var(--ink)}}
 /* Запечатана: крафтова смуга 10 px навскіс, aria-disabled замість disabled, щоб лишатися у фокусі */
 .chit[aria-disabled="true"]{cursor:default}
 .chit[aria-disabled="true"] .chit__face{transform:translateY(-3px);
@@ -66,10 +71,11 @@
 
 /* Квиток: виїмки робить маска на папері, тож торець і тінь лежать на обгортці (маска обрізала б box-shadow) */
 .ticket{display:inline-flex;filter:drop-shadow(0 2px 0 var(--board-core)) drop-shadow(0 8px 10px rgba(0,0,0,.45))}
-.ticket__paper{display:flex;align-items:stretch;background:var(--paper);color:var(--ink);border-radius:var(--r-ticket);
-  -webkit-mask:radial-gradient(circle 9px at 44px 0,#0000 98%,#000),radial-gradient(circle 9px at 44px 100%,#0000 98%,#000);
+/* --hole: третій шар маски, пробита дірка в корінці (квиток коду після 200) */
+.ticket__paper{--hole:linear-gradient(#000 0 0);display:flex;align-items:stretch;background:var(--paper);color:var(--ink);border-radius:var(--r-ticket);
+  -webkit-mask:radial-gradient(circle 9px at 44px 0,#0000 98%,#000),radial-gradient(circle 9px at 44px 100%,#0000 98%,#000),var(--hole);
   -webkit-mask-composite:source-in;
-  mask:radial-gradient(circle 9px at 44px 0,#0000 98%,#000),radial-gradient(circle 9px at 44px 100%,#0000 98%,#000);
+  mask:radial-gradient(circle 9px at 44px 0,#0000 98%,#000),radial-gradient(circle 9px at 44px 100%,#0000 98%,#000),var(--hole);
   mask-composite:intersect}
 .ticket__stub{flex:0 0 44px;box-sizing:border-box;display:grid;place-items:center;border-right:2px dotted var(--board-core);
   border-radius:var(--r-ticket) 0 0 var(--r-ticket);font:400 24px/1 var(--font-display)}

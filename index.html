@@ -15,35 +15,133 @@
   <script type="module" src="/src/landing/main.ts"></script>
 </head>
 <body>
-  <main class="land">
-    <header class="paper land__lid">
-      <svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64" role="img" aria-label="коробка" overflow="visible">
+  <div class="lamp" aria-hidden="true"></div>
+
+  <header class="lid on-light" id="lid">
+    <div class="lid__face">
+      <svg class="lid__mark" viewBox="0 0 80 64" aria-hidden="true" overflow="visible">
         <defs>
           <rect id="kb-lid" x="3" y="12" width="76" height="22" rx="6" transform="rotate(-6 3 34)"/>
           <clipPath id="kb-base"><rect x="7" y="26" width="68" height="36" rx="6"/></clipPath>
         </defs>
         <rect x="7" y="26" width="68" height="36" rx="6" fill="#3D5588"/>
         <g class="kb-lid"><use href="#kb-lid" fill="#FF48B0"/></g>
-        <g clip-path="url(#kb-base)"><g class="kb-lid"><use href="#kb-lid" fill="#3D185E"/></g></g>
+        <g class="seam" clip-path="url(#kb-base)"><g class="kb-lid"><use href="#kb-lid" fill="#3D185E"/></g></g>
       </svg>
-      <h1 class="land__word">коробка</h1>
-      <p class="land__tag">Сідайте, роздаю.</p>
-      <p class="strip">№&nbsp;00 · 4–12&nbsp;гравців · 15–45&nbsp;хв · для&nbsp;своїх</p>
-    </header>
-    <section class="land__games" aria-label="Ігри">
-      <div class="land__game on-light">
-        <h2>Кодові імена</h2>
-        <p class="strip">№&nbsp;01 · 4–12&nbsp;гравців · 15&nbsp;хв</p>
-        <button class="chit" type="button" data-new="codenames" aria-label="Нова кімната: Кодові імена"><span class="chit__face">Нова кімната</span></button>
+      <svg class="lid__art" viewBox="0 0 480 360" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+        <defs>
+          <pattern id="dot1" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3" cy="3" r="2" fill="#FF48B0"/></pattern>
+          <pattern id="dot2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3" cy="3" r="1.45" fill="#FF48B0"/></pattern>
+          <pattern id="dot3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3" cy="3" r=".9" fill="#FF48B0"/></pattern>
+          <rect id="art-card" x="-68" y="-102" width="136" height="204" rx="11"/>
+          <rect id="art-line" x="-57" y="-91" width="114" height="182" rx="5" fill="none" stroke-width="2.5"/>
+        </defs>
+        <rect y="-120" width="480" height="480" fill="#F2EBDD"/>
+        <g id="plate-blue" fill="#3D5588">
+          <g transform="translate(178 212) rotate(-14)"><use href="#art-card"/><use href="#art-line" stroke="#F2EBDD"/></g>
+          <g transform="translate(268 196) rotate(-2)">
+            <rect x="-70" y="-103" width="140" height="206" rx="11" fill="#F2EBDD" stroke="#3D5588" stroke-width="4"/>
+            <path d="M-60 20h120v65a6 6 0 0 1-6 6H-54a6 6 0 0 1-6-6z"/>
+            <path d="M-38 35h48M-31 47h34M-24 59h20M-18 71h8" fill="none" stroke="#F2EBDD" stroke-width="3.5" stroke-linecap="round"/>
+          </g>
+          <rect x="-24" y="-24" width="48" height="48" rx="8" transform="translate(420 314) rotate(8)"/>
+        </g>
+        <g id="plate-pink" class="plate" fill="#FF48B0" style="mix-blend-mode:multiply">
+          <path fill="url(#dot1)" d="M262-69l75.3 173H186.7z"/>
+          <path fill="url(#dot2)" d="M186.7 104h150.6l45.4 104H141.3z"/>
+          <path fill="url(#dot3)" d="M141.3 208h241.4l45.3 104H96z"/>
+          <g transform="translate(370 208) rotate(11)"><use href="#art-card"/><use href="#art-line" stroke="#FFF"/></g>
+          <circle cx="-14" cy="20" r="28" transform="translate(268 196) rotate(-2)"/>
+          <circle cx="112" cy="300" r="28"/>
+          <circle cx="112" cy="300" r="18.5" fill="none" stroke="#FFF" stroke-width="2.5"/>
+        </g>
+      </svg>
+      <h1 class="lid__word">коробка</h1>
+      <p class="lid__tag">%tagline%</p>
+    </div>
+    <div class="lid__band">
+      <div class="lid__shut">
+        <p class="strip">%boxStrip%</p>
+        <button class="chit chit--primary lid__open" id="open" type="button" aria-label="%openAria%" aria-expanded="false" aria-controls="insert"><span class="chit__face">%open%</span></button>
       </div>
-      <div class="land__game on-light">
-        <h2>Детектив клуб</h2>
-        <p class="strip">№&nbsp;02 · 4–8&nbsp;гравців · 45&nbsp;хв</p>
-        <button class="chit" type="button" data-new="detective" aria-label="Нова кімната: Детектив клуб"><span class="chit__face">Нова кімната</span></button>
+      <div class="lid__bar">
+        <button class="lockup" id="close" type="button" aria-label="%closeAria%"><svg viewBox="0 0 80 64" aria-hidden="true" overflow="visible">
+          <defs>
+            <rect id="kb-lid-2" x="3" y="12" width="76" height="22" rx="6" transform="rotate(-6 3 34)"/>
+            <clipPath id="kb-base-2"><rect x="7" y="26" width="68" height="36" rx="6"/></clipPath>
+          </defs>
+          <rect x="7" y="26" width="68" height="36" rx="6" fill="#3D5588"/>
+          <g class="kb-lid"><use href="#kb-lid-2" fill="#FF48B0"/></g>
+          <g clip-path="url(#kb-base-2)"><g class="kb-lid"><use href="#kb-lid-2" fill="#3D185E"/></g></g>
+        </svg><span>коробка</span></button>
+        <button class="chit chit--s lid__sound" id="sound" type="button" aria-label="%sound%" aria-pressed="true"><span class="chit__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#sound"/></svg></span></button>
+        <a class="chit chit--tertiary" id="login" href="/auth/discord?next=/" hidden><span class="chit__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#discord"/></svg>%login%</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main class="land">
+    <section class="insert on-light" id="insert" inert aria-label="%gamesAria%">
+      <div class="insert__kraft">
+        <article class="well" data-game="codenames">
+          <div class="well__obj stack deal" style="--i:0" aria-hidden="true">
+            <span class="tile stack__peek stack__peek--b"></span>
+            <span class="tile stack__peek stack__peek--a"></span>
+            <span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span>
+            <span class="tile stack__top"><span class="tile__word" id="stack-word"></span></span>
+          </div>
+          <h2 class="well__title">%title:codenames%</h2>
+          <p class="strip">%gameStrip:codenames%</p>
+          <p class="well__blurb">%blurb:codenames%</p>
+          <div class="well__chits">
+            <button class="chit chit--primary deal" style="--i:2" type="button" data-new="codenames" aria-label="%newRoomAria:codenames%" aria-describedby="err-codenames"><span class="chit__face">%newRoom%</span></button>
+            <a class="chit chit--tertiary" href="/rules/codenames"><span class="chit__face">%rules%</span></a>
+          </div>
+          <p class="well__err" id="err-codenames" aria-live="polite"></p>
+        </article>
+        <article class="well" data-game="detective">
+          <div class="well__obj fan deal" style="--i:1" aria-hidden="true">
+            <span class="card"><svg viewBox="0 0 100 150"><path fill="#FFB511" d="M0 0h100v106H0z"/><path fill="#914E72" d="M0 106h100v44H0zM34 43h32v65H34z"/><path fill="#F2EBDD" d="M38 47h24v59H38z"/><path fill="#FFB511" d="M38 108h24l22 42H26z"/><path fill="#914E72" d="M34 43 19 50v64l15-6z"/><circle cx="23" cy="80" r="2" fill="#FFB511"/></svg></span>
+            <span class="card"><svg viewBox="0 0 100 150"><path fill="#F2EBDD" d="M0 0h100v150H0z"/><path fill="#914E72" d="M0 0h100v26H0z"/><path fill="#FFB511" d="M0 124h100v26H0z"/><path fill="none" stroke="#914E72" stroke-width="5" stroke-linecap="round" d="M37 26v36m26-36v36M29 64h42M68 64v42"/><path fill="#FFB511" d="M30 124h40l-6-8H36z"/></svg></span>
+            <span class="card"><svg viewBox="0 0 100 150"><path fill="#914E72" d="M0 0h100v150H0z"/><path fill="#F2EBDD" d="M30 56h40l26 84H4z"/><path fill="#FFB511" d="M49 0h2v36h-2zM36 34h28l10 24H26z"/><path fill="#914E72" d="M33 98h34v34H33z"/></svg></span>
+            <span class="card"><svg viewBox="0 0 100 150"><path fill="#F2EBDD" d="M0 0h100v150H0z"/><path fill="#FFB511" d="M25 62h50v24H25z"/><path fill="#914E72" d="M25 86h50l-4 20q-2 8-10 8H39q-8 0-10-8zM16 120h68v5H16z"/><path fill="#F2EBDD" d="M37 86a8 8 0 0 1 16 0z"/><path fill="none" stroke="#914E72" stroke-width="4" d="M25 62h50l-4 44q-2 8-10 8H39q-8 0-10-8zM75 72q13 0 12 12t-14 12"/><path fill="none" stroke="#F2EBDD" stroke-width="2" stroke-linecap="round" d="M40 96h20M46 104h10"/></svg></span>
+            <span class="card"><svg viewBox="0 0 100 150"><path fill="#914E72" d="M0 0h100v150H0z"/><path fill="none" stroke="#F2EBDD" stroke-width="2.5" stroke-linecap="round" d="M14 10l-4 9M40 6l-4 9M66 12l-4 9M90 6l-4 9M10 40l-4 9M94 34l-4 9M8 72l-4 9M96 66l-4 9"/><path fill="#FFB511" d="M18 62h64l-8 70H26z"/><circle cx="38" cy="90" r="11" fill="#F2EBDD"/><path fill="#F2EBDD" d="M16 62a34 34 0 0 1 68 0q-5-6-11 0-6-6-12 0-6-6-12 0-6-6-11 0-6-6-11 0-6-6-11 0z"/><path fill="none" stroke="#F2EBDD" stroke-width="3" stroke-linecap="round" d="M50 62v62q0 7 7 7t7-7"/></svg></span>
+          </div>
+          <h2 class="well__title">%title:detective%</h2>
+          <p class="strip">%gameStrip:detective%</p>
+          <p class="well__blurb">%blurb:detective%</p>
+          <div class="well__chits">
+            <button class="chit chit--primary deal" style="--i:3" type="button" data-new="detective" aria-label="%newRoomAria:detective%" aria-describedby="err-detective"><span class="chit__face">%newRoom%</span></button>
+            <a class="chit chit--tertiary" href="/rules/detective"><span class="chit__face">%rules%</span></a>
+          </div>
+          <p class="well__err" id="err-detective" aria-live="polite"></p>
+        </article>
       </div>
     </section>
-    <p class="land__msg" id="msg" aria-live="polite"></p>
+
+    <div class="below">
+      <div class="tickets">
+        <!--back-->
+        <form class="ticket ticket--code" id="code-form" aria-label="%codeForm%" style="--i:1">
+          <div class="ticket__paper">
+            <span class="ticket__stub" aria-hidden="true">№</span>
+            <div class="ticket__body">
+              <label class="ticket__label" for="code">%codeLabel%</label>
+              <span class="ticket__cells"><input class="code" id="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="go" aria-label="%codeAria%" aria-describedby="msg"></span>
+            </div>
+            <button class="chit chit--s ticket__go" type="submit"><span class="chit__face">%enter%</span></button>
+          </div>
+        </form>
+      </div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+    </div>
   </main>
+
+  <footer class="foot">
+    <p>%credits%</p>
+    <p class="foot__rules">%rules%: <a class="chit chit--tertiary" href="/rules/codenames"><span class="chit__face">%title:codenames%</span></a> · <a class="chit chit--tertiary" href="/rules/detective"><span class="chit__face">%title:detective%</span></a></p>
+    <p class="strip">%footerStamp%</p>
+  </footer>
   <!--boot-->
   <div class="grain" aria-hidden="true"></div>
 </body>

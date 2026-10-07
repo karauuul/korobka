@@ -14,8 +14,9 @@ export function setMuted(m: boolean) {
   try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* сторінка працює і без сховища */ }
 }
 
-/** Викликати в першому обробнику тапу: створює й розблоковує AudioContext. */
-export function unlock() {
+/** Викликати в першому обробнику тапу: створює й розблоковує AudioContext.
+ *  resume() асинхронний (Safari), тож перший звук граємо після нього: unlock().then(() => play('whff')). */
+export function unlock(): Promise<void> {
   if (!ctx) {
     ctx = new AudioContext();
     out = new GainNode(ctx, { gain: 0.35 });
@@ -24,7 +25,7 @@ export function unlock() {
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  return ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
 }
 
 function env(c: AudioContext, t: number, peak: number, attack: number, dur: number) {

@@ -18,3 +18,8 @@ export function normalizeWord(s: string): string {
 export function nb(s: string): string {
   return s.replace(/(?<=^|[\s(«])([ійвузаоя№]) /giu, '$1' + NBSP);
 }
+
+/** Код кімнати з поля квитка: з вставленого посилання беремо /r/NNNN, інакше лише цифри, максимум 4 (spec 2.6). */
+export function roomCode(s: string): string {
+  return (s.match(/\/r\/(\d{4})/)?.[1] ?? s.replace(/\D/g, '')).slice(0, 4);
+}
