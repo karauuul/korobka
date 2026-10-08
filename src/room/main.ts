@@ -1,6 +1,6 @@
 // ponytail: оболонка кімнати до етапу 4 (React, сокет, місце за столом). Зараз той самий стіл: коробка гри, квиток з кодом, копіювання.
 import { GAMES, type GameId } from '../games/meta.ts';
-import { S } from '../shared/strings.uk.ts';
+import { S } from '../shared/strings/index.ts';
 import { quietPageTransitions } from '../shared/flip.ts';
 import { lamp } from '../shared/lamp.ts';
 quietPageTransitions();

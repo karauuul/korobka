@@ -1,4 +1,4 @@
-// Lint текстів (spec 1.8, 3.10, 3.12): em dash, апострофи, латиниця в strings.uk.ts, dangerouslySetInnerHTML.
+// Lint текстів (spec 1.8, 3.10, 3.12): em dash, апострофи, латиниця в src/shared/strings, dangerouslySetInnerHTML.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 
@@ -34,11 +34,15 @@ for (const f of files) {
   });
 }
 
-// strings.uk.ts: латиниця лише з allowlist (дивимося тільки в рядкові літерали, без ${...})
-const strings = readFileSync(join(ROOT, 'src/shared/strings.uk.ts'), 'utf8').replace(/^import .*$/gm, '');
-for (const [lit] of strings.matchAll(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g)) {
-  const text = lit.replace(/\$\{[^}]*\}/g, '').replace(/\\u\{[0-9a-f]+\}/gi, '');
-  for (const [w] of text.matchAll(/[A-Za-z]+/g)) if (!LATIN_OK.has(w)) errors.push(`strings.uk.ts: латиниця «${w}» у ${lit}`);
+// src/shared/strings: латиниця лише з allowlist (дивимося тільки в рядкові літерали, без ${...})
+const STRINGS = walk(join(ROOT, 'src/shared/strings'));
+if (!STRINGS.length) errors.push('src/shared/strings: немає модулів текстів');
+for (const f of STRINGS) {
+  const strings = readFileSync(f, 'utf8').replace(/^import .*$/gm, '');
+  for (const [lit] of strings.matchAll(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g)) {
+    const text = lit.replace(/\$\{[^}]*\}/g, '').replace(/\\u\{[0-9a-f]+\}/gi, '');
+    for (const [w] of text.matchAll(/[A-Za-z]+/g)) if (!LATIN_OK.has(w)) errors.push(`${relative(ROOT, f)}: латиниця «${w}» у ${lit}`);
+  }
 }
 
 console.log(`lint-text: ${files.length} файлів`);

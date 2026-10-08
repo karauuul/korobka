@@ -1,0 +1,59 @@
+// Протокол кімнати (spec v2 4.2, 4.3; конверт, ack, heartbeat і версія з v1 3.4).
+// Сокет: wss://korobka.katr.net/ws?room=4821. Відкриття сокета і є room.join, reconnect це той самий URL.
+import type { GameId } from '../games/meta.ts';
+import type { Avatar } from './avatar.ts';
+
+export type UserId = string;
+export type Profile = { id: UserId; name: string; avatar: Avatar };   // = рядок users
+
+/** Тіло POST /api/profile (profile.update, В17). Відповідь 200 { me: Profile }. */
+export type ProfileUpdate = { name: string; avatar: Avatar };
+
+/** Проєкція стану гри. Створює лише project() у server/rooms.ts через def.view(), тож сирий стан у room.state не проходить typecheck. */
+export type Projected<V> = V & { readonly __projected: true };
+
+export type MemberView = { id: UserId; name: string; avatar: Avatar; online: boolean; wins: number; plays: number };
+export type RoomView = {
+  code: string; rev: number; now: number;
+  hostId: UserId; ownerId: UserId | null; pick: GameId;
+  members: MemberView[];                            // усі учасники, клієнт фільтрує за online; name уже з суфіксом «2»
+  session: { id: string; game: GameId; view: Projected<unknown> } | null;
+};
+
+/** Boot JSON сторінок (4.3). */
+export type IndexBoot = {
+  me: Profile | null;
+  rooms: { code: string; game: GameId | null; members: { name: string; avatar: Avatar; online: boolean }[] }[];
+  gone?: string;
+};
+export type RoomBoot = { me: Profile | null; code: string; game: GameId | null; present: { name: string; avatar: Avatar }[] };
+
+export type ClientMsg =
+  | { t: 'room.pick'; id: string; game: GameId }    // той, хто керує; лише без сесії
+  | { t: 'game.launch'; id: string }                // той, хто керує; запускає room.pick
+  | { t: 'game.action'; id: string; a: unknown }    // будь-хто; валідує def.action
+  | { t: 'game.end'; id: string }                   // той, хто керує
+  | { t: 'room.kick' | 'room.crown'; id: string; user: UserId }   // той, хто керує
+  | { t: 'room.leave'; id: string }
+  | { t: 'hb' };
+
+export type ServerMsg =
+  | { t: 'welcome'; me: Profile; build: string; now: number }
+  | { t: 'room.state'; room: RoomView }
+  | { t: 'ack'; id: string; ok: true; rev: number }
+  | { t: 'ack'; id: string; ok: false; code: string }   // ErrorCode або код GameError гри
+  | { t: 'hb'; now: number }
+  | { t: 'bye'; reason: 'restart' };
+
+/** Коди відмов платформи. NOT_HOST і IN_SESSION spec не називає (decisions-log 2026-10-08). */
+export type ErrorCode = 'BAD_ACTION' | 'INTERNAL' | 'NOT_HOST' | 'NO_SESSION' | 'IN_SESSION' | 'NEED_PLAYERS';
+
+/** Коди закриття: на них клієнт не перепідключається. На 1012 (рестарт) пробує кожні 500 мс, на решту backoff. */
+export const CLOSE = {
+  NO_PROFILE: 4001,
+  KICKED: 4003,
+  NO_ROOM: 4004,
+  BAD_MSG: 4400,
+  FULL: 4409,
+  FLOOD: 4429,
+} as const;

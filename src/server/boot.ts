@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { GAMES, type GameId } from '../games/meta.ts';
 import { wordEm } from '../shared/fit.ts';
-import { S } from '../shared/strings.uk.ts';
+import { S } from '../shared/strings/index.ts';
 
 const WORDS = readFileSync(new URL('../games/codenames/words.uk.txt', import.meta.url), 'utf8')
   .split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));

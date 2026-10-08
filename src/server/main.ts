@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { GAMES, type GameId } from '../games/meta.ts';
 import { boot, renderIndex, renderRoom } from './boot.ts';
-import { S } from '../shared/strings.uk.ts';
+import { S } from '../shared/strings/index.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const DIST = resolve(import.meta.dirname, '../../dist');

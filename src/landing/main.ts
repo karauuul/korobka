@@ -1,5 +1,5 @@
 // Лендінг «Стіл» (spec 2): лампа й живі тіні, роздача раз за сесію, коробки ігор, квиток коду, швидкий ввід, створення кімнати.
-import { S } from '../shared/strings.uk.ts';
+import { S } from '../shared/strings/index.ts';
 import { cssVar, quietPageTransitions } from '../shared/flip.ts';
 import { isMuted, play, setMuted, unlock } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';

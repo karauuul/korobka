@@ -1,0 +1,28 @@
+// Спільні тексти і помічники для інших модулів strings/.
+import { GAMES, type GameId } from '../../games/meta.ts';
+import { nb, pluralUk } from '../text.ts';
+
+export const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
+const PLAYERS = { one: 'гравець', few: 'гравці', many: 'гравців', other: 'гравця' } as Record<string, string>;
+/** «1 гравець, 3 гравці, 5 гравців» (spec 1.8). */
+export const players = (n: number) => `${n} ${PLAYERS[pluralUk.select(n)]}`;
+
+export const common = {
+  sound: 'Звук',
+  title: (id: GameId) => GAMES[id].title,
+  play: 'Грати',
+  offline: 'Немає зв’язку.',
+  homeAria: 'коробка, на головну',
+  login: 'Увійти через Discord',
+
+  // правила (поки лише назва й подяка авторам)
+  rules: 'Правила',
+  rulesAria: (id: GameId) => `Правила: ${GAMES[id].title}`,
+  credit: {
+    codenames: nb('Кодові імена за мотивами гри Влаади Хватіла.'),
+    detective: nb('Детектив клуб за мотивами гри Олександра Невського та Олега Сидоренка.'),
+  },
+
+  // сервер
+  notFound: 'Такої сторінки в коробці немає.',
+} as const;

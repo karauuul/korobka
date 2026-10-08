@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { renderIndex } from './src/server/boot.ts';
-import { S } from './src/shared/strings.uk.ts';
+import { S } from './src/shared/strings/index.ts';
 import { nb } from './src/shared/text.ts';
 
 const BUILD = process.env.BUILD_ID ?? 'dev';
@@ -31,13 +31,13 @@ const devPages = (): Plugin => ({
   },
 });
 
-// Тексти статичної розмітки беремо з strings.uk.ts: %key% або %key:arg% (функція чи об’єкт з аргументом).
+// Тексти статичної розмітки беремо з src/shared/strings: %key% або %key:arg% (функція чи об’єкт з аргументом).
 const strings = (): Plugin => ({
   name: 'korobka-strings',
   transformIndexHtml: (html) => html.replace(/%(\w+)(?::(\w+))?%/g, (m, key: string, arg = '') => {
     const v: unknown = (S as Record<string, unknown>)[key];
     const out = typeof v === 'function' ? v(arg) : typeof v === 'object' && v ? (v as Record<string, unknown>)[arg] : v;
-    if (typeof out !== 'string') throw new Error(`strings.uk.ts: немає ${m}`);
+    if (typeof out !== 'string') throw new Error(`strings: немає ${m}`);
     return nb(out);
   }),
 });

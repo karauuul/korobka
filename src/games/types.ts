@@ -1,0 +1,23 @@
+// Контракт гри (spec v1 3.3 з дельтами v2 4.6). Логіка лише в rules.ts кожної гри, рушій у server/rooms.ts.
+import type { z } from 'zod';
+import type { GameId } from './meta.ts';
+
+export type PlayerId = string;
+export class GameError extends Error {}            // message = код для UI, напр. 'NOT_YOUR_TURN', 'STALE'
+export type Memory = { usedWords: string[]; seenCards: string[] };   // пам’ять вечора кімнати
+export type Ctx = {
+  now: number; rng: () => number; hostId: PlayerId;
+  members: { id: PlayerId; name: string; online: boolean }[];
+  memory: Memory;                                   // клонується разом зі станом, відкат безкоштовний
+};
+
+export interface GameDef<S, A, V> {
+  id: GameId;
+  action: z.ZodType<A>;                             // межа довіри: сирий JSON -> A або відмова
+  init(members: PlayerId[], ctx: Ctx): S;           // members = онлайн на запуску за joinedAt; стан у 'setup', уже розсаджений
+  act(s: S, by: PlayerId, a: A, ctx: Ctx): void;    // мутує КЛОН; throw GameError = відмова
+  view(s: S, viewer: PlayerId | null): V;           // ЄДИНИЙ шлях від стану до мережі; null і чужі id = глядач
+  join?(s: S, p: PlayerId, ctx: Ctx): void;         // новий учасник кімнати під час сесії
+  leave?(s: S, p: PlayerId, ctx: Ctx): void;        // room.leave або room.kick
+  result?(s: S): { players: PlayerId[]; winners: PlayerId[] } | null;   // не null лише в 'over'; rematch знову дає null
+}

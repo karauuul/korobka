@@ -39,7 +39,7 @@ test('roomCode', () => {
 });
 
 test('backAria: кількість гравців за PluralRules', async () => {
-  const { S } = await import('./strings.uk.ts');
+  const { S } = await import('./strings/index.ts');
   assert.match(S.backAria('4821', 'detective', 1), /, 1 гравець$/);
   assert.match(S.backAria('4821', 'detective', 3), /, 3 гравці$/);
   assert.match(S.backAria('4821', 'detective', 5), /, 5 гравців$/);
