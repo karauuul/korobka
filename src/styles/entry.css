@@ -7,9 +7,8 @@
 .door{grid-column:1/span 8;grid-row:1/span 2}
 .me{grid-column:9/span 4;grid-row:1}
 .join{grid-column:9/span 4;grid-row:2}
-@media (min-width:1280px){.app{height:100dvh;min-height:820px}}
-/* планшет 768–1279: права колонка span 4 вужча за конструктор, тож блоки йдуть один під одним */
-@media (min-width:768px) and (max-width:1279px){.entry{display:flex;flex-direction:column}.door{min-height:600px}}
+/* один екран без скролу, коли конструктор влазить (від 900 px заввишки); нижче сторінка гортається, а не обрізає профіль */
+@media (min-width:1280px) and (min-height:900px){.app{height:100dvh}}
 
 /* ---------- сцена: не .hero, бо гри ще немає; поверхня та сама ---------- */
 .door{--rx:63%;--ry:50%;--u:15px;position:relative;isolation:isolate;overflow:hidden;border-radius:var(--r-5);
@@ -43,7 +42,7 @@
 .door__art{position:absolute;inset:0;z-index:-1;overflow:hidden;font-size:var(--u);background:var(--s-hero)}
 .door__art::before{content:"";position:absolute;left:var(--rx);top:0;width:80em;height:calc(var(--ry) + 8%);transform:translateX(-50%);
   background:conic-gradient(from 160deg at 50% -45%,transparent 0deg,rgb(255 196 150/.09) 13deg,rgb(255 196 150/.09) 27deg,transparent 40deg);
-  -webkit-mask:linear-gradient(180deg,#000 30%,transparent);mask:linear-gradient(180deg,#000 30%,transparent)}
+  mask:linear-gradient(180deg,#000 30%,transparent)}
 .door__art::after{content:"";position:absolute;inset:0;background:
   linear-gradient(90deg,var(--s-hero) 0%,rgb(11 12 18/.88) 26%,rgb(11 12 18/.3) 46%,transparent 60%),
   linear-gradient(0deg,rgb(11 12 18/.8) 0%,transparent 22%)}
@@ -52,7 +51,7 @@
 .ring>*{position:absolute}
 .ring__floor{left:-34em;top:-34em;width:68em;height:68em;border-radius:50%;
   background:radial-gradient(circle,rgb(255 255 255/.13) .07em,transparent .11em) 0 0/1.6em 1.6em;
-  -webkit-mask:radial-gradient(closest-side,#000 35%,transparent);mask:radial-gradient(closest-side,#000 35%,transparent)}
+  mask:radial-gradient(closest-side,#000 35%,transparent)}
 .ring__pool{left:-18em;top:-18em;width:36em;height:36em;border-radius:50%;
   background:radial-gradient(closest-side,rgb(255 138 95/.5),rgb(255 107 61/.14) 55%,transparent)}
 /* місце: та сама мова, що плитки дошки; товщина вниз по екрану */
@@ -96,6 +95,13 @@
 @keyframes nudge{25%{translate:-2px}75%{translate:2px}}
 .join .btn{width:100%}
 
+/* планшет 768–1279: права колонка span 4 вужча за конструктор, тож блоки йдуть один під одним, а коло стає смугою над назвою, як на телефоні */
+@media (min-width:768px) and (max-width:1279px){
+  .entry{display:flex;flex-direction:column}
+  .door{--rx:56%;--ry:46%;--u:8px;--art-h:260px;padding-top:var(--art-h)}
+  .door__art{bottom:auto;height:calc(var(--art-h) + 40px)}
+  .door__art::after{background:linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.6) 22%,transparent 48%)}
+}
 /* ---------- телефон: профіль рядком, далі код, далі нова кімната ---------- */
 @media (max-width:767px){
   .entry{display:flex;flex-direction:column}
