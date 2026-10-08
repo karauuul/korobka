@@ -17,15 +17,15 @@ function mulberry32(seed: number) {
   };
 }
 
-type G = { s: State; memory: Memory; members: string[]; host: string; rng: () => number };
+type G = { s: State; memory: Memory; members: string[]; host: string; rng: () => number; wins?: Record<string, number> };
 
 const ctxOf = (g: G): Ctx => ({
   now: 0, rng: g.rng, hostId: g.host, memory: g.memory,
-  members: g.members.map((id) => ({ id, name: id, online: true })),
+  members: g.members.map((id) => ({ id, name: id, online: true, wins: g.wins?.[id] ?? 0 })),
 });
 
-function launch(members: string[], seed = 1): G {
-  const g = { members: [...members], host: members[0], rng: mulberry32(seed), memory: { usedWords: [], seenCards: [] } } as unknown as G;
+function launch(members: string[], seed = 1, memory: Memory = { usedWords: [], seenCards: [] }, wins?: Record<string, number>): G {
+  const g = { members: [...members], host: members[0], rng: mulberry32(seed), memory, wins } as unknown as G;
   g.s = codenames.init(members, ctxOf(g));
   return g;
 }
@@ -86,6 +86,69 @@ test('init: перші 12 порівну, по капітану в команд�
   assert.deepEqual(codenames.view(g.s, 'p0').startBlockers, []);
   const three = launch(['p0', 'p1', 'p2']);
   no(three, 'p0', { type: 'start' }, 'NEED_PLAYERS');
+});
+
+const six = ['p0', 'p1', 'p2', 'p3', 'p4', 'p5'];
+const capsOf = (s: State) => (['a', 'b'] as Team[]).map((t) => Object.keys(s.seats).find((p) => s.seats[p]?.team === t && s.seats[p]?.role === 'captain')!);
+const winsOf = (s: State, w: Record<string, number>, t: Team) => Object.keys(s.seats).filter((p) => s.seats[p]?.team === t).reduce((n, p) => n + (w[p] ?? 0), 0);
+
+test('перемішування: капітани спершу з тих, хто ще не підказував за вечір', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const g = launch(six, seed, { usedWords: [], seenCards: [], captained: ['p0', 'p1', 'p2', 'p3'] });
+    assert.deepEqual(capsOf(g.s).sort(), ['p4', 'p5'], `seed ${seed}`);
+    ok(g, 'p0', { type: 'shuffle' });
+    assert.deepEqual(capsOf(g.s).sort(), ['p4', 'p5'], `seed ${seed}`);
+  }
+  // свіжий один: він і хтось із решти, коло ще не скидається
+  const one = launch(six, 3, { usedWords: [], seenCards: [], captained: ['p0', 'p1', 'p2', 'p3', 'p4'] });
+  assert.ok(capsOf(one.s).includes('p5'));
+  assert.deepEqual(one.memory.captained, ['p0', 'p1', 'p2', 'p3', 'p4']);
+  // усі вже підказували: вечір починає коло спочатку
+  const all = launch(six, 3, { usedWords: [], seenCards: [], captained: [...six] });
+  assert.deepEqual(all.memory.captained, []);
+  assert.equal(capsOf(all.s).length, 2);
+});
+
+test('пам’ять вечора: капітан записується на старті, при заміні в грі й після реванша; старий запис без поля працює', () => {
+  const g = launch(six, 5, { usedWords: [], seenCards: [] });
+  ok(g, 'p0', { type: 'shuffle' });
+  assert.deepEqual(g.memory.captained ?? [], []);   // перемішування саме по собі ще не робить капітаном
+  ok(g, 'p0', { type: 'start' });
+  const first = capsOf(g.s);
+  assert.deepEqual([...g.memory.captained!].sort(), [...first].sort());
+  const t = g.s.seats[first[0]]!.team;
+  const sub = Object.keys(g.s.seats).find((p) => g.s.seats[p]?.team === t && g.s.seats[p]?.role === 'guesser')!;
+  ok(g, 'p0', { type: 'setRole', player: sub, team: t, role: 'captain' });
+  assert.ok(g.memory.captained!.includes(sub));
+  ok(g, 'p0', { type: 'endGame' });
+  ok(g, 'p0', { type: 'rematch' });
+  for (const p of capsOf(g.s)) assert.ok(g.memory.captained!.includes(p));
+  assert.equal(new Set(g.memory.captained).size, g.memory.captained!.length);
+  // наступне перемішування бере капітанів з тих, кого ще не було
+  ok(g, 'p0', { type: 'endGame' });
+  ok(g, 'p0', { type: 'toSetup' });
+  const was = new Set(g.memory.captained);
+  if (six.filter((p) => !was.has(p)).length >= 2) {
+    ok(g, 'p0', { type: 'shuffle' });
+    for (const p of capsOf(g.s)) assert.ok(!was.has(p), p);
+  }
+});
+
+test('перемішування: суми перемог команд якомога ближчі, капітанська умова важливіша', () => {
+  const wins = { p0: 30, p1: 20, p2: 10, p3: 6, p4: 2, p5: 0 };
+  let gap = 0;   // одна випадкова розсадка дає в середньому близько 27
+  for (let seed = 1; seed <= 40; seed++) {
+    const g = launch(six, seed, { usedWords: [], seenCards: [] }, wins);
+    gap += Math.abs(winsOf(g.s, wins, 'a') - winsOf(g.s, wins, 'b'));
+  }
+  assert.ok(gap / 40 <= 8, `середня різниця ${gap / 40}`);
+  // дві зірки вже підказували: капітани з решти, а зірки в різних командах
+  const stars = { p0: 50, p1: 50, p2: 0, p3: 0, p4: 0, p5: 0 };
+  for (let seed = 1; seed <= 20; seed++) {
+    const g = launch(six, seed, { usedWords: [], seenCards: [], captained: ['p0', 'p1'] }, stars);
+    assert.ok(capsOf(g.s).every((p) => p !== 'p0' && p !== 'p1'), `seed ${seed}`);
+    assert.notEqual(g.s.seats.p0?.team, g.s.seats.p1?.team, `seed ${seed}`);
+  }
 });
 
 test('старт: причини в порядку лотка, сервер повторно валідує', () => {

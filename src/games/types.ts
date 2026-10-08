@@ -4,10 +4,11 @@ import type { GameId } from './meta.ts';
 
 export type PlayerId = string;
 export class GameError extends Error {}            // message = код для UI, напр. 'NOT_YOUR_TURN', 'STALE'
-export type Memory = { usedWords: string[]; seenCards: string[] };   // пам’ять вечора кімнати
+// пам’ять вечора кімнати; captained: хто вже підказував за вечір (записи до його появи без поля)
+export type Memory = { usedWords: string[]; seenCards: string[]; captained?: PlayerId[] };
 export type Ctx = {
   now: number; rng: () => number; hostId: PlayerId;
-  members: { id: PlayerId; name: string; online: boolean }[];
+  members: { id: PlayerId; name: string; online: boolean; wins: number }[];   // wins: перемоги в кімнаті
   memory: Memory;                                   // клонується разом зі станом, відкат безкоштовний
 };
 

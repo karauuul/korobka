@@ -66,7 +66,7 @@ export function openDb(dir: string) {
     seen: run('UPDATE users SET last_seen_at = ? WHERE id = ?'),
     /** INSERT OR IGNORE: 1, якщо код вільний і кімнату створено. */
     createRoom: run(`INSERT OR IGNORE INTO rooms(code, owner, pick, session, memory, rev, created_at, updated_at)
-      VALUES (?, ?, ?, NULL, '{"usedWords":[],"seenCards":[]}', 0, ?, ?)`),
+      VALUES (?, ?, ?, NULL, '{"usedWords":[],"seenCards":[],"captained":[]}', 0, ?, ?)`),
     room: one<RoomRow>('SELECT code, owner, host, pick, session, memory, rev, updated_at FROM rooms WHERE code = ?'),
     saveRoom: run('UPDATE rooms SET owner = ?, pick = ?, session = ?, memory = ?, rev = ?, updated_at = ? WHERE code = ?'),
     touchRoom: run('UPDATE rooms SET updated_at = ? WHERE code = ?'),
