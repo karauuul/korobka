@@ -38,7 +38,7 @@ export const injectBoot = (html: string, data: unknown) => html.replace('<!--boo
 const backTicket = ({ code, game, count }: LastRoom) =>
   `<a class="obj ticket ticket--back" data-game="${game}" data-h="1" href="/r/${code}" aria-label="${S.backAria(code, game, count)}">` +
   `<span class="sh" aria-hidden="true"><span class="cast"></span></span><span class="contact"></span>` +
-  `<span class="body ticket__paper"><span class="ticket__stub" aria-hidden="true">№</span><span class="ticket__digits">${code}</span></span></a>`;
+  `<span class="body ticket__paper inked"><span class="ticket__stub" aria-hidden="true">№</span><span class="ticket__digits">${code}</span></span></a>`;
 
 /** GET /: квиток повернення і boot JSON. Сесійне cookie kb_dealt: роздача вже була в цій сесії,
  *  тож data-intro (світло клацає, ігри виїжджають з-під кришки) стоїть уже в HTML лише на першому завантаженні сесії. */

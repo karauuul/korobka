@@ -4,8 +4,8 @@
   "lang": "uk",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1D1A17",
-  "theme_color": "#1D1A17",
+  "background_color": "#0C0A09",
+  "theme_color": "#0F0D0B",
   "icons": [
     { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }

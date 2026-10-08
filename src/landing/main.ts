@@ -18,13 +18,8 @@ const sound = $('sound'), soundIcon = sound.querySelector('use')!;
 const games = [...document.querySelectorAll<HTMLElement>('.game')];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
-const say = (text: string, near?: HTMLElement) => {
-  msg.textContent = text;
-  // Десктоп: помилка створення лягає на стіл під коробкою, яку натиснули; решта помилок під квитком
-  const dw = Number(getComputedStyle(table).getPropertyValue('--dw')), px = table.offsetWidth / dw;
-  const at = near && dw >= 1200 ? [near.offsetLeft / px, (near.offsetTop + near.offsetHeight) / px + 40] : null;
-  for (const [i, k] of ['--mx', '--my'].entries()) at ? msg.style.setProperty(k, String(at[i])) : msg.style.removeProperty(k);
-};
+// Усі помилки лягають одним рядком на стіл під квитком коду
+const say = (text: string) => { msg.textContent = text; };
 const done = (a: Animation) => a.finished.catch(() => {});
 
 // Boot з HTML; без нього (dev, bfcache) питаємо сервер (spec 3.8)
@@ -62,7 +57,7 @@ const lean = () => light.lean(hovered ?? (document.activeElement === code ? form
 // ---------- Звук (spec 1.7): фішка на столі і клавіша M ----------
 const paintSound = () => {
   sound.setAttribute('aria-pressed', String(!isMuted()));
-  soundIcon.setAttribute('href', `/icons.v1.svg#${isMuted() ? 'mute' : 'sound'}`);
+  soundIcon.setAttribute('href', `/icons.v2.svg#${isMuted() ? 'mute' : 'sound'}`);
 };
 const toggleSound = () => { setMuted(!isMuted()); paintSound(); };
 paintSound();
@@ -116,6 +111,10 @@ async function check(v: string) {
   }
 }
 
+// Повне поле: наступний ввід починає новий код, а не губиться за 4-ю цифрою (мертве посилання, 429, Назад з bfcache)
+code.addEventListener('beforeinput', (e) => {
+  if (e.inputType.startsWith('insert') && code.value.length >= 4 && code.selectionStart === code.selectionEnd) code.value = '';
+});
 code.addEventListener('input', onCode);
 code.addEventListener('focus', () => { void unlock(); light.lift(form, 30); lean(); paint(); });
 code.addEventListener('blur', () => { light.lift(form); lean(); fitKeyboard(); });
@@ -160,15 +159,28 @@ addEventListener('keydown', (e) => {
   onCode();
 });
 
+// Вставка посилання чи коду, коли фокус не в полі: так само йде в квиток
+addEventListener('paste', (e) => {
+  if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return;
+  const v = roomCode(e.clipboardData?.getData('text') ?? '');
+  if (!v) return;
+  e.preventDefault();
+  code.focus();
+  code.value = v;
+  onCode();
+});
+
 // ---------- Коробки ігор: hover піднімає, натискання притискає, клік створює кімнату (spec 2.5, 2.7) ----------
+// Ціль усього цього лише кнопка .play: фішка правил лежить на коробці, але коробку не піднімає
+let creating = false;
 for (const g of games) {
   const btn = g.querySelector<HTMLButtonElement>('[data-new]')!;
   const up = () => { hovered = g; light.lift(g, 44); lean(); if (g === stackGame) dealWord(); };
   const down = () => { if (hovered === g) hovered = null; light.lift(g); lean(); };
-  g.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && html.dataset.still === undefined) up(); });
-  g.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') down(); });
+  btn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && html.dataset.still === undefined) up(); });
+  btn.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !creating) down(); });
   btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) up(); });
-  btn.addEventListener('blur', down);
+  btn.addEventListener('blur', () => { if (!creating) down(); });
   btn.addEventListener('pointerdown', (e) => {
     void unlock().then(() => play('wood'));
     if (e.pointerType !== 'mouse') hovered = g; // тап на телефоні теж тягне лампу до коробки
@@ -176,42 +188,46 @@ for (const g of games) {
     lean();
   });
   const release = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse' && g.matches(':hover')) return light.lift(g, 44);
-    if (!creating) down();
+    if (creating) return;
+    if (e.pointerType === 'mouse' && btn.matches(':hover')) return light.lift(g, 44);
+    down();
   };
   btn.addEventListener('pointerup', release);
   btn.addEventListener('pointercancel', release);
-}
 
-let creating = false;
-for (const b of document.querySelectorAll<HTMLButtonElement>('[data-new]')) {
-  b.addEventListener('click', async () => {
+  btn.addEventListener('click', async () => {
     if (creating) return;
     creating = true;
     say('');
-    b.setAttribute('aria-busy', 'true');
+    // Очікування без тексту: коробка лишається притиснутою до столу, наліпка пульсує (CSS за aria-busy)
+    btn.setAttribute('aria-busy', 'true');
+    hovered = g;
+    light.lift(g, 6);
+    lean();
     let text: string = S.roomFailed;
     try {
       const r = await fetch('/api/rooms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ game: b.dataset.new }),
+        body: JSON.stringify({ game: btn.dataset.new }),
         signal: AbortSignal.timeout(8000),
       });
       if (r.status === 201) {
         const room: { code: string } = await r.json();
         // Перехід сторінок: ця коробка їде на своє місце в кімнаті, кришка «коробка» стоїть
-        b.closest<HTMLElement>('.game')!.style.viewTransitionName = 'game-box';
+        g.style.viewTransitionName = 'game-box';
         location.assign(`/r/${room.code}`);
         return;
       }
       if (r.status === 429) text = S.roomsTooMany;
       else if (r.status === 503) text = S.roomsFull;
     } catch { /* 8 с без відповіді або мережа */ }
-    say(text, b.closest<HTMLElement>('.game')!);
-    b.removeAttribute('aria-busy');
+    say(text);
+    btn.removeAttribute('aria-busy');
     creating = false;
-    light.lift(b.closest('.game')!);
+    // Миша ще над коробкою: тінь лишається піднятою, як і масштаб
+    if (fine.matches && btn.matches(':hover')) light.lift(g, 44);
+    else down();
   });
 }
 
@@ -245,6 +261,12 @@ document.querySelector<HTMLAnchorElement>('.ticket--back')?.addEventListener('cl
 // Повернення кнопкою «Назад» з bfcache: знімаємо стани очікування й ім’я переходу
 addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
+  code.blur();
+  code.value = '';
+  paint();
+  say('');
+  shifted = 0;
+  table.style.translate = '';
   delete form.dataset.state;
   code.removeAttribute('aria-invalid');
   for (const b of document.querySelectorAll('[aria-busy]')) b.removeAttribute('aria-busy');

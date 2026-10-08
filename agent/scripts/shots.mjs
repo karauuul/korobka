@@ -74,8 +74,44 @@ async function measure(p, name) {
       const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)?.closest('button, a[href], input');
       return hit !== el;
     }).map((el) => el.getAttribute('aria-label') ?? el.id);
+    // Кільце по краю кожної наліпки: центр не бачить країв, що лежать під сусідом. in: 16 точок на 0.9 радіуса влучають у свою кнопку;
+    // out: 16 точок на 8 дизайнерських px за паперовим обідком не влучають у чужу ціль
+    const table = document.getElementById('table'), px = table.offsetWidth / Number(getComputedStyle(table).getPropertyValue('--dw'));
+    const ring = [];
+    for (const g of document.querySelectorAll('.game:has([data-new])')) {
+      const own = g.querySelector('[data-new]'), st = g.querySelector('.sticker'), r = st.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, rad = st.offsetWidth / 2;
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8;
+        for (const [k, rr] of [['in', rad * 0.9], ['out', rad + 3 + 8 * px]]) {
+          const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+          const hit = document.elementFromPoint(x, y)?.closest('button, a[href], input');
+          if (k === 'in' ? hit !== own : hit && hit !== own) ring.push(`${g.dataset.game} ${k} @${Math.round(x)},${Math.round(y)} → ${name(hit)}`);
+        }
+      }
+    }
+    // Найменша відстань між гранями двох коробок (повернуті прямокутники) у дизайнерських px; -1: перекриваються
+    const quad = (el) => {
+      const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, w = el.offsetWidth / 2, h = el.offsetHeight / 2;
+      const a = (parseFloat(getComputedStyle(el).rotate) || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      return [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
+    };
+    const inside = (p, q) => q.every((a, i) => { const b = q[(i + 1) % 4]; return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0; });
+    const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+    const gap = (A, B) => (A.some((p) => inside(p, B)) || B.some((p) => inside(p, A)) ? -1
+      : Math.min(...A.flatMap((p) => B.map((b, i) => segD(p, b, B[(i + 1) % 4]))), ...B.flatMap((p) => A.map((a, i) => segD(p, a, A[(i + 1) % 4])))));
+    const bodies = [...document.querySelectorAll('.game:has([data-new]) .body')];
+    const boxGap = bodies.length === 2 ? Math.round(gap(quad(bodies[0]), quad(bodies[1])) / px) : null;
+    // Рядок помилки з текстом: скільки px від його низу до низу сцени
+    const msg = document.getElementById('msg');
+    let msgBottom = null;
+    if (msg && !msg.textContent && document.getElementById('code')) { msg.textContent = 'Такої кімнати немає.'; msgBottom = Math.round(table.getBoundingClientRect().bottom - msg.getBoundingClientRect().bottom); msg.textContent = ''; }
+    const lid = document.querySelector('.lid .body')?.getBoundingClientRect(), snd = document.getElementById('sound')?.getBoundingClientRect();
     return {
-      probes, covered,
+      probes, covered, ring, boxGap, msgBottom,
+      lidLeft: lid && Math.round(lid.left), soundRight: snd && Math.round(innerWidth - snd.right),
+      band: Math.round((innerWidth - table.offsetWidth) / 2),
       hScroll: document.documentElement.scrollWidth > innerWidth, vScroll: document.documentElement.scrollHeight > innerHeight,
       small, hits,
       visibleText: [...new Set(texts.filter((el) => !el.closest('.sr-only, [aria-hidden=true] text, clipPath')).map((el) => el.textContent.trim()))],
@@ -107,15 +143,37 @@ if (want('desktop-1440-tab')) {
   await p.keyboard.press('Tab'); await p.keyboard.press('Tab'); await settle(p); await shot(p, 'desktop-1440-tab3');
   await ctx.close();
 }
-// 2. Інші десктопи
-for (const [w, h] of [[1366, 768], [1920, 1080], [1280, 720], [1024, 768]]) {
+if (want('desktop-1440-rules')) {
+  const { ctx, p } = await page('rules-hover', { width: 1440, height: 900 }, DESKTOP);
+  await hover(p, '.game[data-game=detective] .rules'); await shot(p, 'desktop-1440-hover-rules');
+  metrics.hoverRulesScale = await p.evaluate(() => getComputedStyle(document.querySelector('.game[data-game=detective] .body')).scale);
+  await ctx.close();
+}
+// Помилка створення й очікування: POST /api/rooms через route (503 одразу або через 2.5 с)
+for (const [name, viewport, opts, game, delay] of [['desktop-1440-create-error', { width: 1440, height: 900 }, DESKTOP, 'detective', 0], ['desktop-1366x657-create-error', { width: 1366, height: 657 }, DESKTOP, 'detective', 0],
+  ['desktop-1440-busy', { width: 1440, height: 900 }, DESKTOP, 'codenames', 2500], ['mobile-375x667-busy', { width: 375, height: 667 }, PHONE, 'detective', 2500]]) {
+  if (!want(name)) continue;
+  const { ctx, p } = await page(name, viewport, opts, (pg) => pg.route(BASE + '/api/rooms', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await new Promise((r) => setTimeout(r, delay));
+    route.fulfill({ status: 503, body: '' });
+  }));
+  if (opts.hasTouch) await p.locator(`[data-new=${game}]`).tap(); else await p.locator(`[data-new=${game}]`).click();
+  await p.waitForTimeout(delay ? 700 : 400);
+  if (!delay) await settle(p);
+  await shot(p, name);
+  metrics[name] = await p.evaluate(() => ({ msg: document.getElementById('msg').textContent, busy: !!document.querySelector('[aria-busy]'), msgRect: (({ left, top, right, bottom }) => [left, top, right, bottom].map(Math.round))(document.getElementById('msg').getBoundingClientRect()) }));
+  await ctx.close();
+}
+// 2. Інші десктопи, зокрема справжні вікна браузера з панелями
+for (const [w, h] of [[1366, 768], [1920, 1080], [1280, 720], [1024, 768], [1366, 657], [1920, 969], [1440, 789], [1536, 730]]) {
   if (!want(`desktop-${w}`)) continue;
   const { ctx, p } = await page(`${w}`, { width: w, height: h }, DESKTOP);
   await shot(p, `desktop-${w}x${h}`); await measure(p, `desktop-${w}x${h}`);
   await ctx.close();
 }
 // 3. Телефони
-for (const [w, h] of [[375, 667], [375, 553], [375, 500], [320, 568], [320, 460], [390, 844], [360, 780], [640, 360], [812, 375]]) {
+for (const [w, h] of [[375, 667], [375, 553], [375, 500], [320, 568], [320, 460], [390, 844], [360, 780], [640, 360], [568, 320], [812, 375]]) {
   const name = `mobile-${w}x${h}`;
   if (!want(name)) continue;
   const { ctx, p } = await page(name, { width: w, height: h }, PHONE);
@@ -140,11 +198,11 @@ for (const [w, h] of [[375, 667], [375, 553], [375, 500], [320, 568], [320, 460]
   await ctx.close();
 }
 // 4. Квиток повернення: та сама renderIndex сервера з вигаданим lastRoom
-for (const [name, viewport, opts] of [['desktop-1440-back', { width: 1440, height: 900 }, DESKTOP], ['mobile-375-back', { width: 375, height: 667 }, PHONE]]) {
+for (const [name, viewport, opts] of [['desktop-1440-back', { width: 1440, height: 900 }, DESKTOP], ['mobile-375-back', { width: 375, height: 667 }, PHONE], ['mobile-320x568-back', { width: 320, height: 568 }, PHONE], ['mobile-568x320-back', { width: 568, height: 320 }, PHONE]]) {
   if (!want(name)) continue;
   const html = readFileSync(join(ROOT, 'dist/index.html'), 'utf8');
   const { ctx, p } = await page(name, viewport, opts, (pg) => pg.route(BASE + '/', (route) => route.fulfill({
-    contentType: 'text/html; charset=utf-8', body: renderIndex(html, 'kb_dealt=1', { ...boot(), lastRoom: { code: '4821', game: 'detective', count: 3 } }),
+    contentType: 'text/html; charset=utf-8', body: renderIndex(html, 'kb_dealt=1', { ...boot(), discord: true, lastRoom: { code: '4821', game: 'detective', count: 3 } }),
   })));
   await shot(p, name); await measure(p, name);
   await ctx.close();
@@ -181,14 +239,17 @@ if (want('reduced')) {
   await ctx.close();
 }
 // 8. Кімната: створюємо через лендінг (перехід сторінок) і знімаємо стіл
-for (const [name, viewport, opts, game] of [['room-desktop', { width: 1440, height: 900 }, DESKTOP, 'codenames'], ['room-desktop-detective', { width: 1440, height: 900 }, DESKTOP, 'detective'], ['room-1024x768', { width: 1024, height: 768 }, DESKTOP, 'detective'], ['room-phone', { width: 375, height: 667 }, PHONE, 'codenames'], ['room-812x375', { width: 812, height: 375 }, PHONE, 'detective']]) {
+for (const [name, viewport, opts, game] of [['room-desktop', { width: 1440, height: 900 }, DESKTOP, 'codenames'], ['room-desktop-detective', { width: 1440, height: 900 }, DESKTOP, 'detective'], ['room-1024x768', { width: 1024, height: 768 }, DESKTOP, 'detective'], ['room-1366x657', { width: 1366, height: 657 }, DESKTOP, 'codenames'], ['room-1920x1080', { width: 1920, height: 1080 }, DESKTOP, 'detective'], ['room-phone', { width: 375, height: 667 }, PHONE, 'codenames'], ['room-320x568', { width: 320, height: 568 }, PHONE, 'detective'], ['room-812x375', { width: 812, height: 375 }, PHONE, 'detective']]) {
   if (!want(name)) continue;
-  const { ctx, p } = await page(name, viewport, opts);
+  // Буфер обміну відмовляє, тож кадр <name>-copyfail показує рядок і поле з посиланням
+  const { ctx, p } = await page(name, viewport, opts, (pg) => pg.addInitScript(() => { if (navigator.clipboard) navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }));
   await p.locator(`[data-new=${game}]`).click();
   await p.waitForURL(/\/r\/\d{4}$/);
   await p.evaluate(() => document.fonts.ready);
   await settle(p);
   await shot(p, name); await measure(p, name);
+  if (!opts.hasTouch) { await p.keyboard.press('Tab'); await settle(p); await shot(p, `${name}-tab1`); }
+  await p.locator('#copy').click(); await settle(p); await shot(p, `${name}-copyfail`);
   await ctx.close();
 }
 // 9. Картинка розгортки в Discord: спокій столу 1200×630 прямо в public/og.v2.jpg (JPEG: градієнт лампи в PNG важить 600 KB)

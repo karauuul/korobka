@@ -51,13 +51,13 @@
         <path d="M228 0h172v240z" fill="#F2EBDD"/>
         <g clip-path="url(#plate-dc)"><path d="M228 0h172v240z" fill="#FFB511" transform="translate(-1.5 1.5)"/></g>
       </svg>
-      <p class="box__name" id="game-name"><!--title--></p>
+      <h2 class="box__name" id="game-name"><!--title--></h2>
     </div>
   </div>
 
   <div class="obj ticket ticket--room" data-h="2">
     <span class="sh" aria-hidden="true"><span class="cast"></span></span><span class="contact"></span>
-    <div class="body ticket__paper">
+    <div class="body ticket__paper inked">
       <span class="ticket__stub" aria-hidden="true">№</span>
       <h1 class="room__code"><span class="sr-only">%room%</span> <span class="room__digits" id="code"><!--code--></span></h1>
     </div>
@@ -65,7 +65,7 @@
 
   <button class="obj token copy" id="copy" data-h="4" type="button" aria-label="%copyLink%">
     <span class="sh" aria-hidden="true"><span class="cast"></span></span><span class="contact"></span>
-    <span class="body token__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#copy"/></svg></span>
+    <span class="body token__face"><svg class="icon" aria-hidden="true"><use href="/icons.v2.svg#copy"/></svg></span>
   </button>
   <div class="room__fail" id="fail" hidden><p id="fail-text"></p><input class="room__url" id="url" readonly aria-labelledby="fail-text"></div>
   <p class="sr-only" id="msg" role="status" aria-live="polite"></p>

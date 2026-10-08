@@ -54,8 +54,8 @@ const NOT_FOUND = '<!doctype html><html lang="uk"><meta charset="utf-8"><meta na
   '<style>@font-face{font-family:D;src:url(/fonts/dela.v1.woff2)}@font-face{font-family:Y;src:url(/fonts/yanone.v1.woff2);font-weight:600 700}' +
   'body{margin:0;min-height:100svh;display:grid;place-content:center;gap:16px;justify-items:center;padding:16px;box-sizing:border-box;' +
   'background:radial-gradient(closest-side,#3B3026,#241D17 58%,#0F0D0B) 50%/max(100vw,100vh) max(100vw,100vh) #0F0D0B;color:#F2EBDD;text-align:center}' +
-  'a{font:400 40px/1 D,sans-serif;letter-spacing:-.02em;color:inherit;text-decoration:none;padding:4px 8px}p{margin:0;font:600 18px/1.2 Y,sans-serif}</style>' +
-  `<a href="/" aria-label="${S.homeAria}">коробка</a><p>${S.notFound}</p>`;
+  'main{display:grid;gap:16px;justify-items:center}a{font:400 40px/1 D,sans-serif;letter-spacing:-.02em;color:inherit;text-decoration:none;padding:4px 8px}h1{margin:0;font:600 18px/1.2 Y,sans-serif}</style>' +
+  `<main><a href="/" aria-label="${S.homeAria}">коробка</a><h1>${S.notFound}</h1></main>`;
 const notFound = (res: ServerResponse) => send(res, 404, NOT_FOUND, TYPES['.html'], 'no-cache');
 
 // X-Real-IP ставить NPM. Віримо йому лише від loopback чи docker bridge (172.16/12), інакше беремо адресу сокета.

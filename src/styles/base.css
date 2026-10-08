@@ -12,8 +12,11 @@ html{-webkit-tap-highlight-color:transparent}
 /* Режим високого контрасту Windows: фокус без outline зникає, а фішки без фону стали б голим текстом */
 @media (forced-colors:active){:focus-visible{outline:3px solid CanvasText}.chit:not(.chit--tertiary) .chit__face{border:1px solid ButtonText}}
 
+/* Лише для скрінрідера: на сторінках немає пояснювального тексту, решта живе тут і в aria-label */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
 /* Зерно: один шар на весь екран (spec 1.5) */
-.grain{position:fixed;inset:0;pointer-events:none;z-index:1000;opacity:var(--grain-opacity);background:var(--grain) 0 0/128px 128px repeat}
+.grain{position:fixed;inset:0;pointer-events:none;z-index:1000;opacity:var(--grain-opacity);background:var(--grain) 0 0/128px 128px repeat;view-transition-name:grain}
 
 /* Папір */
 .paper{background:var(--paper);color:var(--ink);border-radius:var(--r-card);box-shadow:var(--sh-rest)}

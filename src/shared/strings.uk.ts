@@ -2,9 +2,12 @@
 // Нуль пояснювального тексту (рішення 2026-10-08): видимі лише вордмарк, назви ігор, «Грати», цифри й помилки в момент помилки.
 // Решта живе в aria-label.
 import { GAMES, type GameId } from '../games/meta.ts';
-import { nb } from './text.ts';
+import { nb, pluralUk } from './text.ts';
 
 const range = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
+const PLAYERS = { one: 'гравець', few: 'гравці', many: 'гравців', other: 'гравця' } as Record<string, string>;
+/** «1 гравець, 3 гравці, 5 гравців» (spec 1.8). */
+const players = (n: number) => `${n} ${PLAYERS[pluralUk.select(n)]}`;
 
 export const S = {
   // лендінг
@@ -29,7 +32,7 @@ export const S = {
   codeTooMany: 'Забагато спроб.',
   offline: 'Немає зв’язку.',
   gone: 'Цієї кімнати вже немає.',
-  backAria: (code: string, id: GameId, count: number) => `Повернутися в кімнату ${code}, ${GAMES[id].title}, за столом ${count}`,
+  backAria: (code: string, id: GameId, count: number) => `Повернутися в кімнату ${code}, ${GAMES[id].title}, ${players(count)}`,
 
   homeAria: 'коробка, на головну',
   login: 'Увійти через Discord',

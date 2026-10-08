@@ -2,11 +2,16 @@
 
 /* ponytail: оболонка кімнати до етапу 4. Той самий стіл: кришка «коробка» на тому ж місці (додому), коробка обраної гри
    приїхала в пляму з лендінгу (перехід сторінок), поруч великий квиток з кодом у темній фарбі гри і фішка копіювання. Більше тексту немає. */
+/* Десктоп: усе від середини сцени, тож ширші сцени (1600, 1720, 1840) лише розсувають стіл, а не відривають квиток від коробки.
+   Фішка копіювання нижче за квиток цілком: її іконка єдиний зміст дії */
 .room{--lx:760;--ly:520}
-.room .game{--x:520;--y:654;--w:430;--l:344;--r:-3deg}
+@media (min-aspect-ratio:17/10){.room{--lx:840}}
+@media (min-aspect-ratio:37/20){.room{--lx:900}}
+@media (min-aspect-ratio:2/1){.room{--lx:960}}
+.room .game{--x:calc(var(--dw) / 2 - 200);--y:654;--w:430;--l:344;--r:-3deg}
 :root[data-game=detective] .room .game{--r:4deg}
-.ticket--room{--x:calc(var(--dw) - 400);--y:500;--w:620;--l:240;--r:3deg;z-index:2}
-.copy{--x:calc(var(--dw) - 170);--y:640;--w:56;--l:56;--r:-8deg}
+.ticket--room{--x:calc(var(--dw) / 2 + 320);--y:500;--w:620;--l:240;--r:3deg;z-index:2}
+.copy{--x:calc(var(--dw) / 2 + 550);--y:690;--w:56;--l:56;--r:-8deg}
 @media (max-aspect-ratio:3/2) and (min-aspect-ratio:4/5){
   .room{--lx:620;--ly:540}
   .room .game{--x:400;--y:650}
@@ -14,11 +19,11 @@
   .copy{--x:1060;--y:610}
 }
 @media (max-aspect-ratio:4/5){
-  .room{--lx:188;--ly:390}
-  .room .game{--x:150;--y:294;--w:226;--l:181}
+  .room{--lx:188;--ly:370}
+  .room .game{--x:150;--y:266;--w:226;--l:181}
   :root[data-game=detective] .room .game{--r:3deg}
-  .ticket--room{--x:187.5;--y:500;--w:343;--l:150;--r:-1.5deg}
-  .copy{--x:316;--y:606;--w:56;--l:56}
+  .ticket--room{--x:187.5;--y:458;--w:343;--l:150;--r:-1.5deg}
+  .copy{--x:316;--y:580;--w:56;--l:56}
 }
 @media (max-height:500px) and (min-aspect-ratio:3/2){
   .room{--lx:440;--ly:220}
@@ -43,20 +48,15 @@
 @media (max-height:500px) and (min-aspect-ratio:3/2){.ticket--room .ticket__paper{--stub:calc(70 * var(--px))}.ticket--room .ticket__stub{font-size:calc(32 * var(--px))}}
 
 .copy{--blur:28}
-.copy .icon{width:28px;height:28px}
 
-/* Буфер не дався: один рядок і посилання у полі, вже виділене */
-.room__fail{position:absolute;z-index:2;left:50%;bottom:calc(24 * var(--px));translate:-50% 0;display:grid;gap:8px;justify-items:center;width:min(90vw,420px)}
+/* Буфер не дався: один рядок і посилання у полі, вже виділене. Лягає на стіл під квитком, ліворуч від фішки копіювання */
+.room__fail{position:absolute;z-index:2;left:calc((var(--dw) / 2 + 30) * var(--px));top:calc(660 * var(--px));display:grid;gap:8px;justify-items:start;width:calc(400 * var(--px))}
+@media (max-aspect-ratio:3/2) and (min-aspect-ratio:4/5){.room__fail{left:calc(650 * var(--px));width:calc(370 * var(--px))}}
+@media (max-aspect-ratio:4/5){.room__fail{left:calc(16 * var(--px));top:calc(550 * var(--px));width:calc(258 * var(--px))}}
+@media (max-height:500px) and (min-aspect-ratio:3/2){.room__fail{left:calc(430 * var(--px));top:calc(290 * var(--px));width:calc(270 * var(--px))}}
 .room__fail p{margin:0;font:700 20px/1.1 var(--font-label);color:var(--paper)}
 .room__url{box-sizing:border-box;width:100%;height:44px;padding:0 12px;border:0;border-radius:4px;background:var(--paper);color:var(--ink);font:600 18px/1 var(--font-label)}
 
-/* ---------- Перехід з лендінгу (spec 2.7): правила задає нова сторінка ----------
-   Коробка гри і квиток їдуть цілими непрозорими предметами: стара картинка зникає одразу, нова масштабується з місця старої.
-   Решта лендінгу (друга коробка, фішки) зникає одразу: стіл прибрано під гру, і двох станів одне крізь одне не видно. */
-@media (prefers-reduced-motion:no-preference){
-  ::view-transition-group(game-box),::view-transition-group(ticket){animation-duration:420ms;animation-timing-function:var(--ease-settle)}
-  ::view-transition-old(game-box),::view-transition-old(ticket){animation:none;opacity:0}
-  ::view-transition-new(game-box),::view-transition-new(ticket){animation:none}
-  ::view-transition-old(root){animation:none;opacity:0}
-  ::view-transition-new(root){animation:none}
-}
+/* Кришка тут посилання додому: кільце фокусу на самій кришці, повернуте разом з нею */
+.lid:focus-visible{box-shadow:none}
+.lid:focus-visible .body{outline:3px solid var(--highlight);outline-offset:7px}

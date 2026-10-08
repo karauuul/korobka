@@ -35,10 +35,10 @@ if (!boot) {
     Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(
       () => {
         // Фішка на 1.2 с показує галочку; «Скопійовано» чує лише скрінрідер
-        icon.setAttribute('href', '/icons.v1.svg#check');
+        icon.setAttribute('href', '/icons.v2.svg#check');
         $('msg').textContent = S.copied;
         clearTimeout(back);
-        back = setTimeout(() => { icon.setAttribute('href', '/icons.v1.svg#copy'); $('msg').textContent = ''; }, 1200);
+        back = setTimeout(() => { icon.setAttribute('href', '/icons.v2.svg#copy'); $('msg').textContent = ''; }, 1200);
       },
       () => {
         const input = $<HTMLInputElement>('url');

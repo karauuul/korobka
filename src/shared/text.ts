@@ -23,3 +23,6 @@ export function nb(s: string): string {
 export function roomCode(s: string): string {
   return (s.match(/\/r\/(\d{4})/)?.[1] ?? s.replace(/\D/g, '')).slice(0, 4);
 }
+
+/** Категорія множини для українських чисел: one, few, many, other. */
+export const pluralUk = new Intl.PluralRules('uk');
