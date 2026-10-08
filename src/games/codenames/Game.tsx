@@ -270,7 +270,8 @@ function Play(c: Ctx & { backToRoom: () => void }) {
     } else if (guessing) {
       const next = mine === i ? null : i;
       setPend(next);
-      act({ type: 'mark', card: next }).finally(() => setPend(undefined));
+      // ack приходить раніше за знімок, тож чип знімає новий view (ефект вище), а ack лише відмова
+      act({ type: 'mark', card: next }).then((code) => code && setPend(undefined), () => setPend(undefined));
     }
   };
 
