@@ -206,6 +206,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 
 /* композер того, хто підказує: слово, число кроком, задумані плитки на полі */
 .cmp__word{flex:1;min-width:0;height:60px;padding:0 18px;font:600 28px/1 var(--font-display);letter-spacing:-.02em;text-transform:uppercase}
+.cmp__word:focus{border-color:var(--tc);box-shadow:0 0 0 4px var(--tc-soft)}
 .cmp__word::placeholder{color:var(--t3);text-transform:none;letter-spacing:0;font:500 20px/1 var(--font-body)}
 .cmp__num{display:flex;align-items:center;gap:8px;flex:none}
 
@@ -311,7 +312,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .m-clue__main:last-child{grid-column:1/-1}
 .m-clue .clue__word{font-size:clamp(20px,calc(240px / var(--len,4)),34px)}
 .m-clue .clue__n{width:44px;height:44px;border-radius:12px;font-size:24px}
-.m-clue__main .spark{--s:34px;color:var(--t3)}
+.m-clue__main .spark{--s:28px}
 .m-clue .cmp__word{height:52px;font-size:24px}
 .m-clue .cmp__num .clue__n{width:44px;height:44px;border-radius:12px;font-size:24px}
 .m-hist{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-4px calc(-1*var(--page-pad)) 0;padding:0 var(--page-pad);

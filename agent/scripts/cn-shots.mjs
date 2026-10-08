@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '../..');
 const OUT = resolve(process.argv[2] ?? join(ROOT, 'agent/previews/w2-cn'));
 const ONLY = process.argv[3] ?? '';
-const FIXTURES = ['lobby-host', 'lobby-guest', 'lobby-one', 'lobby-full', 'clue-captain', 'clue-wait', 'guess', 'guess-captain', 'wide', 'end', 'end-guest'];
+const FIXTURES = ['lobby-host', 'lobby-guest', 'lobby-one', 'lobby-need', 'lobby-full', 'clue-captain', 'clue-wait', 'guess', 'guess-captain', 'wide', 'end', 'end-guest'];
 // як agent/design/shoot.mjs: десктоп DPR 1, телефон DPR 2 з дотиком
 const PHONE = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 const SIZES = [[1440, 900, {}], [390, 844, PHONE], [360, 780, PHONE]];

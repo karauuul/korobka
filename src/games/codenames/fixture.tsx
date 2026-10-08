@@ -1,5 +1,5 @@
 // Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
-// ?f=lobby-host | lobby-guest | lobby-one | lobby-full | clue-captain | clue-wait | guess | guess-captain | wide | end | end-guest
+// ?f=lobby-host | lobby-guest | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | guess | guess-captain | wide | end | end-guest
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { wordEm } from '../../shared/fit.ts';
@@ -86,6 +86,7 @@ const FIXTURES: Record<string, () => { view: View; room: RoomView; me: UserId }>
   'lobby-host': () => ({ me: 'ivan', room: room(FIVE), view: base('ivan', SEATS5) }),
   'lobby-guest': () => ({ me: 'olia', room: room(FIVE), view: base('olia', SEATS5) }),
   'lobby-one': () => ({ me: 'ivan', room: room(FIVE.slice(0, 1)), view: base('ivan', { ivan: seat('b', 'captain') }, { startBlockers: LOBBY_BLOCK }) }),
+  'lobby-need': () => ({ me: 'ivan', room: room(FIVE.slice(0, 4)), view: base('ivan', { ivan: seat('b', 'captain'), olia: seat('b'), marko: seat('a', 'captain'), denys: seat('b') }, { startBlockers: ['NEED_GUESSER_A'] }) }),
   'lobby-full': () => ({ me: 'ivan', room: room(ALL), view: base('ivan', SEATS12) }),
   'clue-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { phase: 'clue', clues: 6, reveals: 9, keys: true }) }),
   'clue-wait': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'clue', clues: 6, reveals: 9 }) }),
