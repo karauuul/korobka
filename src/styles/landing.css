@@ -176,7 +176,7 @@
 
 /* Телефон боком: деталі після базових правил, бо ті самі селектори */
 @media (max-height:500px) and (min-aspect-ratio:3/2){
-  .cells > span{width:calc(46 * var(--px));height:calc(52 * var(--px))}
+  .cells > span{width:calc(44 * var(--px));height:calc(52 * var(--px))}
   .ticket__paper{--stub:calc(54 * var(--px))}
   .box__name{font-size:max(16px,calc(var(--name) * var(--px)))}
 }

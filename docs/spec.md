@@ -620,8 +620,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 | Ресурс | Бюджет | Зараз (gzip) |
 |---|---|---|
-| `index.html` | ≤ 8 KB | 6.6 KB: boot JSON, inline-друк кришки з маскою променя, коробки |
-| CSS лендінгу (tokens, base, table, landing) | ≤ 12 KB | 7.3 KB |
+| `index.html` | ≤ 8 KB | 6.7 KB: boot JSON, inline-друк кришки з маскою променя, коробки |
+| CSS лендінгу (tokens, base, table, landing) | ≤ 12 KB | 7.7 KB |
 | JS лендінгу | ≤ 8 KB | 5.9 KB: лендінг 3.4 і лампа 2.5 |
 | `dela.v1.woff2`, `yanone.v1.woff2` | ≈ 50 KB | preload, block. Literata на лендінгу не вантажиться |
 | `grain.v1.png`, `ink.v2.png` | ≈ 17 KB | статичні шари |
