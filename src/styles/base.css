@@ -76,6 +76,8 @@ html{-webkit-tap-highlight-color:transparent}
 @media (hover:hover) and (pointer:fine){
   .chit:not(.chit--tertiary,[aria-disabled="true"]):hover:not(:active) .chit__face{transform:translateY(-5px);transition:transform var(--d-micro) var(--ease-out)}
 }
+/* Reduced motion: підйом стає миттєвим станом (spec 1.6), натискання лишається */
+@media (prefers-reduced-motion:reduce){.chit:not(.chit--tertiary,[aria-disabled="true"]):hover:not(:active) .chit__face{transition:none}}
 .chit--primary{box-shadow:0 0 0 3px var(--g-action-rim)}
 .chit--primary .chit__face{background:var(--g-action);color:var(--g-on-action)}
 .chit--s{--chit-h:var(--tap)}

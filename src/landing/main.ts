@@ -63,8 +63,10 @@ async function fade(swap: () => void) {
 /* Телефон: відсіки довші за кришку, тож під закритою кришкою вкладка обрізана до її висоти (cut px ховає обрізка).
    Край вкладки (clip-path), квитки й футер (translate) їдуть в одному таймлайні з кришкою, тож квиток не ховається під крафт.
    Збоку кліп виходить на 40 px за коробку, щоб тінь не зникала; знизу він ріже й власний край основи вкладки,
-   тож на ходу край основи малює .below::before, який їде з квитками (landing.css). */
+   тож на ходу край основи малює .below::before, який їде з квитками, а в ландшафті, де квитки збоку, ::after колонки коробки (landing.css).
+   Поза ландшафтом цього ::after немає, і його анімація нічого не робить. */
 const clip = (cut: number) => `inset(-40px -40px ${cut}px)`;
+const main = insert.parentElement!, LIP = { pseudoElement: '::after' };
 
 function open() {
   if (moving || html.dataset.lid === 'open') return;
@@ -95,7 +97,10 @@ function open() {
   lid.animate([{ scale: 1, easing: cssVar('--ease-out') }, { scale: 1.008, offset: 80 / 730, easing: heavy }, { scale: 1 }], 730);
   lid.animate([{ scale: 1, opacity: 0.9 }, { scale: 1.18, opacity: 0.5 }], { duration: 80, easing: cssVar('--ease-out'), pseudoElement: '::before' });
   const cut = insert.offsetHeight - lid.offsetHeight;
-  if (cut) insert.animate({ clipPath: [clip(cut), clip(0)] }, dock);
+  if (cut) {
+    insert.animate({ clipPath: [clip(cut), clip(0)] }, dock);
+    main.animate({ translate: ['0 0', `0 ${cut}px`] }, { ...dock, ...LIP });
+  }
   moved.forEach((el, i) => {
     const dy = from[i] - top(el);
     if (dy) el.animate({ translate: [`0 ${dy}px`, '0 0'] }, dock);
@@ -124,10 +129,12 @@ function close() {
     return;
   }
   const fall = 'cubic-bezier(.4,0,1,1)', cushion = 'cubic-bezier(0,0,.2,1)';
+  const lift = pre[0] - top(insert); // ::after колонки коробки їде разом з вкладкою
   slid.forEach((el, i) => {
     const dy = pre[i] - top(el);
     if (dy) el.animate({ translate: [`0 ${dy}px`, '0 0'] }, { duration: 450, easing: fall });
   });
+  if (lift) main.animate({ translate: [`0 ${lift}px`, '0 0'] }, { duration: 450, easing: fall, ...LIP });
   const lidTop = top(lid), from = moved.map(top), cut = insert.offsetHeight - lid.offsetHeight;
   html.dataset.lid = 'closed';
   const to = moved.map(top); // де квитки й футер стануть, коли вкладку обріже
@@ -146,11 +153,15 @@ function close() {
   ], { duration: 900, pseudoElement: '::before' });
   // Край вкладки, квитки й футер сідають тими ж ключами, що й кришка; на 900 мс обрізку перебирає CSS
   const held: Animation[] = [];
-  const land = (el: Element, prop: 'clipPath' | 'translate', a: string, b: string, c: string) => held.push(el.animate([
+  const land = (el: Element, prop: 'clipPath' | 'translate', a: string, b: string, c: string, opts = {}) => held.push(el.animate([
     { [prop]: a, easing: fall }, { [prop]: b, offset: 0.5, easing: cushion }, { [prop]: c },
-  ], { duration: 900, fill: 'forwards', composite: prop === 'translate' ? 'add' : 'replace' }));
-  // На подушці край крафту йде рівно з низом кришки (вона за 18 px над місцем), тож з-під неї видно стіл, а не ряд фішок
-  if (cut) land(insert, 'clipPath', clip(0), clip(cut + 18), clip(cut));
+  ], { duration: 900, fill: 'forwards', composite: prop === 'translate' ? 'add' : 'replace', ...opts }));
+  // На подушці край крафту йде рівно з низом кришки (вона за 18 px над місцем), тож з-під неї видно стіл, а не ряд фішок.
+  // Ландшафт: край основи вже на столі, коли кришка зависла, і папір стінки над ним закриває ці 18 px
+  if (cut) {
+    land(insert, 'clipPath', clip(0), clip(cut + 18), clip(cut));
+    land(main, 'translate', `0 ${cut}px`, '0 0', '0 0', LIP);
+  }
   moved.forEach((el, i) => {
     const dy = to[i] - from[i];
     if (dy) land(el, 'translate', '0 0', `0 ${dy * half}px`, `0 ${dy}px`);

@@ -3,7 +3,8 @@
 /* Геометрія коробки (--box-w, --lid-h, --box-top, --box-x) лежить у base.css, бо смуга хедера на всіх сторінках має розміри кришки */
 :root{--rim:10px; --pad:16px; --well-pad:20px; --tile-w:168px; --card-w:104px; --peek:14px; --cell:44px; --team-mark:12px;
   /* Кришка сидить на основі, яка вужча на 10 px з кожного боку (знак «Кришка»): край основи визирає на 15 px під торцем */
-  --box-lip:0 3px 0 var(--board-core),0 22px 0 -10px color-mix(in srgb,var(--paper) 86%,var(--board-core)),0 25px 0 -10px var(--board-core);
+  --base-edge:0 22px 0 -10px color-mix(in srgb,var(--paper) 86%,var(--board-core)),0 25px 0 -10px var(--board-core);
+  --box-lip:0 3px 0 var(--board-core),var(--base-edge);
   --box-edge:var(--box-lip),var(--sh-rest)}
 @media (max-width:640px){:root{--rim:6px; --pad:10px; --well-pad:10px; --tile-w:96px; --card-w:60px; --team-mark:9px}}
 
@@ -13,10 +14,14 @@
 
 /* ---------- Кришка (spec 2.3) ----------
    Кришка поза потоком в обох станах, тож відкриття нічого не зсуває. Папір і торець лежать на ::after під вмістом,
-   контактна тінь на ::before ще нижче: кришка є stacking context (container-type), тож фон самого елемента ліг би над тінню. */
+   контактна тінь на ::before ще нижче: кришка є stacking context (container-type), тож фон самого елемента ліг би над тінню.
+   Край основи під кришкою лежить окремим шаром .lid__face::after: він гасне й проявляється opacity, тож на посадці тінь на краю вкладки не зникає одним кадром.
+   Шари знизу вгору ті самі, що в --box-edge: --sh-rest (на самій кришці, під усіма шарами), край основи, торець і папір (::after). */
 .lid{position:absolute;z-index:3;top:var(--box-top);left:var(--box-x);box-sizing:border-box;width:var(--box-w);height:var(--lid-h);
-  transform:translateX(-50%);display:grid;grid-template-rows:minmax(0,1fr) var(--header-h);container-type:inline-size;color:var(--ink);cursor:pointer}
-.lid::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;background:var(--paper);box-shadow:var(--box-edge)}
+  border-radius:14px;box-shadow:var(--sh-rest);transform:translateX(-50%);display:grid;grid-template-rows:minmax(0,1fr) var(--header-h);container-type:inline-size;color:var(--ink);cursor:pointer}
+.lid::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;background:var(--paper);box-shadow:0 3px 0 var(--board-core)}
+/* Містить його .lid, тож overflow обличчя його не ріже; торець лишається на ::after, і його край не малюється двічі */
+.lid__face::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;box-shadow:var(--base-edge);pointer-events:none;transition:opacity 120ms}
 /* 80% ширини: навіть на scale 1.22 тінь не ширша за кришку, тож не дає горизонтального скролу на телефоні */
 .lid::before{content:"";position:absolute;z-index:-1;left:10%;right:10%;bottom:-20px;height:48px;background:var(--contact);opacity:.9;pointer-events:none}
 
@@ -41,6 +46,8 @@
 @media (hover:hover) and (pointer:fine){
   .lid__bar .lockup:hover .kb-lid{transform:rotate(6deg)}
   [data-lid=closed] .lid:hover .lid__mark .kb-lid{transform:rotate(-6deg)} /* знак прочиняє кришку ще на 6deg: «відкрий мене» */
+  /* Курсор, що лишився на місці «Відкрити», не піднімає й «Нова кімната» під собою: hover відсіків чекає першого руху миші (spec 2.5) */
+  :root[data-still] .well [data-new]:hover:not(:active) .chit__face{transform:translateY(-3px)}
 }
 @media (max-width:640px){.lid__open{--chit-h:var(--tap)}}
 
@@ -54,8 +61,8 @@
 /* Док: кришка стає хедером, на екрані лишається лише смуга */
 [data-lid=open] .lid{position:fixed;top:env(safe-area-inset-top);transform:translate(-50%,calc(var(--header-h) - 100%));cursor:auto}
 [data-lid=open] .lid::before{scale:1.18;opacity:.5}
-/* Без основи, поки кришка в повітрі й у доку: основа це вкладка, вона лишається на столі */
-:is([data-lid=open],[data-closing]) .lid::after{box-shadow:0 3px 0 var(--board-core),var(--sh-rest)}
+/* Без основи, поки кришка в повітрі й у доку: основа це вкладка, вона лишається на столі. На посадці край проявляється за 120 мс */
+:is([data-lid=open],[data-closing]) .lid__face::after{opacity:0}
 [data-lid=open] .lid__open::after{display:none}
 [data-lid=open] .lid__face{visibility:hidden;transition:visibility 0s 730ms}
 /* h1 лишається в дереві доступності; opacity 0 з тією ж затримкою, що й обличчя, тож у safe area над смугою нічого не видно */
@@ -218,7 +225,8 @@
 .foot p{margin:0}
 .foot p:first-child{text-wrap:balance}
 /* Рядок «Правила» має висоту цілі тапу 44 px; від’ємний margin повертає відступи між рядками тексту до 8 px, ціль не менша */
-.foot .foot__rules{margin-block:calc((var(--tap) - 1.5em) / -2)}
+/* position: рядок малюється й ловить тап над наступним рядком штампа, який заходить на нього через від’ємний margin */
+.foot .foot__rules{position:relative;margin-block:calc((var(--tap) - 1.5em) / -2)}
 .foot__rules .chit--tertiary{min-height:0;color:var(--on-table)}
 .foot__rules .chit__face{display:inline-flex;min-height:var(--tap);font-size:var(--t-small)}
 .foot .strip{font-size:13px;letter-spacing:var(--track-stamp)}
@@ -233,6 +241,10 @@
   .insert__kraft{grid-template-columns:1fr}
   .below{position:sticky;top:var(--box-top);margin:0}
   .below::before{display:none}
+  /* Край основи на ходу малює ::after колонки коробки (top і left від клітинки вкладки через grid-area): квитки стоять збоку, тож він їде з краєм кліпу (main.ts).
+     Лежить під вкладкою: у спокої закритої збігається з її краєм, у спокої відкритої схований під нею */
+  .land::after{content:"";position:absolute;grid-area:1/1;top:calc(var(--lid-h) - 64px);left:0;width:var(--box-w);height:64px;
+    border-radius:0 0 14px 14px;background:var(--paper);box-shadow:var(--box-lip);pointer-events:none}
   /* Квиток стоїть окремо біля коробки, не під нею: без запасу під край коробки, вміст по центру паперу */
   .ticket__paper{padding-top:0}
   .ticket__stub{margin-top:0;padding-top:0}
@@ -250,13 +262,14 @@
 @keyframes kb-slide{from{translate:0 -30px}}
 @keyframes kb-deal{from{translate:0 -14px;scale:.985;opacity:0}}
 @keyframes kb-deal-shadow{from{scale:1.25;opacity:0}}
-@keyframes kb-air{from,to{box-shadow:0 3px 0 var(--board-core),var(--sh-rest)}}
 @media (prefers-reduced-motion:no-preference){
   [data-intro] .lamp{animation:kb-fade 400ms linear backwards}
   [data-intro] .lid{animation:kb-drop 400ms var(--ease-settle) 150ms backwards}
   [data-intro] .lid::before{animation:kb-shadow 400ms var(--ease-settle) 150ms backwards}
-  /* Кришка в повітрі без краю основи (spec 2.3), край вкладки лишається на столі й ловить контактну тінь. Це утримання стану до посадки на 550 мс, не рух */
-  [data-intro] .lid::after{animation:kb-air 550ms}
+  /* Кришка в повітрі без краю основи (spec 2.3), край вкладки лишається на столі й ловить контактну тінь; після посадки край кришки проявляється */
+  [data-intro] .lid__face::after{animation:kb-fade 120ms 550ms backwards}
+  /* Під кришкою на −12 px видно низ вкладки: там лише її папір, обрізані відсіки ховаються до кінця інтро */
+  [data-intro] .insert__kraft{visibility:hidden}
   [data-intro] .plate{animation:kb-register 120ms var(--ease-out) 550ms backwards}
   [data-intro] .seam{animation:kb-seam 120ms var(--ease-out) 550ms backwards}
   [data-intro] .ticket{animation:kb-slide 320ms var(--ease-settle) calc(600ms + var(--i) * 28ms) backwards}
@@ -267,4 +280,4 @@
   [data-opening] .deal::before{animation:kb-deal-shadow 320ms var(--ease-settle) calc(220ms + var(--i) * 28ms) backwards}
   [data-opening] .well :is(.well__text,.well__chits .chit--tertiary){animation:kb-fade 140ms 400ms backwards}
 }
-@media (prefers-reduced-motion:reduce){[data-lid] :is(.lid__shut,.lid__bar,.lid__face,.lid__word){transition:none}}
+@media (prefers-reduced-motion:reduce){[data-lid] :is(.lid__shut,.lid__bar,.lid__face,.lid__word),[data-lid] .lid__face::after{transition:none}}
