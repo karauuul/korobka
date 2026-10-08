@@ -87,7 +87,8 @@ const WIDE = [...DICT].sort((x, y) => wordEm(y) - wordEm(x)).slice(0, 25);
 const GUESS = { phase: 'guess', clues: 7, reveals: 10, guessesLeft: 2, guessesMade: 1, marks: { katia: 8, ivan: 12 } } as const;
 const LOBBY_BLOCK: Blocker[] = ['NEED_PLAYERS', 'NEED_CAPTAIN_A', 'NEED_GUESSER_A', 'NEED_GUESSER_B'];
 
-const FIXTURES: Record<string, () => { view: View; room: RoomView; me: UserId }> = {
+type Fixture = { view: View; room: RoomView; me: UserId };
+const FIXTURES: Record<string, () => Fixture> = {
   'lobby-host': () => ({ me: 'ivan', room: room(FIVE), view: base('ivan', SEATS5) }),
   'lobby-guest': () => ({ me: 'olia', room: room(FIVE), view: base('olia', SEATS5) }),
   'lobby-one': () => ({ me: 'ivan', room: room(FIVE.slice(0, 1)), view: base('ivan', { ivan: seat('b', 'captain') }, { startBlockers: LOBBY_BLOCK }) }),
@@ -178,6 +179,13 @@ function draw() {
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 function apply(a: Action) {
+  // «Перемішати» в лобі тут справді пересаджує (по колу на одне місце), щоб було видно переліт карток
+  if (f && a.type === 'shuffle') {
+    const v = f.view, ids = v.order.filter((p) => v.seats[p]), seats = { ...v.seats };
+    ids.forEach((p, i) => { seats[p] = v.seats[ids[(i + 1) % ids.length]]; });
+    f.view = { ...v, seats, me: seats[f.me] ?? null };
+    return draw();
+  }
   if (!f || (a.type !== 'mark' && a.type !== 'reveal')) return;
   const v = f.view, marks = { ...v.marks };
   if (a.type === 'mark') {

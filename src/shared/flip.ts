@@ -12,6 +12,27 @@ export function flipFrom(el: Element, a: { left: number; top: number }, ms = 320
   return el.animate([{ translate: `${a.left - b.left}px ${a.top - b.top}px` }, { translate: '0 0' }], { duration: motion(ms), easing: ease });
 }
 
+/** Рух вимкнено (prefers-reduced-motion): пакет перельотів пропускаємо цілком. */
+export const calm = () => motion(1) === 0;
+
+/** Точка на сторінці (не у в’юпорті), тож прокрутка між двома знімками не дає хибного зсуву. */
+export const pagePos = (el: Element): [number, number] => {
+  const r = el.getBoundingClientRect();
+  return [r.left + scrollX, r.top + scrollY];
+};
+
+/** FLIP для елемента, якого React міг перестворити: стара точка з попереднього знімка, переліт дугою вгору. */
+export function flyFrom(el: Element, from: [number, number], o: { ms?: number; delay?: number; lift?: number; ease?: string } = {}) {
+  const [x, y] = pagePos(el), dx = from[0] - x, dy = from[1] - y;
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return null;
+  const lift = o.lift ?? 0, tilt = lift ? (dx > 0 ? -2 : 2) : 0;
+  return el.animate([
+    { translate: `${dx}px ${dy}px`, scale: '1', rotate: '0deg', zIndex: 2 },
+    { translate: `${dx / 2}px ${dy / 2 - lift}px`, scale: lift ? '1.06' : '1', rotate: `${tilt}deg`, zIndex: 2, offset: 0.5 },
+    { translate: '0 0', scale: '1', rotate: '0deg', zIndex: 2 },
+  ], { duration: o.ms ?? 650, delay: o.delay ?? 0, easing: o.ease ?? cssVar('--ease-in-out'), fill: 'backwards' });
+}
+
 // Перехід між сторінками (@view-transition) браузер пропускає, коли вкладка прихована або клік швидкий,
 // і тоді його проміси падають у консоль як uncaught. Глушимо лише їх.
 export function quietPageTransitions() {

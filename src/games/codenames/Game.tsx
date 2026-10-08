@@ -1,11 +1,12 @@
 // Кодові імена, клієнт (05 запуск, 06 гра, 08 підсумки; agent/design/v2). Оболонка кімнати монтує це під капсулою.
 // Телефон і десктоп мають різне дерево (06-codenames-m), тож вибір робить matchMedia, а не CSS.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as KeyEv, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as KeyEv, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import { cssVar, flipFrom, motion } from '../../shared/flip.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useGlow } from '../../shared/attention.ts';
+import { calm, flyFrom, pagePos } from '../../shared/flip.ts';
 import { S } from '../../shared/strings/index.ts';
 import { useSure } from '../../shared/sure.ts';
 import { GAMES } from '../meta.ts';
@@ -101,6 +102,54 @@ const Pips = ({ n, total }: { n: number; total: number }) => (
 
 /* ---------- 05 запуск ---------- */
 
+const FLY = 650, STAGGER = 50;
+type Snap = { sig: string; at: Map<string, [number, number]>; caps: (UserId | undefined)[]; mine: string };
+
+/**
+ * Розсадка змінилась: картки перелітають зі старих місць на нові, око капітана підстрибує, моє місце й моя роль
+ * коротко відгукуються. Команди в різних списках, тож React перестворює картку, яка змінила команду: шукаємо за data-fly.
+ */
+function useSeatFlight(root: RefObject<HTMLElement | null>, v: View) {
+  const sig = v.order.map((p) => `${p}${v.seats[p] ? v.seats[p].team + v.seats[p].role[0] : ''}`).join();
+  const last = useRef<Snap | null>(null);
+  const flight = useRef(0);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    // інший рендер посеред перельоту (хтось вийшов на зв’язок): знімок уже має кінцеві місця, переліт не чіпаємо
+    if (last.current?.sig === sig && el.classList.contains('is-flying')) return;
+    const items = [...el.querySelectorAll<HTMLElement>('[data-fly]')];
+    for (const x of items) for (const a of x.getAnimations()) a.cancel();
+    const now: Snap = { sig, at: new Map(items.map((x) => [x.dataset.fly!, pagePos(x)])), caps: TEAMS.map((t) => captainOf(v, t)), mine: JSON.stringify(v.me) };
+    const was = last.current;
+    last.current = now;
+    if (!was || was.sig === sig || calm()) return;
+    const id = ++flight.current;
+    const flights: Animation[] = [];
+    let land = 0;   // коли сяде остання картка
+    for (const x of items) {
+      const from = was.at.get(x.dataset.fly!);
+      const a = from && flyFrom(x, from, { ms: FLY, delay: flights.length * STAGGER, lift: x.dataset.fly!.startsWith('free:') ? 0 : 18 });
+      if (!a) continue;
+      flights.push(a);
+      land = FLY + (flights.length - 1) * STAGGER;
+    }
+    // .block ріже все, що за краєм, а картка летить в іншу команду
+    el.classList.toggle('is-flying', flights.length > 0);
+    Promise.all(flights.map((a) => a.finished)).catch(() => {}).finally(() => { if (flight.current === id) el.classList.remove('is-flying'); });
+    const pop = (x: Element | null | undefined, k: Keyframe[], ms: number, pseudoElement?: string) =>
+      x?.animate(k, { duration: ms, delay: land, easing: 'ease-out', pseudoElement });
+    TEAMS.forEach((t, i) => {
+      if (now.caps[i] && now.caps[i] !== was.caps[i]) pop(el.querySelector(`.capt-btn[data-team="${t}"]`), [{ scale: '1' }, { scale: '1.18' }, { scale: '1' }], 420);
+    });
+    const meMoved = flights.some((a) => (a.effect as KeyframeEffect | null)?.target === el.querySelector('[data-me]'));
+    if (meMoved || now.mine !== was.mine) {
+      pop(el.querySelector('[data-me] .place'), [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '1.08' }], 900, '::after');
+      pop(el.querySelector('.band .role'), [{ scale: '1' }, { scale: '1.05' }, { scale: '1' }], 420);
+    }
+  });
+}
+
 function Lobby(c: Ctx) {
   const { v, room, me, act, phone, err, who } = c;
   const isHost = room.hostId === me;
@@ -124,10 +173,12 @@ function Lobby(c: Ctx) {
     </button>
   );
   const mine = room.members.find((m) => m.id === me);
+  const root = useRef<HTMLElement>(null);
+  useSeatFlight(root, v);
   const wait = host && <span className="starts"><i className="spark spark--load" aria-hidden="true" /><span>{S.cnStarts} <b>{host.name}</b></span></span>;
 
   return (
-    <main className="launch" data-game="codenames" data-phase="setup">
+    <main className="launch" data-game="codenames" data-phase="setup" ref={root}>
       <section className="band" aria-labelledby="cn-title">
         <Art />
         <div className="band__t">
@@ -184,6 +235,7 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
   const need = needs(v, t);
   const words = v.first === t ? 9 : 8;
   const otherFull = teamOf(v, other(t)).length >= TEAM_MAX;
+  const cups = ids.reduce((n, p) => n + (who(p)?.wins ?? 0), 0);
   const tableFull = seatedCount(v) >= MAX;
 
   // хто підказує: хост перемикає по колу, гравець своєї команди сідає сам, якщо місце вільне
@@ -192,10 +244,10 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
   const capInner = <><i className="i i-eye" />{capM ? <Av m={capM} /> : <span className="capt-btn__slot" />}</>;
   const capClass = `capt-btn${cap ? '' : ' is-need'}`;
   const capBtn = isHost && next && next !== cap
-    ? <button className={capClass} type="button" aria-label={capM ? S.cnCaptNext(capM.name) : S.cnNoCaptain} onClick={() => act({ type: 'setRole', player: next, team: t, role: 'captain' })}>{capInner}</button>
+    ? <button className={capClass} data-team={t} type="button" aria-label={capM ? S.cnCaptNext(capM.name) : S.cnNoCaptain} onClick={() => act({ type: 'setRole', player: next, team: t, role: 'captain' })}>{capInner}</button>
     : mine && !cap
-      ? <button className={capClass} type="button" aria-label={S.cnBeCaptain} onClick={() => act({ type: 'seat', team: t, role: 'captain' })}>{capInner}</button>
-      : <span className={capClass} role="img" aria-label={capM ? S.cnCaptAria(capM.name) : S.cnNoCaptain}>{capInner}</span>;
+      ? <button className={capClass} data-team={t} type="button" aria-label={S.cnBeCaptain} onClick={() => act({ type: 'seat', team: t, role: 'captain' })}>{capInner}</button>
+      : <span className={capClass} data-team={t} role="img" aria-label={capM ? S.cnCaptAria(capM.name) : S.cnNoCaptain}>{capInner}</span>;
 
   return (
     <section className={`block team team--${t}`} aria-labelledby={`cn-${t}`}>
@@ -203,7 +255,7 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
         <h2 className="team__name" id={`cn-${t}`}>{S.cnTeam[t]}</h2>
         {v.first === t && <span className={`chip chip--${t}`}>{S.cnFirst}</span>}
         {capBtn}
-        <span className="team__info"><span className="team__meta"><b>{words}</b> {S.cnWordsOf(words)}</span><span className="count num" role="img" aria-label={S.outOf(ids.length, TEAM_MAX)}>{ids.length} / {TEAM_MAX}</span></span>
+        <span className="team__info"><span className="team__cups" role="img" aria-label={S.winsN(cups)}><i className="i i-cup" />{cups}</span><span className="team__meta"><b>{words}</b> {S.cnWordsOf(words)}</span><span className="count num" role="img" aria-label={S.outOf(ids.length, TEAM_MAX)}>{ids.length} / {TEAM_MAX}</span></span>
       </div>
       <ul className="places">
         {ids.map((p) => {
@@ -215,7 +267,7 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
             <span className="place__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
           </>;
           return (
-            <li key={p}>{isHost && !otherFull
+            <li key={p} data-fly={p} data-me={p === me || undefined}>{isHost && !otherFull
               ? <button className="place" type="button" aria-label={S.cnMoveAria(m.name, S.cnToTeam[other(t)])} onClick={() => act({ type: 'setRole', player: p, team: other(t), role: 'guesser' })}>
                   <i className="i i-swap place__swap" aria-hidden="true" />{body}
                 </button>
@@ -224,8 +276,8 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
           );
         })}
         {ids.length < TEAM_MAX && (mine || (tableFull && !v.me)
-          ? <li className={`place place--free${need.guesser ? ' is-need' : ''}`} aria-hidden="true"><span className="place__slot" /></li>
-          : <li><button className={`place place--free place--join${need.guesser ? ' is-need' : ''}`} type="button" aria-label={`${S.cnJoin} ${S.cnToTeam[t]}`}
+          ? <li className={`place place--free${need.guesser ? ' is-need' : ''}`} data-fly={`free:${t}`} aria-hidden="true"><span className="place__slot" /></li>
+          : <li data-fly={`free:${t}`}><button className={`place place--free place--join${need.guesser ? ' is-need' : ''}`} type="button" aria-label={`${S.cnJoin} ${S.cnToTeam[t]}`}
               onClick={() => act({ type: 'seat', team: t, role: 'guesser' })}>
               <span className="place__slot"><i className="i i-swap" /></span><span className="place__n">{S.cnJoin}</span>
             </button></li>)}
