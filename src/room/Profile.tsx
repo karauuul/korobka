@@ -71,17 +71,23 @@ function NameBar({ id, name, setName, dice, onEnter }: { id: string; name: strin
 const FINE = '(hover: hover) and (pointer: fine)';   // як поле коду на головній: на телефоні клавіатура сама не вискакує
 const LAND = 600;   // посадка аватара: екран кімнати чекає на неї, але не довше
 
-/** Хвилини гри, що йде, від since; перемальовується на межі кожної хвилини. */
+/** Номер хвилини гри, що йде (перша хвилина = 1), від since у годиннику клієнта, зведеному до серверного. */
+const minuteOf = (since: number, now: number) => Math.floor(Math.max(0, now - since) / 60_000) + 1;
+
+/** Хвилини гри від since; наступний тік на найближчій межі хвилини від since (+50 мс, щоб таймер не спрацював на мить раніше). */
 function useMinutes(since: number | null) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (since === null) return;
     let t: ReturnType<typeof setTimeout>;
-    const next = () => { t = setTimeout(() => { tick((n) => n + 1); next(); }, 60_000 - ((Date.now() - since) % 60_000)); };
+    const next = () => {
+      const into = Math.max(0, Date.now() - since) % 60_000;
+      t = setTimeout(() => { tick((n) => n + 1); next(); }, 60_000 - into + 50);
+    };
     next();
     return () => clearTimeout(t);
   }, [since]);
-  return since === null ? 0 : Math.max(1, Math.floor((Date.now() - since) / 60_000));
+  return since === null ? 0 : minuteOf(since, Date.now());
 }
 
 /** «Увійти» прилипає над клавіатурою телефона (spec v2 3.2): висота клавіатури з visualViewport у --kb. */
@@ -98,10 +104,19 @@ function useKeyboardInset() {
 }
 
 export function ProfileStep() {
-  const { code, present, game } = useStore();
+  const { code, present, game, me } = useStore();
   const phone = useMedia(PHONE);
   const [p, setP] = useState<ProfileUpdate>(() => stored() ?? { name: '', avatar: randomAvatar(present.map((x) => x.avatar.c)) });
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [landing, setLanding] = useState(false);
+  const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Сокет закрився 4001 посеред посадки (cookie не збереглась): net скинув me і landing, форма та сама, тож спроба
+  // скидається тут, інакше busy назавжди блокував би наступний Enter
+  useEffect(() => {
+    if (me) return;
+    clearTimeout(hold.current);
+    setBusy(false);
+    setLanding(false);
+  }, [me]);
   const minutes = useMinutes(game?.since ?? null);
   useKeyboardInset();
   useEffect(() => {
@@ -120,7 +135,7 @@ export function ProfileStep() {
       store({ name: me.name, avatar: me.avatar });
       set({ me, landing: move });
       connect();
-      if (move) setTimeout(() => set({ landing: false }), Math.max(0, LAND - (performance.now() - t0)));
+      if (move) hold.current = setTimeout(() => set({ landing: false }), Math.max(0, LAND - (performance.now() - t0)));
     } catch {
       setErr(S.saveFailed);
       setBusy(false);

@@ -54,12 +54,39 @@ test('посеред партії: під кодом гра й хвилини', 
     await expect(host.locator('main.launch')).toBeVisible();
 
     const guest = await (await browser.newContext()).newPage();
+    await guest.clock.install();
     await guest.goto(host.url());
     await expect(guest.locator('.door__live')).toHaveText('Кодові імена · 1 хв');
+    // друга хвилина починається рівно на межі від startedAt, а не через дві (рев’ю PR #4)
+    await guest.clock.runFor(60_000);
+    await expect(guest.locator('.door__live')).toHaveText('Кодові імена · 2 хв');
     await guest.fill('#nick', 'Катя');
     await guest.keyboard.press('Enter');
     await expect(guest.locator('main.launch')).toBeVisible();
   } finally {
     socks.forEach((s) => s.close());
   }
+});
+
+// Рев’ю PR #4: POST пройшов, але сокет закрився 4001 до кінця посадки (cookie sid не збереглась). Крок профілю
+// мусить прийняти наступний Enter і надіслати новий POST, а не застигнути з busy.
+test('4001 посеред посадки: повторний Enter шле новий POST і заводить у кімнату', async ({ browser }) => {
+  const host = await room(browser);
+  const guest = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  let posts = 0, refuse = true;
+  guest.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/profile')) posts++; });
+  await guest.routeWebSocket(/\/ws\?room=/, (ws) => {
+    if (refuse) return void ws.close({ code: 4001 });
+    ws.connectToServer();
+  });
+  await guest.goto(host.url());
+  await guest.locator('#nick').fill('Оля');
+  await guest.locator('#nick').press('Enter');
+  await expect.poll(() => posts).toBe(1);
+  await expect(guest.locator('.door.is-landing')).toHaveCount(0);
+  await expect(guest.locator('#nick')).toBeVisible();
+  refuse = false;
+  await guest.locator('#nick').press('Enter');
+  await expect.poll(() => posts).toBe(2);
+  await expect(guest.locator('.capsule')).toContainText('Іван');
 });
