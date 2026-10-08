@@ -1,2 +1,85 @@
-// Кодові імена.
-export const codenames = {} as const;
+// Кодові імена. Ключі з префіксом cn: S це плоске злиття модулів. Слово «капітан» не пишемо: має рід.
+import { pluralUk } from '../text.ts';
+import { players } from './common.ts';
+
+const WORDS = { one: 'слово', few: 'слова', many: 'слів', other: 'слова' } as Record<string, string>;
+const word = (n: number) => WORDS[pluralUk.select(n)];
+
+export const codenames = {
+  cnTeam: { a: 'Помаранчеві', b: 'Сині' },
+  cnTurn: { a: 'Хід помаранчевих', b: 'Хід синіх' },
+  cnToTeam: { a: 'до помаранчевих', b: 'до синіх' },
+  /** «8 слів» без числа: число в розмітці жирне. */
+  cnWordsOf: word,
+  /** «1 слово, 2 слова, 8 слів». */
+  cnWords: (n: number) => `${n} ${word(n)}`,
+  cnPlayers: players,
+  cnNeedPlayers: (n: number) => `Ще ${players(n)}`,
+  cnHostBy: (name: string) => `Керує ${name}`,
+  cnWatching: (n: number) => `${n} ${n === 1 ? 'дивиться' : 'дивляться'}`,
+  cnMinutes: (n: number) => `${n} хв`,
+
+  // лобі (05)
+  cnStart: 'Почати',
+  cnShuffle: 'Перемішати',
+  cnFirst: 'Починають',
+  cnJoin: 'Перейти',
+  cnWatchers: 'Дивляться',
+  cnStarts: 'Починає',
+  cnRole: { captain: 'Підказуєш', guesser: 'Відгадуєш', none: 'Дивишся' },
+  cnNeedCaptain: 'Нікому підказувати',
+  cnNeedGuesser: 'Нікому відгадувати',
+  cnMoveAria: (name: string, to: string) => `${name}: перенести ${to}`,
+  cnCaptAria: (name: string) => `Підказує ${name}`,
+  cnCaptNext: (name: string) => `Підказує ${name}, змінити`,
+  cnNoCaptain: 'Ніхто не підказує',
+  cnBeCaptain: 'Підказувати',
+  cnSeatAria: (name: string) => `${name}: посадити`,
+
+  // гра (06)
+  cnGives: 'Підказує',
+  cnTries: 'Спроби',
+  cnTriesAria: (left: number, total: number) => `Лишилось ${left} з ${total}`,
+  cnNoLimit: 'Без ліміту',
+  cnOf: (n: number) => `з ${n}`,
+  cnFound: (n: number, total: number) => `Знайдено ${n} з ${total}`,
+  cnRoster: 'Гравці',
+  cnClues: 'Підказки',
+  cnPrevClues: 'Попередні підказки',
+  cnBoard: 'Поле',
+  cnRevealed: 'Відкрито:',
+  cnEndTurn: 'Завершити хід',
+  cnReveal: 'Відкрити',
+  cnKey: { a: 'помаранчеві', b: 'сині', n: 'нейтральна', x: 'чорна картка' },
+  cnClosed: 'закрита',
+  cnOpen: 'відкрита',
+  cnPropose: 'пропонують',
+
+  // композер
+  cnClueWord: 'Підказка',
+  cnNumber: 'Число',
+  cnLess: 'Менше',
+  cnMore: 'Більше',
+  cnSend: 'Надіслати',
+  cnSendAnyway: 'Все одно надіслати',
+  cnSimilar: 'Схоже на',
+  cnErr: {
+    CLUE_ON_BOARD: 'Це слово є на полі',
+    CLUE_FORMAT: 'Одне слово',
+    NOT_YOUR_TURN: 'Зараз не твій хід',
+    NOT_HOST: 'Це вирішує той, хто керує',
+    SEAT_TAKEN: 'Уже є той, хто підказує',
+    TABLE_FULL: 'За столом 12',
+    SAW_KEY: 'Ти вже бачиш ключ',
+    NEED_FIRST_GUESS: 'Спершу хоча б одне слово',
+  } as Record<string, string>,
+  cnFail: 'Не вийшло',
+
+  // підсумки (08)
+  cnWin: 'Перемога',
+  cnOver: 'Кінець',
+  cnNoWinner: 'Без переможця',
+  cnReason: { black: 'Чорна картка', gift: 'Останнє слово відкрили суперники' },
+  cnToRoom: 'У кімнату',
+  cnAgain: 'Ще раз',
+} as const;

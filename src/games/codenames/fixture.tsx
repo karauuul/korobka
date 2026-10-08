@@ -1,0 +1,145 @@
+// Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
+// ?f=lobby-host | lobby-guest | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | guess | guess-captain | wide | end | end-guest
+import { createRoot } from 'react-dom/client';
+import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
+import { wordEm } from '../../shared/fit.ts';
+import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
+import { S } from '../../shared/strings/index.ts';
+import dict from './words.uk.txt?raw';
+import Game from './Game.tsx';
+import type { Blocker, Key, LogEntry, Seat, Team, View } from './types.ts';
+
+const M = (id: string, name: string, c: AvatarColor, s: AvatarShape, p: AvatarPattern, wins: number): MemberView =>
+  ({ id, name, avatar: { c, s, p }, online: true, wins, plays: wins + 4 });
+const FIVE = [
+  M('ivan', 'Іван', 5, 'leaf', 'solid', 12), M('olia', 'Оля', 2, 'ring', 'dots', 9), M('marko', 'Марко', 1, 'tri', 'solid', 7),
+  M('denys', 'Денис', 6, 'plus', 'split', 4), M('katia', 'Катя', 4, 'rhomb', 'stripes', 3),
+];
+const MORE = [
+  M('nv', 'Наталія-Вікторія', 3, 'drop', 'stripes', 21), M('hk', 'Христофор Колумб', 7, 'arch', 'solid', 0), M('sh', 'Ш', 8, 'clover', 'dots', 1),
+  M('mx', 'Максиміліан', 4, 'ring', 'split', 5), M('an', 'Анастасія', 1, 'clover', 'stripes', 2), M('sv', 'Святослав', 6, 'tri', 'dots', 8),
+  M('mr', 'Мирослава', 2, 'leaf', 'split', 6), M('vo', 'Володимир', 5, 'rhomb', 'solid', 3), M('ya', 'Ярослав 2', 8, 'arch', 'stripes', 1),
+];
+const ALL = [...FIVE, ...MORE];
+
+const room = (members: MemberView[], hostId = 'ivan'): RoomView =>
+  ({ code: '4821', rev: 1, now: 0, hostId, ownerId: hostId, pick: 'codenames', members, session: null });
+
+type Seats = Record<UserId, Seat | null>;
+const seat = (team: Team, role: Seat['role'] = 'guesser'): Seat => ({ team, role });
+const SEATS5: Seats = { ivan: seat('b'), olia: seat('b', 'captain'), marko: seat('a', 'captain'), denys: seat('a'), katia: seat('b') };
+const SEATS12: Seats = {
+  ...SEATS5, nv: seat('b'), hk: seat('b'), sh: seat('b'), mx: seat('a'), an: seat('a'), sv: seat('a'), mr: seat('a'), vo: null, ya: null,
+};
+
+function base(viewer: UserId, seats: Seats, o: Partial<View> = {}): View {
+  return {
+    phase: 'setup', me: seats[viewer] ?? null, seats, order: Object.keys(seats), exCaptains: [],
+    board: [], maxEm: 0, first: 'b', team: 'b', turn: 0, guessesLeft: null, guessesMade: 0, clues: [], marks: {},
+    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], ...o,
+  };
+}
+
+// 06: слова з макета, яких немає в словнику, замінено словниковими (ширші за межу lint-words тут не потрібні)
+const BOARD: [string, Key][] = [
+  ['скеля', 'n'], ['цирк', 'a'], ['хмара', 'b'], ['перо', 'b'], ['гриб', 'a'],
+  ['лимон', 'b'], ['клітка', 'x'], ['вовк', 'a'], ['сова', 'b'], ['якір', 'n'],
+  ['пісок', 'n'], ['шахи', 'a'], ['вітрило', 'b'], ['кіт', 'n'], ['потяг', 'b'],
+  ['сокіл', 'a'], ['веселка', 'a'], ['мушля', 'n'], ['корона', 'b'], ['міст', 'b'],
+  ['літак', 'a'], ['вікно', 'n'], ['палац', 'n'], ['комета', 'a'], ['вулкан', 'b'],
+];
+const CLUES: [Team, string, number, UserId][] = [
+  ['b', 'жовтий', 1, 'olia'], ['a', 'ліс', 2, 'marko'], ['b', 'ріка', 2, 'olia'], ['a', 'арена', 1, 'marko'],
+  ['b', 'вокзал', 1, 'olia'], ['a', 'космос', 2, 'marko'], ['b', 'птах', 2, 'olia'], ['b', 'вітер', 3, 'olia'],
+];
+// [плитка, хто відкрив, номер підказки]
+const REVEALS: [number, UserId, number][] = [
+  [5, 'ivan', 0], [7, 'denys', 1], [15, 'denys', 1], [19, 'katia', 2], [10, 'ivan', 2], [1, 'denys', 3], [14, 'ivan', 4],
+  [23, 'denys', 5], [21, 'denys', 5], [3, 'katia', 6], [8, 'katia', 6], [2, 'ivan', 7], [12, 'ivan', 7], [18, 'katia', 7], [24, 'ivan', 7],
+];
+const maxEm = (words: string[]) => Math.ceil(Math.max(...words.map((w) => wordEm(w))) * 1000) / 1000;
+
+type PlayOpts = { clues: number; reveals: number; keys?: boolean; words?: string[] } & Omit<Partial<View>, 'clues'>;
+function play(viewer: UserId, seats: Seats, { clues, reveals, keys, words = BOARD.map(([w]) => w), ...rest }: PlayOpts): View {
+  const shown = REVEALS.slice(0, reveals);
+  const board = BOARD.map(([, key], i) => {
+    const r = shown.find(([k]) => k === i);
+    return { word: words[i], key: r || keys ? key : null, by: r?.[1] ?? null, clue: r?.[2] ?? null };
+  });
+  const found = (t: Team) => board.filter((x) => x.by !== null && x.key === t).length;
+  const log: LogEntry[] = shown.map(([card, by], i) => ({ n: i + 1, kind: 'reveal', card, by }));
+  return base(viewer, seats, {
+    board, maxEm: maxEm(words), turn: 9, log,
+    clues: CLUES.slice(0, clues).map(([team, word, number, by]) => ({ team, word, number, by, targets: null })),
+    found: { a: found('a'), b: found('b') }, total: { a: 8, b: 9 }, ...rest,
+  });
+}
+
+// найширші 25 слів словника: підгонка на 320 і 360 (test/e2e/codenames-board.spec.ts)
+const DICT = dict.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+const WIDE = [...DICT].sort((x, y) => wordEm(y) - wordEm(x)).slice(0, 25);
+
+const GUESS = { phase: 'guess', clues: 7, reveals: 10, guessesLeft: 2, guessesMade: 1, marks: { katia: 8, ivan: 12 } } as const;
+const LOBBY_BLOCK: Blocker[] = ['NEED_PLAYERS', 'NEED_CAPTAIN_A', 'NEED_GUESSER_A', 'NEED_GUESSER_B'];
+
+const FIXTURES: Record<string, () => { view: View; room: RoomView; me: UserId }> = {
+  'lobby-host': () => ({ me: 'ivan', room: room(FIVE), view: base('ivan', SEATS5) }),
+  'lobby-guest': () => ({ me: 'olia', room: room(FIVE), view: base('olia', SEATS5) }),
+  'lobby-one': () => ({ me: 'ivan', room: room(FIVE.slice(0, 1)), view: base('ivan', { ivan: seat('b', 'captain') }, { startBlockers: LOBBY_BLOCK }) }),
+  'lobby-need': () => ({ me: 'ivan', room: room(FIVE.slice(0, 4)), view: base('ivan', { ivan: seat('b', 'captain'), olia: seat('b'), marko: seat('a', 'captain'), denys: seat('b') }, { startBlockers: ['NEED_GUESSER_A'] }) }),
+  'lobby-full': () => ({ me: 'ivan', room: room(ALL), view: base('ivan', SEATS12) }),
+  'clue-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { phase: 'clue', clues: 6, reveals: 9, keys: true }) }),
+  'clue-wait': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'clue', clues: 6, reveals: 9 }) }),
+  guess: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, GUESS) }),
+  'guess-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { ...GUESS, keys: true }) }),
+  wide: () => ({ me: 'ivan', room: room(ALL), view: play('ivan', SEATS12, { ...GUESS, words: WIDE, marks: { katia: 8, ivan: 12, nv: 12, hk: 12, sh: 12 } }) }),
+  end: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all' } }) }),
+  'end-guest': () => ({ me: 'denys', room: room(FIVE), view: play('denys', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all' } }) }),
+};
+
+/* шапка як у 05/06: її в кімнаті малює оболонка, тут лише для порівняння з макетами */
+function Av({ m, me }: { m: MemberView; me?: boolean }) {
+  return <span className={me ? 'av is-me' : 'av'} data-c={m.avatar.c} data-shape={m.avatar.s} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} />;
+}
+function Bar({ room: r, me, view }: { room: RoomView; me: UserId; view: View }) {
+  const mine = r.members.find((m) => m.id === me) ?? r.members[0];
+  if (matchMedia('(max-width: 767px)').matches) {
+    return (
+      <header className="bar mbar">
+        <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room}><i className="i i-back" /></button>
+        <span className="logo logo--mark"><i className="spark" aria-hidden="true" /></span>
+        <span className="code-inline">{r.code}</span>
+        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.link}><i className="i i-link" /></button>
+        <button className="me-btn" type="button" aria-label={S.profile}><Av m={mine} /></button>
+      </header>
+    );
+  }
+  return (
+    <header className="bar">
+      <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>
+      <div className="capsule glass">
+        <button className="btn btn--secondary btn--sm capsule__back" type="button"><i className="i i-back" />{S.room}</button>
+        <span className="capsule__sep" />
+        {r.members.filter((m) => m.online).slice(0, 6).map((m) => (
+          <span key={m.id} className={m.id === me ? 'member is-me' : 'member'}>
+            <span className="av-wrap"><Av m={m} />{m.id === r.hostId && <span className="host"><i className="i i-crown" /></span>}</span>{m.name.slice(0, 6)}
+          </span>
+        ))}
+        <span className="capsule__sep" />
+        <span className="code-inline">{r.code}</span>
+        <button className="btn btn--secondary btn--sm" type="button"><i className="i i-link" />Запросити</button>
+      </div>
+      <div className="me-chip glass">
+        <Av m={mine} />
+        <span className="me-chip__t"><b>{mine.name}</b>{view.me && <span className={`t-${view.me.team}`}>{S.cnTeam[view.me.team]}</span>}</span>
+        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.profile}><i className="i i-edit" /></button>
+      </div>
+    </header>
+  );
+}
+
+const name = new URLSearchParams(location.search).get('f') ?? '';
+const f = FIXTURES[name]?.();
+createRoot(document.getElementById('root')!).render(f
+  ? <div className="app"><Bar {...f} /><Game {...f} send={async (a) => { console.log('send', a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></div>
+  : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);

@@ -1,0 +1,65 @@
+// Підгонка слів на дошці Кодових імен (spec 4.6, 5.10 п. 8): стенд фікстур на Vite dev, бо в прод-збірку він не входить.
+// Кожна плитка: один кегль на дошку, ≥ 13 px від 360, слово в один рядок і всередині плитки, чипи не лягають на слово.
+import { expect, test } from '@playwright/test';
+import { createServer, type ViteDevServer } from 'vite';
+
+let server: ViteDevServer;
+let base = '';
+test.beforeAll(async () => {
+  server = await createServer({ logLevel: 'error', server: { port: 5292 } });
+  await server.listen();
+  base = (server.resolvedUrls?.local[0] ?? '').replace(/\/$/, '');
+});
+test.afterAll(async () => {
+  await server?.close();
+});
+
+const SIZES: [number, number][] = [[320, 640], [360, 780], [375, 553], [390, 844], [768, 1024], [1440, 900]];
+for (const f of ['wide', 'guess', 'guess-captain', 'clue-captain']) {
+  for (const [width, height] of SIZES) {
+    test(`${f} ${width}x${height}`, async ({ browser }) => {
+      const phone = width < 768;
+      const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
+      const page = await ctx.newPage();
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.tile');
+      await page.evaluate(() => document.fonts.ready);
+      const tiles = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.tile')].map((t) => {
+        const cs = getComputedStyle(t);
+        const w = t.querySelector<HTMLElement>('.tile__w')!;
+        const wr = w.getBoundingClientRect();
+        const mr = t.querySelector('.marks')?.getBoundingClientRect();
+        return {
+          word: w.textContent ?? '', size: parseFloat(cs.fontSize), lines: w.getClientRects().length,
+          scrollW: t.scrollWidth, clientW: t.clientWidth, wordW: wr.width,
+          room: t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+          overlap: mr ? mr.bottom > wr.top + 0.5 && mr.right > wr.left : false,
+        };
+      }));
+      expect(tiles).toHaveLength(25);
+      expect(new Set(tiles.map((t) => t.size)).size, 'один кегль на дошку').toBe(1);
+      if (width >= 360) expect(tiles[0].size).toBeGreaterThanOrEqual(13);
+      for (const t of tiles) {
+        expect(t.lines, t.word).toBe(1);
+        expect(t.scrollW, t.word).toBeLessThanOrEqual(t.clientW);
+        expect(t.wordW, t.word).toBeLessThanOrEqual(t.room + 0.5);
+        expect(t.overlap, `чипи на слові ${t.word}`).toBe(false);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'горизонтальний скрол').toBeLessThanOrEqual(0);
+      await ctx.close();
+    });
+  }
+}
+
+// spec v2 3.2: горизонтального скролу немає ніде, зокрема в лобі з 12 гравцями й довгими ніками і в підсумках
+for (const f of ['lobby-full', 'lobby-one', 'lobby-guest', 'end']) {
+  test(`${f} 320x640 без горизонтального скролу`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+    await page.waitForSelector('.app main');
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+}
