@@ -66,6 +66,7 @@ function started(seed = 1, extra: string[] = []): G {
   return g;
 }
 const other = (t: Team): Team => (t === 'a' ? 'b' : 'a');
+const TEAMS4: Record<string, Team> = { p0: 'a', p1: 'a', p2: 'b', p3: 'b' };
 const idx = (g: G, key: Key) => g.s.board.findIndex((t) => t.by === null && t.key === key);
 function clue(g: G, number: number | 'inf' = 1) {
   ok(g, CAP[g.s.team], { type: 'clue', word: 'абв', number, targets: [] });
@@ -159,7 +160,9 @@ test('кінець: чорна, усі свої на бонусній спроб
   const t = black.s.team;
   clue(black);
   assert.equal(reveal(black, 'x'), null);
-  assert.deepEqual(black.s.over, { winner: other(t), reason: 'black', players: ['p0', 'p1', 'p2', 'p3'] });
+  assert.deepEqual(black.s.over, {
+    winner: other(t), reason: 'black', players: ['p0', 'p1', 'p2', 'p3'], teams: { p0: 'a', p1: 'a', p2: 'b', p3: 'b' },
+  });
   const res = result(black.s);
   assert.deepEqual(res?.players.toSorted(), ['p0', 'p1', 'p2', 'p3']);
   assert.deepEqual(res?.winners.toSorted(), [CAP[other(t)], GUESS[other(t)]].toSorted());
@@ -170,6 +173,10 @@ test('кінець: чорна, усі свої на бонусній спроб
   assert.ok(black.s.seats.late);
   assert.deepEqual(result(black.s)?.players.toSorted(), ['p0', 'p1', 'p2', 'p3']);
   assert.deepEqual(codenames.view(black.s, 'late').over?.players.toSorted(), ['p0', 'p1', 'p2', 'p3']);
+  // переможець вийшов з кімнати після кінця: підсумки ті самі
+  leave(black.s, GUESS[other(t)], ctxOf(black));
+  assert.deepEqual(result(black.s)?.winners.toSorted(), [CAP[other(t)], GUESS[other(t)]].toSorted());
+  assert.equal(codenames.view(black.s, null).over?.teams[GUESS[other(t)]], other(t));
 
   const all = started(4);
   const a = all.s.team;
@@ -177,7 +184,7 @@ test('кінець: чорна, усі свої на бонусній спроб
   all.s.board.find((x) => x.key === a)!.by = null;       // лишилось одне своє
   clue(all, 0);
   assert.equal(reveal(all, a), null);
-  assert.deepEqual(all.s.over, { winner: a, reason: 'all', players: ['p0', 'p1', 'p2', 'p3'] });
+  assert.deepEqual(all.s.over, { winner: a, reason: 'all', players: ['p0', 'p1', 'p2', 'p3'], teams: TEAMS4 });
 
   const bonus = started(5);
   const b = bonus.s.team;
@@ -186,7 +193,7 @@ test('кінець: чорна, усі свої на бонусній спроб
   clue(bonus, 1);
   assert.equal(reveal(bonus, b), null);
   assert.equal(reveal(bonus, b), null);                   // друга, бонусна
-  assert.deepEqual(bonus.s.over, { winner: b, reason: 'all', players: ['p0', 'p1', 'p2', 'p3'] });
+  assert.deepEqual(bonus.s.over, { winner: b, reason: 'all', players: ['p0', 'p1', 'p2', 'p3'], teams: TEAMS4 });
 
   const gift = started(6);
   const c = gift.s.team;
@@ -194,12 +201,12 @@ test('кінець: чорна, усі свої на бонусній спроб
   gift.s.board.find((x) => x.key === other(c))!.by = null;
   clue(gift);
   assert.equal(reveal(gift, other(c)), null);
-  assert.deepEqual(gift.s.over, { winner: other(c), reason: 'gift', players: ['p0', 'p1', 'p2', 'p3'] });
+  assert.deepEqual(gift.s.over, { winner: other(c), reason: 'gift', players: ['p0', 'p1', 'p2', 'p3'], teams: TEAMS4 });
 
   const ended = started(7);
   no(ended, 'p1', { type: 'endGame' }, 'NOT_HOST');
   ok(ended, 'p0', { type: 'endGame' });
-  assert.deepEqual(ended.s.over, { winner: null, reason: 'ended', players: ['p0', 'p1', 'p2', 'p3'] });
+  assert.deepEqual(ended.s.over, { winner: null, reason: 'ended', players: ['p0', 'p1', 'p2', 'p3'], teams: TEAMS4 });
   assert.deepEqual(result(ended.s)?.winners, []);
 });
 
@@ -358,6 +365,16 @@ test('join і leave, заміна капітана посеред гри', () =>
   leave(g.s, subOther, ctxOf(g));
   join(g.s, subOther, ctxOf(g));
   assert.equal(g.s.seats[subOther], null);
+  // капітан пішов, у команді один, хто відгадує: підказувати сідає зайвий з тих, хто відгадує в суперників
+  const h = started(2, ['p4']);
+  const ht = h.s.team;
+  ok(h, 'p0', { type: 'setRole', player: 'p4', team: other(ht), role: 'guesser' });
+  leave(h.s, CAP[ht], ctxOf(h));
+  h.host = GUESS[ht];
+  ok(h, GUESS[ht], { type: 'setRole', player: 'p4', team: ht, role: 'captain' });
+  assert.deepEqual(h.s.seats.p4, { team: ht, role: 'captain' });
+  assert.deepEqual(codenames.view(h.s, null).startBlockers, []);
+  ok(h, 'p4', { type: 'clue', word: 'абв', number: 1, targets: [] });
   // у setup новенький обирає сам
   const s = launch(['p0', 'p1', 'p2', 'p3']);
   join(s.s, 'p4', ctxOf(s));

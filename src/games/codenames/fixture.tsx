@@ -1,6 +1,6 @@
 // Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
 // ?f=lobby-host | lobby-guest | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | clue-promote | guess | guess-captain
-//    | guess-long | guess-noguesser | clue-noguesser | captain-noguesser | wide | end | end-guest | end-none
+//    | guess-long | guess-tight | guess-noguesser | clue-noguesser | captain-noguesser | wide | end | end-guest | end-none
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { wordEm } from '../../shared/fit.ts';
@@ -29,6 +29,7 @@ const room = (members: MemberView[], hostId = 'ivan'): RoomView =>
 type Seats = Record<UserId, Seat | null>;
 const seat = (team: Team, role: Seat['role'] = 'guesser'): Seat => ({ team, role });
 const SEATS5: Seats = { ivan: seat('b'), olia: seat('b', 'captain'), marko: seat('a', 'captain'), denys: seat('a'), katia: seat('b') };
+const TEAMS5 = Object.fromEntries(Object.entries(SEATS5).map(([id, x]) => [id, x!.team]));
 const NO_OLIA: Seats = Object.fromEntries(Object.entries(SEATS5).filter(([id]) => id !== 'olia'));
 // сині без тих, хто відгадує на зв’язку: Іван дивиться (той, хто керує), Катя не на зв’язку; у помаранчевих двоє відгадують
 const NO_B: Seats = { ivan: null, olia: seat('b', 'captain'), katia: seat('b'), marko: seat('a', 'captain'), denys: seat('a'), mx: seat('a') };
@@ -100,14 +101,20 @@ const FIXTURES: Record<string, () => { view: View; room: RoomView; me: UserId }>
   guess: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, GUESS) }),
   'guess-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { ...GUESS, keys: true }) }),
   wide: () => ({ me: 'ivan', room: room(ALL), view: play('ivan', SEATS12, { ...GUESS, words: WIDE, marks: { katia: 8, ivan: 12, nv: 12, hk: 12, sh: 12 } }) }),
-  end: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5) } }) }),
-  'end-guest': () => ({ me: 'denys', room: room(FIVE), view: play('denys', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5) } }) }),
-  'end-none': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 6, reveals: 9, keys: true, over: { winner: null, reason: 'ended', players: Object.keys(SEATS5) } }) }),
+  end: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
+  'end-guest': () => ({ me: 'denys', room: room(FIVE), view: play('denys', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
+  'end-none': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 6, reveals: 9, keys: true, over: { winner: null, reason: 'ended', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
   // r2: довгий нік того, хто підказує, і підказка на 7 літер (смуга 1280); нікому відгадувати в синіх; 5 тих, хто може підказувати
   'guess-long': () => {
     const view = play('ivan', SEATS5, GUESS);
     view.clues[view.clues.length - 1].word = 'бандура';
     return { me: 'ivan', room: room(FIVE.map((m) => (m.id === 'olia' ? { ...m, name: 'Олександра-Марія' } : m))), view };
+  },
+  // аудит F03: довга підказка займає весь рядок, «Спроби» під нею, плюс стрічка попередніх підказок; на 375×553 дошка мусить влізти над доком
+  'guess-tight': () => {
+    const view = play('ivan', SEATS5, GUESS);
+    view.clues[view.clues.length - 1].word = 'електростанція';
+    return { me: 'ivan', room: room(FIVE), view };
   },
   'guess-noguesser': () => ({ me: 'ivan', room: room([...FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m)), MORE[3]]), view: play('ivan', NO_B, { ...GUESS, marks: {} }) }),
   'clue-noguesser': () => ({ me: 'ivan', room: room([...FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m)), MORE[3]]), view: play('ivan', NO_B, { phase: 'clue', clues: 6, reveals: 9 }) }),

@@ -8,6 +8,7 @@ import type { Profile, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
 import { cleanText } from '../shared/text.ts';
+import { PLAYABLE } from './games.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
 import { Art, Av, PHONE, Ring, Who, cls, lightDismiss, useMedia } from './ui.tsx';
@@ -124,7 +125,7 @@ export function ProfileStep() {
           <div className="door__games">
             <div className="t-label">{S.games}</div>
             <div className="switcher">
-              {(['codenames', 'detective'] as const).map((id) => (
+              {PLAYABLE.map((id) => (
                 <div className="switch" key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
               ))}
             </div>
@@ -154,21 +155,27 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
   const { me, room } = useStore();
   const [name, setNameState] = useState(me!.name);
   const [err, setErr] = useState(''), [sure, tapLeave] = useSure(), [sound, setSound] = useState(!isMuted());
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined), queued = useRef<ProfileUpdate | null>(null), n = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined), queued = useRef<ProfileUpdate | null>(null), busy = useRef(false);
   const stat = room?.members.find((m) => m.id === me!.id) ?? { wins: 0, plays: 0 };
   const avatar = me!.avatar;
 
+  /** Один POST за раз: інакше старший запит, що прийшов на сервер пізніше, перезаписав би новіший нік.
+   *  Зміни, що набігли за час запиту, летять одним наступним, коли він закінчиться. */
   const flush = () => {
     clearTimeout(timer.current);
+    if (busy.current) return;
     const p = queued.current;
     queued.current = null;
     if (!p) return;
-    const mine = ++n.current;
+    busy.current = true;
     save(p).then((saved) => {
       store(p);
       const me = get().me;   // між POST і відповіддю сокет міг закритися 4001: тоді профіль знову крок профілю
-      if (mine === n.current && me) { setErr(''); set({ me: { ...me, name: saved.name } }); }
-    }, () => { if (mine === n.current) setErr(S.saveFailed); });
+      if (!queued.current && me) { setErr(''); set({ me: { ...me, name: saved.name } }); }
+    }, () => { if (!queued.current) setErr(S.saveFailed); }).finally(() => {
+      busy.current = false;
+      flush();
+    });
   };
   /** Зміна видна одразу на всіх моїх аватарах (стор), на сервер летить з debounce 400 мс; порожній нік не шлемо. */
   const change = (next: { name?: string; avatar?: Avatar }) => {

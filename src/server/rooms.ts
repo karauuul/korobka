@@ -67,6 +67,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     return p;
   }
 
+  // Однаковий joinedAt (та сама мілісекунда) розводить порядок вставки: у Map він зберігається, sort стабільний,
+  // а SQLite віддає учасників за joined_at, rowid, тож після рестарту порядок той самий
   const byJoined = (r: Room) => [...r.members].sort((a, b) => a[1] - b[1]).map(([id]) => id);
   const hasSocket = (r: Room, u: UserId) => [...r.clients].some((c) => c.user === u);
   const online = (r: Room, u: UserId, now: number, grace = GRACE) => hasSocket(r, u) || now - (r.away.get(u) ?? -Infinity) < grace;
@@ -109,7 +111,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     if (!row) return null;
     const session: Session | null = row.session && JSON.parse(row.session);
     const r: Room = {
-      code, ownerId: row.owner, host: row.host, pick: row.pick as GameId, memory: JSON.parse(row.memory), rev: row.rev, updatedAt: row.updated_at,
+      code, ownerId: row.owner, host: row.host, pick: defs[row.pick as GameId] ? row.pick as GameId : 'codenames', memory: JSON.parse(row.memory), rev: row.rev, updatedAt: row.updated_at,
       session: session && defs[session.game] ? session : null,     // гру прибрали з реєстру: сесія не відкривається
       members: new Map(db.members(code).map((m) => [m.user, m.joined_at])),
       stats: new Map(db.stats(code).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
@@ -215,8 +217,17 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     r.members.delete(u);
     r.away.delete(u);
     db.removeMember(r.code, u);
-    if (r.ownerId === u) r.ownerId = byJoined(r)[0] ?? null;
+    if (r.ownerId === u) {
+      r.ownerId = byJoined(r)[0] ?? null;
+      ownerMoved(r);
+    }
     commit(r);
+  }
+
+  /** Новий власник може бути не на зв’язку: таймер з close стоїть лише для того, хто був власником у мить від’єднання,
+   *  тож перехід до заступника через запас власника плануємо тут. Зайвий broadcast нічого не шле. */
+  function ownerMoved(r: Room) {
+    if (r.ownerId && !hasSocket(r, r.ownerId)) setTimeout(() => broadcast(r), hostGrace + 50).unref();
   }
 
   function handle(r: Room, by: UserId, m: Exclude<ClientMsg, { t: 'hb' }>): string | null {
@@ -235,6 +246,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     switch (m.t) {
       case 'room.pick':
         if (r.session) return 'IN_SESSION';
+        if (!defs[m.game]) return 'BAD_ACTION';   // гри немає в серверному реєстрі: її не обрати
         r.pick = m.game;
         break;
       case 'game.launch': {
@@ -259,8 +271,10 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
       // Передає й прибирає власника лише сам власник: той, хто керує замість нього, не забирає кімнату собі (spec 2.8, decisions-log)
       case 'room.crown':
         if (by !== r.ownerId) return 'NOT_HOST';
-        if (!r.members.has(m.user)) return 'BAD_ACTION';
+        // адресат мусить мати живий сокет: щойно від’єднаний у межах grace ще «онлайн», але корону вже не візьме
+        if (!r.members.has(m.user) || !hasSocket(r, m.user)) return 'BAD_ACTION';
         r.ownerId = m.user;
+        ownerMoved(r);
         break;
       case 'room.kick':
         if (!r.members.has(m.user) || m.user === by || m.user === r.ownerId) return 'BAD_ACTION';

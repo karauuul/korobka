@@ -1,8 +1,9 @@
 // Сцена обраної гри (02-room, 03-room-m): назва, гравці й хвилини, місця, «Грати» або «Обирає Іван», правила, перемикач ігор.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
+import { PLAYABLE } from './games.ts';
 import { send } from './net.ts';
 import { set } from './store.ts';
 import { Art, Av, Who, cls } from './ui.tsx';
@@ -32,6 +33,7 @@ function Fit({ game, online }: { game: GameId; online: MemberView[] }) {
 export function Cta({ room, me, online, offline, dock }: Ctx & { dock?: boolean }) {
   const [busy, setBusy] = useState(false), [fail, setFail] = useState('');
   const born = useRef(performance.now());
+  useEffect(() => setFail(''), [room.pick]);   // відмова стосувалась попередньої гри
   const host = room.members.find((m) => m.id === room.hostId);
   if (room.session) return <button className="btn btn--primary btn--lg" type="button" onClick={() => set({ peek: null })}>{S.goBack}</button>;
   if (room.hostId !== me) {
@@ -65,17 +67,16 @@ export const Rules = ({ game }: { game: GameId }) => (
 
 /** Перемикач ігор: кнопки в того, хто керує, без живої сесії; у решти той самий вибір лише для читання. */
 function Switcher({ room, can }: { room: RoomView; can: boolean }) {
-  const ids = Object.keys(GAMES) as GameId[];
   const label = (id: GameId) => <span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span>;
   return can
     ? <nav className="switcher" aria-label={S.games}>
-        {ids.map((id) => (
+        {PLAYABLE.map((id) => (
           <button key={id} type="button" className={cls('switch', id === room.pick && 'is-on')} aria-pressed={id === room.pick}
             onClick={() => id !== room.pick && send({ t: 'room.pick', game: id })}><Art game={id} />{label(id)}</button>
         ))}
       </nav>
     : <div className="switcher" role="group" aria-label={S.games}>
-        {ids.map((id) => <div key={id} className={cls('switch', id === room.pick && 'is-on')} aria-current={id === room.pick || undefined}><Art game={id} />{label(id)}</div>)}
+        {PLAYABLE.map((id) => <div key={id} className={cls('switch', id === room.pick && 'is-on')} aria-current={id === room.pick || undefined}><Art game={id} />{label(id)}</div>)}
       </div>;
 }
 

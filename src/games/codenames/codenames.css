@@ -433,7 +433,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .cn-dock .btn{flex:1 1 auto;padding:0 14px;min-width:0}
 .cn-dock .btn--primary{flex-grow:1.4}
 @media (max-width:767px){
-  .cn-board{--tile-cap:16px;flex:none;grid-template-rows:repeat(5,64px);margin:0 calc(var(--board-gutter) - var(--page-pad))}
+  .cn-board{--tile-cap:16px;flex:none;grid-template-rows:repeat(5,min(64px,var(--row-fit,64px)));margin:0 calc(var(--board-gutter) - var(--page-pad))}
   .tile{border-radius:11px;box-shadow:inset 0 1px 0 rgb(255 255 255/.07),0 3px 0 var(--cn-blank-deep),0 8px 14px -8px rgb(0 0 0/.8)}
   .tile.is-a,.tile.is-b,.tile.is-n,.tile.is-x{transform:translateY(2px)}
   .tile.k-x{box-shadow:inset 0 0 0 2px rgb(243 241 236/.55),0 3px 0 #000}
@@ -444,12 +444,19 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .marks .av.is-me{outline-width:1.5px;outline-offset:1px}
   .marks__more{font-size:11px}
 }
+/* рядок, якому вимір у Game.tsx лишив менше за 52 px (довга підказка й стрічка на низькому телефоні): чипи менші й у самому куті */
+@media (max-width:767px){
+  .cn-board.is-tight .marks{top:2px;left:2px;gap:2px}
+  .cn-board.is-tight .marks .av{--size:11px}
+  .cn-board.is-tight .marks .av.is-me{outline-width:1px;outline-offset:.5px}
+  .cn-board.is-tight .marks__more{font-size:9px}
+}
 /* spec v2 3.2: на 375×553 без скролу. ponytail: рядки стискаються до 52 px, нижче чип 14 px налазив би на слово;
    макет 06-codenames-m з 64 px лишається від 700 px заввишки. Рішення про бюджет у decisions-log */
 @media (max-width:767px) and (max-height:700px){
   .app:has(.cn-m),.cn-m{gap:8px}
   .m-hist{margin-top:-6px}
-  .cn-board{grid-template-rows:repeat(5,clamp(52px,calc((100svh - 300px) / 5),64px))}
+  .cn-board{grid-template-rows:repeat(5,min(clamp(52px,calc((100svh - 300px) / 5),64px),var(--row-fit,64px)))}
   .marks{top:3px;left:3px}
   .marks .av{--size:14px}
   .marks .av.is-me{outline-offset:.5px}

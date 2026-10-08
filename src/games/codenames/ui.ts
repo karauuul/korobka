@@ -76,6 +76,9 @@ export function tileClass(v: View, card: number, me: UserId, o: { mine: number |
   return c.join(' ');
 }
 
+/** Задуманих плиток не більше, ніж приймає дія clue (targets.max(9) у types.ts). */
+export const MAX_TARGETS = 9;
+
 export type Num = number | 'inf';
 const NUMS: Num[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 'inf'];
 /** Число підказки кроком: 0…9, далі ∞. З порожнього + дає 1, − дає 0. */

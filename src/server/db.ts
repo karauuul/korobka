@@ -69,7 +69,7 @@ export function openDb(dir: string) {
     saveRoom: run('UPDATE rooms SET owner = ?, pick = ?, session = ?, memory = ?, rev = ?, updated_at = ? WHERE code = ?'),
     touchRoom: run('UPDATE rooms SET updated_at = ? WHERE code = ?'),
     setHost: run('UPDATE rooms SET host = ? WHERE code = ?'),
-    members: all<{ user: string; joined_at: number }>('SELECT user, joined_at FROM members WHERE room = ? ORDER BY joined_at'),
+    members: all<{ user: string; joined_at: number }>('SELECT user, joined_at FROM members WHERE room = ? ORDER BY joined_at, rowid'),
     addMember: run('INSERT OR IGNORE INTO members(room, user, joined_at) VALUES (?, ?, ?)'),
     removeMember: run('DELETE FROM members WHERE room = ? AND user = ?'),
     userRooms: all<{ code: string }>('SELECT r.code FROM members m JOIN rooms r ON r.code = m.room WHERE m.user = ? ORDER BY r.updated_at DESC'),

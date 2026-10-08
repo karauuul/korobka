@@ -9,7 +9,7 @@ import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import type { Action, Team, View } from './types.ts';
 import {
-  TEAMS, TEAM_MAX, blockerTeam, captainOf, clueNumber, currentClue, history, lastReveal, marksOn, needs, other,
+  MAX_TARGETS, TEAMS, TEAM_MAX, blockerTeam, captainOf, clueNumber, currentClue, history, lastReveal, marksOn, needs, other,
   pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
 } from './ui.ts';
 import './codenames.css';
@@ -28,6 +28,8 @@ const onCoarse = (f: () => void) => {
 };
 const useCoarse = () => useSyncExternalStore(onCoarse, () => COARSE?.matches ?? false);
 
+// Рядок дошки на телефоні: менше за 52 px чипи меншають (is-tight), нижче 46 px слово й чип уже не розійдуться
+const ROW_TIGHT = 52, ROW_FLOOR = 46;
 const MIN = GAMES.codenames.min;
 const MAX = GAMES.codenames.max;
 const upper = (w: string) => w.toLocaleUpperCase('uk');
@@ -303,14 +305,18 @@ function Play(c: Ctx & { backToRoom: () => void }) {
       ))}
     </span>
   );
-  // того, хто підказує, немає чи він не на зв’язку: той, хто керує, садить підказувати когось із тих, хто відгадує (v1 5.10).
-  // Останнього, хто відгадує, не пропонуємо: інакше хід перейшов би в «Нікому відгадувати»
-  const capAway = !capM || !capM.online;
-  const promote = isHost && v.phase === 'clue' && capAway && guessers.length > 1
-    && pills(guessers.flatMap((p) => who(p) ?? []), 'i-eye', S.cnPromoteAria, 'captain');
   // нікому відгадувати: той, хто керує, садить того, хто дивиться, чи когось із тих, хто відгадує в суперників, якщо їх там більше одного.
   // Ті, хто бачив ключ у цій партії, відгадувати не можуть (SAW_KEY)
   const spare = guessersOf(other(team)).length > 1;
+  // того, хто підказує, немає чи він не на зв’язку: той, хто керує, садить підказувати когось на зв’язку (v1 5.10): з тих, хто відгадує
+  // в цій команді, із зайвих у суперників або з тих, хто дивиться. Останнього, хто відгадує, з команди не беремо:
+  // інакше хід перейшов би в «Нікому відгадувати». Підказувати можна й тому, хто вже бачив ключ
+  const capAway = !capM || !capM.online;
+  const promote = isHost && v.phase === 'clue' && capAway && pills([
+    ...guessers.length > 1 ? guessers.flatMap((p) => who(p) ?? []) : [],
+    ...spare ? guessersOf(other(team)).flatMap((p) => who(p) ?? []) : [],
+    ...room.members.filter((m) => m.online && v.seats[m.id] === null && seatedCount(v) < MAX),
+  ], 'i-eye', S.cnPromoteAria, 'captain');
   const fill = isHost && noGuesser && pills(room.members.filter((m) => {
     const s = v.seats[m.id];
     return m.online && !v.exCaptains.includes(m.id) && (s === null ? seatedCount(v) < MAX : spare && s?.team === other(team) && s.role === 'guesser');
@@ -331,7 +337,7 @@ function Play(c: Ctx & { backToRoom: () => void }) {
 
   const onTile = (i: number) => {
     if (composing) {
-      setTargets((ts) => (ts.includes(i) ? ts.filter((x) => x !== i) : [...ts, i]));
+      setTargets((ts) => (ts.includes(i) ? ts.filter((x) => x !== i) : ts.length < MAX_TARGETS ? [...ts, i] : ts));
     } else if (guessing) {
       const next = mine === i ? null : i;
       setPend(next);
@@ -342,8 +348,33 @@ function Play(c: Ctx & { backToRoom: () => void }) {
 
   const root = { 'data-game': 'codenames', 'data-phase': over ? 'over' : 'play', 'data-my-team': v.me?.team } as const;
 
+  // Телефон з доком: рядок дошки не вищий за місце, що справді лишилось між верхом дошки й кнопками дока (--row-fit, CSS бере min
+  // зі своєю висотою). Довга підказка, «Спроби» окремим рядком і стрічка попередніх підказок інакше ховали нижній ряд під док
+  // (аудит F03). Верх дошки від її рядків не залежить, тож вимір не ходить по колу
+  const mainRef = useRef<HTMLElement>(null), boardRef = useRef<HTMLDivElement>(null), dockRef = useRef<HTMLDivElement>(null);
+  const [row, setRow] = useState<number | null>(null);
+  const docked = phone && (composing || guessing);
+  useLayoutEffect(() => {
+    if (!docked) return setRow(null);
+    const fit = () => {
+      // клавіатура Android зменшує innerHeight і піднімає док: тримаємо останній вимір, інакше дошка стискалась би на кожен фокус поля
+      if (document.activeElement?.matches('input, textarea')) return;
+      const b = boardRef.current, btn = dockRef.current?.querySelector('.btn');
+      if (!b || !btn) return;
+      const gap = parseFloat(getComputedStyle(b).rowGap) || 0;
+      const free = btn.getBoundingClientRect().top - (b.getBoundingClientRect().top + scrollY) - 4 * gap;
+      setRow(Math.max(ROW_FLOOR, Math.floor(free / 5)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (mainRef.current) ro.observe(mainRef.current);
+    addEventListener('resize', fit);
+    return () => { ro.disconnect(); removeEventListener('resize', fit); };
+  }, [docked]);
+
   const board = (
-    <div className={`cn-board is-${team}`} role="group" aria-label={S.cnBoard} style={{ '--max-em': String(v.maxEm || 1) } as CSSProperties}>
+    <div className={`cn-board is-${team}${row !== null && row < ROW_TIGHT ? ' is-tight' : ''}`} role="group" aria-label={S.cnBoard} ref={boardRef}
+      style={{ '--max-em': String(v.maxEm || 1), ...(row !== null && { '--row-fit': `${row}px` }) } as CSSProperties}>
       {v.board.map((t, i) => {
         const marks = marksOn(v, i, me).map(who).filter((m) => m !== undefined);
         const cap = phone ? 2 : 3;   // до 3 чипів (на телефоні 2), а коли більше, останнє місце бере «+N»
@@ -433,7 +464,7 @@ function Play(c: Ctx & { backToRoom: () => void }) {
     const dock = composing ? sendBtn : guessing ? <>{endTurn}{reveal}</> : null;
     return (
       <>
-        <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over}>
+        <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
           <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}`} aria-label={S.cnClues} aria-live="polite">
             <div className="m-clue__top">{chip}{composing ? stepper : <>{from(false)}{endGame}</>}</div>
@@ -467,7 +498,7 @@ function Play(c: Ctx & { backToRoom: () => void }) {
               );
             })}
           </div>
-          {dock && <div className="dock cn-dock">{dock}</div>}
+          {dock && <div className="dock cn-dock" ref={dockRef}>{dock}</div>}
         </main>
         {over && <Results {...c} />}
       </>
@@ -534,13 +565,19 @@ function Results({ v, room, me, act, who, backToRoom }: Ctx & { backToRoom: () =
   // модальний dialog: фокус на «У кімнату», капсула під ним inert. Escape підсумків не ховає: вони і є стан партії
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
+  // підсумки це знімок кінця партії: хто вийшов з кімнати після нього, лишається тут з тим, що було видно
+  const seen = useRef(new Map<UserId, MemberView>());
+  for (const m of room.members) seen.current.set(m.id, m);
+  const whom = (p: UserId) => who(p) ?? seen.current.get(p);
   const o = v.over;
   if (!o) return null;
   const w = o.winner;
-  // лише ті, хто грав партію: хто прийшов на підсумки, уже сидить до «Ще раз», але +1 не має
-  const played = (p: UserId) => o.players?.includes(p) ?? true;
-  const winners = w ? teamOf(v, w).filter(played) : [];
-  const rest = (w ? teamOf(v, other(w)) : TEAMS.flatMap((t) => teamOf(v, t))).filter(played);
+  // лише ті, хто грав партію: хто прийшов на підсумки, уже сидить до «Ще раз», але +1 не має.
+  // Команда з o.teams, а не з місць: місце того, хто вийшов, прибирає leave. Старі сесії без players і teams беруть місця
+  const team = (p: UserId) => o.teams?.[p] ?? v.seats[p]?.team;
+  const of = (t: Team) => [...new Set([...teamOf(v, t), ...(o.players ?? [])])].filter((p) => team(p) === t && (o.players?.includes(p) ?? true));
+  const winners = w ? of(w) : [];
+  const rest = w ? of(other(w)) : TEAMS.flatMap(of);
   const score = (t: Team) => `${v.found[t]} ${S.cnOf(v.total[t])}`;
   // рахунок команди не рветься між рядками на 320: «Сині 0 з» і «9» окремо
   const seg = (t: Team) => <span className="nw">{S.cnTeam[t]} {score(t)}</span>;
@@ -559,7 +596,7 @@ function Results({ v, room, me, act, who, backToRoom }: Ctx & { backToRoom: () =
         {w && winners.length > 0 && (
           <ul className={`res__win is-${w}`} aria-label={S.cnTeam[w]}>
             {winners.map((p) => {
-              const m = who(p);
+              const m = whom(p);
               return m && (
                 <li key={p}>
                   <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} />
@@ -573,7 +610,7 @@ function Results({ v, room, me, act, who, backToRoom }: Ctx & { backToRoom: () =
         {rest.length > 0 && (
           <div className="res__rest">
             {rest.map((p) => {
-              const m = who(p);
+              const m = whom(p);
               return m && <span key={p} className="who"><Av m={m} me={p === me} /><span className="who__n">{m.name}</span><span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></span>;
             })}
           </div>

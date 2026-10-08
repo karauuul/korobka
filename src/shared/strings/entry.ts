@@ -19,5 +19,6 @@ export const entry = {
   codeLabel: 'Код кімнати',
   codeWrong: (code: string) => `Кімнати ${code} немає`,
   codeTooMany: 'Забагато спроб',
+  backRoomAria: (code: string) => `Повернутися в кімнату ${code}`,
   backAria: (code: string, id: GameId, count: number) => `Повернутися в кімнату ${code}, ${GAMES[id].title}, ${players(count)}`,
 } as const;
