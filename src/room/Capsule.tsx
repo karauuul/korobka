@@ -22,8 +22,9 @@ function sub(room: RoomView, me: Profile, inGame: boolean) {
 }
 
 export function Bar({ room, me, online, inGame, offline, back, openProfile, pick }: Props) {
-  // ponytail: стеля аватарів у капсулі за шириною шапки; решта лічильником «+N», повний склад у «Перемогах»
-  const cap = useMedia('(min-width: 1280px)') ? (inGame ? 8 : 10) : 6;
+  // ponytail: стеля аватарів у капсулі за шириною шапки; решта лічильником «+N», повний склад у «Перемогах».
+  // 10 і 8 влазять поруч із чіпом 232 px лише від 1440; на 1280 капсула з 10 давала горизонтальний скрол
+  const cap = useMedia('(min-width: 1440px)') ? (inGame ? 8 : 10) : 6;
   const shown = online.length > cap ? online.slice(0, cap - 1) : online;
   return (
     <header className="bar">
@@ -42,7 +43,7 @@ export function Bar({ room, me, online, inGame, offline, back, openProfile, pick
         })}
         {shown.length < online.length && <span className="count member__more">+{online.length - shown.length}</span>}
         <span className="capsule__sep" />
-        <span className="code-inline" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
+        <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
         <Invite code={room.code} />
       </div>
       <div className="me-chip glass">
@@ -59,7 +60,7 @@ export function MBar({ room, me, inGame, offline, back, openProfile }: Props) {
     <header className="bar mbar">
       {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /></button>}
       <span className="logo logo--mark" role="img" aria-label="коробка"><i className="spark" aria-hidden="true" /></span>
-      <span className="code-inline" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
+      <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
       <Invite code={room.code} icon />
       <Conn offline={offline} />
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>
@@ -85,7 +86,7 @@ export function PlayerMenu({ m, onClose }: { m: MemberView; onClose: () => void 
       <header className="pm__who">
         <Av a={m.avatar} />
         <b className="pm__n" id="pm-t">{m.name}</b>
-        <span className="pm__w" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
+        <span className="pm__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
       </header>
       <button className="pm__act" type="button" onClick={() => act('room.crown')}><i className="i i-crown" />{S.crown}</button>
       <button className={cls('pm__act', sure && 'is-sure')} type="button" onClick={() => (sure ? act('room.kick') : setSure(true))}>

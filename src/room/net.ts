@@ -1,5 +1,6 @@
 // Сокет кімнати (spec v2 2.9, 4.2; v1 3.4, 3.5): /ws?room=CODE, welcome, room.state, ack, hb, bye,
 // send() з id і обіцянкою ack, перепідключення з backoff, watchdog, visibilitychange, online, pageshow, перевірка build.
+import type { View as CnView } from '../games/codenames/types.ts';
 import { CLOSE, type ClientMsg, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
 import { get, set, type Last, type State } from './store.ts';
 
@@ -154,6 +155,12 @@ function track(prev: RoomView | null, next: RoomView): Partial<State> {
     }
     if (played) {
       const last: Last = { game: was.game, winners: Object.keys(delta), players: played };
+      // Кодові імена: game.end іде з over чи setup, тож останній знімок сесії ще тримає кінець партії
+      const v = was.game === 'codenames' ? (was.view as unknown as CnView) : null;
+      if (v?.phase === 'over' && v.over?.winner) {
+        const team = v.over.winner;
+        Object.assign(last, { team, found: v.found, total: v.total, winners: last.winners.filter((id) => v.seats[id]?.team === team) });
+      }
       try { localStorage.setItem(LAST(), JSON.stringify(last)); } catch { /* лише в пам’яті */ }
       Object.assign(out, { last, delta });
     }

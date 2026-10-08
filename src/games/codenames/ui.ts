@@ -57,6 +57,9 @@ export function marksOn(v: View, card: number, me: UserId): UserId[] {
   return ids.sort((x, y) => Number(y === me) - Number(x === me));
 }
 
+/** Чип з тапу (pend) сервер наздогнав: знімок має ту саму мітку або плитку вже відкрито. Знімок попереднього тапу не рахується. */
+export const pendSettled = (v: View, me: UserId, pend: number | null) => (v.marks[me] ?? null) === pend || (pend !== null && v.board[pend].by !== null);
+
 /** Класи плитки: відкрита (is-*), ключ капітана чи кінця (k-*), чипи (is-pick, is-mine), задумана капітаном (is-target). */
 export function tileClass(v: View, card: number, me: UserId, o: { mine: number | null; targets: readonly number[]; last: number | null }): string {
   const t = v.board[card];

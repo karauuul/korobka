@@ -8,7 +8,8 @@ export type Role = 'captain' | 'guesser';
 export type Seat = { team: Team; role: Role };
 export type Tile = { word: string; key: Key; by: PlayerId | null; clue: number | null };   // by != null: відкрита
 export type Clue = { team: Team; word: string; number: number | 'inf'; targets: number[]; by: PlayerId };
-export type Over = { winner: Team | null; reason: 'all' | 'black' | 'gift' | 'ended' };   // ended: endGame, без переможця
+// ended: endGame, без переможця; players: хто сидів за столом у мить кінця (той, хто прийшов на підсумки, не грав)
+export type Over = { winner: Team | null; reason: 'all' | 'black' | 'gift' | 'ended'; players: PlayerId[] };
 export type LogEvent =
   | { kind: 'clue'; team: Team; word: string; number: number | 'inf' }
   | { kind: 'reveal'; card: number; by: PlayerId }

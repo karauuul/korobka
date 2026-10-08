@@ -9,7 +9,7 @@ import { S } from '../shared/strings/index.ts';
 import { cleanText } from '../shared/text.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
-import { Art, Av, PHONE, cls, lightDismiss, useMedia } from './ui.tsx';
+import { Art, Av, PHONE, Who, cls, lightDismiss, useMedia } from './ui.tsx';
 
 /** POST /api/profile (В17): один шлях для створення і зміни. */
 async function save(p: ProfileUpdate): Promise<Profile> {
@@ -124,9 +124,9 @@ export function ProfileStep() {
           </div>
           <span className="t-label">{S.room}</span>
           <h1 className="door__code num" id="door-t">{code}</h1>
-          <div className="door__party" aria-label={S.inRoom(present.length)}>
+          <div className="door__party" role="group" aria-label={S.inRoom(present.length)}>
             {present.map((m, i) => (
-              <div className="player" key={i}><span className="av-wrap"><Av a={m.avatar} /></span><span className="player__n">{m.name}</span></div>
+              <div className="player" key={i}><Who a={m.avatar} host={!!m.host} name={m.name} /><span className="player__n">{m.name}</span></div>
             ))}
           </div>
           {!phone && <div className="door__cta">{go}</div>}

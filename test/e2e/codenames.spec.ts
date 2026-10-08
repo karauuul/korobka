@@ -243,3 +243,65 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+// Регресія r1: той, хто підказує активній команді, закрив вкладку посеред ходу. Раніше партія стояла для всіх:
+// жодної кнопки, порожня смуга. Тепер той, хто керує, садить підказувати когось із тих, хто відгадує, і може завершити партію.
+test('Кодові імена: той, хто підказує, зник; той, хто керує, призначає іншого й завершує партію', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-cn-'));
+  const srv = await start({ port: 0, dataDir });
+  const base = `http://localhost:${srv.port}`;
+  const all: P[] = [];
+  try {
+    const host = await player(browser, 'Іван', false);
+    all.push(host);
+    await host.page.goto(base + '/');
+    await host.page.fill('#nick', 'Іван');
+    await host.page.getByRole('button', { name: 'Створити' }).click();
+    await host.page.waitForURL(/\/r\/\d{4}$/);
+    for (const [name, phone] of [['Оля', true], ['Марко', false], ['Денис', false]] as const) {
+      const g = await player(browser, name, phone);
+      all.push(g);
+      await g.page.goto(host.page.url());
+      await g.page.fill('#nick', name);
+      await g.page.getByRole('button', { name: 'Увійти' }).click();
+      await expect(g.page.locator('main.room')).toBeVisible();
+    }
+    await host.page.getByRole('button', { name: 'Грати' }).click();
+    await expect(host.page.locator('main.launch')).toBeVisible();
+    // той, хто керує, не підказує: інакше нікому було б показати, що він робить
+    const mineCapt = host.page.getByRole('button', { name: 'Підказує Іван, змінити' });
+    if (await mineCapt.count()) await mineCapt.click();
+    await expect(mineCapt).toHaveCount(0);
+    await host.page.getByRole('button', { name: 'Почати' }).click();
+    for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);
+
+    const seats = await Promise.all(all.map(seat));
+    const first = (await host.page.locator('.cn-board').getAttribute('class'))!.match(/\bis-([ab])\b/)![1] as Team;
+    const cap = all[seats.findIndex((s) => s.team === first && s.captain)];
+    const sub = all[seats.findIndex((s) => s.team === first && !s.captain)];
+    expect(cap).not.toBe(host);
+    await expect(cap.page.locator('.cmp__word')).toBeVisible();
+
+    await cap.ctx.close();
+    all.splice(all.indexOf(cap), 1);
+    // за 5 с grace він не на зв’язку: смуга каже це всім, а той, хто керує, бачить тих, хто може підказувати
+    const promote = host.page.getByRole('button', { name: `${sub.name}: підказувати` });
+    await expect(promote).toBeVisible({ timeout: 15_000 });
+    await expect(host.page.locator('.clue__from')).toContainText('не на зв’язку');
+    await promote.click();
+    await expect(sub.page.locator('.cmp__word')).toBeVisible();
+    await expect(sub.page.locator('.cn-board .tile[class*="k-"]')).not.toHaveCount(0);
+
+    // завершити партію: другий тап підтверджує, підсумки без переможця в усіх, фокус на «У кімнату»
+    await host.page.getByRole('button', { name: 'Завершити партію' }).click();
+    await host.page.getByRole('button', { name: 'Так, завершити' }).click();
+    for (const p of all) await expect(p.page.locator('.res')).toContainText('Без переможця');
+    await expect(host.page.locator('dialog.res')).toHaveAttribute('open', '');
+    expect(await host.page.evaluate(() => document.activeElement?.textContent)).toBe('У кімнату');
+  } finally {
+    for (const p of all) await p.ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});

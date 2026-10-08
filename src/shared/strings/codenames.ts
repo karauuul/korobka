@@ -16,7 +16,6 @@ export const codenames = {
   cnPlayers: players,
   cnNeedPlayers: (n: number) => `Ще ${players(n)}`,
   cnHostBy: (name: string) => `Керує ${name}`,
-  cnWatching: (n: number) => `${n} ${n === 1 ? 'дивиться' : 'дивляться'}`,
   cnMinutes: (n: number) => `${n} хв`,
 
   // лобі (05)
@@ -38,6 +37,10 @@ export const codenames = {
 
   // гра (06)
   cnGives: 'Підказує',
+  cnAway: 'не на зв’язку',
+  cnPromoteAria: (name: string) => `${name}: підказувати`,
+  cnEndGame: 'Завершити партію',
+  cnEndGameSure: 'Так, завершити',
   cnTries: 'Спроби',
   cnTriesAria: (left: number, total: number) => `Лишилось ${left} з ${total}`,
   cnNoLimit: 'Без ліміту',

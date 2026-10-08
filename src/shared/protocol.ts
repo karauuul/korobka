@@ -26,7 +26,7 @@ export type IndexBoot = {
   rooms: { code: string; game: GameId | null; members: { name: string; avatar: Avatar; online: boolean }[] }[];
   gone?: string;
 };
-export type RoomBoot = { me: Profile | null; code: string; game: GameId | null; present: { name: string; avatar: Avatar }[] };
+export type RoomBoot = { me: Profile | null; code: string; game: GameId | null; present: { name: string; avatar: Avatar; host?: boolean }[] };
 
 export type ClientMsg =
   | { t: 'room.pick'; id: string; game: GameId }    // той, хто керує; лише без сесії

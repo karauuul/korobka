@@ -28,6 +28,7 @@ type Room = {
   stats: Map<UserId, { wins: number; plays: number }>;
   clients: Set<Client>;
   away: Map<UserId, number>;                                 // коли закрився останній сокет
+  kicked: Set<UserId>;                                       // прибрані до нового вечора; ponytail: лише в пам’яті, рестарт забуває
   ring: object[];                                            // останні 100 дій, дамп при неочікуваній помилці
   emptyAt: number;
 };
@@ -55,6 +56,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string) {
   const live = new Map<string, Room>();
   const profiles = new Map<UserId, Profile>();
   let stopped = false;
+  const bootAt = Date.now();
 
   function profile(id: UserId | null) {
     if (!id) return null;
@@ -66,9 +68,11 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string) {
   const byJoined = (r: Room) => [...r.members].sort((a, b) => a[1] - b[1]).map(([id]) => id);
   const hasSocket = (r: Room, u: UserId) => [...r.clients].some((c) => c.user === u);
   const online = (r: Room, u: UserId, now: number, grace = GRACE) => hasSocket(r, u) || now - (r.away.get(u) ?? -Infinity) < grace;
-  /** v1 3.5: власник, якщо онлайн із запасом 30 с, інакше найдавніший за joinedAt серед онлайн. */
+  /** v1 3.5: власник, якщо онлайн із запасом 30 с, інакше найдавніший за joinedAt серед онлайн.
+   *  Після рестарту away порожній, тож перші 30 с власник має той самий запас, що й після обриву. */
+  const ownerHere = (r: Room, now: number) => online(r, r.ownerId!, now, HOST_GRACE) || now - bootAt < HOST_GRACE;
   const hostOf = (r: Room, now: number) =>
-    (r.ownerId && online(r, r.ownerId, now, HOST_GRACE) ? r.ownerId : byJoined(r).find((u) => online(r, u, now))) ?? r.ownerId ?? '';
+    (r.ownerId && ownerHere(r, now) ? r.ownerId : byJoined(r).find((u) => online(r, u, now))) ?? r.ownerId ?? '';
 
   /** Однакові ніки: «Іван 2» (v1 р. 19). Найдавніший за joinedAt лишає нік без суфікса. */
   function names(ids: UserId[]) {
@@ -89,6 +93,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string) {
     if (r.clients.size || now - r.updatedAt < EVENING) return;
     r.memory.usedWords = [];
     r.session = null;
+    r.kicked.clear();
   }
 
   function load(code: string): Room | null {
@@ -102,7 +107,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string) {
       session: session && defs[session.game] ? session : null,     // гру прибрали з реєстру: сесія не відкривається
       members: new Map(db.members(code).map((m) => [m.user, m.joined_at])),
       stats: new Map(db.stats(code).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
-      clients: new Set(), away: new Map(), ring: [], emptyAt: Date.now(),
+      clients: new Set(), away: new Map(), kicked: new Set(), ring: [], emptyAt: Date.now(),
     };
     evening(r, Date.now());
     live.set(code, r);
@@ -249,6 +254,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string) {
         break;
       case 'room.kick':
         if (!r.members.has(m.user) || m.user === by) return 'BAD_ACTION';
+        r.kicked.add(m.user);
         remove(r, m.user);
         return null;
     }
@@ -275,12 +281,16 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string) {
     broadcast(r);
   }
 
-  /** room.join (v2 4.2): відкриття сокета /ws?room=CODE. Reconnect це те саме. */
-  function connect(ws: WebSocket, userId: UserId | null, code: string) {
+  /** room.join (v2 4.2): відкриття сокета /ws?room=CODE. Reconnect це те саме.
+   *  gate() рахує вхід у ліміт кодів (v2 4.7): лише для тих, хто ще не учасник, і до load, щоб перебір не вантажив кімнати в пам’ять. */
+  function connect(ws: WebSocket, userId: UserId | null, code: string, gate = () => false) {
     const me = profile(userId);
     if (!me) return ws.close(CLOSE.NO_PROFILE);
+    const member = live.get(code)?.members.has(me.id) ?? db.members(code).some((m) => m.user === me.id);
+    if (!member && gate()) return ws.close(CLOSE.FLOOD);
     const r = load(code);
     if (!r) return ws.close(CLOSE.NO_ROOM);
+    if (r.kicked.has(me.id)) return ws.close(CLOSE.KICKED);
     const isNew = !r.members.has(me.id);
     if (isNew && r.members.size >= MAX_MEMBERS) return ws.close(CLOSE.FULL);
     const now = Date.now();
@@ -340,7 +350,9 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string) {
     return {
       code,
       game: fresh ? session?.game ?? null : null,
-      members: [...names(ids).entries()].map(([id, p]) => ({ name: p.name, avatar: p.avatar, online: r ? online(r, id, now) : false })),
+      members: [...names(ids).entries()].map(([id, p]) => ({
+        name: p.name, avatar: p.avatar, online: r ? online(r, id, now) : false, host: r ? hostOf(r, now) === id : row!.owner === id,
+      })),
     };
   }
 
@@ -358,6 +370,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string) {
       for (const [code, r] of live) if (!r.clients.size && now - r.emptyAt > UNLOAD) live.delete(code);
     }, 60_000),
   ];
+  // hostId міняє лише broadcast: коли запас після рестарту мине, корона переходить без чекання на наступну подію
+  setTimeout(() => live.forEach(broadcast), HOST_GRACE + 50).unref();
 
   /** SIGTERM і тести: bye і 1012 кожному сокету (клієнт перепідключається кожні 500 мс), далі БД закриває main. */
   function stop() {

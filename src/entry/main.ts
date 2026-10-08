@@ -137,6 +137,7 @@ if (room) {
   // ponytail: 8 перших; більша компанія видна в самій кімнаті
   const people = room.members.filter((m) => !mine(m)).sort((a, b) => Number(b.online) - Number(a.online)).slice(0, 8);
   const party = $('party'), ring = $('ring');
+  party.setAttribute('role', 'group');
   party.setAttribute('aria-label', S.inRoom(people.filter((m) => m.online).length));
   for (const n of ring.querySelectorAll('[data-mine]')) n.remove();
   const SEATS = [0, 2, 3, 5, 1, 4, 6, 8];

@@ -16,7 +16,7 @@ export function Who({ a, host, me, name }: { a: Avatar; host: boolean; me?: bool
   return (
     <span className="av-wrap">
       <Av a={a} me={me} />
-      {host && <span className="host" title={S.hostTitle(name)}><i className="i i-crown" /></span>}
+      {host && <span className="host" role="img" aria-label={S.hostTitle(name)} title={S.hostTitle(name)}><i className="i i-crown" /></span>}
     </span>
   );
 }

@@ -72,14 +72,6 @@ function clientIp(req: IncomingMessage) {
   return PROXY.test(addr) && typeof real === 'string' && real ? real : addr;
 }
 
-// Ліміти: фіксоване вікно в хвилину на IP і маршрут (spec 3.10)
-const hits = new Map<string, { n: number; reset: number }>();
-function limited(req: IncomingMessage, route: string, max: number) {
-  const key = `${route} ${clientIp(req)}`, now = Date.now(), h = hits.get(key);
-  if (!h || h.reset <= now) { hits.set(key, { n: 1, reset: now + 60_000 }); return false; }
-  return ++h.n > max;
-}
-
 // CSRF: Origin має збігатися з PUBLIC_URL (слеш у кінці відкидаємо). Без PUBLIC_URL (локально) порівнюємо з Host цього ж запиту,
 // але за NPM з TLS браузер шле https-origin, тож у проді без PUBLIC_URL кожен POST і /ws мовчки давав би 403: краще не стартувати.
 const ORIGIN = process.env.PUBLIC_URL?.replace(/\/+$/, '') || undefined;
@@ -136,6 +128,14 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   const db = openDb(dataDir);
   const hub = createHub(db, games, log, BUILD);
 
+  // Ліміти: фіксоване вікно в хвилину на IP і маршрут (spec 3.10). Живуть у процесі сервера, тож рестарт їх скидає
+  const hits = new Map<string, { n: number; reset: number }>();
+  function limited(req: IncomingMessage, route: string, max: number) {
+    const key = `${route} ${clientIp(req)}`, now = Date.now(), h = hits.get(key);
+    if (!h || h.reset <= now) { hits.set(key, { n: 1, reset: now + 60_000 }); return false; }
+    return ++h.n > max;
+  }
+
   const indexBoot = (me: ReturnType<typeof hub.profile>, gone?: string): IndexBoot => ({
     me,
     rooms: me ? db.userRooms(me.id).flatMap(({ code }) => hub.peek(code) ?? []) : [],
@@ -143,7 +143,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   });
   const roomBoot = (me: ReturnType<typeof hub.profile>, code: string): RoomBoot | null => {
     const r = hub.peek(code);
-    return r && { me, code, game: r.game, present: r.members.filter((m) => m.online).map(({ name, avatar }) => ({ name, avatar })) };
+    return r && { me, code, game: r.game, present: r.members.filter((m) => m.online).map(({ name, avatar, host }) => ({ name, avatar, host })) };
   };
 
   async function createRoom(req: IncomingMessage, res: ServerResponse) {
@@ -242,18 +242,21 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       // Кадр понад maxPayload чи кривий UTF-8: ws сам закриває сокет (1009/1007), а без слухача 'error' падав би весь процес
       ws.on('error', (e) => log('ws_error', { msg: e.message }));
       if (!/^\d{4}$/.test(code)) return ws.close(CLOSE.NO_ROOM);
-      try { hub.connect(ws, readSid(req.headers.cookie), code); } catch (e) {
+      // Вхід новенького рахується в той самий ліміт 30/хв, що /r/:code (v2 4.7), але окремим кошиком: клас за одним NAT уже витратив /r/
+      try { hub.connect(ws, readSid(req.headers.cookie), code, () => limited(req, 'join', 30)); } catch (e) {
         log('error', { ev: 'connect', room: code, msg: (e as Error).message, stack: (e as Error).stack });
         ws.close(1011);
       }
     });
   });
 
-  // Раз на хвилину: прострочені вікна лімітів; о 04:00 бекап VACUUM INTO і очищення кімнат без входу 90 днів (v2 1.8)
+  // Раз на хвилину: прострочені вікна лімітів, кімнати, куди за годину ніхто не зайшов (POST /api/rooms без входу);
+  // о 04:00 бекап VACUUM INTO і очищення кімнат без входу 90 днів (v2 1.8)
   let lastDaily = '';
   const minute = setInterval(() => {
     const now = Date.now(), d = new Date(now), day = d.toDateString();
     for (const [k, h] of hits) if (h.reset <= now) hits.delete(k);
+    try { db.orphans(now - 3_600_000, [...PERMANENT, ...hub.live.keys()]); } catch (e) { log('error', { ev: 'orphans', msg: (e as Error).message }); }
     if (d.getHours() !== 4 || day === lastDaily) return;
     lastDaily = day;
     try { log('daily', { deleted: db.daily(now, PERMANENT) }); } catch (e) { log('error', { ev: 'daily', msg: (e as Error).message }); }

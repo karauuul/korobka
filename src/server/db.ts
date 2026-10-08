@@ -84,6 +84,9 @@ export function openDb(dir: string) {
       return db.prepare('DELETE FROM rooms WHERE updated_at < ? AND code NOT IN (SELECT value FROM json_each(?))')
         .run(now - 90 * 86_400_000, JSON.stringify(permanent)).changes;
     },
+    /** Кімнати без жодного учасника, старші за before: створені й покинуті до першого входу. keep: permanent і живі в пам’яті. */
+    orphans: (before: number, keep: string[]) => db.prepare(`DELETE FROM rooms WHERE updated_at < ? AND code NOT IN (SELECT value FROM json_each(?))
+      AND NOT EXISTS (SELECT 1 FROM members WHERE members.room = rooms.code)`).run(before, JSON.stringify(keep)).changes,
     close: () => db.close(),
   };
 }

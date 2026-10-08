@@ -12,7 +12,7 @@ export const room = {
   gameTitle: (id: GameId) => `коробка · ${GAMES[id].title}`,
   copyLink: 'Скопіювати посилання',
   copied: 'Скопійовано',
-  copyFailed: 'Не вийшло скопіювати.',
+  copyFailed: 'Не вийшло скопіювати',
   invite: 'Запросити',
   linkAria: 'Посилання на кімнату',
   roomCodeAria: (code: string) => `Код кімнати ${code}`,

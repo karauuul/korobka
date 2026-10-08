@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Ctx } from '../types.ts';
 import { codenames } from './rules.ts';
 import type { Action, State, Team, View } from './types.ts';
-import { blockerTeam, clueNumber, history, lastReveal, marksOn, needs, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
+import { blockerTeam, clueNumber, history, lastReveal, marksOn, needs, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
 
 // справжні правила: p0 капітан помаранчевих, p1 і p4 відгадують; p2 капітан синіх, p3 відгадує
 const ids = ['p0', 'p1', 'p2', 'p3', 'p4'];
@@ -47,6 +47,10 @@ test('гра: спроби, чипи, класи плиток, остання в
   act(guesser, { type: 'mark', card: mine[0] });
   v = view(guesser);
   assert.deepEqual(marksOn(v, mine[0], guesser), [guesser]);
+  // тап X, одразу Y: знімок з X чип Y не скидає (інакше «Відкрити» на мить вказує на X), знімок з Y скидає
+  assert.equal(pendSettled(v, guesser, mine[1]), false);
+  assert.equal(pendSettled(v, guesser, null), false);
+  assert.equal(pendSettled(v, guesser, mine[0]), true);
   assert.equal(tileClass(v, mine[0], guesser, { mine: mine[0], targets: [], last: null }), 'tile is-mine');
   assert.equal(tileClass(v, mine[0], cap, { mine: null, targets: [], last: null }), 'tile is-pick');
   // ключ невідкритих бачить лише той, хто підказує
@@ -55,6 +59,7 @@ test('гра: спроби, чипи, класи плиток, остання в
   act(guesser, { type: 'reveal', card: mine[0], turn: s.turn });
   v = view(guesser);
   assert.equal(lastReveal(v), mine[0]);
+  assert.equal(pendSettled(v, guesser, mine[0]), true, 'плитку відкрито: чип більше не потрібен');
   assert.equal(tileClass(v, mine[0], guesser, { mine: null, targets: [], last: lastReveal(v) }), `tile is-${t} is-last`);
   assert.deepEqual(tries(v), { left: 2, total: 3 });
 

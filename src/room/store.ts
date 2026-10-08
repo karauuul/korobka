@@ -3,8 +3,9 @@ import { useSyncExternalStore } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { Profile, RoomBoot, RoomView, UserId } from '../shared/protocol.ts';
 
-/** Остання гра, яку бачив цей браузер: RoomView матчів не несе (v2 4.7 п. 5), тож її виводить клієнт з різниці wins/plays. */
-export type Last = { game: GameId; winners: UserId[]; players: number };
+/** Остання гра, яку бачив цей браузер: RoomView матчів не несе (v2 4.7 п. 5), тож її виводить клієнт з різниці wins/plays.
+ *  Кодові імена додають з останнього знімка over команду-переможця й рахунок; старі записи localStorage їх не мають. */
+export type Last = { game: GameId; winners: UserId[]; players: number; team?: 'a' | 'b'; found?: Record<'a' | 'b', number>; total?: Record<'a' | 'b', number> };
 
 export type State = {
   code: string;

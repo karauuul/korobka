@@ -8,14 +8,18 @@
 .conn{display:inline-flex;align-items:center;gap:8px;margin-right:8px;font:500 13px/1 var(--font-body);color:var(--t2);white-space:nowrap}
 .conn::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--danger)}
 .conn:empty{display:none}
-.mbar .conn{margin:0 0 0 auto;font-size:12px}
+/* у шапці телефона рядок стискається з трьома крапками: жорсткий рядок розширював би layout viewport, і сторінка зменшувалась */
+.mbar .conn{min-width:0;margin:0 0 0 auto;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.mbar .conn:not(:empty){display:block}
+.mbar .conn::before{display:inline-block;margin-right:6px;vertical-align:middle}
 .mbar .conn:not(:empty)+.me-btn{margin-left:4px}
+.mbar:has(.conn:not(:empty)) .code-inline+.btn{display:none}   /* без зв’язку посилання однаково не відкриється, місце рядку */
 .member{min-width:0}
 .member__n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .member__more{margin:0 6px 18px}
-.me-chip{max-width:300px}
 .me-chip__t{min-width:0}
-.me-chip__t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1;margin:-2px 0}
+.me-chip__t b,.me-chip__t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-chip__t b{line-height:1.1;margin:-2px 0}
 
 /* очікування першого знімка чи чанка гри: знак лише після 300 мс (spec v1 4.7 п. 9) */
 .wait{flex:1;min-height:240px;display:grid;place-items:center;animation:wait-in 0s 300ms both}
@@ -61,6 +65,9 @@
 /* перемоги: рейтинг присутніх від більшої; 12 рядків гортаються всередині блоку */
 .lb{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;padding-bottom:12px}
 .lb__list{display:flex;flex-direction:column;margin-top:4px;min-height:0;overflow-y:auto;scrollbar-width:thin}
+/* під рядками, що не влізли, низ списку тане; на кінці прокрутки й без прокрутки маски немає (таймлайн неактивний) */
+@supports (animation-timeline:scroll()){.lb__list{animation:lb-more linear both;animation-timeline:scroll(self)}}
+@keyframes lb-more{from,99%{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}to{-webkit-mask-image:none;mask-image:none}}
 .lb__row{display:flex;align-items:center;gap:14px;height:64px;flex:none;border-top:1px solid var(--line)}
 .lb__row:first-child{border-top:0}
 .lb__r{width:14px;flex:none;text-align:center;font:500 15px/1 var(--font-display);color:var(--t3);font-variant-numeric:tabular-nums}
@@ -99,8 +106,8 @@
 
 /* ---------- 03 кімната, телефон: шапка, сцена (арт смугою), «Гравці», «Остання гра», док ---------- */
 @media (max-width:767px){
-  :root{--dock-h:88px}
-  .app--room{max-width:480px;padding-bottom:calc(var(--dock-h) + 24px)}
+  :root{--dock-h:88px;scroll-padding-bottom:calc(var(--dock-h) + 24px)}   /* фокус клавіатури не ховається під док */
+  .app--room{max-width:480px;padding-bottom:calc(var(--dock-h) + 24px + env(safe-area-inset-bottom))}
   .room{display:flex;flex-direction:column}
   .room .hero{--art-h:200px;padding-bottom:16px}
   .room .hero__art{height:calc(var(--art-h) + 40px)}
@@ -108,7 +115,7 @@
   .room .hero__art .art-dc{--u:7px;--fx:50%;--fy:62%}
   .room .hero__art::after{background:linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.75) 18%,transparent 46%)}
   .room .hero .meta{margin-top:14px;font-size:16px;gap:8px 20px}
-  .fit{justify-content:space-between;gap:12px;margin-top:12px}
+  .fit{justify-content:space-between;gap:12px;row-gap:8px;margin-top:12px;flex-wrap:wrap}   /* «12 / 12 · 2 дивляться» переходить під місця */
   .fit .seats{--seat:17px;gap:4px;flex-wrap:nowrap}
   .fit__n{font-size:16px}
   .fit__need{display:none}   /* бракуючі місця підсвічені, а док каже «Ще 2 гравці» */
@@ -121,7 +128,10 @@
   .room .player .delta{height:22px;min-width:0;margin-top:6px;padding:0 6px;font-size:12px;border-radius:7px}
   .room .last{height:auto;min-height:150px}
 }
-@media (max-width:374px){.fit .seats{--seat:14px;gap:3px}}   /* 12 місць і «5 / 12» у 288 px сцени на 360 */
+@media (max-width:374px){
+  .fit .seats{--seat:14px;gap:3px}   /* 12 місць і «5 / 12» у 288 px сцени на 360 */
+  .room .party{--n:4}   /* 5 колонок по 48 px влазять лише від 375 */
+}
 
 /* ---------- меню гравця для того, хто керує: та сама поверхня, що панель профілю; на телефоні аркуш знизу ---------- */
 button.member,button.player{cursor:pointer;border-radius:12px}
@@ -222,7 +232,7 @@ button.member,button.player{cursor:pointer;border-radius:12px}
 .entry--invite .me__stage .av{--size:128px}
 @media (min-width:1280px) and (min-height:900px){.app--invite{height:100dvh}}
 @media (max-width:767px){
-  .app--invite{padding-bottom:calc(var(--btn-lg) + 48px)}
+  .app--invite{padding-bottom:calc(var(--btn-lg) + 48px + env(safe-area-inset-bottom))}
   .entry--invite .door{order:0}
   .entry--invite .door__games{display:none}   /* на телефоні сцена коротка: код і хто всередині, далі профіль */
   .entry--invite .me .mk{display:flex;margin-top:18px}

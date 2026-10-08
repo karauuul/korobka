@@ -1,5 +1,5 @@
 // Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
-// ?f=lobby-host | lobby-guest | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | guess | guess-captain | wide | end | end-guest
+// ?f=lobby-host | lobby-guest | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | guess | guess-captain | wide | end | end-guest
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { wordEm } from '../../shared/fit.ts';
@@ -28,6 +28,7 @@ const room = (members: MemberView[], hostId = 'ivan'): RoomView =>
 type Seats = Record<UserId, Seat | null>;
 const seat = (team: Team, role: Seat['role'] = 'guesser'): Seat => ({ team, role });
 const SEATS5: Seats = { ivan: seat('b'), olia: seat('b', 'captain'), marko: seat('a', 'captain'), denys: seat('a'), katia: seat('b') };
+const NO_OLIA: Seats = Object.fromEntries(Object.entries(SEATS5).filter(([id]) => id !== 'olia'));
 const SEATS12: Seats = {
   ...SEATS5, nv: seat('b'), hk: seat('b'), sh: seat('b'), mx: seat('a'), an: seat('a'), sv: seat('a'), mr: seat('a'), vo: null, ya: null,
 };
@@ -90,11 +91,14 @@ const FIXTURES: Record<string, () => { view: View; room: RoomView; me: UserId }>
   'lobby-full': () => ({ me: 'ivan', room: room(ALL), view: base('ivan', SEATS12) }),
   'clue-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { phase: 'clue', clues: 6, reveals: 9, keys: true }) }),
   'clue-wait': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'clue', clues: 6, reveals: 9 }) }),
+  // той, хто підказує, закрив вкладку чи вийшов: той, хто керує, садить підказувати іншого
+  'clue-away': () => ({ me: 'ivan', room: room(FIVE.map((m) => (m.id === 'olia' ? { ...m, online: false } : m))), view: play('ivan', SEATS5, { phase: 'clue', clues: 6, reveals: 9 }) }),
+  'clue-left': () => ({ me: 'ivan', room: room(FIVE.filter((m) => m.id !== 'olia')), view: play('ivan', NO_OLIA, { phase: 'clue', clues: 6, reveals: 9 }) }),
   guess: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, GUESS) }),
   'guess-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { ...GUESS, keys: true }) }),
   wide: () => ({ me: 'ivan', room: room(ALL), view: play('ivan', SEATS12, { ...GUESS, words: WIDE, marks: { katia: 8, ivan: 12, nv: 12, hk: 12, sh: 12 } }) }),
-  end: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all' } }) }),
-  'end-guest': () => ({ me: 'denys', room: room(FIVE), view: play('denys', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all' } }) }),
+  end: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5) } }) }),
+  'end-guest': () => ({ me: 'denys', room: room(FIVE), view: play('denys', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5) } }) }),
 };
 
 /* шапка як у 05/06: її в кімнаті малює оболонка, тут лише для порівняння з макетами */

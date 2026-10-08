@@ -94,6 +94,8 @@ html{-webkit-tap-highlight-color:transparent}
 .app{max-width:calc(var(--page-max) + 2*var(--page-pad));margin:0 auto;padding:16px var(--page-pad) 24px;min-height:100dvh;
   display:flex;flex-direction:column;gap:var(--gap)}
 .bar{height:var(--bar-h);flex:none;display:flex;align-items:center;gap:12px;min-width:0}
+/* viewport-fit=cover: у ландшафті телефона сторінка не заходить під виріз */
+.app{padding-left:max(var(--page-pad),env(safe-area-inset-left));padding-right:max(var(--page-pad),env(safe-area-inset-right))}
 .bar>.logo{margin-right:auto}
 @media (max-width:767px){.app{padding-top:0;padding-bottom:16px}}
 /* телефон: [← Кімната, лише в грі] знак · код · посилання · я */
@@ -135,6 +137,7 @@ html{-webkit-tap-highlight-color:transparent}
 .btn--lg .i-play{--s:20px}
 .btn:disabled,.btn.is-off{background:var(--s3);color:var(--t2);border:1px solid var(--line);box-shadow:none;cursor:default;filter:none}
 @media (max-width:767px){.btn--sm{--h:44px}.btn--lg{padding:0 26px 0 22px;border-radius:16px;font-size:18px}}
+@media (pointer:coarse){.btn--sm{--h:44px}}   /* ландшафт телефона й планшет отримують розкладку від 768, але палець той самий */
 
 /* ---------- чіпи ---------- */
 .chip{height:32px;padding:0 12px;border-radius:var(--r-full);display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
@@ -238,7 +241,9 @@ html{-webkit-tap-highlight-color:transparent}
 .namebar{display:flex;gap:8px;min-width:0}
 .namebar .field{flex:1;min-width:0}
 .namebar .btn--icon .i{--s:20px}
-@media (max-width:374px){.mk-grid--sw{grid-template-columns:repeat(4,minmax(0,1fr))}}   /* 8 кольорів по 44 у ряд не влазять */
+/* 8 кольорів по 44 у ряд не влазять: міряємо сам конструктор, бо на вході за посиланням він у блоці з відступами */
+.mk{container-type:inline-size}
+@container (max-width:351px){.mk-grid--sw{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 /* ---------- місця: чи влазить компанія ---------- */
 .seats{--seat:24px;display:flex;flex-wrap:wrap;gap:5px}
@@ -258,7 +263,7 @@ html{-webkit-tap-highlight-color:transparent}
 .member .host{width:18px;height:18px;border-radius:6px;right:-5px;top:-5px;box-shadow:0 0 0 2px #15161d}
 .member .host .i{--s:11px}
 .capsule__sep{width:1px;height:40px;background:var(--line-2);margin:0 14px}
-.me-chip{height:var(--bar-h);min-width:208px;border-radius:24px;display:flex;align-items:center;gap:12px;padding:0 12px 0 14px}  /* ширина стала: капсула не стрибає між кімнатою, запуском і грою */
+.me-chip{height:var(--bar-h);width:232px;flex:none;border-radius:24px;display:flex;align-items:center;gap:12px;padding:0 12px 0 14px}  /* ширина стала: капсула не стрибає між кімнатою, запуском і грою */
 .me-chip .av{--size:44px}
 .me-chip__t{flex:1;display:flex;flex-direction:column;gap:4px;margin-right:6px}
 .me-chip__t b{font:600 15px/1 var(--font-body)}
@@ -270,13 +275,14 @@ html{-webkit-tap-highlight-color:transparent}
   .member{width:40px;font-size:0;gap:0}
   .capsule__sep{margin:0 8px}
   .capsule>.code-inline{margin:0 10px 0 2px}
-  .capsule__back{width:36px;padding:0;gap:0;font-size:0}
-  .me-chip{min-width:0}
+  .capsule__back{width:var(--h);padding:0;gap:0;font-size:0}
+  .me-chip{width:auto}
   .me-chip__t{display:none}
 }
+@media (pointer:coarse) and (min-width:768px) and (max-width:1279px){.member{width:44px;height:44px;justify-content:center}}   /* палець: 44 і в капсулі */
 @media (min-width:768px) and (max-width:1023px){
   .bar:has(.capsule)>.logo{font-size:0;gap:0}
-  .capsule .btn:not(.capsule__back){width:36px;padding:0;gap:0;font-size:0}
+  .capsule .btn:not(.capsule__back){width:var(--h);padding:0;gap:0;font-size:0}
 }
 
 /* ---------- гравці ---------- */
@@ -306,6 +312,7 @@ html{-webkit-tap-highlight-color:transparent}
 .last__s{font:500 13px/1.2 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
 .last__w .chip{height:28px}
 .last--b{border-color:rgb(91 130 255/.3);background:radial-gradient(120% 140% at 100% 0%,rgb(91 130 255/.16),transparent 60%),var(--block-bg)}
+.last--a{border-color:rgb(255 107 61/.3);background:radial-gradient(120% 140% at 100% 0%,rgb(255 107 61/.14),transparent 60%),var(--block-bg)}
 
 /* ---------- плитка гри (bento) ---------- */
 .game{display:flex;flex-direction:column;padding:0}

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import WebSocket from 'ws';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -58,4 +59,42 @@ test('кімната на двох: посилання, живий профіл�
   await narrow.goto(url);
   await expect(narrow.locator('.party .player')).toHaveCount(2);
   expect(await narrow.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
+// Регресія r1: на 1280 з 10 онлайн капсула й чіп профілю не влазили (горизонтальний скрол, олівець чіпа за краєм).
+// Чіп стало 232 px, тож права межа капсули та сама в кімнаті, на запуску й у грі. 9 гостей це сокети без сторінок.
+test('шапка на 1280 з 10 онлайн: без горизонтального скролу, капсула не рухається', async ({ browser, baseURL }) => {
+  const host = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await host.goto('/');
+  await host.fill('#nick', 'Ярослава Дорош');
+  await host.getByRole('button', { name: 'Створити' }).click();
+  await host.waitForURL(/\/r\/\d{4}$/);
+  const code = host.url().slice(-4);
+  const socks: WebSocket[] = [];
+  try {
+    for (const name of ['Святослав Петрук', 'Олександр-Марко', 'Оля', 'Марко', 'Денис', 'Катя', 'Ігор', 'Юля', 'Тарас']) {
+      const r = await fetch(`${baseURL}/api/profile`, {
+        method: 'POST', headers: { origin: baseURL!, 'content-type': 'application/json' }, body: JSON.stringify({ name, avatar: { c: 2, s: 'ring', p: 'dots' } }),
+      });
+      const ws = new WebSocket(`${baseURL!.replace('http', 'ws')}/ws?room=${code}`, { headers: { cookie: r.headers.get('set-cookie')!.split(';')[0] }, origin: baseURL });
+      ws.on('message', (d) => { if (JSON.parse(String(d)).t === 'hb') ws.send('{"t":"hb"}'); });
+      socks.push(ws);
+    }
+    await expect(host.locator('.capsule .member__more')).toHaveText('+5');
+    const edge = () => host.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth - innerWidth,
+      right: Math.round(document.querySelector('.capsule')!.getBoundingClientRect().right),
+      chip: Math.round(document.querySelector('.me-chip')!.getBoundingClientRect().width),
+    }));
+    const room = await edge();
+    expect(room).toMatchObject({ scroll: 0, chip: 232 });
+    await host.getByRole('button', { name: 'Грати' }).click();
+    await expect(host.locator('main.launch')).toBeVisible();
+    expect(await edge()).toEqual(room);
+    await host.getByRole('button', { name: 'Почати' }).click();
+    await expect(host.locator('.cn-board .tile')).toHaveCount(25);
+    expect(await edge()).toEqual(room);
+  } finally {
+    socks.forEach((s) => s.close());
+  }
 });

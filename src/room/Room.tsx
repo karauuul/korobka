@@ -101,9 +101,10 @@ export function App() {
                     <Wins {...side} />
                     {s.last && online.length >= 4 ? <LastGame last={s.last} room={room} /> : <CodeBlock code={room.code} />}
                   </div>}
+              {/* док fixed, але в main: головна дія лишається в орієнтирі сторінки */}
+              {phone && <div className="dock"><div className="dock__in glass"><Cta {...stage} /><Rules game={session?.game ?? room.pick} /></div></div>}
             </main>}
       </div>
-      {phone && !inGame && <div className="dock"><div className="dock__in glass"><Cta {...stage} /><Rules game={session?.game ?? room.pick} /></div></div>}
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
       {picked && pick && <PlayerMenu key={picked.id} m={picked} onClose={() => setMenu(null)} />}
     </>

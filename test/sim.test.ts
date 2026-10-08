@@ -12,6 +12,7 @@ import type { Avatar } from '../src/shared/avatar.ts';
 import type { RoomView, ServerMsg } from '../src/shared/protocol.ts';
 import type { View as CnView } from '../src/games/codenames/types.ts';
 import { start } from '../src/server/main.ts';
+import { openDb } from '../src/server/db.ts';
 
 // Фейкова гра для крайніх випадків платформи (справжні правила в останньому тесті): у кожного за столом таємне число, 3 очки дають перемогу.
 type St = { phase: 'setup' | 'play' | 'over'; seats: string[]; score: Record<string, number>; secret: Record<string, string>; log: { n: number; by: string }[] };
@@ -220,7 +221,10 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
         assert.equal(await b.closeCode(), 1012);
         assert.equal(b.bye, true);
       }
-      for (const b of bots) await b.connect();
+      // власник ще не повернувся, але після рестарту має той самий запас 30 с: корона не стрибає до першого, хто прийшов
+      await B.connect();
+      assert.equal(B.room!.hostId, A.me);
+      for (const b of bots) if (b !== B) await b.connect();
       const r = await A.until((x) => x.members.filter((m) => m.online).length === 6);
       assert.equal(r.rev, rev);
       assert.equal(r.session!.id, session!.id);
@@ -343,6 +347,51 @@ test('справжні Кодові імена через рушій: запус
   } finally {
     bots.forEach((b) => b.ws?.close());
     await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('ws: перебір кодів упирається в ліміт, учасники без ліміту, прибраний не повертається до нового вечора', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake } });
+  port = srv.port;
+  const [H, K, P] = ['Хост', 'Кік', 'Перебір'].map((n) => new Bot(n));
+  try {
+    for (const b of [H, K, P]) await b.profile();
+    code = (await H.http('POST', '/api/rooms')).body.code;
+    await H.connect();
+    await K.connect();
+    ok(await H.send({ t: 'room.kick', user: K.me }));
+    assert.equal(await K.closeCode(), 4003);
+    assert.equal(await K.open().closeCode(), 4003);
+    assert.deepEqual((await H.until((x) => x.members.length === 1)).members.map((m) => m.id), [H.me]);
+    // H, K і повернення K уже 3 нові входи з цієї IP; ще 27 до стелі 30 за хвилину, далі 4429 і жодного рядка members
+    const missing = code === '1000' ? '1001' : '1000';
+    for (let i = 0; i < 27; i++) assert.equal(await P.open(missing).closeCode(), 4004);
+    assert.equal(await P.open().closeCode(), 4429);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.deepEqual(H.room!.members.map((m) => m.id), [H.me]);
+    // учасник перепідключається вільно
+    H.ws!.terminate();
+    await H.connect();
+    assert.equal(H.member(H).online, true);
+  } finally {
+    [H, K, P].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('кімнати, куди ніхто не зайшов, прибирає хвилинне завдання; permanent і живі лишаються', () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const db = openDb(dataDir);
+  try {
+    for (const c of ['1111', '2222', '3333', '4444']) db.createRoom(c, null, 'codenames', 0, 0);
+    db.addMember('1111', 'u', 0);
+    assert.equal(db.orphans(1, ['3333', '4444']), 1);
+    assert.deepEqual(['1111', '2222', '3333', '4444'].map((c) => !!db.room(c)), [true, false, true, true]);
+  } finally {
+    db.close();
     rmSync(dataDir, { recursive: true, force: true });
   }
 });

@@ -4,9 +4,10 @@
 const JUNK = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\u{AD}\u{61C}\u{180E}\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{206F}\u{FEFF}]/gu;
 const NBSP = '\u{A0}';
 
-/** NFC, без control/bidi/zero-width/U+00AD, будь-який апостроф стає ’, пробіли стиснуті. */
+/** NFC, без control/bidi/zero-width/U+00AD, будь-який апостроф стає ’, пробіли стиснуті.
+ *  Понад 2 знаки поспіль, що комбінуються (zalgo), відкидаються: й і ї після NFC цілі, наголос це один знак. */
 export function cleanText(s: string): string {
-  return s.normalize('NFC').replace(JUNK, '').replace(/['`\u{2BC}\u{2018}]/gu, '’').replace(/\s+/gu, ' ').trim();
+  return s.normalize('NFC').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(JUNK, '').replace(/['`\u{2BC}\u{2018}]/gu, '’').replace(/\s+/gu, ' ').trim();
 }
 
 /** Слово словника: cleanText і нижній регістр за українськими правилами. */

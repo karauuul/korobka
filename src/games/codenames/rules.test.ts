@@ -159,12 +159,17 @@ test('кінець: чорна, усі свої на бонусній спроб
   const t = black.s.team;
   clue(black);
   assert.equal(reveal(black, 'x'), null);
-  assert.deepEqual(black.s.over, { winner: other(t), reason: 'black' });
+  assert.deepEqual(black.s.over, { winner: other(t), reason: 'black', players: ['p0', 'p1', 'p2', 'p3'] });
   const res = result(black.s);
   assert.deepEqual(res?.players.toSorted(), ['p0', 'p1', 'p2', 'p3']);
   assert.deepEqual(res?.winners.toSorted(), [CAP[other(t)], GUESS[other(t)]].toSorted());
   no(black, 'p0', { type: 'endGame' }, 'PHASE');
   no(black, GUESS[t], { type: 'reveal', card: 0, turn: black.s.turn }, 'PHASE');
+  // той, хто прийшов на підсумки, сідає за стіл до «Ще раз», але в партії не грав
+  join(black.s, 'late', ctxOf(black));
+  assert.ok(black.s.seats.late);
+  assert.deepEqual(result(black.s)?.players.toSorted(), ['p0', 'p1', 'p2', 'p3']);
+  assert.deepEqual(codenames.view(black.s, 'late').over?.players.toSorted(), ['p0', 'p1', 'p2', 'p3']);
 
   const all = started(4);
   const a = all.s.team;
@@ -172,7 +177,7 @@ test('кінець: чорна, усі свої на бонусній спроб
   all.s.board.find((x) => x.key === a)!.by = null;       // лишилось одне своє
   clue(all, 0);
   assert.equal(reveal(all, a), null);
-  assert.deepEqual(all.s.over, { winner: a, reason: 'all' });
+  assert.deepEqual(all.s.over, { winner: a, reason: 'all', players: ['p0', 'p1', 'p2', 'p3'] });
 
   const bonus = started(5);
   const b = bonus.s.team;
@@ -181,7 +186,7 @@ test('кінець: чорна, усі свої на бонусній спроб
   clue(bonus, 1);
   assert.equal(reveal(bonus, b), null);
   assert.equal(reveal(bonus, b), null);                   // друга, бонусна
-  assert.deepEqual(bonus.s.over, { winner: b, reason: 'all' });
+  assert.deepEqual(bonus.s.over, { winner: b, reason: 'all', players: ['p0', 'p1', 'p2', 'p3'] });
 
   const gift = started(6);
   const c = gift.s.team;
@@ -189,12 +194,12 @@ test('кінець: чорна, усі свої на бонусній спроб
   gift.s.board.find((x) => x.key === other(c))!.by = null;
   clue(gift);
   assert.equal(reveal(gift, other(c)), null);
-  assert.deepEqual(gift.s.over, { winner: other(c), reason: 'gift' });
+  assert.deepEqual(gift.s.over, { winner: other(c), reason: 'gift', players: ['p0', 'p1', 'p2', 'p3'] });
 
   const ended = started(7);
   no(ended, 'p1', { type: 'endGame' }, 'NOT_HOST');
   ok(ended, 'p0', { type: 'endGame' });
-  assert.deepEqual(ended.s.over, { winner: null, reason: 'ended' });
+  assert.deepEqual(ended.s.over, { winner: null, reason: 'ended', players: ['p0', 'p1', 'p2', 'p3'] });
   assert.deepEqual(result(ended.s)?.winners, []);
 });
 
