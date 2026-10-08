@@ -2,15 +2,21 @@
 import { readFileSync } from 'node:fs';
 import { wordEm } from '../src/shared/fit.ts';
 
-// Геометрія плитки телефона з agent/design/v2/06-codenames.css (@media max-width:767px):
-// поля сторінки 16, дошка .cn-board виходить на 8 за поля, проміжок 5, рамка 1 і padding 3 з кожного боку.
-const VIEWPORT = 360, PAGE_PAD = 16, BLEED = 8, GAP = 5, BORDER = 1, PAD = 3;
+const root = new URL('../', import.meta.url);
+// Геометрія плитки телефона з tokens.css (= agent/design/v2/06-codenames.css, @media max-width:767px).
+// Перший збіг: базові значення :root для телефона, а не перевизначення в @media.
+const tokens = readFileSync(new URL('src/styles/tokens.css', root), 'utf8');
+const px = (name: string) => {
+  const m = tokens.match(new RegExp(`${name}:\\s*([\\d.]+)px`));
+  if (!m) throw new Error(`немає ${name} у tokens.css`);
+  return Number(m[1]);
+};
+const VIEWPORT = 360, BORDER = 1;
 const MIN_PX = 13;
-const textW = (VIEWPORT - 2 * PAGE_PAD + 2 * BLEED - 4 * GAP) / 5 - 2 * (BORDER + PAD);
+const textW = (VIEWPORT - 2 * px('--board-gutter') - 4 * px('--board-gap')) / 5 - 2 * (BORDER + px('--tile-pad'));
 const maxEm = textW / MIN_PX;
 const ALPHABET = /^[абвгґдеєжзиіїйклмнопрстуфхцчшщьюя’]+$/u;
 
-const root = new URL('../', import.meta.url);
 const lines = readFileSync(new URL('src/games/codenames/words.uk.txt', root), 'utf8').split(/\r?\n/);
 const words = lines.map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 const bad: string[] = [];

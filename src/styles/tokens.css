@@ -1,85 +1,120 @@
+/* коробка v2 «Іскра»: токени (agent/design/v2/tokens.css). Лише темна тема. Шрифти свої (scripts/fonts.sh), без Google Fonts. */
+@font-face{font-family:"Onest";src:url(/fonts/onest.v1.woff2) format("woff2");font-weight:400 700;font-display:block}
+@font-face{font-family:"Unbounded";src:url(/fonts/unbounded.v1.woff2) format("woff2");font-weight:500 700;font-display:block}
+
 :root{
   color-scheme:dark;
-  /* стіл і світло */
-  --table:#1D1A17; --table-lamp:#2A2622;
-  --on-table:#F2EBDD; --on-table-2:#A39A8C;
-  /* паперові об’єкти */
-  --paper:#F2EBDD; --kraft:#D9C4A0; --board-core:#8A7860;
-  --ink:#1F1C1A; --ink-2:#6E6457;                 /* ink-2 лише на папері */
-  /* бренд, лише поза ігровою зоною */
-  --pink:#FF48B0; --highlight:#FFE800;
-  /* фарби ігор v1 */
-  --ink-orange:#FF6C2F; --ink-blue:#3D5588;
-  --ink-burgundy:#914E72; --ink-sunflower:#FFB511;
-  /* слоти гри, значення за замовчуванням для оболонки */
-  --g-dark:var(--ink-blue); --g-on-dark:var(--paper);
-  --g-light:var(--paper); --g-on-light:var(--ink);
-  --g-action:var(--pink); --g-on-action:var(--ink); --g-action-rim:transparent;
-  /* фокус */
-  --focus-ring:0 0 0 3px var(--table),0 0 0 6px var(--highlight);
-  --focus-ring-on-light:0 0 0 3px var(--ink),0 0 0 6px var(--highlight);
-  /* шрифти */
-  --font-display:"Dela Gothic One","Arial Black",system-ui,sans-serif;
-  --font-label:"Yanone Kaffeesatz","Arial Narrow",system-ui,sans-serif;
-  --font-body:"Literata","Literata Fallback",Georgia,serif;
-  /* шкала */
-  --t-h1:clamp(36px,7vw,64px); --t-h2:clamp(24px,4vw,32px); --t-num:clamp(28px,6vw,44px);
-  --t-code:40px; --t-label:17px; --t-label-s:14px;
-  --t-body:16px; --t-small:14px; --t-tagline:clamp(18px,2.6cqi,22px);
-  --lh-body:1.5; --track-display:-.02em; --track-label:.03em; --track-stamp:.06em; --track-tile:.01em;
+
+  /* поверхні: від підлоги до найвищого шару */
+  --bg:#0a0a0d;            /* сторінка */
+  --s1:#121216;            /* блок bento */
+  --s2:#18181e;            /* вкладене: клавіші, поля, опції */
+  --s3:#202028;            /* hover і натиснуте */
+  --s-hero:#0b0c12;        /* сцена гри, трохи холодніша */
+  --well:rgb(255 255 255/.035);
+  --line:rgb(255 255 255/.07);
+  --line-2:rgb(255 255 255/.12);
+  --line-3:rgb(255 255 255/.2);
+  --block-bg:linear-gradient(180deg,rgb(255 255 255/.04),rgb(255 255 255/.015)),var(--s1);
+
+  /* текст: t3 тримає 4.8:1 на s2, нижче не опускаємось */
+  --t1:#f3f1ec;
+  --t2:#a3a2ad;
+  --t3:#86858f;
+  --ink:#101114;           /* текст і гліфи на світлих заливках */
+
+  /* бренд: одна іскра на екран */
+  --acc:#ff6b3d;
+  --acc-hi:#ff8a5f;
+  --acc-lo:#d9481c;
+  --acc-soft:rgb(255 107 61/.12);
+  --acc-rim:rgb(255 107 61/.32);
+  --on-acc:#1a0a04;
+  --danger:#ff7b72;        /* лише hover «Вийти з кімнати» */
+
+  /* слот дії: поза грою це бренд, у грі його перевизначає команда */
+  --action:var(--acc);
+  --on-action:var(--on-acc);
+  --action-glow:rgb(255 107 61/.55);
+  --btn-lg:64px;           /* головна дія: 64 десктоп, 56 телефон; 48 лише в парних доках */
+
+  /* команди Кодових імен */
+  --team-a:#ff6b3d; --on-team-a:#1a0a04; --team-a-deep:#8f2f12;   /* Помаранчеві */
+  --team-b:#5b82ff; --on-team-b:#0b0d1a; --team-b-deep:#233b9e;   /* Сині */
+  --cn-paper:#e9e2d1; --cn-paper-deep:#857c69;                      /* нейтральне слово */
+  --cn-black:#050507;                                                /* вбивця */
+  --cn-blank:#1c1d26; --cn-blank-deep:#0b0b10;
+  --cn-glow:#2f4dff;
+
+  /* Детектив клуб */
+  --dc-wine:#5c1626;
+  --dc-deep:#1d0a10;
+  --dc-card:#241b21;
+  --dc-amber:#ffb547;
+  --dc-glow:#b3263f;
+
+  /* аватари: 8 кольорів, гліф завжди --ink */
+  --av-1:#ffc24a;  /* сонце */
+  --av-2:#ff8a73;  /* корал */
+  --av-3:#ff9ccc;  /* фламінго */
+  --av-4:#b7a6ff;  /* бузок */
+  --av-5:#8db2ff;  /* небо */
+  --av-6:#6fd8ae;  /* м’ята */
+  --av-7:#cfe86a;  /* лайм */
+  --av-8:#ece5d6;  /* крейда */
+
   /* радіуси */
-  --r-tile:8px; --r-card:12px; --r-chit:12px; --r-panel:16px; --r-ticket:6px; --r-label:6px;
-  /* глибина: статичні значення; рух переміщує ::before з --contact, а не box-shadow */
-  --sh-rest:0 1px 0 rgba(0,0,0,.35),0 10px 24px -8px rgba(0,0,0,.55);
-  --sh-lift:0 1px 0 rgba(0,0,0,.25),0 24px 40px -14px rgba(0,0,0,.6);
-  --contact:radial-gradient(closest-side,rgba(0,0,0,.55),rgba(0,0,0,0));
-  --lamp-pool:radial-gradient(closest-side,var(--table-lamp) 38%,rgba(42,38,34,0) 92%);
-  --well:inset 0 2px 6px rgba(0,0,0,.35);
-  --grain:url("/img/grain.v1.png"); --grain-opacity:.045;
-  /* відступи, база 4px */
-  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:24px; --s-6:32px; --s-7:48px; --s-8:64px;
-  --gutter:16px; --tap:44px; --chit-h:48px; --header-h:64px;
-  /* дошка Кодових імен: ці ж числа читає lint слів */
-  --board-gutter:12px; --board-gap:5px; --tile-pad:4px; --tile-h:48px;
-  /* криві */
-  --ease-press:cubic-bezier(.2,.7,.2,1); --ease-out:cubic-bezier(.2,.7,.2,1); --ease-in:cubic-bezier(.4,0,1,1);
-  --ease-settle:linear(0,.046,.154,.289,.428,.559,.673,.768,.843,.901,.943,.973,.992,1.005,1.012,1.015,1.015,1.014,1.012,1.01,1.008,1.006,1.005,1.003,1.002,1.001,1);
-  --ease-heavy:linear(0,.035,.117,.222,.334,.442,.542,.63,.705,.768,.821,.863,.896,.923,.943,.959,.971,.98,.986,.991,.994,.997,.998,.999,1);
-  /* тривалості */
-  --d-press:80ms; --d-micro:140ms; --d-move:320ms; --d-flip:420ms; --d-stamp:70ms; --d-register:120ms;
-  --d-lid-open:650ms; --d-lid-close:900ms; --d-hold:600ms; --stagger-deal:28ms; --stagger-diag:12ms;
+  --r-1:8px; --r-2:12px; --r-3:16px; --r-4:22px; --r-5:28px; --r-full:999px; --r-av:32%;
+
+  /* глибина */
+  --sh-1:inset 0 1px 0 rgb(255 255 255/.05),0 1px 2px rgb(0 0 0/.4);
+  --sh-2:inset 0 1px 0 rgb(255 255 255/.06),0 24px 48px -24px rgb(0 0 0/.7);
+  --sh-3:inset 0 1px 0 rgb(255 255 255/.08),0 40px 80px -24px rgb(0 0 0/.85);
+  --sh-key:inset 0 1px 0 rgb(255 255 255/.07),0 3px 0 #050506,0 10px 20px -10px rgb(0 0 0/.8);
+  --glow-b:0 12px 32px -10px rgb(91 130 255/.55);
+
+  /* скло: лише для шарів над живою графікою (капсула над сценою) */
+  --glass-bg:linear-gradient(180deg,rgb(28 29 38/.62),rgb(14 15 20/.62));
+  --glass-rim:linear-gradient(170deg,rgb(255 255 255/.24),rgb(255 255 255/.05) 40%,rgb(255 255 255/.03) 70%,rgb(255 255 255/.12));
+  --glass-blur:blur(24px) saturate(150%);
+
+  /* відступи, база 4 */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --sp-7:32px; --sp-8:40px; --sp-9:48px; --sp-10:64px; --sp-11:96px;
+
+  /* розкладка */
+  --page-max:1360px; --page-pad:40px; --gap:16px; --cols:12;
+  --block-pad:24px; --bar-h:72px; --tap:44px;
+
+  /* шрифти */
+  --font-display:"Unbounded",system-ui,sans-serif;
+  --font-body:"Onest",system-ui,sans-serif;
+
+  /* шкала, десктоп */
+  --fs-hero:112px; --fs-d1:64px; --fs-h1:40px; --fs-h2:28px; --fs-h3:20px;
+  --fs-body-l:17px; --fs-body:15px; --fs-small:13px; --fs-label:12px; --fs-num:44px;
+  --ls-hero:-.05em; --ls-display:-.03em; --ls-label:.14em;
+
+  /* рух */
+  --d-press:90ms; --d-fast:160ms; --d-base:240ms; --d-slow:420ms; --d-hero:640ms;
+  --ease-out:cubic-bezier(.22,1,.36,1);
+  --ease-in-out:cubic-bezier(.65,0,.35,1);
+  --ease-spring:linear(0,.046,.154,.289,.428,.559,.673,.768,.843,.901,.943,.973,.992,1.005,1.012,1.015,1.015,1.014,1.012,1.01,1.008,1.006,1.005,1.003,1.002,1.001,1);
+
+  /* знак Іскра: точний контур з korobka-06-spark.svg */
+  --spark:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 210'><path fill-rule='evenodd' d='M98 19C106 5 121 9 125 24L130 49C132 57 138 60 145 57L169 47C184 41 194 55 184 67L168 89C163 96 165 101 173 105L189 113C204 121 199 138 181 138L154 139C145 139 142 144 144 152L149 174C153 191 137 198 127 184L111 164C106 157 100 157 94 164L77 186C66 199 50 190 56 174L63 151C65 144 61 139 53 139L26 141C8 142 4 126 19 117L40 105C47 101 48 95 42 89L24 70C12 57 23 43 39 49L65 59C72 62 78 59 81 51ZM97 82C86 82 78 91 79 103C80 115 90 122 102 120C114 118 121 108 118 97C116 88 108 81 97 82Z'/></svg>");
+  --eye:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60'><path d='M5 30C19 11 34 5 50 5s31 6 45 25C81 49 66 55 50 55S19 49 5 30z' fill='none' stroke='black' stroke-width='6' stroke-linejoin='round'/><circle cx='50' cy='30' r='13'/></svg>");
 }
-@media (max-width:640px){:root{--header-h:52px}}
+
+@media (max-width:767px){
+  :root{
+    --page-pad:16px; --gap:12px; --cols:4; --block-pad:20px; --bar-h:56px;
+    --fs-hero:52px; --fs-d1:40px; --fs-h1:30px; --fs-h2:22px; --fs-h3:18px;
+    --fs-body-l:17px; --fs-body:16px; --fs-small:13px; --fs-label:12px; --fs-num:36px;
+    --r-4:20px; --r-5:24px; --btn-lg:56px;
+  }
+}
+
+/* дошка Кодових імен: телефонні значення першими (06-codenames-m: дошка на 8 за поля 16, рамка плитки 1 px), їх читає scripts/lint-words.ts */
+:root{--board-gutter:8px; --board-gap:5px; --tile-pad:3px; --tile-h:48px}
 @media (min-width:1024px){:root{--board-gap:8px; --tile-pad:8px}}
-@supports not (transition-timing-function:linear(0,1)){
-  :root{--ease-settle:cubic-bezier(.2,.8,.2,1.02); --ease-heavy:cubic-bezier(.25,.8,.25,1)}
-}
-[data-game="codenames"]{
-  --g-dark:var(--ink-blue); --g-on-dark:var(--paper);
-  --g-light:var(--ink-orange); --g-on-light:var(--ink);
-  --team-a:var(--ink-orange); --on-team-a:var(--ink);      /* Помаранчеві, знак ● */
-  --team-b:var(--ink-blue);   --on-team-b:var(--paper);    /* Сині, знак ■ */
-  --neutral:var(--kraft); --black:var(--ink); --on-black:var(--paper);
-  --wash-a:color-mix(in srgb,var(--ink-orange) 35%,var(--paper));   /* ключ капітана, 9.8:1 з чорнилом */
-  --wash-b:color-mix(in srgb,var(--ink-blue) 30%,var(--paper));     /* 8.9:1 */
-  --wash-black:color-mix(in srgb,var(--ink) 25%,var(--paper));      /* 8.3:1, плюс рамка і знак × */
-  --g-action:var(--paper); --g-on-action:var(--ink);                /* лобі й результати */
-}
-[data-game="codenames"][data-my-team="a"]{--g-action:var(--ink-orange); --g-on-action:var(--ink)}
-[data-game="codenames"][data-my-team="b"]{--g-action:var(--ink-blue); --g-on-action:var(--paper); --g-action-rim:var(--paper)}
-[data-game="detective"]{
-  --g-dark:var(--ink-burgundy); --g-on-dark:var(--paper);
-  --g-light:var(--ink-sunflower); --g-on-light:var(--ink);
-  --envelope:var(--ink-sunflower);
-  --g-action:var(--ink-sunflower); --g-on-action:var(--ink);
-}
-html{background:var(--table);color:var(--on-table);font:400 var(--t-body)/var(--lh-body) var(--font-body);
-  font-optical-sizing:auto;-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--header-h) + 12px)}
-body{margin:0;overflow-x:clip}
-button,input,select,textarea{font:inherit;color:inherit}
-:focus-visible{outline:none;box-shadow:var(--focus-ring)}
-.on-light :focus-visible,.paper :focus-visible{box-shadow:var(--focus-ring-on-light)}
-@media (hover:none){.hover-only{display:none}}
-@media (prefers-reduced-motion:reduce){
-  :root{--d-move:0ms;--d-flip:0ms;--d-lid-open:0ms;--d-lid-close:0ms;--stagger-deal:0ms;--stagger-diag:0ms}
-}

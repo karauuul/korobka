@@ -1,5 +1,6 @@
 // Boot JSON, OG і ін’єкція в HTML (spec v2 4.3). Без побічних ефектів і без БД: його імпортує і vite.config.ts.
 import type { IndexBoot, RoomBoot } from '../shared/protocol.ts';
+import { S } from '../shared/strings/index.ts';
 
 /** JSON у <script> з екрануванням кожного «<», тож вміст не закриє тег. */
 export const bootTag = (data: unknown) =>
@@ -16,7 +17,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};
 
 /** GET /r/:code: boot і OG. Ніки задають люди, тож усе в атрибутах екранується. image абсолютний URL або порожній. */
 export function renderRoom(html: string, boot: RoomBoot, image: string) {
-  const title = `коробка ${boot.code}`;
+  const title = S.roomTitle(boot.code);
   const og = `<meta property="og:title" content="${title}">` +
     (boot.present.length ? `<meta property="og:description" content="${esc(boot.present.map((p) => p.name).join(', '))}">` : '') +
     (image ? `<meta property="og:image" content="${esc(image)}">` : '');
