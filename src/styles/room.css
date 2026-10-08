@@ -81,7 +81,7 @@
 
 /* код кімнати замість «Остання гра», поки людей менше за 4 або гри ще не було */
 .roomcode{display:flex;flex-direction:column;gap:16px}
-.side .roomcode{flex:1}
+.side .roomcode{flex:1;min-height:176px}   /* .block має overflow:hidden, тож без межі 12 рядків «Перемог» стиснули б його до голови */
 .side .roomcode .code{margin:auto 0}   /* клавіші посередині вільної висоти, як арт в «Остання гра» */
 
 /* планшет: шапка вже стиснута в base.css; плитки ігор діляться навпіл */
