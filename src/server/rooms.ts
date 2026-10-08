@@ -232,7 +232,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string) {
         if (ids.length < GAMES[r.pick].min) return 'NEED_PLAYERS';
         const memory = JSON.parse(JSON.stringify(r.memory)) as Memory;
         let state: unknown;
-        const err = attempt(r, () => { state = def.init(ids, ctx(r, now, memory)); });
+        const err = attempt(r, () => { state = JSON.parse(JSON.stringify(def.init(ids, ctx(r, now, memory)))); });
         if (err) return err;
         r.memory = memory;
         r.session = { id: randomUUID(), game: r.pick, state, startedAt: now, matchStartedAt: now };
@@ -292,6 +292,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string) {
       r.members.set(me.id, now);
       db.addMember(code, me.id, now);
     }
+    r.ownerId ??= me.id;   // кімната без власника: власником стає перший, хто зайде (v2 1.3)
     r.updatedAt = now;
     db.saveRoom(r.ownerId, r.pick, r.session && JSON.stringify(r.session), JSON.stringify(r.memory), r.rev, now, code);
     db.seen(now, me.id);
