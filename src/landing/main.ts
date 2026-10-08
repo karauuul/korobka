@@ -62,10 +62,9 @@ async function fade(swap: () => void) {
 
 /* Телефон: відсіки довші за кришку, тож під закритою кришкою вкладка обрізана до її висоти (cut px ховає обрізка).
    Край вкладки (clip-path), квитки й футер (translate) їдуть в одному таймлайні з кришкою, тож квиток не ховається під крафт.
-   Збоку кліп виходить на 40 px за коробку, щоб тінь не зникала; знизу його край іде на 10 px нижче за верх квитка,
-   як край основи (BASE px під коробкою, --box-edge), інакше крафт на ходу накрив би підпис квитка. */
+   Збоку кліп виходить на 40 px за коробку, щоб тінь не зникала; знизу він ріже й власний край основи вкладки,
+   тож на ходу край основи малює .below::before, який їде з квитками (landing.css). */
 const clip = (cut: number) => `inset(-40px -40px ${cut}px)`;
-const BASE = 15;
 
 function open() {
   if (moving || html.dataset.lid === 'open') return;
@@ -77,10 +76,12 @@ function open() {
   openBtn.setAttribute('aria-expanded', 'true');
   html.dataset.dealt = '';
   html.dataset.opening = ''; // CSS: вкладка не ловить тапи, поки кришка їде (другий тап по «Відкрити» інакше влучав у «Нова кімната»)
+  html.dataset.still = ''; // CSS: курсор лишився там, де була «Відкрити», і hover відсіків чекає першого руху миші
   const finish = () => {
     delete html.dataset.opening;
+    focusFrom(openBtn, document.querySelector<HTMLElement>('[data-new]')); // ще під moving, тож програмний фокус не роздає слово стосу
     moving = false;
-    focusFrom(openBtn, document.querySelector<HTMLElement>('[data-new]'));
+    addEventListener('pointermove', () => { delete html.dataset.still; }, { once: true });
   };
   if (reduced()) {
     void fade(() => { html.dataset.lid = 'open'; }).then(finish);
@@ -94,7 +95,7 @@ function open() {
   lid.animate([{ scale: 1, easing: cssVar('--ease-out') }, { scale: 1.008, offset: 80 / 730, easing: heavy }, { scale: 1 }], 730);
   lid.animate([{ scale: 1, opacity: 0.9 }, { scale: 1.18, opacity: 0.5 }], { duration: 80, easing: cssVar('--ease-out'), pseudoElement: '::before' });
   const cut = insert.offsetHeight - lid.offsetHeight;
-  if (cut) insert.animate({ clipPath: [clip(cut - BASE), clip(-BASE)] }, dock);
+  if (cut) insert.animate({ clipPath: [clip(cut), clip(0)] }, dock);
   moved.forEach((el, i) => {
     const dy = from[i] - top(el);
     if (dy) el.animate({ translate: [`0 ${dy}px`, '0 0'] }, dock);
@@ -149,7 +150,7 @@ function close() {
     { [prop]: a, easing: fall }, { [prop]: b, offset: 0.5, easing: cushion }, { [prop]: c },
   ], { duration: 900, fill: 'forwards', composite: prop === 'translate' ? 'add' : 'replace' }));
   // На подушці край крафту йде рівно з низом кришки (вона за 18 px над місцем), тож з-під неї видно стіл, а не ряд фішок
-  if (cut) land(insert, 'clipPath', clip(-BASE), clip(cut + 18), clip(cut));
+  if (cut) land(insert, 'clipPath', clip(0), clip(cut + 18), clip(cut));
   moved.forEach((el, i) => {
     const dy = to[i] - from[i];
     if (dy) land(el, 'translate', '0 0', `0 ${dy * half}px`, `0 ${dy}px`);
@@ -295,11 +296,13 @@ function dealWord() {
   if (reduced()) return top.remove();
   dealing = true;
   next.animate({ translate: ['2px 2px', '0 0'] }, { duration: 320, easing: cssVar('--ease-settle') }); // з місця шару під нею
-  // половину шляху плитка ще ціла й відкриває нове слово зліва, далі швидко гасне (≈ 90 мс), тож два слова не накладаються довго
+  // половину шляху плитка ще ціла, далі швидко гасне (≈ 90 мс); слово під нею проступає, лише коли вона погасла (ті самі 320 мс і крива),
+  // тож два слова ніколи не друкуються одне на одному
+  next.querySelector('.tile__word')!.animate({ opacity: [0, 0, 1], offset: [0, 0.85, 1] }, { duration: 320, easing: cssVar('--ease-out') });
   void done(top.animate([{ translate: '0 0', opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.85 }, { translate: '40% 0', opacity: 0 }],
     { duration: 320, easing: cssVar('--ease-out'), fill: 'forwards' })).then(() => { top.remove(); dealing = false; });
 }
-stackWell.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') dealWord(); });
+stackWell.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && html.dataset.still === undefined) dealWord(); });
 stackWell.addEventListener('focusin', (e) => {
   if (!stackWell.contains(e.relatedTarget as Node | null) && (e.target as Element).matches(':focus-visible')) dealWord();
 });

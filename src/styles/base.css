@@ -23,7 +23,7 @@ html{-webkit-tap-highlight-color:transparent}
 .is-closed .kb-lid{transform:rotate(6deg)}
 @keyframes kb-load{50%{transform:rotate(-3deg)}}
 .is-loading .kb-lid{animation:kb-load 1.2s var(--ease-settle) infinite}
-@media (prefers-reduced-motion:reduce){.is-loading .kb-lid{animation:none}}
+@media (prefers-reduced-motion:reduce){.kb-lid{transition:none}.is-loading .kb-lid{animation:none}}
 
 /* Перехід між сторінками: смуга кришки стоїть нерухомо (spec 2.7). Opt-in @view-transition лежить inline у кожному HTML-вході:
    з зовнішнього CSS Chrome міг не встигнути його прочитати до першого кадру нової сторінки й скасовував перехід */

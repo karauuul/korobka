@@ -3,7 +3,8 @@
 /* Геометрія коробки (--box-w, --lid-h, --box-top, --box-x) лежить у base.css, бо смуга хедера на всіх сторінках має розміри кришки */
 :root{--rim:10px; --pad:16px; --well-pad:20px; --tile-w:168px; --card-w:104px; --peek:14px; --cell:44px; --team-mark:12px;
   /* Кришка сидить на основі, яка вужча на 10 px з кожного боку (знак «Кришка»): край основи визирає на 15 px під торцем */
-  --box-edge:0 3px 0 var(--board-core),0 22px 0 -10px color-mix(in srgb,var(--paper) 86%,var(--board-core)),0 25px 0 -10px var(--board-core),var(--sh-rest)}
+  --box-lip:0 3px 0 var(--board-core),0 22px 0 -10px color-mix(in srgb,var(--paper) 86%,var(--board-core)),0 25px 0 -10px var(--board-core);
+  --box-edge:var(--box-lip),var(--sh-rest)}
 @media (max-width:640px){:root{--rim:6px; --pad:10px; --well-pad:10px; --tile-w:96px; --card-w:60px; --team-mark:9px}}
 
 /* Лампа: єдиний градієнт на сторінці, нерухома */
@@ -98,7 +99,7 @@
 .well__chits .chit--tertiary .chit__face{transform:translateY(-3px)} /* на одній лінії з піднятою гранню «Нова кімната» */
 .well [data-new]::after{content:"";position:absolute;inset:0;border-radius:10px} /* уся лунка є ціллю тапу */
 /* Висота під найдовшу помилку на цій ширині лунки, тож помилка не зсуває квитки (CLS 0) */
-.well__err{min-height:1.5em;margin:var(--s-1) 0 0;font-size:var(--t-small)}
+.well__err{min-height:1.5em;margin:var(--s-1) 0 0;font-size:var(--t-small);text-wrap:pretty}
 /* Десктоп: лунка велика, тож і об’єкти більші. Стос 252×168, віяло 150×225, слово тією ж формулою зі стелею 48 px.
    Від 740 px, а не 700: вужча вкладка з ними вища за кришку (до 49 px на 720), і квиток їхав би на відкритті */
 @container insert (min-width:740px){.well{--tile-w:252px;--card-w:150px;--peek:20px;--tile-max:48px}}
@@ -138,18 +139,23 @@
   padding:3px;border-radius:8px;background:var(--paper);box-shadow:0 2px 0 var(--board-core),0 1px 3px rgba(0,0,0,.22);transform-origin:50% 118%;rotate:var(--a)}
 .card:nth-child(1){--a:-16deg}.card:nth-child(2){--a:-8deg}.card:nth-child(3){--a:0deg}.card:nth-child(4){--a:8deg}.card:nth-child(5){--a:16deg}
 .card svg{display:block;width:100%;height:100%;clip-path:inset(0 round 5px)}
-/* Десктоп: hover або фокус розгортає віяло ширше, верхня картка трохи піднімається; стос роздає слово з main.ts */
+/* Десктоп: hover або фокус розгортає віяло ширше, верхня картка трохи піднімається; стос роздає слово з main.ts.
+   data-still: після відкриття курсор стоїть там, де була «Відкрити», тож hover оживає лише з першим рухом миші */
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
   .card{transition:rotate var(--d-move) var(--ease-settle),translate var(--d-move) var(--ease-settle)}
-  .well:is(:hover,:has(:focus-visible)) .card:nth-child(1){--a:-26deg}
-  .well:is(:hover,:has(:focus-visible)) .card:nth-child(2){--a:-13deg}
-  .well:is(:hover,:has(:focus-visible)) .card:nth-child(4){--a:13deg}
-  .well:is(:hover,:has(:focus-visible)) .card:nth-child(5){--a:26deg;translate:0 -6px}
+  :is(:root:not([data-still]) .well:hover,.well:has(:focus-visible)) .card:nth-child(1){--a:-26deg}
+  :is(:root:not([data-still]) .well:hover,.well:has(:focus-visible)) .card:nth-child(2){--a:-13deg}
+  :is(:root:not([data-still]) .well:hover,.well:has(:focus-visible)) .card:nth-child(4){--a:13deg}
+  :is(:root:not([data-still]) .well:hover,.well:has(:focus-visible)) .card:nth-child(5){--a:26deg;translate:0 -6px}
 }
 @media (max-width:640px){.card{border-radius:6px;padding:2.5px}.card svg{clip-path:inset(0 round 3.5px)}}
 
 /* ---------- Квитки (spec 2.6) ---------- */
 .below{position:relative;z-index:1;display:grid;justify-items:center;margin-top:5px} /* квиток заходить на 10 px під край основи (15 px під коробкою) */
+/* Той самий край основи їде з квитками: на телефоні clip-path вкладки на ходу ріже її власний край, а цей лишається на краю обрізки.
+   Папір над ним (стінка основи) закриває щілину між крафтом і краєм на подушці закриття. У спокої його накриває край вкладки, тож без --sh-rest */
+.below::before{content:"";position:absolute;z-index:1;inset:auto 0 calc(100% + 5px);width:var(--box-w);height:64px;margin-inline:auto;
+  border-radius:0 0 14px 14px;background:var(--paper);box-shadow:var(--box-lip);pointer-events:none}
 .tickets{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s-4)}
 .ticket__paper{box-sizing:border-box;height:92px;padding-top:18px;align-items:center}
 .ticket__stub{align-self:stretch;margin-top:-18px;padding-top:18px}
@@ -226,6 +232,7 @@
   .insert{margin:0}
   .insert__kraft{grid-template-columns:1fr}
   .below{position:sticky;top:var(--box-top);margin:0}
+  .below::before{display:none}
   /* Квиток стоїть окремо біля коробки, не під нею: без запасу під край коробки, вміст по центру паперу */
   .ticket__paper{padding-top:0}
   .ticket__stub{margin-top:0;padding-top:0}
@@ -243,10 +250,13 @@
 @keyframes kb-slide{from{translate:0 -30px}}
 @keyframes kb-deal{from{translate:0 -14px;scale:.985;opacity:0}}
 @keyframes kb-deal-shadow{from{scale:1.25;opacity:0}}
+@keyframes kb-air{from,to{box-shadow:0 3px 0 var(--board-core),var(--sh-rest)}}
 @media (prefers-reduced-motion:no-preference){
   [data-intro] .lamp{animation:kb-fade 400ms linear backwards}
   [data-intro] .lid{animation:kb-drop 400ms var(--ease-settle) 150ms backwards}
   [data-intro] .lid::before{animation:kb-shadow 400ms var(--ease-settle) 150ms backwards}
+  /* Кришка в повітрі без краю основи (spec 2.3), край вкладки лишається на столі й ловить контактну тінь. Це утримання стану до посадки на 550 мс, не рух */
+  [data-intro] .lid::after{animation:kb-air 550ms}
   [data-intro] .plate{animation:kb-register 120ms var(--ease-out) 550ms backwards}
   [data-intro] .seam{animation:kb-seam 120ms var(--ease-out) 550ms backwards}
   [data-intro] .ticket{animation:kb-slide 320ms var(--ease-settle) calc(600ms + var(--i) * 28ms) backwards}
