@@ -9,8 +9,8 @@
 /* Тап на Android інакше заливає блакитним прямокутником увесь ::after кришки чи лунки; відгук тапу дає грань фішки */
 html{-webkit-tap-highlight-color:transparent}
 
-/* Фокус без outline зникає в режимі високого контрасту Windows */
-@media (forced-colors:active){:focus-visible{outline:3px solid CanvasText}}
+/* Режим високого контрасту Windows: фокус без outline зникає, а фішки без фону стали б голим текстом */
+@media (forced-colors:active){:focus-visible{outline:3px solid CanvasText}.chit:not(.chit--tertiary) .chit__face{border:1px solid ButtonText}}
 
 /* Зерно: один шар на весь екран (spec 1.5) */
 .grain{position:fixed;inset:0;pointer-events:none;z-index:1000;opacity:var(--grain-opacity);background:var(--grain) 0 0/128px 128px repeat}
@@ -29,17 +29,33 @@ html{-webkit-tap-highlight-color:transparent}
    з зовнішнього CSS Chrome міг не встигнути його прочитати до першого кадру нової сторінки й скасовував перехід */
 @media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none}}
 
-/* Хедер: прикріплена смуга кришки з локапом (spec 1.4, 2.7, 4.4). Відступ 5.5% ширини смуги, як 5.5cqi у смузі кришки (spec 2.3) */
-.band{box-sizing:border-box;display:flex;align-items:center;gap:var(--s-4);width:min(860px,100% - 2 * var(--gutter));height:var(--header-h);
-  margin:0 auto;padding:0 calc(min(860px,100% - 2 * var(--gutter)) * .055);background:var(--paper);color:var(--ink);border-radius:0 0 14px 14px;
-  box-shadow:0 3px 0 var(--board-core),var(--sh-rest);view-transition-name:lid-band}
+/* Геометрія коробки (spec 2.2). Лежить тут, а не в landing.css: смуга хедера на всіх сторінках має розміри й місце кришки в доку (spec 2.7).
+   --lid-h це висота закритої кришки, вона ж min-height вкладки. */
+:root{--box-w:min(860px,88vw,(100svh - 210px) * 1.25); --lid-h:calc(var(--box-w) * .8); --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 16px); --box-x:50%}
+@media (max-width:640px){
+  :root{--box-w:calc(100vw - 32px); --lid-h:clamp(320px,min(var(--box-w) * 1.25,100svh - 188px),520px); --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 8px)}
+}
+/* Телефон у ландшафті: коробка ліворуч на висоту екрана під смугою дока, квитки праворуч; хедер телефонний.
+   Від 600 px: вужчий ландшафт (568×320) бере портретний стовпчик, а портретних телефонів такої ширини немає.
+   Ширина коробки: що лишилося від в’юпорта після полів з safe area, квитка коду 336 px і проміжку 16 px. */
+@media (max-height:500px) and (orientation:landscape) and (min-width:600px){
+  :root{--header-h:52px; --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 8px); --lid-h:calc(100svh - var(--box-top) - 16px);
+    --box-w:min(var(--lid-h) * 1.25,100vw - max(16px,env(safe-area-inset-left)) - max(16px,env(safe-area-inset-right)) - 336px - 16px);
+    --box-x:calc(max(16px,env(safe-area-inset-left)) + var(--box-w) / 2)}
+}
+
+/* Хедер: прикріплена смуга кришки з локапом (spec 1.4, 2.7, 4.4). Ширина, місце, чорнильна лінія згори й відступ 5.5% ширини
+   ті самі, що в смуги кришки в доку (5.5cqi, spec 2.3), тож на переході з лендінгу смуга стоїть на місці */
+.band{box-sizing:border-box;display:flex;align-items:center;gap:var(--s-4);width:var(--box-w);height:var(--header-h);
+  margin:env(safe-area-inset-top) 0 0 calc(var(--box-x) - var(--box-w) / 2);padding:0 calc(var(--box-w) * .055);border-top:1.5px solid var(--ink);
+  background:var(--paper);color:var(--ink);border-radius:0 0 14px 14px;box-shadow:0 3px 0 var(--board-core),var(--sh-rest);view-transition-name:lid-band}
 /* Padding з від’ємним margin дає кільцю фокусу місце навколо кришки знака, яка виходить за svg, і не зсуває макет.
    Ціль тапу ≥ 44 px добирає ::after: кільце з таким padding не влізло б у смугу 52 px. */
 .lockup{position:relative;display:inline-flex;align-items:baseline;gap:.26em;padding:5px 8px;margin:-5px -8px;font:400 28px/1 var(--font-display);letter-spacing:var(--track-display);
   color:var(--ink);text-decoration:none;border-radius:var(--r-label)}
 .lockup::after{content:"";position:absolute;inset:-5px 0}
 .lockup svg{position:relative;top:.031em;width:1.25em;height:1em;overflow:visible} /* низ основи (y=62 з 64) на базовій лінії */
-@media (max-width:640px){.lockup{font-size:22px}}
+@media (max-width:640px),(max-height:500px) and (orientation:landscape) and (min-width:600px){.lockup{font-size:22px}} /* телефонний хедер 52 px, і в ландшафті */
 
 /* Інфо-смужка: Yanone 600 капсом */
 .strip{font:600 var(--t-label-s)/1.2 var(--font-label);letter-spacing:var(--track-label);text-transform:uppercase}

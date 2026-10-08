@@ -48,7 +48,12 @@ function html(req: IncomingMessage, res: ServerResponse, body: string | null) {
   if (!gzip(req)) return send(res, 200, body, TYPES['.html'], 'no-cache', VARY);
   send(res, 200, gzipSync(body), TYPES['.html'], 'no-cache', { ...VARY, 'Content-Encoding': 'gzip' });
 }
-const notFound = (res: ServerResponse) => send(res, 404, S.notFound, TYPES['.txt'], 'no-cache');
+// 404 каже, що сталося і куди далі (spec 1.8): крихітна сторінка з посиланням на головну замість глухого text/plain
+const NOT_FOUND = '<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+  '<meta name="robots" content="noindex"><title>коробка</title>' +
+  '<style>body{margin:0;padding:16px;background:#1D1A17;color:#F2EBDD;font:16px/1.5 Georgia,serif}a{color:inherit}</style>' +
+  `<p>${S.notFound} <a href="/">${S.notFoundNext}</a></p>`;
+const notFound = (res: ServerResponse) => send(res, 404, NOT_FOUND, TYPES['.html'], 'no-cache');
 
 // X-Real-IP ставить NPM. Віримо йому лише від loopback чи docker bridge (172.16/12), інакше беремо адресу сокета.
 const PROXY = /^(::ffff:)?(127\.|172\.(1[6-9]|2\d|3[01])\.)|^::1$/;
@@ -66,8 +71,15 @@ function limited(req: IncomingMessage, route: string, max: number) {
   return ++h.n > max;
 }
 
-// CSRF: Origin має збігатися з PUBLIC_URL. Без PUBLIC_URL (локально) порівнюємо з Host цього ж запиту.
-const sameOrigin = (req: IncomingMessage) => req.headers.origin === (process.env.PUBLIC_URL ?? `http://${req.headers.host}`);
+// CSRF: Origin має збігатися з PUBLIC_URL (слеш у кінці відкидаємо). Без PUBLIC_URL (локально) порівнюємо з Host цього ж запиту,
+// але за NPM з TLS браузер шле https-origin, тож у проді без PUBLIC_URL кожен POST і /ws мовчки давав би 403: краще не стартувати.
+const ORIGIN = process.env.PUBLIC_URL?.replace(/\/+$/, '') || undefined;
+if (process.env.NODE_ENV === 'production' && !ORIGIN) throw new Error('PUBLIC_URL обов’язковий у проді, див. .env.example');
+function sameOrigin(req: IncomingMessage) {
+  const ok = req.headers.origin === (ORIGIN ?? `http://${req.headers.host}`);
+  if (!ok) log('origin_rejected', { origin: req.headers.origin ?? null, url: req.url });
+  return ok;
+}
 
 // ponytail: кімнати лише в пам’яті процесу й зникають з рестартом; SQLite, учасники, хост і сокети приходять на етапі 4.
 const rooms = new Map<string, { game: GameId; createdAt: number }>();

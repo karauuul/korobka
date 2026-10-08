@@ -1,7 +1,7 @@
 @import "./base.css";
 
 .lamp{position:fixed;left:50%;top:42%;width:min(150vw,1000px);aspect-ratio:1;translate:-50% -50%;background:var(--lamp-pool);pointer-events:none;z-index:-1}
-.band .strip{margin-left:auto;white-space:nowrap}
+.band .strip{margin-left:auto;text-align:right} /* смуга вузька, як кришка лендінгу в ландшафті (від 256 px): назва гри переноситься */
 
 /* ponytail: оболонка кімнати до етапу 4: квиток з кодом, копіювання посилання, чесний рядок */
 .room{box-sizing:border-box;display:grid;justify-items:center;gap:var(--s-5);width:min(420px,100%);margin:0 auto;

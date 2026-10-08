@@ -1,0 +1,12 @@
+services:
+  app:
+    build: { context: ., args: { BUILD_ID: "${BUILD_ID:-dev}" } }
+    container_name: korobka
+    restart: unless-stopped
+    init: true                       # tini: коректний SIGTERM для node як PID 1
+    env_file: .env
+    ports: ["172.17.0.1:3002:3000"]  # вільний порт перевірити через ss -ltn
+    volumes: ["./data:/data"]        # один раз: chown -R 1000:1000 ./data
+    read_only: true
+    tmpfs: [/tmp]
+    stop_grace_period: 10s

@@ -69,6 +69,7 @@ function open() {
   insert.inert = false;
   openBtn.setAttribute('aria-expanded', 'true');
   html.dataset.dealt = '';
+  html.dataset.opening = ''; // CSS: вкладка не ловить тапи, поки кришка їде (другий тап по «Відкрити» інакше влучав у «Нова кімната»)
   const finish = () => {
     delete html.dataset.opening;
     moving = false;
@@ -79,7 +80,6 @@ function open() {
     return;
   }
   const lidTop = top(lid), from = moved.map(top);
-  html.dataset.opening = '';
   html.dataset.lid = 'open';
   const heavy = cssVar('--ease-heavy');
   const dock: KeyframeAnimationOptions = { duration: 650, delay: 80, easing: heavy, fill: 'backwards' };
@@ -141,7 +141,8 @@ function close() {
   const land = (el: Element, prop: 'clipPath' | 'translate', a: string, b: string, c: string) => held.push(el.animate([
     { [prop]: a, easing: fall }, { [prop]: b, offset: 0.5, easing: cushion }, { [prop]: c },
   ], { duration: 900, fill: 'forwards', composite: prop === 'translate' ? 'add' : 'replace' }));
-  if (cut) land(insert, 'clipPath', clip(-3), clip(-3 + (cut + 3) * half), clip(cut));
+  // На подушці край крафту йде рівно з низом кришки (вона за 18 px над місцем), тож з-під неї видно стіл, а не ряд фішок
+  if (cut) land(insert, 'clipPath', clip(-3), clip(cut + 18), clip(cut));
   moved.forEach((el, i) => {
     const dy = to[i] - from[i];
     if (dy) land(el, 'translate', '0 0', `0 ${dy * half}px`, `0 ${dy}px`);
@@ -220,6 +221,7 @@ if (gone !== null) {
   if (/^\d{4}$/.test(gone)) { code.value = gone; form.dataset.state = 'bad'; code.setAttribute('aria-invalid', 'true'); }
   say(S.gone);
   history.replaceState(null, '', '/');
+  below.scrollIntoView({ block: 'nearest' }); // відкрита коробка повторного візиту лишає квиток і рядок під згином
 }
 
 // Відкрита клавіатура: квиток у центр видимої області
@@ -227,6 +229,8 @@ visualViewport?.addEventListener('resize', () => { if (document.activeElement ==
 
 // Гарячі клавіші (spec 4.9): цифра поза полем веде в квиток, M вмикає звук
 addEventListener('keydown', (e) => {
+  // Затиснутий Enter не натискає далі: автоповтор з «Відкрити» інакше влучав у «Нова кімната», щойно туди переходив фокус
+  if (e.repeat && e.key === 'Enter') return e.preventDefault();
   const act = keyAction(e);
   if (act === 'sound') toggleSound();
   if (act !== 'digit') return;

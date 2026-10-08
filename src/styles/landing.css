@@ -1,25 +1,8 @@
 @import "./base.css";
 
-/* Геометрія коробки (spec 2.2). --lid-h це висота закритої кришки, вона ж min-height вкладки. */
-:root{
-  --box-w:min(860px,88vw,(100svh - 210px) * 1.25);
-  --lid-h:calc(var(--box-w) * .8);
-  --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 16px);
-  --box-x:50%;
-  --rim:10px; --pad:16px; --well-pad:20px; --tile-w:168px; --card-w:104px; --peek:14px; --cell:44px;
-}
-@media (max-width:640px){
-  :root{--box-w:calc(100vw - 32px); --lid-h:clamp(320px,min(var(--box-w) * 1.25,100svh - 188px),520px); --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 8px);
-    --rim:6px; --pad:10px; --well-pad:10px; --tile-w:96px; --card-w:60px}
-}
-/* Телефон у ландшафті: коробка ліворуч на висоту екрана під смугою дока, квитки праворуч; хедер телефонний.
-   Від 641 px: вужчий ландшафт (568×320, портрет зі зменшеною клавіатурою висотою) бере портретний стовпчик.
-   Ширина коробки: що лишилося від в’юпорта після полів з safe area, квитка коду 336 px і проміжку 16 px. */
-@media (max-height:500px) and (orientation:landscape) and (min-width:641px){
-  :root{--header-h:52px; --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 8px); --lid-h:calc(100svh - var(--box-top) - 16px);
-    --box-w:min(var(--lid-h) * 1.25,100vw - max(16px,env(safe-area-inset-left)) - max(16px,env(safe-area-inset-right)) - 336px - 16px);
-    --box-x:calc(max(16px,env(safe-area-inset-left)) + var(--box-w) / 2); --rim:6px; --pad:10px; --well-pad:10px; --tile-w:96px; --card-w:60px}
-}
+/* Геометрія коробки (--box-w, --lid-h, --box-top, --box-x) лежить у base.css, бо смуга хедера на всіх сторінках має розміри кришки */
+:root{--rim:10px; --pad:16px; --well-pad:20px; --tile-w:168px; --card-w:104px; --peek:14px; --cell:44px}
+@media (max-width:640px){:root{--rim:6px; --pad:10px; --well-pad:10px; --tile-w:96px; --card-w:60px}}
 
 /* Лампа: єдиний градієнт на сторінці, нерухома */
 .lamp{position:fixed;z-index:0;left:var(--box-x);top:calc(var(--box-top) + var(--lid-h) * .46);width:calc(var(--box-w) * 2.4);aspect-ratio:1;
@@ -38,7 +21,7 @@
 .lid__face{display:grid;grid-template:"mark art" minmax(0,1fr) "word word" auto "tag tag" auto/auto 1fr;padding:5.5cqi 5.5cqi 0;min-height:0;overflow-y:clip}
 .lid__mark{grid-area:mark;align-self:start;width:auto;height:clamp(22px,7cqi,60px)}
 .lid__art{grid-area:art;justify-self:end;width:min(100%,62cqi);height:100%;overflow:visible;isolation:isolate}
-.lid__word{grid-area:word;margin:0;font:400 clamp(48px,17.5cqi,156px)/.9 var(--font-display);letter-spacing:var(--track-display);white-space:nowrap}
+.lid__word{grid-area:word;margin:0;font:400 clamp(min(48px,17.5cqi),17.5cqi,156px)/.9 var(--font-display);letter-spacing:var(--track-display);white-space:nowrap}
 .lid__tag{grid-area:tag;margin:.35em 0 0;height:1.35lh;font-size:var(--t-tagline)}
 
 .lid__band{display:grid;align-items:center;padding:0 5.5cqi;border-top:1.5px solid var(--ink)}
@@ -56,7 +39,8 @@
 .lid__shut{transition:opacity 120ms}
 .lid__bar{opacity:0;visibility:hidden;transition:opacity 120ms,visibility 0s 120ms}
 [data-lid=open] .lid__shut{opacity:0;visibility:hidden;transition:opacity 120ms 380ms,visibility 0s 500ms}
-[data-lid=open] .lid__bar{opacity:1;visibility:visible;transition:opacity 140ms 450ms}
+/* Смуга з локапом і звуком лишається hidden до старту свого фейду: інакше невидима фішка звуку лежала б над «Відкрити» й ловила другий тап */
+[data-lid=open] .lid__bar{opacity:1;visibility:visible;transition:opacity 140ms 450ms,visibility 0s 450ms}
 
 /* Док: кришка стає хедером, на екрані лишається лише смуга */
 [data-lid=open] .lid{position:fixed;top:env(safe-area-inset-top);transform:translate(-50%,calc(var(--header-h) - 100%));cursor:auto}
@@ -75,8 +59,11 @@
   border-radius:14px;background:var(--paper);box-shadow:0 3px 0 var(--board-core),var(--sh-rest);container:insert/inline-size}
 /* Під закритою кришкою вкладка не вища за кришку: на телефоні відсіки довші, а квиток має стояти під коробкою */
 [data-lid=closed]:not([data-closing]) .insert{height:var(--lid-h);overflow:clip}
+/* Поки кришка їде в док, невидимі ще фішки не ловлять другий тап по «Відкрити» */
+[data-opening] .insert{pointer-events:none}
 .insert__kraft{display:grid;grid-template-columns:1fr 1fr;gap:var(--pad);padding:var(--pad);border-radius:calc(14px - var(--rim));background:var(--kraft);color:var(--ink)}
-@container insert (max-width:17.5em){.insert__kraft{grid-template-columns:1fr}}
+/* Одна колонка, коли вкладка вужча за 310 px (телефон до 354 px): вужча лунка не вміщає «Детектив» 113 px і смужку 120 px в один рядок */
+@container insert (max-width:19.375em){.insert__kraft{grid-template-columns:1fr}}
 /* Десктоп на 200% зуму (1920×1080 дає 960×540): об’єкти виходять за лунку, коли вкладка вужча за ≈ 464 px. Телефони лишаються у двох колонках */
 @media (min-width:641px){@container insert (max-width:30em){.insert__kraft{grid-template-columns:1fr}}}
 
@@ -91,7 +78,10 @@
 .well:nth-child(2n) .well__obj{rotate:.6deg}
 .well__obj::before{content:"";position:absolute;z-index:-1;left:6%;right:6%;bottom:-12%;height:30%;background:var(--contact);opacity:.42}
 .well__title{margin:var(--s-4) 0 0;font:400 clamp(20px,7.4cqi,28px)/1.08 var(--font-display);letter-spacing:var(--track-display);text-wrap:balance}
-.well .strip{margin:var(--s-2) 0 0}
+/* Смужка в один рядок і поки шрифт не доїхав: ширший fallback інакше переносив її, і після Yanone все під нею стрибало на рядок вгору.
+   У двох колонках вона завжди влазить; одна вузька колонка (200% зуму на телефоні) переносить */
+.well .strip{margin:var(--s-2) 0 0;white-space:nowrap}
+@container insert (max-width:19.375em){.well .strip{white-space:normal}}
 .well__blurb{margin:var(--s-2) 0 0;max-width:40ch}
 .well__chits{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s-2);margin-top:var(--s-4)}
 .well__chits .chit--tertiary{position:relative;z-index:1}
@@ -103,6 +93,7 @@
 @container (max-width:200px){.well__err{min-height:4.5em}}
 @container (max-width:128px){.well__err{min-height:6em}}
 @media (max-width:640px){
+  .well__title{max-width:min-content} /* «Кодові / імена» і «Детектив / клуб» на будь-якій ширині телефона (spec 2.5) */
   .well__blurb{font-size:var(--t-small);line-height:1.45}
   .well [data-new]{--chit-h:var(--tap);flex:1 1 100%}
   .well [data-new] .chit__face{padding:0 var(--s-2)}
@@ -148,9 +139,12 @@
 .code{box-sizing:content-box;width:calc(4 * var(--cell));height:40px;margin:0;padding:0 0 4px calc((var(--cell) - .4em) / 2);border:0;border-radius:2px;
   font:700 40px/1 var(--font-label);letter-spacing:calc(var(--cell) - .4em);color:var(--ink);caret-color:var(--ink);
   background:repeating-linear-gradient(90deg,transparent 0 6px,var(--cells,var(--board-core)) 6px calc(var(--cell) - 6px),transparent calc(var(--cell) - 6px) var(--cell)) 0 100%/calc(4 * var(--cell)) 2px no-repeat}
-/* Фокус поля: клітинки темнішають до чорнила й товщають до 3 px (кільце навколо поля різало б підпис над ним); виділення жовтим хайлайтером */
+/* Фокус поля: клітинки темнішають до чорнила й товщають до 3 px (кільце навколо поля різало б підпис над ним).
+   Виділення (після 404) невидиме: жовтий на папері не сигнал (spec 1.2), а 404 і так несуть лінія, клітинки й рядок */
 .code:focus-visible{box-shadow:none;--cells:var(--ink);background-size:calc(4 * var(--cell)) 3px}
-.code::selection{background:var(--highlight);color:var(--ink)}
+.code::selection{background:transparent;color:var(--ink)}
+/* Високий контраст: фон-клітинки браузер прибирає, тож поле лишається видимим завдяки лінії */
+@media (forced-colors:active){.code{border-bottom:2px solid CanvasText}}
 .ticket--code[data-state=bad] .ticket__cells::after{content:"";position:absolute;left:3px;width:calc(4 * var(--cell) - 6px);top:calc(50% - 2px);height:2px;background:var(--ink);pointer-events:none}
 .ticket--code[data-state=ok] .ticket__paper{--hole:radial-gradient(circle 5px at 22px 34px,#0000 98%,#000)}
 .ticket__go{flex:none;min-width:72px;margin-right:10px}
@@ -188,14 +182,18 @@
 .foot{position:relative;z-index:1;display:grid;gap:var(--s-2);max-width:35.9em;margin:0 auto;padding:48px 16px calc(32px + env(safe-area-inset-bottom));
   text-align:center;font-size:var(--t-small);color:var(--on-table-2)}
 .foot p{margin:0}
+.foot p:first-child{text-wrap:balance}
+/* Рядок «Правила» має висоту цілі тапу 44 px; від’ємний margin повертає відступи між рядками тексту до 8 px, ціль не менша */
+.foot .foot__rules{margin-block:calc((var(--tap) - 1.5em) / -2)}
 .foot__rules .chit--tertiary{min-height:0;color:var(--on-table)}
 .foot__rules .chit__face{display:inline-flex;min-height:var(--tap);font-size:var(--t-small)}
 .foot .strip{font-size:13px;letter-spacing:var(--track-stamp)}
 
-/* ---------- Ландшафт ---------- */
+/* ---------- Ландшафт (геометрія коробки в base.css) ---------- */
 /* Квитки біля верху коробки й не їдуть з екрана, поки відсіки скроляться (повторний візит починається з відкритої).
-   Коробка тут 283–374 px, тож відсіки в одну колонку; сюди ж потрапляє десктоп на 200% зуму (1440×900 дає 720×450). */
-@media (max-height:500px) and (orientation:landscape) and (min-width:641px){
+   Коробка тут 256–374 px, тож відсіки в одну колонку; сюди ж потрапляє десктоп на 200% зуму (1440×900 дає 720×450). */
+@media (max-height:500px) and (orientation:landscape) and (min-width:600px){
+  :root{--rim:6px; --pad:10px; --well-pad:10px; --tile-w:96px; --card-w:60px}
   .land{display:grid;grid-template-columns:var(--box-w) auto;column-gap:var(--s-4);justify-content:start;align-items:start}
   .insert{margin:0}
   .insert__kraft{grid-template-columns:1fr}
