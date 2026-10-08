@@ -32,7 +32,7 @@
   transform:translateX(-50%);display:grid;grid-template-rows:minmax(0,1fr) var(--header-h);container-type:inline-size;color:var(--ink);cursor:pointer}
 .lid::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;background:var(--paper);box-shadow:0 3px 0 var(--board-core),var(--sh-rest)}
 /* 80% ширини: навіть на scale 1.22 тінь не ширша за кришку, тож не дає горизонтального скролу на телефоні */
-.lid::before{content:"";position:absolute;z-index:-1;left:10%;right:10%;bottom:-20px;height:48px;background:var(--contact);opacity:.9}
+.lid::before{content:"";position:absolute;z-index:-1;left:10%;right:10%;bottom:-20px;height:48px;background:var(--contact);opacity:.9;pointer-events:none}
 
 /* Конус світла заходить у кришку з її верхнього краю: арт виходить за свою рамку вгору, обличчя обрізає його лише по вертикалі */
 .lid__face{display:grid;grid-template:"mark art" minmax(0,1fr) "word word" auto "tag tag" auto/auto 1fr;padding:5.5cqi 5.5cqi 0;min-height:0;overflow-y:clip}
@@ -63,8 +63,10 @@
 [data-lid=open] .lid::before{scale:1.18;opacity:.5}
 [data-lid=open] .lid__open::after{display:none}
 [data-lid=open] .lid__face{visibility:hidden;transition:visibility 0s 730ms}
-/* h1 лишається в дереві доступності: у доку він над краєм в’юпорта, тож на екрані нічого не з’являється */
-[data-lid=open] .lid__word{visibility:visible}
+/* h1 лишається в дереві доступності; opacity 0 з тією ж затримкою, що й обличчя, тож у safe area над смугою нічого не видно */
+[data-lid=open] .lid__word{visibility:visible;opacity:0;transition:opacity 0s 730ms}
+/* Власний папір смуги в доку: знімок view transition непрозорий, і смуга не темнішає на переході в кімнату */
+[data-lid=open] .lid__band{background:var(--paper);border-radius:0 0 14px 14px}
 [data-lid=open] .lid__band{view-transition-name:lid-band}
 
 /* ---------- Вкладка (spec 2.5) ---------- */
@@ -75,6 +77,8 @@
 [data-lid=closed]:not([data-closing]) .insert{height:var(--lid-h);overflow:clip}
 .insert__kraft{display:grid;grid-template-columns:1fr 1fr;gap:var(--pad);padding:var(--pad);border-radius:calc(14px - var(--rim));background:var(--kraft);color:var(--ink)}
 @container insert (max-width:17.5em){.insert__kraft{grid-template-columns:1fr}}
+/* Десктоп на 200% зуму (1920×1080 дає 960×540): об’єкти виходять за лунку, коли вкладка вужча за ≈ 464 px. Телефони лишаються у двох колонках */
+@media (min-width:641px){@container insert (max-width:30em){.insert__kraft{grid-template-columns:1fr}}}
 
 /* Рядки spec 2.5: об’єкт, назва зі смужкою й суттю (.well__text, одна обгортка на фейд), фішки, помилка */
 .well{position:relative;display:grid;grid-template:minmax(110px,1fr) repeat(3,auto)/minmax(0,1fr);padding:var(--well-pad);border-radius:10px;
@@ -138,6 +142,8 @@
 
 .ticket--code .ticket__paper{width:336px}
 .ticket--code .ticket__body{position:relative;top:-3px} /* оптичний центр між краєм коробки й нижньою виїмкою */
+/* Квитки поруч: тіла однакової висоти й підняті разом, тож підписи й цифри на одних лініях */
+@media (min-width:641px){.ticket__body{position:relative;top:-3px}.ticket__row{height:44px}}
 .ticket__cells{position:relative;display:block;width:max-content}
 .code{box-sizing:content-box;width:calc(4 * var(--cell));height:40px;margin:0;padding:0 0 4px calc((var(--cell) - .4em) / 2);border:0;border-radius:2px;
   font:700 40px/1 var(--font-label);letter-spacing:calc(var(--cell) - .4em);color:var(--ink);caret-color:var(--ink);
@@ -170,6 +176,7 @@
 /* 320–374 px: клітинки 36 px, щоб квиток коду вліз у ширину коробки */
 @media (max-width:374px){
   :root{--cell:36px}
+  .well .strip{letter-spacing:.02em} /* «№ 01 · 4–12 гравців · 15 хв» в один рядок на 360 */
   .code{font-size:34px}
   .ticket--code .ticket__body{padding:0 6px 0 8px}
   .ticket__go{min-width:0;margin-right:8px}
@@ -177,7 +184,8 @@
 }
 
 /* ---------- Футер (spec 2.7) ---------- */
-.foot{position:relative;z-index:1;display:grid;gap:var(--s-2);max-width:62ch;margin:0 auto;padding:48px 16px calc(32px + env(safe-area-inset-bottom));
+/* 35.9em це 62ch Literata (нуль 579/1000) без залежності від шрифту: ch з fallback ширший, і футер переносився б після завантаження Literata */
+.foot{position:relative;z-index:1;display:grid;gap:var(--s-2);max-width:35.9em;margin:0 auto;padding:48px 16px calc(32px + env(safe-area-inset-bottom));
   text-align:center;font-size:var(--t-small);color:var(--on-table-2)}
 .foot p{margin:0}
 .foot__rules .chit--tertiary{min-height:0;color:var(--on-table)}
@@ -192,6 +200,12 @@
   .insert{margin:0}
   .insert__kraft{grid-template-columns:1fr}
   .below{position:sticky;top:var(--box-top);margin:0}
+  /* Квиток стоїть окремо біля коробки, не під нею: без запасу під край коробки, вміст по центру паперу */
+  .ticket__paper{padding-top:0}
+  .ticket__stub{margin-top:0;padding-top:0}
+  .ticket .ticket__body{top:0}
+  .ticket--back:focus-visible::after{inset:0}
+  .lid__open{--chit-h:var(--tap)}
 }
 
 /* ---------- Інтро і роздача (spec 2.4). Стилі вище описують кінцевий стан, тож пропуск інтро нічого не коштує ---------- */
@@ -217,4 +231,4 @@
   [data-opening] .deal::before{animation:kb-deal-shadow 320ms var(--ease-settle) calc(220ms + var(--i) * 28ms) backwards}
   [data-opening] .well :is(.well__text,.well__chits .chit--tertiary){animation:kb-fade 140ms 400ms backwards}
 }
-@media (prefers-reduced-motion:reduce){[data-lid] :is(.lid__shut,.lid__bar,.lid__face){transition:none}}
+@media (prefers-reduced-motion:reduce){[data-lid] :is(.lid__shut,.lid__bar,.lid__face,.lid__word){transition:none}}

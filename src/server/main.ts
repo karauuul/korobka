@@ -171,7 +171,11 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 server.on('upgrade', (req, socket, head) => {
   // URL.parse не кидає: кривий upgrade-запит без Origin інакше валив би весь процес
   if (URL.parse(req.url ?? '/', 'http://localhost')?.pathname !== '/ws' || !sameOrigin(req)) return socket.destroy();
-  wss.handleUpgrade(req, socket, head, (ws) => ws.on('message', (data, binary) => ws.send(data, { binary })));
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    // Кадр понад maxPayload чи кривий UTF-8: ws сам закриває сокет (1009/1007), а без слухача 'error' падав би весь процес
+    ws.on('error', (e) => log('ws_error', { msg: e.message }));
+    ws.on('message', (data, binary) => ws.send(data, { binary }));
+  });
 });
 
 server.listen(PORT, () => log('start', { port: PORT, build: BUILD }));

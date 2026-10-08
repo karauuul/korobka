@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import WebSocket from 'ws';
 
 // Лендінг (spec 3.12): перший візит, повторний, квиток коду, мертве посилання, reduced motion.
 
@@ -62,7 +63,10 @@ test('швидкий ввід цифр поза полем', async ({ page }) =>
   await page.goto('/');
   await page.keyboard.press('Digit4');
   await page.keyboard.press('Digit2');
-  await expect(page.locator('#code')).toHaveValue('42');
+  await page.locator('#code').blur();
+  await page.keyboard.press('Numpad7'); // Playwright шле цифровий блок без NumLock (key «Home»): цифри немає
+  await page.evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { key: '7', code: 'Numpad7' })));
+  await expect(page.locator('#code')).toHaveValue('427');
   await expect(page.locator('#code')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#msg')).toHaveText('Тут 4 цифри. Глянь у Discord.');
@@ -81,4 +85,14 @@ test.describe('reduced motion', () => {
     });
     expect(ms).toBeLessThanOrEqual(150);
   });
+});
+
+test('кадр WS понад 16 KB закриває сокет, а сервер живе', async ({ request, baseURL }) => {
+  const ws = new WebSocket(baseURL!.replace('http', 'ws') + '/ws', { origin: baseURL });
+  ws.on('error', () => {});
+  await new Promise((r) => ws.once('open', r));
+  const closed = new Promise((r) => ws.once('close', r));
+  ws.send('x'.repeat(17 * 1024));
+  expect(await closed).toBe(1009);
+  expect((await request.get('/healthz')).status()).toBe(200);
 });

@@ -14,9 +14,9 @@ export function normalizeWord(s: string): string {
   return cleanText(s).toLocaleLowerCase('uk');
 }
 
-/** Нерозривний пробіл після однолітерних слів (і, й, в, у, з, а, о, я) і після «№». */
+/** Нерозривний пробіл після однолітерних слів (і, й, в, у, з, а, о, я), після «№» і між числом та словом («25 слів»). */
 export function nb(s: string): string {
-  return s.replace(/(?<=^|[\s(«])([ійвузаоя№]) /giu, '$1' + NBSP);
+  return s.replace(/(?<=^|[\s(«])([ійвузаоя№]) /giu, '$1' + NBSP).replace(/(\d) (?=\p{L})/gu, '$1' + NBSP);
 }
 
 /** Код кімнати з поля квитка: з вставленого посилання беремо /r/NNNN, інакше лише цифри, максимум 4 (spec 2.6). */

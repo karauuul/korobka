@@ -2,6 +2,7 @@
 <html lang="uk">
 <head>
   <meta charset="utf-8">
+  <style>@view-transition{navigation:auto}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -97,7 +98,7 @@
           </div>
           <div class="well__chits">
             <button class="chit chit--primary deal" style="--i:2" type="button" data-new="codenames" aria-label="%newRoomAria:codenames%" aria-describedby="err-codenames"><span class="chit__face">%newRoom%</span></button>
-            <a class="chit chit--tertiary" href="/rules/codenames"><span class="chit__face">%rules%</span></a>
+            <a class="chit chit--tertiary" href="/rules/codenames" aria-label="%rulesAria:codenames%"><span class="chit__face">%rules%</span></a>
           </div>
           <p class="well__err" id="err-codenames" aria-live="polite"></p>
         </article>
@@ -116,7 +117,7 @@
           </div>
           <div class="well__chits">
             <button class="chit chit--primary deal" style="--i:3" type="button" data-new="detective" aria-label="%newRoomAria:detective%" aria-describedby="err-detective"><span class="chit__face">%newRoom%</span></button>
-            <a class="chit chit--tertiary" href="/rules/detective"><span class="chit__face">%rules%</span></a>
+            <a class="chit chit--tertiary" href="/rules/detective" aria-label="%rulesAria:detective%"><span class="chit__face">%rules%</span></a>
           </div>
           <p class="well__err" id="err-detective" aria-live="polite"></p>
         </article>

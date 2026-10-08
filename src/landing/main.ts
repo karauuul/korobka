@@ -101,11 +101,14 @@ function close() {
   void unlock(); // повторний візит починається відкритим, тож AudioContext ще немає, а thup має прозвучати
   openBtn.setAttribute('aria-expanded', 'false');
   const finish = () => {
+    const inside = insert.contains(document.activeElement); // Safari не фокусує кнопку кліком: фокус лишився у вкладці, а inert скинув би його в body
     insert.inert = true;
     moving = false;
-    focusFrom(closeBtn, openBtn);
+    if (inside) openBtn.focus({ preventScroll: true });
+    else focusFrom(closeBtn, openBtn);
   };
-  const y = scrollY;
+  // Зі скроленої сторінки стрибок нагору ховає FLIP кожного блока на його власний зсув: sticky-квитки в ландшафті стоять на місці
+  const slid = [insert, below, foot], pre = slid.map(top);
   scrollTo(0, 0);
   if (reduced()) {
     setTimeout(() => play('thup'), 100);
@@ -113,8 +116,10 @@ function close() {
     return;
   }
   const fall = 'cubic-bezier(.4,0,1,1)', cushion = 'cubic-bezier(0,0,.2,1)';
-  // Зі скроленої сторінки стрибок нагору ховає FLIP: вміст сповзає на місце, поки кришка падає
-  if (y) for (const el of [document.querySelector('.land')!, foot]) el.animate({ translate: [`0 ${-y}px`, '0 0'] }, { duration: 450, easing: fall });
+  slid.forEach((el, i) => {
+    const dy = pre[i] - top(el);
+    if (dy) el.animate({ translate: [`0 ${dy}px`, '0 0'] }, { duration: 450, easing: fall });
+  });
   const lidTop = top(lid), from = moved.map(top), cut = insert.offsetHeight - lid.offsetHeight;
   html.dataset.lid = 'closed';
   const to = moved.map(top); // де квитки й футер стануть, коли вкладку обріже
@@ -227,7 +232,7 @@ addEventListener('keydown', (e) => {
   if (act !== 'digit') return;
   e.preventDefault();
   code.focus();
-  code.value = (code.value.length < 4 ? code.value : '') + e.code.slice(5);
+  code.value = (code.value.length < 4 ? code.value : '') + e.key;
   onCode();
 });
 

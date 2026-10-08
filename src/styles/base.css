@@ -25,13 +25,13 @@ html{-webkit-tap-highlight-color:transparent}
 .is-loading .kb-lid{animation:kb-load 1.2s var(--ease-settle) infinite}
 @media (prefers-reduced-motion:reduce){.is-loading .kb-lid{animation:none}}
 
-/* Перехід між сторінками: смуга кришки стоїть нерухомо (spec 2.7) */
-@view-transition{navigation:auto}
+/* Перехід між сторінками: смуга кришки стоїть нерухомо (spec 2.7). Opt-in @view-transition лежить inline у кожному HTML-вході:
+   з зовнішнього CSS Chrome міг не встигнути його прочитати до першого кадру нової сторінки й скасовував перехід */
 @media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none}}
 
-/* Хедер: прикріплена смуга кришки з локапом (spec 1.4, 2.7, 4.4) */
+/* Хедер: прикріплена смуга кришки з локапом (spec 1.4, 2.7, 4.4). Відступ 5.5% ширини смуги, як 5.5cqi у смузі кришки (spec 2.3) */
 .band{box-sizing:border-box;display:flex;align-items:center;gap:var(--s-4);width:min(860px,100% - 2 * var(--gutter));height:var(--header-h);
-  margin:0 auto;padding:0 var(--s-4);background:var(--paper);color:var(--ink);border-radius:0 0 14px 14px;
+  margin:0 auto;padding:0 calc(min(860px,100% - 2 * var(--gutter)) * .055);background:var(--paper);color:var(--ink);border-radius:0 0 14px 14px;
   box-shadow:0 3px 0 var(--board-core),var(--sh-rest);view-transition-name:lid-band}
 /* Padding з від’ємним margin дає кільцю фокусу місце навколо кришки знака, яка виходить за svg, і не зсуває макет.
    Ціль тапу ≥ 44 px добирає ::after: кільце з таким padding не влізло б у смугу 52 px. */
@@ -70,6 +70,8 @@ html{-webkit-tap-highlight-color:transparent}
   font:400 var(--t-body)/var(--lh-body) var(--font-body);letter-spacing:normal;text-transform:none}
 .chit--tertiary:focus-visible .chit__face{background:linear-gradient(var(--highlight) 0 0) 50% 60%/100% 1.1em no-repeat;color:var(--ink)}
 @media (hover:hover){.chit--tertiary:hover .chit__face{background:linear-gradient(var(--highlight) 0 0) 50% 60%/100% 1.1em no-repeat;color:var(--ink)}}
+/* На папері й крафті хайлайтера немає (spec 1.2): hover дає підкреслення, фокус лише кільце on-light */
+.on-light .chit--tertiary:hover .chit__face,.on-light .chit--tertiary:focus-visible .chit__face{background:none;color:var(--ink);text-decoration:underline 2px;text-underline-offset:.2em}
 /* Запечатана: крафтова смуга 10 px навскіс, aria-disabled замість disabled, щоб лишатися у фокусі */
 .chit[aria-disabled="true"]{cursor:default}
 .chit[aria-disabled="true"] .chit__face{transform:translateY(-3px);
