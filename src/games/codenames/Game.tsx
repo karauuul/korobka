@@ -515,13 +515,14 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
     <button className={`btn btn--secondary${endOff ? ' is-off' : ''}`} type="button" aria-disabled={endOff || undefined} aria-keyshortcuts="E"
       onClick={doEnd}>{S.cnEndTurn}</button>
   );
-  // згода: замість галочки стос тих, хто погодився (до трьох), і один імпульс кнопки; відкриває все одно людина
+  // згода: замість галочки стос тих, хто погодився (до трьох), і один імпульс кнопки; відкриває все одно людина.
+  // У доці телефона стос не влазить поруч зі словом, там лишаються кільце на плитці й імпульс
   const all = agreed !== null && agreed === mine;
   const stack = all && <span className="cn-stack" aria-hidden="true">{guessers.slice(0, 3).flatMap((p) => who(p) ?? []).map((m) => <Av key={m.id} m={m} />)}</span>;
   const reveal = (
     <button className={`btn btn--primary cn-rev${revOff ? ' is-off' : ''}${all ? ' is-all' : ''}`} type="button" aria-disabled={revOff || undefined}
       onClick={doReveal}>
-      {mine !== null ? <>{stack || (!phone && <i className="i i-check" />)}{S.cnReveal} {upper(v.board[mine].word)}</> : S.cnReveal}
+      {mine !== null ? <>{!phone && (stack || <i className="i i-check" />)}{S.cnReveal} {upper(v.board[mine].word)}</> : S.cnReveal}
     </button>
   );
   const sendBtn = <button className="btn btn--primary" type="button" disabled={!ready} onClick={send}>{similar ? S.cnSendAnyway : S.cnSend}</button>;
