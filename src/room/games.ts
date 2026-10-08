@@ -2,6 +2,7 @@
 // glob, а не import: гілка гри додає файл, і оболонка підхоплює його без змін. Гра без екрана не з’являється у виборі.
 import { lazy, type ComponentType } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
+import type { Turn } from '../shared/attention.ts';
 import type { GameProps } from './game-props.ts';
 
 type GameView = ComponentType<GameProps<any, any>>;
@@ -17,3 +18,7 @@ export function gameView(id: GameId): GameView | null {
 
 /** Ігри, які можна обрати й запустити: є екран. Сервер так само відмовляє в room.pick грі без правил у реєстрі. */
 export const PLAYABLE = (Object.keys(GAMES) as GameId[]).filter((id) => `../games/${id}/Game.tsx` in MODULES);
+
+// «Твій хід»: чиста функція з view (src/games/<id>/signal.ts), не екран: оболонка стежить за ходом і тоді, коли гру не показано
+const TURNS = import.meta.glob<(v: any) => Turn>('../games/*/signal.ts', { eager: true, import: 'turn' });
+export const turnOf = (id: GameId, view: unknown): Turn | null => TURNS[`../games/${id}/signal.ts`]?.(view) ?? null;

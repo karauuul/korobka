@@ -33,10 +33,6 @@ export const smallerTeam = (v: View): Team => (teamOf(v, 'a').length < teamOf(v,
 /** Остання відкрита плитка: вона одна має повну заливку й світло. */
 export const lastReveal = (v: View): number | null => v.log.findLast((e) => e.kind === 'reveal')?.card ?? null;
 
-/** Чекають на мене (сигнал «твій хід»): у clue я підказую за команду ходу, у guess відгадую за неї. */
-export const waitingOnMe = (v: View) => !!v.me && v.me.team === v.team
-  && ((v.phase === 'clue' && v.me.role === 'captain') || (v.phase === 'guess' && v.me.role === 'guesser'));
-
 /** Поточна підказка: лише у guess. */
 export const currentClue = (v: View): View['clues'][number] | null => (v.phase === 'guess' ? v.clues.at(-1) ?? null : null);
 

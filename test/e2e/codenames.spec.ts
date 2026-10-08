@@ -195,18 +195,24 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // за час ходу 1 відгадувач g1 мав рівно один сигнал, хоч знімків з його ходом було кілька
     expect(await buzz(g1)).toBe(1);
 
-    // прихована вкладка (spec v1 4.8): хід перейшов, мітка в заголовку й favicon; повернення у вкладку знімає їх
+    // прихована вкладка (spec v1 4.8): хід перейшов, мітка в заголовку й favicon; повернення у вкладку знімає їх.
+    // cap2 дивиться на кімнату («← Кімната» посеред партії): екран гри демонтовано, а хід однаково його кличе
+    await cap2.page.locator('.capsule__back, button.back').click();
+    await expect(cap2.page.locator('main.room')).toBeVisible();
     await hide(cap2, true);
     await hide(g2, true);
     await g1.page.getByRole('button', { name: 'Завершити хід' }).click();
-    await expect(cap2.page.locator('.cmp__word')).toBeVisible();
     await expect(cap2.page).toHaveTitle('● Твій хід · коробка');
     expect(await icon(cap2)).toBe('/favicon-turn.svg');
     await expect(g2.page).toHaveTitle(GAME_TITLE);   // хід команди g2, але чекають на того, хто підказує
     expect(await buzz(cap2)).toBe(1);
     await hide(cap2, false);
-    await expect(cap2.page).toHaveTitle(GAME_TITLE);
+    await expect(cap2.page).toHaveTitle(/^коробка \d{4}$/);
     expect(await icon(cap2)).toBe('/favicon.svg');
+    await cap2.page.getByRole('button', { name: 'Повернутися' }).first().click();
+    await expect(cap2.page.locator('.cmp__word')).toBeVisible();
+    await expect(cap2.page).toHaveTitle(GAME_TITLE);
+    expect(await buzz(cap2)).toBe(1);   // повернення в гру не стукає вдруге
     await hide(g2, false);
 
     // ---------- хід 2: усі 8 слів, рестарт сервера посеред відгадування ----------
@@ -237,7 +243,9 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await g2.page.locator('button.btn--primary', { hasText: 'Відкрити' }).click();
     for (const p of all) await expect(tile(p, t2[3])).toHaveClass(REVEALED);
     expect(await buzz(g2)).toBe(0);   // ні рестарт сервера, ні знімки того самого ходу
+    const den = all[3];   // не той, хто керує, і не Оля (її вкладку перезавантажують): лишається схованою до закриття сесії
     await hide(g1, true);
+    await hide(den, true);
     for (const i of t2.slice(4)) await guess(g2, cap2, i, all);
 
     // ---------- підсумки: перемогли ті, хто відгадав усі 8 ----------
@@ -254,9 +262,12 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(host.page.getByRole('button', { name: 'Ще раз' })).toBeVisible();
     // кінець у прихованій вкладці: мітка без стуку
     await expect(g1.page).toHaveTitle('● Кінець · коробка');
+    await expect(den.page).toHaveTitle('● Кінець · коробка');
     expect(await buzz(g1)).toBe(1);
-    await hide(g1, false);
-    await expect(g1.page).toHaveTitle(GAME_TITLE);
+    if (g1 !== den) {
+      await hide(g1, false);
+      await expect(g1.page).toHaveTitle(GAME_TITLE);
+    }
     await shot(host, '10-results-host');
     const guest = [olia, marko, all[3]].find((p) => winners.includes(p.name))!;
     await expect(guest.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
@@ -270,6 +281,9 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await marko.page.getByRole('button', { name: 'У кімнату' }).click();
     await expect(marko.page.getByRole('button', { name: 'Повернутися' })).toBeVisible();
     await host.page.getByRole('button', { name: 'У кімнату' }).click();
+    // сесію закрито: мітка «Кінець» схованої вкладки йде разом із нею
+    await expect(den.page).toHaveTitle(`коробка ${url.slice(-4)}`);
+    await hide(den, false);
     for (const p of all) {
       await expect(p.page.locator('main.room')).toBeVisible();
       for (const n of winners) {

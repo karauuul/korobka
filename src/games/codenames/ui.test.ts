@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import type { Ctx } from '../types.ts';
 import { codenames } from './rules.ts';
 import type { Action, State, Team, View } from './types.ts';
-import { blockerTeam, clueNumber, history, lastReveal, marksOn, needs, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries, waitingOnMe } from './ui.ts';
+import { blockerTeam, clueNumber, history, lastReveal, marksOn, needs, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
+import { waitingOnMe } from './signal.ts';
 
 // справжні правила: p0 капітан помаранчевих, p1 і p4 відгадують; p2 капітан синіх, p3 відгадує
 const ids = ['p0', 'p1', 'p2', 'p3', 'p4'];

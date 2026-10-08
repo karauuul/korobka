@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cue, type Now, type Seen } from './attention.ts';
+import { cue, holdScreen, keep, type Now, type Seen } from './attention.ts';
 
 /** Прогін знімків через cue: на кожен знімок [стук, кінець]. */
 function run(steps: Now[], from: Seen | null = null) {
@@ -12,7 +12,7 @@ function run(steps: Now[], from: Seen | null = null) {
   });
   return { out, seen };
 }
-const at = (turn: number, mine: boolean, o: Partial<Now> = {}): Now => ({ epoch: 0, turn, mine, over: false, ...o });
+const at = (turn: number, mine: boolean, o: Partial<Now> = {}): Now => ({ sid: 's1', epoch: 0, turn, mine, over: false, ...o });
 
 test('перший знімок мовчить, навіть коли хід уже мій', () => {
   assert.deepEqual(run([at(1, true), at(1, true)]).out, [[false, false], [false, false]]);
@@ -42,4 +42,71 @@ test('кінець партії: позначка без стуку, раз', ()
   assert.deepEqual(out, [[false, false], [false, true], [false, false]]);
   // підсумки як перший знімок не позначаються
   assert.deepEqual(run([at(2, false, { over: true })]).out, [[false, false]]);
+});
+
+test('перепідключення не стирає відстуканий хід: роль забрали, сокет обірвався, роль повернули в тому самому ході', () => {
+  const { out } = run([at(3, false), at(3, true), at(3, false), at(3, false, { epoch: 1 }), at(3, true, { epoch: 1 }), at(4, false, { epoch: 1 }), at(5, true, { epoch: 1 })]);
+  assert.deepEqual(out.map((x) => x[0]), [false, true, false, false, false, false, true]);
+});
+
+test('нова сесія починає пам’ять з нуля, перший її знімок мовчить', () => {
+  const { seen } = run([at(1, false), at(1, true)]);
+  assert.deepEqual(run([at(1, false, { sid: 's2' }), at(1, true, { sid: 's2' })], seen).out.map((x) => x[0]), [false, true]);
+});
+
+test('мітка вкладки: «Кінець» знімають реванш, лобі й закриття сесії, «Твій хід» знімає хід, що пішов', () => {
+  const t = (mine: boolean, over: boolean) => ({ turn: 1, mine, over });
+  assert.equal(keep('over', t(false, true)), 'over');
+  assert.equal(keep('over', t(false, false)), null, 'реванш або лобі: фаза вже не over');
+  assert.equal(keep('over', t(true, false)), null);
+  assert.equal(keep('over', null), null, 'сесію закрито');
+  assert.equal(keep('turn', t(true, false)), 'turn');
+  assert.equal(keep('turn', t(false, false)), null);
+  assert.equal(keep('turn', null), null);
+  assert.equal(keep(null, t(true, true)), null);
+});
+
+/** Фальшивий navigator.wakeLock: кожен запит чекає, доки тест його не відпустить. */
+function locks() {
+  const asked: { ok: () => void; no: () => void; lock: { released: boolean; release: () => Promise<void> } }[] = [];
+  return {
+    asked,
+    request: () => new Promise<{ released: boolean; release: () => Promise<void> }>((ok, no) => {
+      const lock = { released: false, release: async () => { lock.released = true; } };
+      asked.push({ ok: () => ok(lock), no: () => no(new Error('NotAllowed')), lock });
+    }),
+  };
+}
+const tick = () => new Promise((r) => setImmediate(r));
+
+test('wake lock: один запит у польоті, сховали й показали під час запиту, другого sentinel немає', async () => {
+  const wl = locks();
+  let hidden = false;
+  const h = holdScreen(wl, () => hidden);
+  h.ask();
+  hidden = true; h.ask();
+  hidden = false; h.ask();
+  assert.equal(wl.asked.length, 1, 'поки перший у польоті, нового запиту немає');
+  wl.asked[0].ok();
+  await tick();
+  assert.equal(wl.asked.length, 1, 'вдалий запит закриває й відкладений повтор');
+  h.stop();
+  await tick();
+  assert.equal(wl.asked[0].lock.released, true, 'кінець сесії звільняє');
+});
+
+test('wake lock: відмова під час повтору просить ще раз, відповідь після stop() звільняється одразу', async () => {
+  const wl = locks();
+  const h = holdScreen(wl, () => false);
+  h.ask();
+  h.ask();   // повернулися у вкладку, поки запит летить
+  wl.asked[0].no();
+  await tick();
+  assert.equal(wl.asked.length, 2, 'відкладений повтор після відмови');
+  h.stop();
+  wl.asked[1].ok();
+  await tick();
+  assert.equal(wl.asked[1].lock.released, true, 'запізнілий sentinel не тече');
+  h.ask();
+  assert.equal(wl.asked.length, 2, 'після stop() запитів немає');
 });

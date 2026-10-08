@@ -2,12 +2,12 @@
 // Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії.
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
-import { useTab, useWakeLock } from '../shared/attention.ts';
+import { useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
 import { Bar, MBar, PlayerMenu } from './Capsule.tsx';
-import { gameView } from './games.ts';
+import { gameView, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { CodeBlock, LastGame, Players, Wins } from './Side.tsx';
@@ -55,6 +55,7 @@ export function App() {
     if (icon && icon.getAttribute('href') !== href) icon.setAttribute('href', href);
   }, [room?.code, inGame, session?.game, tab]);
   useWakeLock(!!session);
+  useTurnSignal(session?.id ?? null, session ? turnOf(session.game, session.view) : null);
   // Кімната ↔ гра: кнопка, що мала фокус, зникла разом з екраном, тож фокус іде на заголовок нового (spec 4.10), а не на body.
   // Підсумки, що відкрились модально, тримають свій фокус; перший лінивий чанк гри може не встигнути, тоді фокус лишається, як був
   const shown = useRef(false);

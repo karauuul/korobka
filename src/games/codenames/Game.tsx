@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
-import { useTurnSignal } from '../../shared/attention.ts';
+import { useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { useSure } from '../../shared/sure.ts';
 import { GAMES } from '../meta.ts';
@@ -11,7 +11,7 @@ import { clueError, similarOnBoard } from './clue.ts';
 import type { Action, Team, View } from './types.ts';
 import {
   MAX_TARGETS, TEAMS, TEAM_MAX, blockerTeam, captainOf, clueNumber, currentClue, history, lastReveal, marksOn, needs, other,
-  pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, waitingOnMe, type Num,
+  pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
 } from './ui.ts';
 import './codenames.css';
 
@@ -56,8 +56,7 @@ export default function Game({ view: v, room, me, send, backToRoom }: GameProps<
   };
   const who = (id: UserId | undefined) => room.members.find((m) => m.id === id);
   const ctx: Ctx = { v, room, me, act, phone, err, who };
-  // тут, а не в Play: бачить і старт із лобі, і кінець партії
-  const glow = useTurnSignal(v.turn, waitingOnMe(v), v.phase === 'over');
+  const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
   return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} backToRoom={backToRoom} glow={glow} />;
 }
 
