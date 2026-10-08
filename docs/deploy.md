@@ -31,6 +31,29 @@ VPS=root@46.225.58.162 sh deploy.sh   # якщо Tailscale лежить
 
 Незакомічені зміни на сервер не їдуть. Якщо збірка впала, працює старий контейнер.
 
+## Автодеплой
+
+На VPS systemd-таймер `korobka-autodeploy.timer` кожні 2 хв запускає `scripts/autodeploy.sh` з окремого клону `/root/korobka-src` (сервіс спершу копіює скрипт у `/run`, бо `git checkout` міняє файл під час виконання). Якщо `origin/main` новіший за `build` у `/healthz` і всі check runs цього коміту в GitHub завершились без падіння, клон переходить на коміт і запускає `deploy.sh`. Поки CI біжить, таймер чекає; червоний CI не деплоїться. Робоча копія T3 у `/root/projects/korobka` не чіпається, `gh` бере токен з `/root/.config/gh`.
+
+```sh
+systemctl list-timers korobka-autodeploy.timer
+journalctl -u korobka-autodeploy -n 50      # що й коли деплоїлось
+systemctl disable --now korobka-autodeploy.timer   # вимкнути, ручний deploy.sh працює як і раніше
+```
+
+Юніти лежать у `/etc/systemd/system/korobka-autodeploy.{service,timer}`, тексти:
+
+```ini
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/bin/sh -c 'cp /root/korobka-src/scripts/autodeploy.sh /run/korobka-autodeploy.sh && exec sh /run/korobka-autodeploy.sh'
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+```
+
 ## Перевірка
 
 ```sh
