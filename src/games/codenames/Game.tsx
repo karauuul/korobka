@@ -37,9 +37,9 @@ const upper = (w: string) => w.toLocaleUpperCase('uk');
 const num = (n: Num) => (n === 'inf' ? '∞' : String(n));
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
-type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; who: (id: UserId | undefined) => MemberView | undefined };
+type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined };
 
-export default function Game({ view: v, room, me, send, backToRoom }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, backToRoom, sealed = false }: GameProps<View, Action>) {
   const phone = usePhone();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function Game({ view: v, room, me, send, backToRoom }: GameProps<
     return r.code;
   };
   const who = (id: UserId | undefined) => room.members.find((m) => m.id === id);
-  const ctx: Ctx = { v, room, me, act, phone, err, who };
+  const ctx: Ctx = { v, room, me, act, phone, err, sealed, who };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
   return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} backToRoom={backToRoom} glow={glow} />;
 }
@@ -563,7 +563,7 @@ function Panel({ t, v, me, room, who }: Ctx & { t: Team }) {
   );
 }
 
-function Results({ v, room, me, act, who, backToRoom }: Ctx & { backToRoom: () => void }) {
+function Results({ v, room, me, act, who, sealed, backToRoom }: Ctx & { backToRoom: () => void }) {
   // модальний dialog: фокус на «У кімнату», капсула під ним inert. Escape підсумків не ховає: вони і є стан партії
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
@@ -587,7 +587,7 @@ function Results({ v, room, me, act, who, backToRoom }: Ctx & { backToRoom: () =
   return (
     <>
       <div className={`scrim scrim--${w ?? 'n'}`} />
-      <dialog className="res glass" ref={ref} aria-labelledby="cn-res" onCancel={(e) => e.preventDefault()} onClose={(e) => e.currentTarget.showModal()}>
+      <dialog className="res glass" ref={ref} inert={sealed} aria-labelledby="cn-res" onCancel={(e) => e.preventDefault()} onClose={(e) => e.currentTarget.showModal()}>
         <div className="res__top">
           <span className="t-label">{w ? S.cnWin : S.cnOver}</span>
           <h1 className={`res__t${w ? ` is-${w}` : ''}`} id="cn-res">{w ? S.cnTeam[w] : S.cnNoWinner}</h1>

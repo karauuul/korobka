@@ -107,7 +107,12 @@ function onMessage(m: ServerMsg) {
       clearTimeout(dark);   // таймер 1.5 с від можливого попереднього обриву поступається запасу рестарту
       dark = undefined;
       set({ restarting: true });
-      break;   // далі 1012, перепідключення кожні 500 мс
+      // дедлайн 10 с і перепідключення не чекають close: без нього (напіввідкрите з’єднання) інакше лише watchdog за 60 с.
+      // Звичайно далі 1012, і onClose ставить ту саму спробу за 500 мс замість цієї
+      soonOffline();
+      clearTimeout(retry);
+      retry = setTimeout(connect, RESTART);
+      break;
   }
 }
 

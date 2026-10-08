@@ -101,7 +101,7 @@ export function App() {
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         {inGame
           ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Wait />}>
-              <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} />
+              <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} />
             </Suspense></Guard> : <Wait />}</div>
           : <main className="room">
               <Stage {...stage} phone={phone} />

@@ -293,6 +293,12 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(guest.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
     await shot(guest, '10-results-guest');
 
+    // рестарт на підсумках: модальний dialog виходить з-під inert предка, тож «Ще раз» і «У кімнату» запечатує він сам
+    await srv.close();
+    for (const p of all) await expect(p.page.locator('dialog.res')).toHaveAttribute('inert', '');
+    srv = await start({ port, dataDir });
+    for (const p of all) await expect(p.page.locator('dialog.res')).not.toHaveAttribute('inert');
+
     // регресія r2: вкладка, перезавантажена на підсумках, бачить ту саму «Остання гра» і ті самі +1, що всі
     await olia.page.reload();
     await expect(olia.page.locator('.res')).toBeVisible();
@@ -331,6 +337,37 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(host.page.locator('.conn')).toBeEmpty({ timeout: 10_000 });
   } finally {
     for (const p of all) await p.ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// bye дійшов, а close-фрейм ні (напіввідкрите з’єднання): дедлайн 10 с і перепідключення йдуть від bye, а не від watchdog за 60 с.
+test('рестарт: bye без close-фрейму не чекає watchdog', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-cn-'));
+  let srv = await start({ port: 0, dataDir });
+  const port = srv.port;
+  const p = await player(browser, 'Іван', false);
+  try {
+    let first = true;
+    await p.page.routeWebSocket(/\/ws/, (ws) => {
+      const server = ws.connectToServer();
+      if (first) server.onClose(() => {});   // close сервера не доходить до сторінки
+      first = false;
+    });
+    await p.page.goto(`http://localhost:${port}/`);
+    await p.page.fill('#nick', 'Іван');
+    await p.page.getByRole('button', { name: 'Створити' }).click();
+    await expect(p.page.locator('main.room')).toBeVisible();
+    await srv.close();
+    await expect(p.page.locator('.conn--wait .spark')).toBeVisible();
+    await expect(p.page.locator('.conn')).toHaveText(OFFLINE, { timeout: 12_000 });
+    srv = await start({ port, dataDir });
+    await expect(p.page.locator('.conn')).toBeEmpty({ timeout: 10_000 });
+    await expect(p.page.locator('.capsule .member')).toHaveCount(1);
+  } finally {
+    await p.ctx.close();
     await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }

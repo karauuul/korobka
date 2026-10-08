@@ -74,13 +74,19 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
   const byJoined = (r: Room) => [...r.members].sort((a, b) => a[1] - b[1]).map(([id]) => id);
   const hasSocket = (r: Room, u: UserId) => [...r.clients].some((c) => c.user === u);
   const near = (r: Room, u: UserId, now: number, grace: number) => hasSocket(r, u) || now - (r.away.get(u) ?? -Infinity) < grace;
-  const online = (r: Room, u: UserId, now: number) => near(r, u, now, GRACE) || (now < bootAt + resume && r.resumed.has(u));
-  /** Хто був онлайн, коли попередній процес зупинявся (stop пише стовпець online). Лише якщо та зупинка була щойно перед цим
-   *  бутом і запас ще не минув: старий запис кімнати, яку тоді ніхто не відкривав, нікого не воскрешає. */
-  function resumedOf(row: { online: string | null }) {
-    const was = row.online ? JSON.parse(row.online) as { at: number; ids: UserId[] } : null;
-    return new Set(was && bootAt - was.at < resume && Date.now() < bootAt + resume ? was.ids : []);
+  /** Онлайн для правил: сокет або звичайний grace. Лише ці люди сідають за стіл (init, join, ctx.members) і беруть корону. */
+  const online = (r: Room, u: UserId, now: number) => near(r, u, now, GRACE);
+  /** Онлайн для показу: ще й ті, хто був онлайн до рестарту і перепідключається (до bootAt + resume). */
+  const shown = (r: Room, u: UserId, now: number) => online(r, u, now) || (now < bootAt + resume && r.resumed.has(u));
+  // Хто був онлайн, коли попередній процес зупинявся (stop пише стовпець online). Читається й стирається один раз на буті,
+  // тож бут, що зупинився, не завантаживши кімнату, не передасть старий список наступному; копія тут для lazy load і peek.
+  // Лише якщо та зупинка була щойно перед цим бутом
+  const atBoot = new Map<string, UserId[]>();
+  for (const row of db.takeOnline()) {
+    const was = JSON.parse(row.online) as { at: number; ids: UserId[] };
+    if (bootAt - was.at < resume) atBoot.set(row.code, was.ids);
   }
+  const resumedOf = (code: string) => new Set(Date.now() < bootAt + resume ? atBoot.get(code) : []);
   /** v1 3.5: власник, якщо онлайн із запасом 30 с, інакше найдавніший за joinedAt серед онлайн.
    *  Після рестарту away порожній (онлайн лише resumed, до bootAt + resume): перші 30 с корона в того, хто керував у останньому знімку (стовпець host), якщо він ще учасник,
    *  а не у власника, що давно пішов, і не в першого, хто перепідключився. */
@@ -125,7 +131,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
       session: session && defs[session.game] ? session : null,     // гру прибрали з реєстру: сесія не відкривається
       members: new Map(db.members(code).map((m) => [m.user, m.joined_at])),
       stats: new Map(db.stats(code).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
-      clients: new Set(), away: new Map(), resumed: resumedOf(row), kicked: new Set(), ring: [], emptyAt: Date.now(),
+      clients: new Set(), away: new Map(), resumed: resumedOf(code), kicked: new Set(), ring: [], emptyAt: Date.now(),
     };
     evening(r, Date.now());
     live.set(code, r);
@@ -200,7 +206,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     if (hostId !== (r.host ?? '')) db.setHost((r.host = hostId || null), r.code);
     const members: MemberView[] = ids.flatMap((id) => {
       const p = nm.get(id), st = r.stats.get(id);
-      return p ? [{ ...p, online: online(r, id, now), wins: st?.wins ?? 0, plays: st?.plays ?? 0 }] : [];
+      return p ? [{ ...p, online: shown(r, id, now), wins: st?.wins ?? 0, plays: st?.plays ?? 0 }] : [];
     });
     const base = { code: r.code, rev: r.rev, now: 0, hostId, ownerId: r.ownerId, pick: r.pick, members };
     const s = r.session, def = s && defs[s.game];
@@ -351,6 +357,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     const c: Client = { ws, user: me.id, seen: now, burst: 0, burstAt: now, sent: '' };
     r.clients.add(c);
     r.away.delete(me.id);
+    r.resumed.delete(me.id);   // повернувся: далі звичайні правила, і новий обрив дає 5 с grace, а не решту запасу рестарту
     ws.on('message', (data) => {
       // Остання сітка: виняток у слухачі ws інакше валив би весь процес
       try { onMessage(r, c, String(data)); } catch (e) { log('error', { room: r.code, msg: (e as Error).message, stack: (e as Error).stack }); }
@@ -389,13 +396,13 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     const ids = r ? byJoined(r) : db.members(code).map((m) => m.user);
     const session: Session | null = r ? r.session : row!.session && JSON.parse(row!.session);
     const cur = r || now - row!.updated_at < EVENING ? session : null;
-    const was = r ? null : resumedOf(row!);
+    const was = r ? null : resumedOf(code);
     return {
       code,
       game: cur?.game ?? null,
       startedAt: cur?.startedAt ?? null,
       members: [...names(ids).entries()].map(([id, p]) => ({
-        name: p.name, avatar: p.avatar, online: r ? online(r, id, now) : was!.has(id), host: r ? hostOf(r, now) === id : row!.owner === id,
+        name: p.name, avatar: p.avatar, online: r ? shown(r, id, now) : was!.has(id), host: r ? hostOf(r, now) === id : row!.owner === id,
       })),
     };
   }
@@ -417,13 +424,14 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
   // hostId міняє лише broadcast: коли запас після рестарту мине, корона переходить без чекання на наступну подію
   setTimeout(() => live.forEach(broadcast), hostGrace + 50).unref();
   // запас тихого рестарту минув: хто так і не перепідключився, зникає зі складу без чекання на наступну подію
-  setTimeout(() => live.forEach(broadcast), resume + 50).unref();
+  setTimeout(() => { atBoot.clear(); live.forEach(broadcast); }, resume + 50).unref();
 
   /** SIGTERM і тести: bye і 1012 кожному сокету (клієнт перепідключається кожні 500 мс), далі БД закриває main.
    *  Перед bye кожна жива кімната запам’ятовує, хто онлайн: наступний процес тримає їх онлайн на час перепідключення. */
   function stop() {
+    if (stopped) return;
     const now = Date.now();
-    db.tx(() => { for (const r of live.values()) db.setOnline(JSON.stringify({ at: now, ids: byJoined(r).filter((u) => online(r, u, now)) }), r.code); });
+    db.tx(() => { for (const r of live.values()) db.setOnline(JSON.stringify({ at: now, ids: byJoined(r).filter((u) => shown(r, u, now)) }), r.code); });
     stopped = true;
     timers.forEach(clearInterval);
     for (const r of live.values()) for (const c of r.clients) {

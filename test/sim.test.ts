@@ -476,6 +476,45 @@ test('тихий рестарт: перший перепідключений б�
   }
 });
 
+// Межі тихого рестарту: запас 9 с, довший за grace 5 с.
+test('тихий рестарт: ті, хто не повернувся, не сідають за стіл; повернений підлягає grace; список не переходить через бут', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const opts = { port: 0, dataDir, games: { codenames: fake }, resume: 9000 };
+  let srv = await start(opts);
+  port = srv.port;
+  const [O, S, G, X] = ['Власник', 'Сестра', 'Гість', 'Четвертий'].map((n) => new Bot(n));
+  const on = (b: Bot) => b.room!.members.filter((m) => m.online).map((m) => m.id).sort();
+  try {
+    for (const b of [O, S, G, X]) await b.profile();
+    code = (await O.http('POST', '/api/rooms')).body.code;
+    for (const b of [O, S, G, X]) await b.connect();
+    await O.until((x) => x.members.filter((m) => m.online).length === 4);
+    await srv.close();
+    srv = await start({ ...opts, port });
+    await O.connect();
+    assert.deepEqual(on(O), [O.me, S.me, G.me, X.me].sort());
+    // троє ще не повернулись: показані онлайн, але за стіл їх не садять
+    fail(await O.send({ t: 'game.launch' }), 'NEED_PLAYERS');
+    // G повернувся й знову пішов: звичайні 5 с grace, а не решта 9 с запасу
+    await G.connect();
+    G.ws!.close();
+    const t0 = Date.now();
+    await O.waitFor(() => (O.room && !O.member(G).online ? true : undefined), 'G офлайн після grace', 7000);
+    assert.ok(Date.now() - t0 < 6500, `G зник через ${Date.now() - t0} мс`);
+    // бут, що зупинився, не завантаживши кімнату, не передає старий список: наступний бачить лише тих, хто має сокет
+    await srv.close();
+    srv = await start({ ...opts, port });
+    await srv.close();
+    srv = await start({ ...opts, port });
+    await O.connect();
+    assert.deepEqual(on(O), [O.me]);
+  } finally {
+    [O, S, G, X].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('корона не йде тому, хто щойно від’єднався; новий власник без сокета передає керування заступнику за запасом', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
   const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: 1000 });
