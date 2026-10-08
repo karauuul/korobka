@@ -4,6 +4,7 @@ import type { Ctx } from '../types.ts';
 import { codenames } from './rules.ts';
 import type { Action, State, Team, View } from './types.ts';
 import { blockerTeam, clueNumber, history, lastReveal, marksOn, needs, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
+import { waitingOnMe } from './signal.ts';
 
 // справжні правила: p0 капітан помаранчевих, p1 і p4 відгадують; p2 капітан синіх, p3 відгадує
 const ids = ['p0', 'p1', 'p2', 'p3', 'p4'];
@@ -28,6 +29,7 @@ test('лобі: склад команди, чого бракує, менша к�
   assert.deepEqual(needs(view('p0'), 'a'), { captain: false, guesser: false });
   assert.equal(blockerTeam(view('p0').startBlockers[0]), 'b');
   assert.equal(blockerTeam('NEED_PLAYERS'), null);
+  assert.equal(ids.some((p) => waitingOnMe(view(p))), false, 'у лобі ні на кого не чекають');
   act('p0', { type: 'setRole', player: 'p3', team: 'b', role: 'guesser' });
 });
 
@@ -36,11 +38,14 @@ test('гра: спроби, чипи, класи плиток, остання в
   const t = s.team;
   const [cap, guesser] = t === 'a' ? ['p0', 'p1'] : ['p2', 'p3'];
   const mine = own(t);
+  const waiting = () => ids.filter((p) => waitingOnMe(view(p)));
+  assert.deepEqual(waiting(), [cap], 'фаза clue: чекають лише на того, хто підказує за команду ходу');
   assert.equal(history(view(guesser)).length, 0);
   assert.equal(tries(view(guesser)), null);
 
   act(cap, { type: 'clue', word: 'ромашка', number: 2, targets: mine.slice(0, 2) });
   let v = view(guesser);
+  assert.deepEqual(waiting(), t === 'a' ? ['p1', 'p4'] : ['p3'], 'фаза guess: чекають на тих, хто відгадує за команду ходу');
   assert.deepEqual(tries(v), { left: 3, total: 3 });
   assert.equal(history(v).length, 0, 'поточну підказку показує смуга, не історія');
 
@@ -69,6 +74,7 @@ test('гра: спроби, чипи, класи плиток, остання в
   assert.equal(tries(v), null);
 
   const t2 = s.team;
+  assert.deepEqual(waiting(), [t2 === 'a' ? 'p0' : 'p2']);
   act(t2 === 'a' ? 'p0' : 'p2', { type: 'clue', word: 'безмежжя', number: 'inf', targets: [] });
   assert.equal(tries(view('p4')), null, '∞: без ліміту');
 });

@@ -1,6 +1,7 @@
 // Сокет кімнати (spec v2 2.9, 4.2; v1 3.4, 3.5): /ws?room=CODE, welcome, room.state, ack, hb, bye,
 // send() з id і обіцянкою ack, перепідключення з backoff, watchdog, visibilitychange, online, pageshow, перевірка build.
 import type { View as CnView } from '../games/codenames/types.ts';
+import { rebase } from '../shared/attention.ts';
 import { CLOSE, type ClientMsg, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
 import { get, set, type Last, type State } from './store.ts';
 
@@ -21,6 +22,7 @@ const FINAL: number[] = [CLOSE.NO_PROFILE, CLOSE.KICKED, CLOSE.NO_ROOM, CLOSE.BA
 
 let ws: WebSocket | null = null;
 let tries = 0, seq = 0, heard = 0, stopped = true, stale = false;
+let fresh = false;   // welcome нового сокета: його перший знімок «твій хід» не сигналить
 let retry: ReturnType<typeof setTimeout> | undefined, dog: ReturnType<typeof setTimeout> | undefined, dark: ReturnType<typeof setTimeout> | undefined;
 const pending = new Map<string, { done: (a: Ack) => void; timer: ReturnType<typeof setTimeout> }>();
 const afterRev: { rev: number; done: (a: Ack) => void }[] = [];
@@ -70,9 +72,12 @@ function onMessage(m: ServerMsg) {
   switch (m.t) {
     case 'welcome':
       stale = m.build !== __BUILD__;
+      fresh = true;
       set({ me: m.me, limited: false });
       break;
     case 'room.state': {
+      if (fresh) rebase();
+      fresh = false;
       backOnline();
       set({ ...track(get().room, m.room), room: m.room, offline: false });
       for (let i = afterRev.length - 1; i >= 0; i--) if (m.room.rev >= afterRev[i].rev) afterRev.splice(i, 1)[0].done({ ok: true });

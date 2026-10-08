@@ -10,6 +10,8 @@ export const room = {
   room: 'Кімната',
   roomTitle: (code: string) => `коробка ${code}`,   // v2 4.3: <title> і og:title
   gameTitle: (id: GameId) => `коробка · ${GAMES[id].title}`,
+  turnTitle: '● Твій хід · коробка',    // прихована вкладка, spec v1 4.8
+  overTitle: '● Кінець · коробка',
   copyLink: 'Скопіювати посилання',
   copied: 'Скопійовано',
   copyFailed: 'Не вийшло скопіювати',
