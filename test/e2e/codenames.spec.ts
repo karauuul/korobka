@@ -1,0 +1,245 @@
+// Повна партія Кодових імен (spec v2 етап 4): 4 контексти через UI, справжній сервер і сокети.
+// Кімната, профілі, вибір гри, запуск, лобі, дві підказки, мітки й відкриття, обрив одного гравця, рестарт сервера,
+// перемога, підсумки з +1, «У кімнату» для всіх, перемоги в кімнаті. Ключ бачить лише сторінка того, хто підказує.
+// Знімки потоку: E2E_SHOTS=<тека> npx playwright test codenames.spec (1440x900 і 390x844).
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { start } from '../../src/server/main.ts';
+
+// Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+
+const SHOTS = process.env.E2E_SHOTS;
+const SIZES = [[1440, 900], [390, 844]] as const;
+const REVEALED = /\bis-[abnx]\b/;
+const OFFLINE = 'Немає зв’язку';
+
+type P = { name: string; ctx: BrowserContext; page: Page };
+type Team = 'a' | 'b';
+
+/** Той самий крок на 1440x900 і 390x844: оболонка й гра перемикаються за matchMedia, тож контекст лишається той самий. */
+async function shot(p: P, name: string) {
+  if (!SHOTS) return;
+  const was = p.page.viewportSize()!;
+  for (const [width, height] of SIZES) {
+    await p.page.setViewportSize({ width, height });
+    await p.page.evaluate(() => document.fonts.ready);
+    await p.page.waitForTimeout(250);
+    await p.page.screenshot({ path: join(SHOTS, `${name}-${width}x${height}.png`), scale: 'css', animations: 'disabled' });
+  }
+  await p.page.setViewportSize(was);
+}
+
+async function player(browser: Browser, name: string, phone: boolean): Promise<P> {
+  const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+  return { name, ctx, page: await ctx.newPage() };
+}
+
+const tile = (p: P, i: number) => p.page.locator('.cn-board .tile').nth(i);
+/** Ключ з дошки того, хто підказує: невідкриті k-*, відкриті is-*. В інших сторінках k-* немає. */
+const keys = (p: P) => p.page.$$eval('.cn-board .tile', (ts) => ts.map((t) => t.className.match(/\b(?:k|is)-([abnx])\b/)?.[1] ?? null));
+const opened = (p: P) => p.page.$$eval('.cn-board .tile', (ts) => ts.filter((t) => /\bis-[abnx]\b/.test(t.className)).length);
+const words = (p: P) => p.page.$$eval('.cn-board .tile__w', (ts) => ts.map((t) => (t.textContent ?? '').toLocaleLowerCase('uk')));
+const seat = (p: P) => p.page.evaluate(() => ({
+  team: (document.querySelector<HTMLElement>('main[data-my-team]')?.dataset.myTeam ?? null) as Team | null,
+  captain: !!document.querySelector('.cn-board .tile[class*="k-"]'),
+}));
+
+/** Підказка в смузі кожного, хто не підказує: слово ціле, слово, число й «Спроби» не налазять одне на одне, без горизонтального скролу. */
+async function clueFits(p: P, word: string) {
+  await expect(p.page.locator('.clue__word')).toHaveText(word);
+  const r = await p.page.evaluate(() => {
+    const w = document.querySelector<HTMLElement>('.clue__word')!;
+    const [a, b, c] = [w, w.nextElementSibling!, document.querySelector('.tries')!].map((e) => e.getBoundingClientRect());
+    const hit = (x: DOMRect, y: DOMRect) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;
+    return { cut: w.scrollWidth - w.clientWidth, hit: hit(a, b) || hit(b, c) || hit(a, c), scroll: document.documentElement.scrollWidth - innerWidth };
+  });
+  expect(r.cut, `слово підказки обрізане: ${p.name}`).toBeLessThanOrEqual(0);
+  expect(r.hit, `слово, число й «Спроби» налазять: ${p.name}`).toBe(false);
+  expect(r.scroll, 'горизонтальний скрол').toBeLessThanOrEqual(0);
+}
+
+/** Капітан задумує плитки (число дорівнює їхній кількості) і надсилає підказку, якої немає на полі. */
+async function giveClue(cap: P, targets: number[], word: string, all: P[], name: string) {
+  expect(await words(cap)).not.toContain(word);
+  for (const i of targets) await tile(cap, i).click();
+  await cap.page.locator('.cmp__word').fill(word);
+  await expect(cap.page.locator('.cmp__num .clue__n')).toHaveText(String(targets.length));
+  await shot(cap, name);
+  await cap.page.locator('button.btn--primary', { hasText: /надіслати/i }).click();   // «Все одно надіслати», якщо схоже на слово поля
+  await expect(cap.page.locator('.cmp__word')).toHaveCount(0);
+  for (const p of all) {
+    await expect(p.page.locator('.clue__word + .clue__n')).toHaveText(String(targets.length));
+    await clueFits(p, word);
+  }
+}
+
+/** Мітка, яку бачить той, хто підказує, далі «Відкрити СЛОВО»; плитка відкривається в усіх, хто на зв’язку. */
+async function guess(g: P, cap: P, i: number, live: P[], name?: string) {
+  await tile(g, i).click();
+  await expect(tile(g, i)).toHaveClass(/\bis-mine\b/);
+  await expect(tile(cap, i).locator('.marks .av')).toHaveCount(1);
+  if (name) {
+    await shot(g, name);
+    await shot(cap, `${name}-captain`);
+  }
+  const word = (await words(g))[i].toLocaleUpperCase('uk');
+  await g.page.locator('button.btn--primary', { hasText: `Відкрити ${word}` }).click();
+  for (const p of live) await expect(tile(p, i)).toHaveClass(REVEALED);
+}
+
+test('Кодові імена: повна партія на 4, обрив, рестарт сервера, перемоги', async ({ browser }) => {
+  test.setTimeout(180_000);
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-cn-'));
+  let srv = await start({ port: 0, dataDir });
+  const port = srv.port, base = `http://localhost:${port}`;
+  const all: P[] = [];
+  try {
+    // ---------- кімната і профілі ----------
+    const host = await player(browser, 'Іван', false);
+    all.push(host);
+    await host.page.goto(base + '/');
+    await host.page.fill('#nick', 'Іван');
+    await host.page.getByRole('button', { name: 'Створити' }).click();
+    await host.page.waitForURL(/\/r\/\d{4}$/);
+    const url = host.page.url();
+    await host.page.getByRole('button', { name: 'Профіль', exact: true }).click();
+    await host.page.getByRole('button', { name: 'Сонце' }).click();
+    await host.page.keyboard.press('Escape');
+    await expect(host.page.locator('dialog.pf')).toHaveCount(0);
+    await expect(host.page.locator('.hero__cta .btn--primary')).toHaveText('Ще 3 гравці');
+    await shot(host, '01-room-alone');
+
+    const guests: [string, boolean, string, string][] = [['Оля', true, 'Корал', 'Кільце'], ['Марко', false, 'Небо', 'Трикутник'], ['Денис', true, 'М’ята', 'Хрест']];
+    for (const [name, phone, color, shape] of guests) {
+      const g = await player(browser, name, phone);
+      all.push(g);
+      await g.page.goto(url);
+      await expect(g.page.locator('.door__party')).toContainText('Іван');
+      await g.page.fill('#nick', name);
+      await g.page.getByRole('button', { name: color }).click();
+      await g.page.getByRole('button', { name: shape }).click();
+      if (name === 'Оля') await shot(g, '02-profile-first');
+      await g.page.getByRole('button', { name: 'Увійти' }).click();
+      await expect(g.page.locator('main.room')).toBeVisible();
+    }
+    for (const p of all) {
+      if (p.page.viewportSize()!.width < 768) await expect(p.page.locator('.party .player')).toHaveCount(4);
+      else await expect(p.page.locator('.capsule .member')).toHaveCount(4);
+    }
+    await expect(host.page.locator('.capsule .member', { hasText: 'Оля' }).locator('.av')).toHaveAttribute('data-c', '2');
+
+    // ---------- вибір гри і запуск ----------
+    const [olia, marko] = [all[1], all[2]];
+    await host.page.getByRole('button', { name: /Детектив клуб/ }).click();
+    await expect(marko.page.locator('.hero__title')).toContainText('Детектив');
+    await host.page.getByRole('button', { name: /Кодові імена/ }).click();
+    await expect(host.page.getByRole('button', { name: /Кодові імена/ })).toHaveAttribute('aria-pressed', 'true');
+    for (const p of all) await expect(p.page.locator('.hero__title')).toContainText('Кодові');
+    await expect(marko.page.locator('.hold')).toContainText('Обирає Іван');
+    await shot(host, '03-room-host');
+    await shot(marko, '03-room-guest');
+    await host.page.getByRole('button', { name: 'Грати' }).click();
+    for (const p of all) await expect(p.page.locator('main.launch')).toBeVisible();
+    await expect(marko.page.getByRole('button', { name: 'Почати' })).toHaveCount(0);
+    await shot(host, '04-lobby-host');
+    await shot(marko, '04-lobby-guest');
+    await host.page.getByRole('button', { name: 'Почати' }).click();
+    for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);
+
+    // ---------- хто де сидить: лише з DOM кожної сторінки ----------
+    const seats = await Promise.all(all.map(seat));
+    const find = (team: Team, captain: boolean) => all[seats.findIndex((s) => s.team === team && s.captain === captain)];
+    const first = (await host.page.locator('.cn-board').getAttribute('class'))!.match(/\bis-([ab])\b/)![1] as Team;
+    const second: Team = first === 'a' ? 'b' : 'a';
+    const [cap1, g1, cap2, g2] = [find(first, true), find(first, false), find(second, true), find(second, false)];
+    expect(new Set([cap1, g1, cap2, g2]).size).toBe(4);
+    await expect(cap1.page.locator('.cmp__word')).toBeVisible();
+
+    // ---------- хід 1: дві плитки, обрив гравця суперників, «Завершити хід» ----------
+    const key1 = await keys(cap1);
+    expect(key1.filter((k) => k === first)).toHaveLength(9);
+    const t1 = key1.flatMap((k, i) => (k === first ? [i] : [])).slice(0, 2);
+    await giveClue(cap1, t1, 'кобзар', all, '05-clue-captain');
+    await guess(g1, cap1, t1[0], all, '06-guess');
+
+    // обрив: сокет падає одразу, рядок зв’язку за 1.5 с, гра під inert; хід іде без нього
+    await g2.ctx.setOffline(true);
+    await expect(g2.page.locator('.conn')).toHaveText(OFFLINE);
+    await expect(g2.page.locator('.play')).toHaveAttribute('inert', '');
+    await guess(g1, cap1, t1[1], [g1, cap1, cap2]);
+    await expect(tile(g2, t1[1])).not.toHaveClass(REVEALED);
+    await shot(g2, '07-offline');
+    await g2.ctx.setOffline(false);
+    await expect(g2.page.locator('.conn')).toHaveText('');
+    await expect(tile(g2, t1[1])).toHaveClass(REVEALED);
+    await expect(g2.page.locator('.play')).not.toHaveAttribute('inert', '');
+
+    await g1.page.getByRole('button', { name: 'Завершити хід' }).click();
+    await expect(cap2.page.locator('.cmp__word')).toBeVisible();
+
+    // ---------- хід 2: усі 8 слів, рестарт сервера посеред відгадування ----------
+    const t2 = (await keys(cap2)).flatMap((k, i) => (k === second ? [i] : []));
+    expect(t2).toHaveLength(8);
+    await giveClue(cap2, t2, 'велосипедист', all, '08-clue-captain-2');
+    for (const i of t2.slice(0, 3)) await guess(g2, cap2, i, all);
+    await tile(g2, t2[3]).click();   // мітка до рестарту живе в стані сесії
+    await expect(tile(cap2, t2[3]).locator('.marks .av')).toHaveCount(1);
+
+    await srv.close();
+    for (const p of all) await expect(p.page.locator('.conn')).toHaveText(OFFLINE);
+    await shot(cap2, '09-restart');
+    srv = await start({ port, dataDir });
+    for (const p of all) {
+      await expect(p.page.locator('.conn')).toHaveText('');
+      expect(await opened(p)).toBe(5);   // 2 у першому ході, 3 у другому
+    }
+    await expect(tile(cap2, t2[3]).locator('.marks .av')).toHaveCount(1);
+    await expect(tile(g2, t2[3])).toHaveClass(/\bis-mine\b/);
+    await g2.page.locator('button.btn--primary', { hasText: 'Відкрити' }).click();
+    for (const p of all) await expect(tile(p, t2[3])).toHaveClass(REVEALED);
+    for (const i of t2.slice(4)) await guess(g2, cap2, i, all);
+
+    // ---------- підсумки: перемогли ті, хто відгадав усі 8 ----------
+    const winners = [cap2.name, g2.name];
+    for (const p of all) {
+      await expect(p.page.locator('.res')).toBeVisible();
+      await expect(p.page.locator('.res__win li')).toHaveCount(2);
+      for (const n of winners) {
+        const row = p.page.locator('.res__win li', { hasText: n });
+        await expect(row.locator('.delta')).toHaveText('+1');
+        await expect(row.locator('.res__w')).toContainText('1');
+      }
+    }
+    await expect(host.page.getByRole('button', { name: 'Ще раз' })).toBeVisible();
+    await shot(host, '10-results-host');
+    const guest = [olia, marko, all[3]].find((p) => winners.includes(p.name))!;
+    await expect(guest.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
+    await shot(guest, '10-results-guest');
+
+    // ---------- «У кімнату»: гість лише дивиться на кімнату, той, хто керує, закриває сесію для всіх ----------
+    await marko.page.getByRole('button', { name: 'У кімнату' }).click();
+    await expect(marko.page.getByRole('button', { name: 'Повернутися' })).toBeVisible();
+    await host.page.getByRole('button', { name: 'У кімнату' }).click();
+    for (const p of all) {
+      await expect(p.page.locator('main.room')).toBeVisible();
+      for (const n of winners) {
+        const row = p.page.locator(p.page.viewportSize()!.width < 768 ? '.party .player' : '.lb__row', { hasText: n });
+        await expect(row.locator('.delta')).toHaveText('+1');
+        await expect(row.locator('.lb__w, .player__w')).toHaveText('1');
+      }
+    }
+    await expect(marko.page.getByRole('button', { name: 'Повернутися' })).toHaveCount(0);
+    await expect(host.page.locator('.last')).toContainText('Кодові імена');
+    await expect(host.page.locator('.hero__cta .btn--primary')).toHaveText('Грати');
+    await shot(host, '11-room-after-host');
+    await shot(olia, '11-room-after-guest');
+  } finally {
+    for (const p of all) await p.ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});

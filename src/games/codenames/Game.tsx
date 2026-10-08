@@ -108,7 +108,7 @@ function Lobby(c: Ctx) {
     </button>
   );
   const mine = room.members.find((m) => m.id === me);
-  const wait = host && <span className="wait"><i className="spark spark--load" aria-hidden="true" /><span>{S.cnStarts} <b>{host.name}</b></span></span>;
+  const wait = host && <span className="starts"><i className="spark spark--load" aria-hidden="true" /><span>{S.cnStarts} <b>{host.name}</b></span></span>;
 
   return (
     <main className="launch" data-game="codenames" data-phase="setup">
@@ -353,7 +353,7 @@ function Play(c: Ctx & { backToRoom: () => void }) {
     return (
       <>
         <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over}>
-          <section className={`block m-clue is-${team}`} aria-label={S.cnClues} aria-live="polite">
+          <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}`} aria-label={S.cnClues} aria-live="polite">
             {chip}
             {composing ? stepper : from(false)}
             {composing ? <span className="m-clue__main">{wordInput}</span>

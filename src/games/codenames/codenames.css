@@ -34,10 +34,10 @@
 .role__t{display:flex;flex-direction:column;gap:6px}
 .role__t b{font:600 18px/1 var(--font-display);letter-spacing:-.02em}
 .role__t span{font:500 14px/1 var(--font-body);color:var(--tc-t)}
-.wait{display:inline-flex;align-items:center;gap:12px;margin:0 10px 0 14px;min-width:0;font:500 var(--fs-body-l)/1 var(--font-body);color:var(--t2);white-space:nowrap}
-.wait>span{overflow:hidden;text-overflow:ellipsis}
-.wait b{color:var(--t1);font-weight:600}
-.wait .spark{--s:24px}
+.starts{display:inline-flex;align-items:center;gap:12px;margin:0 10px 0 14px;min-width:0;font:500 var(--fs-body-l)/1 var(--font-body);color:var(--t2);white-space:nowrap}
+.starts>span{overflow:hidden;text-overflow:ellipsis}
+.starts b{color:var(--t1);font-weight:600}
+.starts .spark{--s:24px}
 
 /* команди */
 .team{display:flex;flex-direction:column;gap:18px}
@@ -135,9 +135,9 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .place__swap{top:4px;left:4px;--s:13px}
   .capt-btn .av,.capt-btn__slot{--size:28px;width:28px;height:28px}
   .watch{flex-direction:column;align-items:flex-start;gap:12px}
-  .dock .btn--primary:disabled{padding:0 12px;font-size:16px}
-  .hold{min-width:0;padding-right:18px}
-  .hold__t{overflow:hidden;text-overflow:ellipsis}
+  .launch .dock .btn--primary:disabled{padding:0 12px;font-size:16px}
+  .launch .hold{min-width:0;padding-right:18px}
+  .launch .hold__t{overflow:hidden;text-overflow:ellipsis}
 }
 
 /* ================= 06 гра ================= */
@@ -308,9 +308,13 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .m-clue .clue__from .av{--size:28px}
 .m-clue .tries{gap:9px}
 .m-clue .tries__p i{width:min(18px,calc(90px / var(--n,3)))}
-.m-clue__main{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px}
+.m-clue__main{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;container-type:inline-size}
 .m-clue__main:last-child{grid-column:1/-1}
-.m-clue .clue__word{font-size:clamp(20px,calc(240px / var(--len,4)),34px)}
+/* слово ділить рядок з числом (44 + 12) і не лізе під «Спроби»: кегль від ширини колонки; довше за 7 літер бере весь рядок,
+   «Спроби» переходять під нього. ponytail: середня літера Unbounded 600 великими .92 em, понад 22 літери на 360 три крапки */
+.m-clue .clue__word{font-size:clamp(12px,calc((100cqi - 56px) / var(--len,4) / .92),34px);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.m-clue.is-long .m-clue__main{grid-column:1/-1}
+.m-clue.is-long .tries{grid-column:1/-1;flex-direction:row;align-items:center;justify-self:start;gap:12px}
 .m-clue .clue__n{width:44px;height:44px;border-radius:12px;font-size:24px}
 .m-clue__main .spark{--s:28px}
 .m-clue .cmp__word{height:52px;font-size:24px}

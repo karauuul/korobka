@@ -3,6 +3,9 @@
 import { expect, test } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 
+// Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+
 let server: ViteDevServer;
 let base = '';
 test.beforeAll(async () => {
