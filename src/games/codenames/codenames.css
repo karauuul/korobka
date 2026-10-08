@@ -231,7 +231,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 
 /* поле: один кегль на всю дошку з найширшого слова (view.maxEm), формула й числа ті самі, що в scripts/lint-words.ts */
 .cn-board{--tile-cap:20px;container-type:inline-size;flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:var(--board-gap)}
-.tile{--t-tile:clamp(11px,calc(((100cqi - 4 * var(--board-gap)) / 5 - 2 * (var(--tile-pad) + 1px) - 1px) / var(--max-em)),var(--tile-cap));
+.tile{--t-tile:clamp(11px,calc(((100cqi - 4 * var(--board-gap)) / 5 - 2 * (var(--tile-pad) + 1px)) / var(--max-em)),var(--tile-cap));
   position:relative;display:grid;place-items:center;min-width:0;padding:0 var(--tile-pad);border-radius:14px;
   background:linear-gradient(180deg,#262733,#1c1d26);border:1px solid rgb(255 255 255/.07);
   box-shadow:inset 0 1px 0 rgb(255 255 255/.07),0 4px 0 var(--cn-blank-deep),0 12px 20px -10px rgb(0 0 0/.8);

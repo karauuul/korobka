@@ -11,10 +11,9 @@ const px = (name: string) => {
   if (!m) throw new Error(`немає ${name} у tokens.css`);
   return Number(m[1]);
 };
-// ROUND: запас на Chrome під Linux і Android, що округлює ширину тексту до цілого пікселя (той самий 1px у codenames.css)
-const VIEWPORT = 360, BORDER = 1, ROUND = 1;
+const VIEWPORT = 360, BORDER = 1;
 const MIN_PX = 13;
-const textW = (VIEWPORT - 2 * px('--board-gutter') - 4 * px('--board-gap')) / 5 - 2 * (BORDER + px('--tile-pad')) - ROUND;
+const textW = (VIEWPORT - 2 * px('--board-gutter') - 4 * px('--board-gap')) / 5 - 2 * (BORDER + px('--tile-pad'));
 const maxEm = textW / MIN_PX;
 const ALPHABET = /^[абвгґдеєжзиіїйклмнопрстуфхцчшщьюя’]+$/u;
 
