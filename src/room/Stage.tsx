@@ -8,7 +8,7 @@ import { send } from './net.ts';
 import { set } from './store.ts';
 import { Art, Av, Who, cls } from './ui.tsx';
 
-type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean };
+type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean; restarting: boolean };
 
 /** Місця: присутні, далі порожні до максимуму гри; бракуючі до мінімуму підсвічені (system.md «Місця»). */
 function Fit({ game, online }: { game: GameId; online: MemberView[] }) {
@@ -30,7 +30,7 @@ function Fit({ game, online }: { game: GameId; online: MemberView[] }) {
 /** Головна дія: «Грати» для того, хто керує, стан того, хто керує, для решти, «Повернутися» поверх живої сесії.
  *  dock: у доці телефона кнопка стоїть там само, де «У кімнату» підсумків і «Почати» лобі, тож тап у перші 500 мс після появи
  *  вважаємо другим тапом попереднього жесту (подвійний тап інакше запускав гру одразу після кінця партії). */
-export function Cta({ room, me, online, offline, dock }: Ctx & { dock?: boolean }) {
+export function Cta({ room, me, online, offline, restarting, dock }: Ctx & { dock?: boolean }) {
   const [busy, setBusy] = useState(false), [fail, setFail] = useState('');
   const born = useRef(performance.now());
   useEffect(() => setFail(''), [room.pick]);   // відмова стосувалась попередньої гри
@@ -55,7 +55,7 @@ export function Cta({ room, me, online, offline, dock }: Ctx & { dock?: boolean 
   };
   // Відмова стає підписом кнопки, доки її не натиснуть знову: ні тосту, ні рядка, що зсуває сцену
   return (
-    <button className="btn btn--primary btn--lg" type="button" disabled={!!label} aria-busy={busy || undefined} onClick={launch}>
+    <button className="btn btn--primary btn--lg" type="button" disabled={!!label || restarting} aria-busy={busy || undefined} onClick={launch}>
       {label || fail || <><i className="i i-play" />{S.play}</>}
     </button>
   );
@@ -82,7 +82,7 @@ function Switcher({ room, can }: { room: RoomView; can: boolean }) {
 
 export function Stage(p: Ctx & { phone: boolean }) {
   const { room, me, online, phone } = p, game = room.session?.game ?? room.pick;
-  const can = room.hostId === me && !room.session && !p.offline;
+  const can = room.hostId === me && !room.session && !p.offline && !p.restarting;
   return (
     <section className="hero" aria-label={S.chosenGame}>
       <div className="hero__art"><Art game={game} /></div>

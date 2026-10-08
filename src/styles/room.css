@@ -8,13 +8,17 @@
 .conn{display:inline-flex;align-items:center;gap:8px;margin-right:8px;font:500 13px/1 var(--font-body);color:var(--t2);white-space:nowrap}
 .conn::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--danger)}
 .conn:empty{display:none}
+/* сервер перезапускається (bye): замість тривоги храповик іскри, поки сокет повертається */
+.conn--wait::before,.mbar .conn--wait::before{display:none}
+.conn--wait .spark{--s:18px}
 /* у шапці телефона рядок стискається з трьома крапками: жорсткий рядок розширював би layout viewport, і сторінка зменшувалась */
 .mbar .conn{min-width:0;margin:0 0 0 auto;font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .mbar .conn:not(:empty){display:block}
+.mbar .conn--wait:not(:empty){display:inline-flex;overflow:visible}   /* храповик обертається: кінчики пелюсток не обрізаються */
 .mbar .conn::before{display:inline-block;margin-right:6px;vertical-align:middle}
 .mbar .conn:not(:empty)+.me-btn{margin-left:4px}
-.mbar:has(.conn:not(:empty)) .code-inline+.btn{display:none}   /* без зв’язку посилання однаково не відкриється, місце рядку */
-@media (max-width:359px){.mbar:has(.conn:not(:empty)) .logo--mark{display:none}}   /* у грі місце посилання бере «←»: на 320 рядку бракувало 29 px */
+.mbar:has(.conn:not(:empty):not(.conn--wait)) .code-inline+.btn{display:none}   /* без зв’язку посилання однаково не відкриється, місце рядку */
+@media (max-width:359px){.mbar:has(.conn:not(:empty):not(.conn--wait)) .logo--mark{display:none}}   /* у грі місце посилання бере «←»: на 320 рядку бракувало 29 px */
 [tabindex="-1"]:focus{outline:none}   /* заголовок нового екрана бере фокус програмно (кімната ↔ гра), обвідка там зайва */
 .member{min-width:0}
 .member__n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

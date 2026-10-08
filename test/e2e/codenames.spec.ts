@@ -230,12 +230,32 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await tile(g2, t2[3]).click();   // мітка до рестарту живе в стані сесії
     await expect(tile(cap2, t2[3]).locator('.marks .av')).toHaveCount(1);
 
+    // тихий рестарт (bye): ні «Немає зв’язку», ні тьмяної кімнати, ні «не на зв’язку», склад капсули не скорочується;
+    // лише іскра в рядку зв’язку і запечатана гра, поки сокет повертається
+    for (const p of all) await p.page.evaluate(() => {
+      const n = () => document.querySelectorAll('.capsule .member').length;
+      const seen = { offline: false, dim: false, away: 0, members: n() };
+      (window as unknown as { seen: typeof seen }).seen = seen;
+      new MutationObserver(() => {
+        if (document.querySelector('.conn')?.textContent) seen.offline = true;
+        if (document.querySelector('.is-offline')) seen.dim = true;
+        seen.away = Math.max(seen.away, document.querySelectorAll('.is-away').length);
+        seen.members = Math.min(seen.members, n());
+      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+    const before = await Promise.all(all.map((p) => p.page.evaluate(() => (window as unknown as { seen: object }).seen)));
     await srv.close();
-    for (const p of all) await expect(p.page.locator('.conn')).toHaveText(OFFLINE);
-    await shot(cap2, '09-restart');
-    srv = await start({ port, dataDir });
     for (const p of all) {
-      await expect(p.page.locator('.conn')).toHaveText('');
+      await expect(p.page.locator('.conn--wait .spark')).toBeVisible();
+      await expect(p.page.locator('.play')).toHaveAttribute('inert', '');
+    }
+    await shot(cap2, '09-restart');
+    await host.page.waitForTimeout(2500);   // заміна контейнера на проді: 2–3 с, довше за поріг звичайного обриву
+    srv = await start({ port, dataDir });
+    for (const [i, p] of all.entries()) {
+      await expect(p.page.locator('.conn')).toBeEmpty();
+      await expect(p.page.locator('.play')).not.toHaveAttribute('inert', '');
+      expect(await p.page.evaluate(() => (window as unknown as { seen: object }).seen), p.name).toEqual(before[i]);
       expect(await opened(p)).toBe(5);   // 2 у першому ході, 3 у другому
     }
     await expect(tile(cap2, t2[3]).locator('.marks .av')).toHaveCount(1);
@@ -298,6 +318,17 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(host.page.locator('.hero__cta .btn--primary')).toHaveText('Грати');
     await shot(host, '11-room-after-host');
     await shot(olia, '11-room-after-guest');
+
+    // сервер не повернувся за 10 с: звичайне «Немає зв’язку» і тьмяна кімната
+    await srv.close();
+    await expect(host.page.locator('.conn--wait .spark')).toBeVisible();
+    await expect(host.page.locator('.hero__cta .btn--primary')).toBeDisabled();
+    await host.page.waitForTimeout(8000);
+    await expect(host.page.locator('.conn')).toBeEmpty();
+    await expect(host.page.locator('.conn')).toHaveText(OFFLINE, { timeout: 4000 });
+    await expect(host.page.locator('.app')).toHaveClass(/\bis-offline\b/);
+    srv = await start({ port, dataDir });
+    await expect(host.page.locator('.conn')).toBeEmpty({ timeout: 10_000 });
   } finally {
     for (const p of all) await p.ctx.close();
     await srv.close();

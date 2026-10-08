@@ -9,11 +9,15 @@ import { send } from './net.ts';
 import { Av, Invite, Who, cls, lightDismiss, menuable, useMedia } from './ui.tsx';
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. */
-type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; back: () => void; openProfile: () => void;
+type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; restarting: boolean; back: () => void; openProfile: () => void;
   pick?: (id: UserId) => void };
 
-/** Рядок зв’язку: живе в шапці, нічого не перекриває. */
-const Conn = ({ offline }: { offline: boolean }) => <p className="conn" role="status">{offline ? S.offline : ''}</p>;
+/** Рядок зв’язку: живе в шапці, нічого не перекриває. Сервер перезапускається: лише іскра завантаження, без тривоги. */
+const Conn = ({ offline, restarting }: { offline: boolean; restarting: boolean }) => (
+  <p className={cls('conn', restarting && !offline && 'conn--wait')} role="status">
+    {offline ? S.offline : restarting ? <i className="spark spark--load" aria-hidden="true" /> : ''}
+  </p>
+);
 
 /** Підпис чіпа: у кімнаті перемоги, у Кодових іменах моя команда кольором команди (system.md «Чіп профілю»). */
 function sub(room: RoomView, me: Profile, inGame: boolean) {
@@ -22,7 +26,7 @@ function sub(room: RoomView, me: Profile, inGame: boolean) {
   return <span>{S.winsN(room.members.find((m) => m.id === me.id)?.wins ?? 0)}</span>;
 }
 
-export function Bar({ room, me, online, inGame, offline, back, openProfile, pick }: Props) {
+export function Bar({ room, me, online, inGame, offline, restarting, back, openProfile, pick }: Props) {
   // ponytail: стеля аватарів у капсулі за шириною шапки; решта лічильником «+N», повний склад у «Перемогах».
   // 10 і 8 влазять поруч із чіпом 232 px лише від 1440; на 1280 капсула з 10 давала горизонтальний скрол
   const cap = useMedia('(min-width: 1440px)') ? (inGame ? 8 : 10) : 6;
@@ -30,7 +34,7 @@ export function Bar({ room, me, online, inGame, offline, back, openProfile, pick
   return (
     <header className="bar">
       <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>
-      <Conn offline={offline} />
+      <Conn offline={offline} restarting={restarting} />
       <div className="capsule glass" role="group" aria-label={S.roomAria(room.code)}>
         {inGame && <>
           <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>
@@ -56,14 +60,14 @@ export function Bar({ room, me, online, inGame, offline, back, openProfile, pick
   );
 }
 
-export function MBar({ room, me, inGame, offline, back, openProfile }: Props) {
+export function MBar({ room, me, inGame, offline, restarting, back, openProfile }: Props) {
   return (
     <header className="bar mbar">
       {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /></button>}
       <span className="logo logo--mark" role="img" aria-label="коробка"><i className="spark" aria-hidden="true" /></span>
       <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
       <Invite code={room.code} icon />
-      <Conn offline={offline} />
+      <Conn offline={offline} restarting={restarting} />
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>
     </header>
   );

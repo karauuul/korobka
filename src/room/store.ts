@@ -14,7 +14,8 @@ export type State = {
   game: { id: GameId; since: number } | null;   // гра, що йде, з boot: since у годиннику клієнта
   landing: boolean;                 // крок профілю дограє посадку, хоча me вже є
   room: RoomView | null;            // останній room.state
-  offline: boolean;                 // понад 1.5 с без сокета
+  offline: boolean;                 // понад 1.5 с без сокета (10 с, якщо сервер попрощався bye)
+  restarting: boolean;              // сервер перезапускається: іскра в рядку зв’язку, дії запечатані, кімната не тьмяніє
   full: boolean;                    // закриття 4409
   limited: boolean;                 // закриття 4430 до welcome: ліміт кодів, наступна спроба за хвилину
   peek: string | null;              // id сесії, поверх якої людина дивиться на кімнату

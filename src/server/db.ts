@@ -29,9 +29,11 @@ CREATE TABLE matches(
 CREATE INDEX matches_room ON matches(room);
 `,
 // хто керував у останньому знімку: після рестарту корона лишається в нього, доки не мине запас (rooms.ts hostOf)
-`ALTER TABLE rooms ADD COLUMN host TEXT`];
+`ALTER TABLE rooms ADD COLUMN host TEXT`,
+// хто був онлайн у мить зупинки, JSON {at, ids}: після рестарту вони лишаються онлайн, доки перепідключаються (rooms.ts load)
+`ALTER TABLE rooms ADD COLUMN online TEXT`];
 
-export type RoomRow = { code: string; owner: string | null; host: string | null; pick: string; session: string | null; memory: string; rev: number; updated_at: number };
+export type RoomRow = { code: string; owner: string | null; host: string | null; online: string | null; pick: string; session: string | null; memory: string; rev: number; updated_at: number };
 export type Db = ReturnType<typeof openDb>;
 
 export function openDb(dir: string) {
@@ -65,10 +67,11 @@ export function openDb(dir: string) {
     /** INSERT OR IGNORE: 1, якщо код вільний і кімнату створено. */
     createRoom: run(`INSERT OR IGNORE INTO rooms(code, owner, pick, session, memory, rev, created_at, updated_at)
       VALUES (?, ?, ?, NULL, '{"usedWords":[],"seenCards":[]}', 0, ?, ?)`),
-    room: one<RoomRow>('SELECT code, owner, host, pick, session, memory, rev, updated_at FROM rooms WHERE code = ?'),
+    room: one<RoomRow>('SELECT code, owner, host, online, pick, session, memory, rev, updated_at FROM rooms WHERE code = ?'),
     saveRoom: run('UPDATE rooms SET owner = ?, pick = ?, session = ?, memory = ?, rev = ?, updated_at = ? WHERE code = ?'),
     touchRoom: run('UPDATE rooms SET updated_at = ? WHERE code = ?'),
     setHost: run('UPDATE rooms SET host = ? WHERE code = ?'),
+    setOnline: run('UPDATE rooms SET online = ? WHERE code = ?'),
     members: all<{ user: string; joined_at: number }>('SELECT user, joined_at FROM members WHERE room = ? ORDER BY joined_at, rowid'),
     addMember: run('INSERT OR IGNORE INTO members(room, user, joined_at) VALUES (?, ?, ?)'),
     removeMember: run('DELETE FROM members WHERE room = ? AND user = ?'),

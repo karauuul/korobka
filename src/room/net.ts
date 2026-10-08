@@ -16,6 +16,7 @@ const RESTART = 500;          // 1012: сервер перезапускаєть
 const WATCHDOG = 60_000;      // без жодного повідомлення: half-open після сну телефона
 const STALE = 30_000;         // повернення у вкладку з таким мовчанням перепідключає одразу
 const OFFLINE_AFTER = 1500;   // рядок зв’язку
+const RESTART_AFTER = 10_000; // після bye: заміна контейнера займає 2–3 с, тривога лише якщо сервер не повернувся
 const ACK_TIMEOUT = 5000;
 const LIMIT_RETRY = 60_000;   // 4430: вікно ліміту кодів сервера
 const FINAL: number[] = [CLOSE.NO_PROFILE, CLOSE.KICKED, CLOSE.NO_ROOM, CLOSE.BAD_MSG, CLOSE.FULL, CLOSE.FLOOD];
@@ -52,13 +53,17 @@ function drop() {
   for (const w of afterRev.splice(0)) w.done({ ok: true });
 }
 
-/** Рядок «Немає зв’язку» і запечатані кнопки лише після 1.5 с без знімка, щоб швидкий reconnect не блимав. */
+/** Рядок «Немає зв’язку» і запечатані кнопки лише після 1.5 с без знімка, щоб швидкий reconnect не блимав;
+ *  під час рестарту (bye) лише після 10 с, а доти тиха іскра. */
 function soonOffline() {
-  if (dark === undefined && !get().offline) dark = setTimeout(() => { dark = undefined; set({ offline: true }); }, OFFLINE_AFTER);
+  if (dark === undefined && !get().offline) {
+    dark = setTimeout(() => { dark = undefined; set({ offline: true, restarting: false }); }, get().restarting ? RESTART_AFTER : OFFLINE_AFTER);
+  }
 }
 function backOnline() {
   clearTimeout(dark);
   dark = undefined;
+  if (get().restarting) set({ restarting: false });
 }
 
 function watch() {
@@ -99,6 +104,9 @@ function onMessage(m: ServerMsg) {
       ws?.send(JSON.stringify({ t: 'hb' } satisfies ClientMsg));   // сервер рве сокет без вхідних 60 с
       break;
     case 'bye':
+      clearTimeout(dark);   // таймер 1.5 с від можливого попереднього обриву поступається запасу рестарту
+      dark = undefined;
+      set({ restarting: true });
       break;   // далі 1012, перепідключення кожні 500 мс
   }
 }
@@ -128,7 +136,8 @@ function onClose(code: number) {
   clearTimeout(retry);
   // без мережі спроби лише сиплють помилками в консоль: повертає слухач online (і watchdog, якщо події не буде)
   if (navigator.onLine === false) return;
-  retry = setTimeout(connect, code === 1012 ? RESTART : (BACKOFF[tries++] ?? 5000 + Math.random() * 1000));
+  // поки сервер піднімається, сокет закривається 1006, а не 1012: кожні 500 мс, щоб повернутися за пів секунди, а не за backoff
+  retry = setTimeout(connect, code === 1012 || get().restarting ? RESTART : (BACKOFF[tries++] ?? 5000 + Math.random() * 1000));
 }
 
 /** Повідомлення з id; обіцянка ack. Без сокета одразу OFFLINE, без відповіді 5 с TIMEOUT. Після обриву не перевідправляємо. */

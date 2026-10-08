@@ -439,6 +439,43 @@ test('корона: після рестарту в того, хто керува
   }
 });
 
+// Тихий рестарт: запас resume скорочено до 800 мс, запас власника до 400 мс.
+test('тихий рестарт: перший перепідключений бачить усіх онлайн, хто не повернувся, зникає після запасу', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const opts = { port: 0, dataDir, games: { codenames: fake }, hostGrace: 400, resume: 800 };
+  let srv = await start(opts);
+  port = srv.port;
+  const [O, S, G, X] = ['Власник', 'Сестра', 'Гість', 'Четвертий'].map((n) => new Bot(n));
+  try {
+    for (const b of [O, S, G, X]) await b.profile();
+    code = (await O.http('POST', '/api/rooms')).body.code;
+    for (const b of [O, S, G, X]) await b.connect();
+    await G.until((x) => x.members.filter((m) => m.online).length === 4);
+    ok(await O.send({ t: 'game.launch' }));
+    await srv.close();
+    for (const b of [O, S, G, X]) assert.equal(await b.closeCode(), 1012);
+    srv = await start({ ...opts, port });
+    const t0 = Date.now();
+    // головна сторінка і boot бачать їх онлайн ще до того, як кімната повернулась у пам’ять
+    assert.deepEqual((await G.http('GET', `/api/rooms/${code}`)).body, { count: 4 });
+    await G.connect();
+    const on = (r: RoomView) => r.members.filter((m) => m.online).map((m) => m.id).sort();
+    assert.deepEqual(on(G.room!), [O.me, S.me, G.me, X.me].sort());
+    assert.equal(G.room!.hostId, O.me);
+    await S.connect();
+    await X.connect();
+    // O так і не повернувся: після запасу зникає без жодної нової події, корона в наступного за joinedAt
+    const r = await G.until((x) => !x.members.find((m) => m.id === O.me)!.online, 'O офлайн після запасу');
+    assert.ok(Date.now() - t0 >= 600, `O зник через ${Date.now() - t0} мс`);
+    assert.deepEqual(on(r), [S.me, G.me, X.me].sort());
+    assert.equal(r.hostId, S.me);
+  } finally {
+    [O, S, G, X].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('корона не йде тому, хто щойно від’єднався; новий власник без сокета передає керування заступнику за запасом', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
   const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: 1000 });

@@ -16,7 +16,7 @@ if (!boot) location.replace(`/?gone=${code}`);
 else {
   // startedAt у годиннику сервера: різниця з boot.now не залежить від того, наскільки годинник телефона відстає
   const game = boot.game && boot.startedAt !== null ? { id: boot.game, since: Date.now() - (boot.now - boot.startedAt) } : null;
-  init({ code: boot.code, me: boot.me, present: boot.present, game, landing: false, room: null, offline: false, full: false, limited: false, peek: null, last: storedLast(boot.code), delta: {} });
+  init({ code: boot.code, me: boot.me, present: boot.present, game, landing: false, room: null, offline: false, restarting: false, full: false, limited: false, peek: null, last: storedLast(boot.code), delta: {} });
   if (boot.me) connect();   // без профілю сокет відкриває крок профілю після POST /api/profile
   addEventListener('pointerdown', () => void unlock(), { once: true });   // Safari дає AudioContext лише з жесту
   addEventListener('vite:preloadError', () => location.reload());          // чанк гри старої збірки зник після деплою
