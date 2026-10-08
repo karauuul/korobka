@@ -89,12 +89,12 @@
 /* Hover (миша) і фокус з клавіатури: коробка відривається від столу, тінь росте й м’якшає (висоту веде main.ts), лампа хилиться до неї.
    data-still: курсор, що лежав над коробкою під час завантаження, не піднімає її до першого руху миші */
 @media (hover:hover) and (pointer:fine){
-  :root:not([data-still]) .game:hover:not(:active) .body,.game:has(.play:focus-visible) .body{scale:1.03}
+  :root:not([data-still]) .game:hover:not(:has(.play:active)) .body,.game:has(.play:focus-visible) .body{scale:1.03}
   :root:not([data-still]) .game:hover .cast--soft,.game:has(.play:focus-visible) .cast--soft{opacity:.62}
   :root:not([data-still]) .game:hover .cast:not(.cast--soft),.game:has(.play:focus-visible) .cast:not(.cast--soft){opacity:.4}
 }
-.game:active .body{scale:.996;transition-duration:80ms}
-.game:active .cast--soft{opacity:0}
+.game:has(.play:active) .body{scale:.996;transition-duration:80ms}
+.game:has(.play:active) .cast--soft{opacity:0}
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
   .card{transition:rotate var(--d-move) var(--ease-settle),translate var(--d-move) var(--ease-settle)}
   :is(:root:not([data-still]) .game:hover,.game:has(:focus-visible)) .card:nth-child(1){--a:-26deg}
