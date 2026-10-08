@@ -1,6 +1,6 @@
 // Скриншоти «Стола» для рев’ю. Сервер піднімаєш сам: npm run build && PORT=3303 node src/server/main.ts
-// Запуск: node agent/scripts/shots.mjs [PORT] [OUT] [фільтр]   (дефолт 3303 і agent/previews/proto; фільтр: підрядок назви кадру)
-// Пише PNG, кадри інтро (frames-intro/), metrics.json (горизонтальний скрол, найменша ціль тапу, перетин цілей) і console.log.
+// Запуск: node agent/scripts/shots.mjs [PORT] [OUT] [фільтр]   (дефолт 3303 і agent/previews/redesign-final; фільтр: підрядок назви кадру)
+// Пише PNG, кадри інтро (frames-intro/), metrics.json (скрол, найменша ціль тапу, чи центр кожної цілі влучає в неї саму, зсув лампи) і console.log.
 import { chromium } from '@playwright/test';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -8,7 +8,7 @@ import { boot, renderIndex } from '../../src/server/boot.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const PORT = process.argv[2] ?? process.env.PORT ?? '3303';
-const OUT = resolve(process.argv[3] ?? process.env.OUT ?? join(ROOT, 'agent/previews/proto'));
+const OUT = resolve(process.argv[3] ?? process.env.OUT ?? join(ROOT, 'agent/previews/redesign-final'));
 const ONLY = process.argv[4] ?? '';
 const BASE = `http://localhost:${PORT}`;
 const DESKTOP = { deviceScaleFactor: 1 };
@@ -67,8 +67,15 @@ async function measure(p, name) {
         }
       }
     }
+    // Центр кожної цілі влучає в неї саму: жоден інтерактивний предмет не лежить на чужій цілі
+    const covered = targets.filter((el) => {
+      // центр видимої частини: кришка-посилання в кімнаті на телефоні обрізана верхнім краєм екрана
+      const r = el.getBoundingClientRect(), top = Math.max(0, r.top), bottom = Math.min(innerHeight, r.bottom), left = Math.max(0, r.left), right = Math.min(innerWidth, r.right);
+      const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)?.closest('button, a[href], input');
+      return hit !== el;
+    }).map((el) => el.getAttribute('aria-label') ?? el.id);
     return {
-      probes,
+      probes, covered,
       hScroll: document.documentElement.scrollWidth > innerWidth, vScroll: document.documentElement.scrollHeight > innerHeight,
       small, hits,
       visibleText: [...new Set(texts.filter((el) => !el.closest('.sr-only, [aria-hidden=true] text, clipPath')).map((el) => el.textContent.trim()))],
@@ -85,7 +92,11 @@ if (want('desktop-1440')) {
   await shot(p, 'desktop-1440-rest'); await measure(p, 'desktop-1440-rest');
   await hover(p, '.game[data-game=codenames] .box__name'); await shot(p, 'desktop-1440-hover-codenames');
   await hover(p, '.game[data-game=detective] .box__name'); await shot(p, 'desktop-1440-hover-detective');
+  const lampAt = () => p.evaluate(() => document.querySelector('.lamp').style.translate.split(' ').map(parseFloat));
+  const before = await lampAt();
   await p.mouse.move(80, 860, { steps: 8 }); await settle(p); await shot(p, 'desktop-1440-lamp-corner');
+  const after = await lampAt();
+  metrics.lampShift = Math.round(Math.hypot(after[0] - before[0], after[1] - before[1])); // px, на скільки пляма поїхала за мишею в кут
   await p.keyboard.press('4'); await p.keyboard.press('8'); await settle(p); await shot(p, 'desktop-1440-ticket');
   await p.keyboard.press('0'); await p.keyboard.press('0'); await p.waitForTimeout(700); await settle(p); await shot(p, 'desktop-1440-404');
   await ctx.close();
@@ -104,7 +115,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080], [1280, 720], [1024, 768]]) {
   await ctx.close();
 }
 // 3. Телефони
-for (const [w, h] of [[375, 667], [375, 553], [320, 568], [390, 844], [360, 780], [640, 360], [812, 375]]) {
+for (const [w, h] of [[375, 667], [375, 553], [375, 500], [320, 568], [320, 460], [390, 844], [360, 780], [640, 360], [812, 375]]) {
   const name = `mobile-${w}x${h}`;
   if (!want(name)) continue;
   const { ctx, p } = await page(name, { width: w, height: h }, PHONE);
@@ -112,6 +123,19 @@ for (const [w, h] of [[375, 667], [375, 553], [320, 568], [390, 844], [360, 780]
   if (w === 375 && h === 667) {
     await p.locator('#code').tap(); await p.keyboard.type('48'); await settle(p); await shot(p, `${name}-ticket`);
     await p.keyboard.type('00'); await p.waitForTimeout(700); await settle(p); await shot(p, `${name}-404`);
+  }
+  if (w === 375 && h === 667) {
+    // Клавіатура телефона: Playwright її не відкриває, тож visualViewport підмінено на 300 px заввишки
+    await ctx.addInitScript(() => {
+      const vv = Object.assign(new EventTarget(), { offsetTop: 0, height: 300, width: innerWidth });
+      Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+    });
+    await p.reload(); await p.evaluate(() => document.fonts.ready); await settle(p);
+    await p.locator('#code').tap();
+    await p.evaluate(() => visualViewport.dispatchEvent(new Event('resize')));
+    await settle(p);
+    metrics.keyboard = await p.evaluate(() => Math.round(document.getElementById('code-form').getBoundingClientRect().bottom));
+    await shot(p, `${name}-keyboard`);
   }
   await ctx.close();
 }
@@ -157,7 +181,7 @@ if (want('reduced')) {
   await ctx.close();
 }
 // 8. Кімната: створюємо через лендінг (перехід сторінок) і знімаємо стіл
-for (const [name, viewport, opts, game] of [['room-desktop', { width: 1440, height: 900 }, DESKTOP, 'codenames'], ['room-desktop-detective', { width: 1440, height: 900 }, DESKTOP, 'detective'], ['room-phone', { width: 375, height: 667 }, PHONE, 'codenames']]) {
+for (const [name, viewport, opts, game] of [['room-desktop', { width: 1440, height: 900 }, DESKTOP, 'codenames'], ['room-desktop-detective', { width: 1440, height: 900 }, DESKTOP, 'detective'], ['room-1024x768', { width: 1024, height: 768 }, DESKTOP, 'detective'], ['room-phone', { width: 375, height: 667 }, PHONE, 'codenames'], ['room-812x375', { width: 812, height: 375 }, PHONE, 'detective']]) {
   if (!want(name)) continue;
   const { ctx, p } = await page(name, viewport, opts);
   await p.locator(`[data-new=${game}]`).click();
@@ -167,11 +191,11 @@ for (const [name, viewport, opts, game] of [['room-desktop', { width: 1440, heig
   await shot(p, name); await measure(p, name);
   await ctx.close();
 }
-// 9. Картинка розгортки в Discord: спокій столу 1200×630 прямо в public/og.v1.png
+// 9. Картинка розгортки в Discord: спокій столу 1200×630 прямо в public/og.v2.jpg (JPEG: градієнт лампи в PNG важить 600 KB)
 if (ONLY === 'og') {
   const { ctx, p } = await page('og', { width: 1200, height: 630 }, DESKTOP);
-  await p.addStyleTag({ content: '.grain{display:none}' }); // зерно роздуває PNG у 5 разів, а на прев’ю в Discord його не видно
-  await p.screenshot({ path: join(ROOT, 'public/og.v1.png') });
+  await p.addStyleTag({ content: '.grain{display:none}' }); // на прев’ю в Discord зерна не видно, а файл від нього росте
+  await p.screenshot({ path: join(ROOT, 'public/og.v2.jpg'), type: 'jpeg', quality: 88 });
   await ctx.close();
 }
 // 10. 404

@@ -1,68 +1,79 @@
 @import "./base.css";
 
 /* ---------- Стіл під лампою (spec 2.2): ортографічний натюрморт згори, спільний для лендінгу й кімнати ----------
-   Сцена має фіксовані пропорції дизайну (десктоп 1440×900, телефон 375×667), а --px це один дизайнерський піксель на екрані.
-   Сцену не масштабуємо transform, тож цілі тапу лишаються справжніми; фішки мають підлогу max(44px, …). */
+   Сцена має фіксовані пропорції дизайну, а --px це один дизайнерський піксель на екрані:
+   широкий десктоп 1440×900, 16:9 1600×900, 4:3 1200×900, телефон 375×667, телефон боком 800×400.
+   Сцену не масштабуємо transform, тож цілі тапу лишаються справжніми; фішки й наліпки мають підлогу max(44px, …). */
 :root{
-  --table-edge:#0F0D0B; --lamp-core:#3B3026;
-  --lamp-pool:radial-gradient(closest-side,#66503B,#584430 16%,#3A2D21 37%,#18130F 58%,#0E0B09 76%,#0C0A09);
-  /* Спад над об’єктами: тепле ядро (папір під лампою теплішає), далі прозоро й темніше до краю; звичайне змішування, один альфа-шар */
-  --falloff:radial-gradient(closest-side,rgba(255,206,150,.07),rgba(255,206,150,0) 26%,rgba(8,6,5,0) 34%,rgba(8,6,5,.18) 55%,rgba(8,6,5,.42));
-  --dw:1440; --dh:900; --pool:2400; --lx:662; --ly:324;
+  --table-edge:#0F0D0B;
+  /* Пляма лампи: тісне тепле ядро і швидкий спад, тож зсув лампи видно на столі, а кути лишаються темними */
+  --lamp-pool:radial-gradient(closest-side,#7C5F42,#6A5038 9%,#4A3827 22%,#2A2018 38%,#15100D 54%,#0E0B09 70%,#0C0A09);
+  /* Спад над об’єктами: тепле ядро (папір під лампою теплішає), далі прозоро й темніше до краю; звичайне змішування, один альфа-шар.
+     Шар у 1.8 раза більший за пляму (стопи поділено на 1.8), тож лампа, зсунута в кут, не відкриває його край на предметах */
+  --falloff:radial-gradient(closest-side,rgba(255,206,150,.09),rgba(255,206,150,0) 12.2%,rgba(8,6,5,0) 16.7%,rgba(8,6,5,.26) 27.8%,rgba(8,6,5,.5) 55.6%);
+  --dw:1440; --dh:900; --pool:2000; --lx:720; --ly:470;
   --px:min(100vw / var(--dw), 100svh / var(--dh));
 }
+/* 16:9 і ширші: та сама сцена, ширша на 160; праві предмети прив’язані до правого краю через --dw */
+@media (min-aspect-ratio:17/10){:root{--dw:1600}}
+/* 4:3 (1024×768, 1280×1024): своя сцена, не зменшена 1440 */
+@media (max-aspect-ratio:3/2) and (min-aspect-ratio:4/5){:root{--dw:1200; --pool:1800}}
 /* Портрет: своя вертикальна композиція; та сама формула вписує її в 375×553 Safari і в 320×568 */
-@media (max-aspect-ratio:4/5){:root{--dw:375; --dh:667; --pool:1160; --lx:190; --ly:340}}
-/* Телефон боком (640×360, 812×375): десктопна сцена там завдрібна, тож своя смуга 800×400 */
-@media (max-height:500px) and (min-aspect-ratio:3/2){:root{--dw:800; --dh:400; --pool:1300; --lx:420; --ly:200}}
+@media (max-aspect-ratio:4/5){:root{--dw:375; --dh:667; --pool:1000; --lx:190; --ly:330}}
+/* Телефон боком (640×360, 812×375): своя смуга 800×400 */
+@media (max-height:500px) and (min-aspect-ratio:3/2){:root{--dw:800; --dh:400; --pool:1100; --lx:420; --ly:200}}
 
-/* Фон сторінки дорівнює куту плями під спадом (#0F0D0B під rgba(8,6,5,.42)), тож за квадратом лампи шва немає */
+/* Фон сторінки дорівнює куту плями під спадом, тож за квадратом лампи шва немає */
 html{background:#0C0A09;font-family:var(--font-label);font-weight:600;overflow:hidden}
-/* overflow на html іде у в’юпорт, тож body сам ріже пляму лампи (2400 px): скролу немає навіть програмного */
-body{height:100svh;display:grid;place-items:center;overflow:clip}
+/* overflow на html іде у в’юпорт, тож body сам ріже пляму лампи: скролу немає навіть програмного.
+   Висота без нижньої safe area: рядок помилки внизу телефона не лягає під смугу додому */
+body{height:calc(100svh - env(safe-area-inset-bottom));display:grid;place-items:center;overflow:clip}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 .table{position:relative;width:calc(var(--dw) * var(--px));height:calc(var(--dh) * var(--px))}
-.lamp,.falloff{position:absolute;left:0;top:0;width:calc(var(--pool) * var(--px));aspect-ratio:1;pointer-events:none;will-change:translate;
-  translate:calc((var(--lx) - var(--pool) / 2) * var(--px)) calc((var(--ly) - var(--pool) / 2) * var(--px))}
+.lamp,.falloff{--s:var(--pool);position:absolute;left:0;top:0;width:calc(var(--s) * var(--px));aspect-ratio:1;pointer-events:none;will-change:translate;
+  translate:calc((var(--lx) - var(--s) / 2) * var(--px)) calc((var(--ly) - var(--s) / 2) * var(--px))}
 .lamp{z-index:0;background:var(--lamp-pool)}
-.falloff{z-index:40;background:var(--falloff)}
+.falloff{--s:calc(var(--pool) * 1.8);z-index:40;background:var(--falloff)}
 
 /* ---------- Об’єкт: центр (--x, --y), розмір (--w × --l), поворот --r, усе в дизайнерських px ----------
-   Поворот лежить на дітях, а не на самому .obj: так translate тіні з JS діє у світових координатах столу. */
-.obj{position:absolute;z-index:1;isolation:isolate;box-sizing:border-box;margin:0;
+   Поворот лежить на дітях, а не на самому .obj: так translate тіні з JS діє у світових координатах столу.
+   --t: висота стінки, яку видно під переднім краєм (камера трохи нахилена до глядача). */
+.obj{position:absolute;z-index:1;isolation:isolate;box-sizing:border-box;margin:0;--t:0;
   left:calc((var(--x) - var(--w) / 2) * var(--px));top:calc((var(--y) - var(--l) / 2) * var(--px));
   width:calc(var(--w) * var(--px));height:calc(var(--l) * var(--px))}
 .obj > :is(.sh,.contact,.body){position:absolute;inset:0;box-sizing:border-box;rotate:var(--r,0deg);border-radius:var(--rad,3px)}
-/* Тінь падає від лампи: шар з розмитими копіями растеризується раз, рухає його лише translate (main.ts) */
+/* Тінь падає від лампи: шар з розмитими копіями растеризується раз, рухає його лише translate (lamp.ts) */
 .sh{z-index:-1;pointer-events:none;will-change:translate}
-.cast{position:absolute;inset:0;border-radius:inherit;background:#000;opacity:.62;filter:blur(calc(var(--blur,26) * var(--px)))}
+.cast{position:absolute;inset:0;border-radius:inherit;background:#000;opacity:.66;filter:blur(calc(var(--blur,26) * var(--px)));translate:0 calc(var(--t) * var(--px))}
 .cast--soft{opacity:0;filter:blur(calc(60 * var(--px)));scale:1.06;transition:opacity 160ms var(--ease-out)}
-.contact{z-index:-1;pointer-events:none;box-shadow:0 2px 3px rgba(0,0,0,.65)}
+.contact{z-index:-1;pointer-events:none;box-shadow:0 calc(var(--t) * var(--px) + 2px) 3px rgba(0,0,0,.7)}
+/* Стінка: суцільна копія грані, зсунута вниз у кадрі предмета; згори світла лінія згину, знизу темний шов на столі */
+.walled{box-shadow:inset 0 0 0 1px var(--edge,transparent),0 1.5px 0 var(--fold),0 calc(var(--t) * var(--px)) 0 var(--wall),0 calc(var(--t) * var(--px) + 1.5px) 0 #0A0807}
 
-/* ---------- Велика кришка «коробка» (spec 1.4): папір, синій вордмарк, рожевий напівтоновий конус з надрукуванням #3D185E ---------- */
-.lid{--x:232;--y:136;--w:700;--l:520;--r:-6deg;z-index:3;color:var(--ink);text-decoration:none;view-transition-name:brand-lid}
-.lid__print{overflow:hidden;background:var(--paper);box-shadow:inset 0 0 0 1px rgba(110,100,87,.35)}
+/* Нерівна щільність фарби (ризо): плями кольору паперу з альфою 0..12% над фарбою, статичний шар */
+.inked::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:url(/img/ink.v1.png) var(--ink-at,0 0)/256px repeat}
+
+/* ---------- Велика кришка «коробка» (spec 1.4): папір, синя стінка, синій вордмарк, рожевий напівтоновий конус з надрукуванням #3D185E ---------- */
+.lid{--x:360;--y:118;--w:800;--l:595;--r:-5deg;--t:20;--fold:#FFF8EA;--wall:#2E4470;--blur:34;z-index:3;color:var(--ink);text-decoration:none;view-transition-name:brand-lid}
+.lid__print{overflow:hidden;background:var(--paper);--edge:rgba(110,100,87,.35);--ink-at:37px 11px}
 .lid__print svg{display:block;width:100%;height:100%}
-.lid__word{font:400 106px/1 var(--font-display);letter-spacing:-.02em}
-@media (max-aspect-ratio:4/5){
-  .lid{--x:136;--y:-2;--w:350;--l:250;--r:-4deg}
-  .lid__word{font-size:118px}
-}
-@media (max-height:500px) and (min-aspect-ratio:3/2){
-  .lid{--x:156;--y:40;--w:350;--l:260;--r:-5deg}
-  .lid__word{font-size:118px}
-}
+.lid__word{font:400 124px/1 var(--font-display);letter-spacing:-.025em}
+@media (max-aspect-ratio:3/2) and (min-aspect-ratio:4/5){.lid{--x:330;--y:130;--w:780;--l:581}}
+@media (max-aspect-ratio:4/5){.lid{--x:160;--y:-8;--w:390;--l:290;--r:-4deg;--t:10;--blur:20}.lid__word{font-size:112px}}
+@media (max-height:500px) and (min-aspect-ratio:3/2){.lid{--x:150;--y:22;--w:370;--l:275;--r:-5deg;--t:10;--blur:20}.lid__word{font-size:108px}}
 
 /* ---------- Коробка гри: віддруковане на всю площу поле темної фарби з плашкою світлої і назвою папером ---------- */
 .box{overflow:visible;background:var(--g-dark)}
-/* Ребро кришки: на боці до лампи світліша лінія згину, на дальньому темніша; плюс 1 px вирубки */
+.game{--t:12}
+@media (max-aspect-ratio:4/5),(max-height:500px) and (min-aspect-ratio:3/2){.game{--t:8}}
 .box__print{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit}
-.box::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  box-shadow:inset 0 0 0 1px var(--cut),inset 0 2px 0 1px rgba(255,255,255,.1),inset 0 -3px 0 rgba(0,0,0,.18)}
-[data-game=codenames]{--cut:#2C3F66}
-[data-game=detective]{--cut:#6E3A56}
-.box__name{position:absolute;left:calc(24 * var(--px));bottom:calc(22 * var(--px));width:min-content;margin:0;
+/* Ребро кришки: 1 px вирубки, світліша лінія згину згори, темніша знизу */
+.box::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 0 0 1px var(--cut),inset 0 2px 0 1px rgba(255,255,255,.1),inset 0 -2px 0 rgba(0,0,0,.18)}
+[data-game=codenames]{--cut:#2C3F66;--fold:#5A70A0;--wall:#26375A}
+[data-game=detective]{--cut:#6E3A56;--fold:#A86A8A;--wall:#5A2E46}
+.box__name{position:absolute;z-index:1;left:calc(24 * var(--px));bottom:calc(22 * var(--px));width:min-content;margin:0;
   font:400 calc(var(--name,40) * var(--px))/1 var(--font-display);letter-spacing:var(--track-display);color:var(--paper)}
 @media (max-aspect-ratio:4/5),(max-height:500px) and (min-aspect-ratio:3/2){.box__name{left:calc(14 * var(--px));bottom:calc(14 * var(--px))}}
 

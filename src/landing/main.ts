@@ -22,8 +22,8 @@ const say = (text: string, near?: HTMLElement) => {
   msg.textContent = text;
   // Десктоп: помилка створення лягає на стіл під коробкою, яку натиснули; решта помилок під квитком
   const dw = Number(getComputedStyle(table).getPropertyValue('--dw')), px = table.offsetWidth / dw;
-  const at = near && dw === 1440 ? [(near.offsetLeft + near.offsetWidth / 2) / px, (near.offsetTop + near.offsetHeight) / px + 30] : null;
-  for (const [i, k] of ['--x', '--y'].entries()) at ? msg.style.setProperty(k, String(at[i])) : msg.style.removeProperty(k);
+  const at = near && dw >= 1200 ? [near.offsetLeft / px, (near.offsetTop + near.offsetHeight) / px + 40] : null;
+  for (const [i, k] of ['--mx', '--my'].entries()) at ? msg.style.setProperty(k, String(at[i])) : msg.style.removeProperty(k);
 };
 const done = (a: Animation) => a.finished.catch(() => {});
 
@@ -43,7 +43,8 @@ $('login').hidden = !boot.discord;
 const light = lamp(table);
 light.sway();
 
-// Інтро (раз за сесію, data-intro ставить сервер): чистий CSS, будь-який ввід ставить усе в кінцевий стан
+// Інтро (раз за сесію, data-intro ставить сервер): чистий CSS, будь-який ввід ставить усе в кінцевий стан.
+// Кнопки ігор не їдуть (їде лише те, що видно), тож тап під час інтро влучає туди, де коробка ляже
 const skip = () => { delete html.dataset.intro; };
 if (html.dataset.intro !== undefined) {
   for (const t of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, skip, { once: true, passive: true, capture: true });
@@ -89,14 +90,21 @@ function onCode() {
 async function check(v: string) {
   if (pending === v) return;
   pending = v;
-  let status = 0;
-  try { status = (await fetch(`/api/rooms/${v}`, { signal: AbortSignal.timeout(8000) })).status; } catch { /* мережа */ }
+  let status = 0, game = '';
+  try {
+    const r = await fetch(`/api/rooms/${v}`, { signal: AbortSignal.timeout(8000) });
+    status = r.status;
+    if (r.ok) game = (await r.json()).game;
+  } catch { /* мережа */ }
   pending = '';
   if (code.value !== v) return; // поки чекали, цифри змінилися
   if (status === 200) {
     form.dataset.state = 'ok'; // дірка пробивача в корінці
     play('stamp');
-    setTimeout(() => location.assign(`/r/${v}`), reduced() ? 0 : 140);
+    // Перехід сторінок: квиток стає великим квитком кімнати, коробка її гри їде на своє місце
+    const box = games.find((g) => g.dataset.game === game);
+    if (box) box.style.viewTransitionName = 'game-box';
+    setTimeout(() => location.assign(`/r/${v}`), reduced() ? 0 : 200);
   } else if (status === 404) {
     form.dataset.state = 'bad';
     code.setAttribute('aria-invalid', 'true');
@@ -225,6 +233,15 @@ function dealWord() {
     { duration: 320, easing: cssVar('--ease-out'), fill: 'forwards' })).then(() => { top.remove(); dealing = false; });
 }
 
+// Квиток повернення: на переході він, а не квиток коду, стає квитком кімнати (дві однакові назви скасували б перехід)
+document.querySelector<HTMLAnchorElement>('.ticket--back')?.addEventListener('click', (e) => {
+  const back = e.currentTarget as HTMLElement;
+  form.style.viewTransitionName = 'none';
+  back.style.viewTransitionName = 'ticket';
+  const box = games.find((g) => g.dataset.game === back.dataset.game);
+  if (box) box.style.viewTransitionName = 'game-box';
+});
+
 // Повернення кнопкою «Назад» з bfcache: знімаємо стани очікування й ім’я переходу
 addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
@@ -232,6 +249,8 @@ addEventListener('pageshow', (e) => {
   code.removeAttribute('aria-invalid');
   for (const b of document.querySelectorAll('[aria-busy]')) b.removeAttribute('aria-busy');
   for (const g of games) { g.style.viewTransitionName = ''; light.lift(g); }
+  form.style.viewTransitionName = '';
+  document.querySelector<HTMLElement>('.ticket--back')?.style.removeProperty('view-transition-name');
   hovered = null;
   lean();
   creating = false;

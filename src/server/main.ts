@@ -17,7 +17,7 @@ const MAX_ROOMS = 300;
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
 };
 const SECURITY = {
@@ -153,7 +153,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     // og:image для розгортки в Discord має бути абсолютним; Host без PUBLIC_URL беремо, лише якщо він схожий на хост
     const host = String(req.headers.host ?? '');
     const origin = ORIGIN ?? (/^[\w.:-]+$/.test(host) ? `http://${host}` : '');
-    return html(req, res, page && renderIndex(page, req.headers.cookie).replace('content="/og.v1.png"', `content="${origin}/og.v1.png"`));
+    return html(req, res, page && renderIndex(page, req.headers.cookie).replace('content="/og.v2.jpg"', `content="${origin}/og.v2.jpg"`));
   }
   if (get && p === '/api/boot') return json(res, 200, boot());
   if (req.method === 'POST' && p === '/api/rooms') return createRoom(req, res);

@@ -1,9 +1,9 @@
 // Лампа над столом (spec 2.2): важка підвісна лампа йде за курсором, тінь кожного предмета падає від неї.
 // За кадр пишемо лише translate плями, спаду і тіней (style.translate, без CSS-змінних); rAF крутиться, лише поки щось рухається.
 
-/** Висота лампи в дизайнерських px. Фізичні 900 давали зсув тіні 3 px, тож лампа нижча: тінь коробки гойдається на ±18 px. */
-const H = 340;
-const SPRING = 0.06, DAMP = 0.82, CLAMP = 48;
+/** Висота лампи в дизайнерських px. Фізичні 900 давали зсув тіні 3 px, тож лампа нижча: тінь коробки гойдається на ±30 px. */
+const H = 280;
+const SPRING = 0.06, DAMP = 0.82, CLAMP = 72;
 /** Лампа висить трохи вище й лівіше за центр своєї плями (дизайнерські px), тож тіні лягають униз і праворуч навіть під нею. */
 const TILT = { x: -140, y: -240 };
 
@@ -17,7 +17,7 @@ export function lamp(stage: HTMLElement) {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
   const L: Point = { x: 0, y: 0 }, v: Point = { x: 0, y: 0 };
-  let px = 1, home: Point = { x: 0, y: 0 }, box = new DOMRect(), half = 0;
+  let px = 1, home: Point = { x: 0, y: 0 }, box = new DOMRect(), half = 0, fhalf = 0;
   let aim: Point | null = null, toward: (Point & { k: number }) | null = null, swayAt = 0, raf = 0;
 
   /** Центри без transform (offset*), бо в інтро предмети ще їдуть. */
@@ -27,11 +27,13 @@ export function lamp(stage: HTMLElement) {
     home = { x: Number(cs.getPropertyValue('--lx')) * px, y: Number(cs.getPropertyValue('--ly')) * px };
     box = stage.getBoundingClientRect();
     half = pool.offsetWidth / 2;
+    fhalf = fall.offsetWidth / 2;
     for (const o of objs) { o.x = o.el.offsetLeft + o.el.offsetWidth / 2; o.y = o.el.offsetTop + o.el.offsetHeight / 2; }
   }
 
   function write() {
-    pool.style.translate = fall.style.translate = `${L.x - half}px ${L.y - half}px`;
+    pool.style.translate = `${L.x - half}px ${L.y - half}px`;
+    fall.style.translate = `${L.x - fhalf}px ${L.y - fhalf}px`;
     const c = CLAMP * px, sx = L.x + TILT.x * px, sy = L.y + TILT.y * px;
     for (const o of objs) {
       const k = o.h / (H - o.h);
@@ -80,11 +82,11 @@ export function lamp(stage: HTMLElement) {
   write();
   addEventListener('resize', () => { measure(); Object.assign(L, home); aim = null; write(); });
 
-  // Курсор тягне лампу в межах еліпса навколо її місця (rx 20%, ry 16% сцени)
+  // Курсор тягне лампу в межах еліпса навколо її місця (rx 34%, ry 30% сцени): пляма помітно їде за мишею
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || !fine.matches) return;
     let x = e.clientX - box.left - home.x, y = e.clientY - box.top - home.y;
-    const d = Math.hypot(x / (box.width * 0.2), y / (box.height * 0.16));
+    const d = Math.hypot(x / (box.width * 0.34), y / (box.height * 0.3));
     if (d > 1) { x /= d; y /= d; }
     aim = { x: home.x + x, y: home.y + y };
     kick();
