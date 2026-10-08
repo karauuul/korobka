@@ -1,30 +1,18 @@
 // Оболонка кімнати (spec v2 1.5, 2.6–2.9, 3.1): шапка з капсулою завжди, під нею кімната або гра поточної сесії.
 // Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії.
-import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
 import { Bar, MBar, PlayerMenu } from './Capsule.tsx';
-import type { GameProps } from './game-props.ts';
+import { gameView } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { CodeBlock, LastGame, Players, Wins } from './Side.tsx';
 import { Cta, Rules, Stage } from './Stage.tsx';
 import { get, set, useStore } from './store.ts';
 import { PHONE, cls, useMedia } from './ui.tsx';
-
-// Гра монтується лінивим чанком за id: src/games/<id>/Game.tsx з default-експортом за контрактом game-props.ts.
-// glob, а не import: гілка гри додає файл, і оболонка підхоплює його без змін; поки файлу немає, сцена чекає.
-type GameView = ComponentType<GameProps<any, any>>;
-const MODULES = import.meta.glob<{ default: GameView }>('../games/*/Game.tsx');
-const LAZY = new Map<GameId, GameView>();
-function gameView(id: GameId): GameView | null {
-  const load = MODULES[`../games/${id}/Game.tsx`];
-  if (!load) return null;
-  if (!LAZY.has(id)) LAZY.set(id, lazy(load));
-  return LAZY.get(id)!;
-}
 
 const sendGame = (a: unknown) => send({ t: 'game.action', a });
 
@@ -119,7 +107,7 @@ export function App() {
             </main>}
       </div>
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
-      {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id} onClose={() => setMenu(null)} />}
+      {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id && picked.online} onClose={() => setMenu(null)} />}
     </>
   );
 }

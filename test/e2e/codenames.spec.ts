@@ -134,9 +134,8 @@ test('Кодові імена: повна партія на 4, обрив, ре�
 
     // ---------- вибір гри і запуск ----------
     const [olia, marko] = [all[1], all[2]];
-    await host.page.getByRole('button', { name: /Детектив клуб/ }).click();
-    await expect(marko.page.locator('.hero__title')).toContainText('Детектив');
-    await host.page.getByRole('button', { name: /Кодові імена/ }).click();
+    // гри без екрана й правил на сервері (Детектив клуб) у виборі немає (аудит F04)
+    await expect(host.page.getByRole('button', { name: /Детектив клуб/ })).toHaveCount(0);
     await expect(host.page.getByRole('button', { name: /Кодові імена/ })).toHaveAttribute('aria-pressed', 'true');
     for (const p of all) await expect(p.page.locator('.hero__title')).toContainText('Кодові');
     await expect(marko.page.locator('.hold')).toContainText('Обирає Іван');

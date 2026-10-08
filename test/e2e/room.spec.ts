@@ -39,10 +39,11 @@ test('кімната на двох: посилання, живий профіл�
   await guest.keyboard.press('Escape');
   await expect(guest.locator('dialog.pf')).toHaveCount(0);
 
-  // той, хто керує, обирає гру; обидва бачать ту саму сцену
-  await host.getByRole('button', { name: /Детектив клуб/ }).click();
-  await expect(host.locator('.hero__title')).toContainText('Детектив');
-  await expect(guest.locator('.hero__title')).toContainText('Детектив');
+  // у виборі лише ігри з екраном (аудит F04); обидва бачать ту саму сцену
+  await expect(host.getByRole('button', { name: /Детектив клуб/ })).toHaveCount(0);
+  await expect(host.getByRole('button', { name: /Кодові імена/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(host.locator('.hero__title')).toContainText('Кодові');
+  await expect(guest.locator('.hero__title')).toContainText('Кодові');
 
   // гість не обирає й не запускає: на місці «Грати» стан того, хто керує
   await expect(guest.locator('.hold')).toContainText('Обирає Іван');

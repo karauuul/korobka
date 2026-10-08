@@ -18,7 +18,7 @@ test.afterAll(async () => {
 });
 
 const SIZES: [number, number][] = [[320, 640], [360, 780], [375, 553], [390, 844], [768, 1024], [1440, 900]];
-for (const f of ['wide', 'guess', 'guess-captain', 'clue-captain']) {
+for (const f of ['wide', 'guess', 'guess-captain', 'guess-tight', 'clue-captain']) {
   for (const [width, height] of SIZES) {
     test(`${f} ${width}x${height}`, async ({ browser }) => {
       const phone = width < 768;
@@ -51,6 +51,12 @@ for (const f of ['wide', 'guess', 'guess-captain', 'clue-captain']) {
         expect(t.overlap, `чипи на слові ${t.word}`).toBe(false);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'горизонтальний скрол').toBeLessThanOrEqual(0);
+      // аудит F03: на телефоні нижній ряд дошки не ховається під кнопки дока, навіть з довгою підказкою і стрічкою підказок
+      const under = await page.evaluate(() => {
+        const btn = document.querySelector('.cn-dock .btn');
+        return btn ? document.querySelector('.cn-board')!.getBoundingClientRect().bottom - btn.getBoundingClientRect().top : null;
+      });
+      if (under !== null) expect(under, 'дошка під доком').toBeLessThanOrEqual(0.5);
       await ctx.close();
     });
   }

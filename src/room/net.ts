@@ -161,7 +161,7 @@ function track(prev: RoomView | null, next: RoomView): Partial<State> {
   const v = was.game === 'codenames' ? (was.view as unknown as CnView) : null;
   if (v?.phase === 'over' && v.over) {
     const o = v.over, players = o.players ?? Object.keys(v.seats).filter((p) => v.seats[p]);   // players немає в старих сесіях
-    const winners = o.winner ? players.filter((p) => v.seats[p]?.team === o.winner) : [];
+    const winners = o.winner ? players.filter((p) => (o.teams?.[p] ?? v.seats[p]?.team) === o.winner) : [];   // teams немає в старих сесіях
     const last: Last = { game: was.game, winners, players: players.length, ...(o.winner ? { team: o.winner, found: v.found, total: v.total } : {}) };
     try { localStorage.setItem(LAST(), JSON.stringify(last)); } catch { /* лише в пам’яті */ }
     base = null;

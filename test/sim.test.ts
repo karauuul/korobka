@@ -161,6 +161,7 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
       assert.equal(r.ownerId, A.me);
       fail(await B.send({ t: 'room.pick', game: 'detective' }), 'NOT_HOST');
       fail(await A.send({ t: 'game.launch' }), 'NEED_PLAYERS');
+      fail(await A.send({ t: 'room.pick', game: 'detective' }), 'BAD_ACTION');   // гри немає в серверному реєстрі
       fail(await A.send({ t: 'game.end' }), 'NO_SESSION');
       fail(await A.act('point'), 'NO_SESSION');
       for (const b of [D, E]) await b.connect();
@@ -405,7 +406,7 @@ test('корона: після рестарту в того, хто керува
     // власника немає довше за запас: керує наступний за joinedAt
     O.ws!.close();
     await G.until((x) => x.hostId === S.me, 'корона в заступника');
-    ok(await S.send({ t: 'room.pick', game: 'detective' }));
+    ok(await S.send({ t: 'room.pick', game: 'codenames' }));
     // заступник не передає керування і не прибирає власника (інакше власник отримував би 4003 до нового вечора)
     fail(await S.send({ t: 'room.crown', user: S.me }), 'NOT_HOST');
     fail(await S.send({ t: 'room.crown', user: G.me }), 'NOT_HOST');
@@ -423,6 +424,51 @@ test('корона: після рестарту в того, хто керува
   } finally {
     [O, S, G].forEach((b) => b.ws?.close());
     await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('корона не йде тому, хто щойно від’єднався; новий власник без сокета передає керування заступнику за запасом', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: 1000 });
+  port = srv.port;
+  const [O, S, G] = ['Власник', 'Наступник', 'Гість'].map((n) => new Bot(n));
+  try {
+    for (const b of [O, S, G]) await b.profile();
+    code = (await O.http('POST', '/api/rooms')).body.code;
+    for (const b of [O, S, G]) await b.connect();
+    await G.until((x) => x.members.filter((m) => m.online).length === 3);
+    // S закрив вкладку: у межах grace ще «онлайн», але живого сокета немає
+    S.ws!.close();
+    await S.closeCode();
+    const awayAt = Date.now();
+    fail(await O.send({ t: 'room.crown', user: S.me }), 'BAD_ACTION');
+    // власник вийшов посеред запасу S: власником стає найдавніший, тобто S без сокета. Корону бере G, коли мине запас
+    // від від’єднання S, а не від зміни власника, і без жодної нової події
+    await new Promise((done) => setTimeout(done, 600));
+    ok(await O.send({ t: 'room.leave' }));
+    const r = await G.until((x) => x.ownerId === S.me);
+    assert.equal(r.hostId, S.me);
+    await G.until((x) => x.hostId === G.me, 'корона в заступника');
+    assert.ok(Date.now() - awayAt < 1500, `перехід через ${Date.now() - awayAt} мс від від’єднання`);
+  } finally {
+    [O, S, G].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('порядок учасників з однаковим joined_at той самий після повторного відкриття БД', () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  let db = openDb(dataDir);
+  try {
+    db.createRoom('1111', null, 'codenames', 0, 0);
+    for (const [u, at] of [['z', 1000], ['m', 1001], ['a', 1001], ['b', 1002]] as const) db.addMember('1111', u, at);
+    db.close();
+    db = openDb(dataDir);
+    assert.deepEqual(db.members('1111').map((m) => m.user), ['z', 'm', 'a', 'b']);
+  } finally {
+    db.close();
     rmSync(dataDir, { recursive: true, force: true });
   }
 });

@@ -103,7 +103,8 @@ function passTurn(s: State) {
 }
 
 function finish(s: State, winner: Team | null, reason: Over['reason']) {
-  set(s, { phase: 'over', over: { winner, reason, players: Object.keys(s.seats).filter((p) => s.seats[p]) }, marks: {} });
+  const players = Object.keys(s.seats).filter((p) => s.seats[p]);
+  set(s, { phase: 'over', over: { winner, reason, players, teams: Object.fromEntries(players.map((p) => [p, s.seats[p]!.team])) }, marks: {} });
   log(s, { kind: 'over', winner, reason });
 }
 
@@ -287,6 +288,6 @@ export const codenames: GameDef<State, Action, View> = {
     if (s.phase !== 'over' || !s.over) return null;
     // ponytail: ?? для сесій, що стояли в over до появи players у SQLite; прибрати, коли таких не лишиться
     const players = s.over.players ?? Object.keys(s.seats).filter((p) => s.seats[p] !== null);
-    return { players, winners: players.filter((p) => s.seats[p]?.team === s.over?.winner) };
+    return { players, winners: players.filter((p) => (s.over?.teams?.[p] ?? s.seats[p]?.team) === s.over?.winner) };
   },
 };

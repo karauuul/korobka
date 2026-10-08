@@ -131,7 +131,7 @@ if (room) {
   if (room.game) $('back-label').textContent = `${S.roomLabel} · ${S.title(room.game)}`;
   const go = $<HTMLAnchorElement>('back-go'), online = room.members.filter((m) => m.online).length;
   go.href = `/r/${room.code}`;
-  go.setAttribute('aria-label', room.game ? S.backAria(room.code, room.game, online) : S.roomAria(room.code));   // spec 2.9: куди веде
+  go.setAttribute('aria-label', room.game ? S.backAria(room.code, room.game, online) : S.backRoomAria(room.code));   // spec 2.9: куди веде
 
   // Інші учасники: онлайн першими й яскраві; моє місце на колі (світле) лишається порожнім
   const mine = (m: { name: string; avatar: Avatar }) =>
