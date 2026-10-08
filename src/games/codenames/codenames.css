@@ -192,7 +192,15 @@ button.who:hover{background:rgb(255 255 255/.08)}
     radial-gradient(40% 36% at 50% -6%,rgb(91 130 255/.14),transparent 70%),var(--s-hero);
   display:flex;flex-direction:column;gap:18px;padding:20px 22px 22px;min-height:0;min-width:0}
 
-.clue{display:flex;align-items:center;gap:16px;min-height:60px;min-width:0}
+.clue{position:relative;display:flex;align-items:center;gap:16px;min-height:60px;min-width:0}
+/* «твій хід»: смуга раз коротко світиться кольором команди. Тінь стоїть, анімується лише opacity псевдоелемента;
+   reduced-motion зводить анімацію до 1 мс (base.css), тож світіння просто немає */
+.clue::after,.m-clue::after{content:"";position:absolute;pointer-events:none;opacity:0;
+  box-shadow:inset 0 0 0 1.5px var(--tc-rim),0 0 32px -6px var(--tc)}
+.clue::after{inset:-8px -12px;border-radius:var(--r-3)}
+.m-clue::after{inset:-1px;border-radius:inherit}
+.is-call::after{animation:cn-call 1.5s var(--ease-out) both}
+@keyframes cn-call{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
 .clue>.chip{flex:none}
 /* overflow: стиснутий блок ріже свій вміст, а не кладе аватар на «Спроби»; «Підказує» (56 px) лишається цілим, нік стискається першим */
 .clue__from{display:flex;align-items:center;gap:10px;min-width:0;overflow:hidden;font:600 15px/1.2 var(--font-body)}

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
+import { useTurnSignal } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { useSure } from '../../shared/sure.ts';
 import { GAMES } from '../meta.ts';
@@ -10,7 +11,7 @@ import { clueError, similarOnBoard } from './clue.ts';
 import type { Action, Team, View } from './types.ts';
 import {
   MAX_TARGETS, TEAMS, TEAM_MAX, blockerTeam, captainOf, clueNumber, currentClue, history, lastReveal, marksOn, needs, other,
-  pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
+  pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, waitingOnMe, type Num,
 } from './ui.ts';
 import './codenames.css';
 
@@ -55,7 +56,9 @@ export default function Game({ view: v, room, me, send, backToRoom }: GameProps<
   };
   const who = (id: UserId | undefined) => room.members.find((m) => m.id === id);
   const ctx: Ctx = { v, room, me, act, phone, err, who };
-  return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} backToRoom={backToRoom} />;
+  // тут, а не в Play: бачить і старт із лобі, і кінець партії
+  const glow = useTurnSignal(v.turn, waitingOnMe(v), v.phase === 'over');
+  return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} backToRoom={backToRoom} glow={glow} />;
 }
 
 /* ---------- дрібне ---------- */
@@ -232,7 +235,7 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
 
 /* ---------- 06 гра і 08 підсумки ---------- */
 
-function Play(c: Ctx & { backToRoom: () => void }) {
+function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
   const { v, room, me, act, phone, err, who } = c;
   const coarse = useCoarse();
   const team = v.team;
@@ -466,7 +469,7 @@ function Play(c: Ctx & { backToRoom: () => void }) {
       <>
         <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
-          <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}`} aria-label={S.cnClues} aria-live="polite">
+          <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${c.glow ? ' is-call' : ''}`} aria-label={S.cnClues} aria-live="polite">
             <div className="m-clue__top">{chip}{composing ? stepper : <>{from(false)}{endGame}</>}</div>
             {composing ? <span className="m-clue__main">{wordInput}{endGame}</span>
               : clue ? <><span className="m-clue__main">{clueWord}{clueN}</span>{lack || triesEl}{fill}</>
@@ -511,7 +514,7 @@ function Play(c: Ctx & { backToRoom: () => void }) {
         <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
         <Panel t="a" {...c} />
         <section className="table">
-          <div className={`clue is-${team}`} aria-live="polite">
+          <div className={`clue is-${team}${c.glow ? ' is-call' : ''}`} aria-live="polite">
             {chip}
             {composing ? <>{wordInput}{stepper}{coarse && msg}{fill}</>
               : clue ? <>{clueWord}{clueN}<span className="clue__sep" />{from(false)}{lack || triesEl}{fill}</>

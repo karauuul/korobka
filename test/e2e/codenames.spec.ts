@@ -34,8 +34,21 @@ async function shot(p: P, name: string) {
 
 async function player(browser: Browser, name: string, phone: boolean): Promise<P> {
   const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+  // сигнал «твій хід» рахуємо за вібрацією: стук іде з тим самим викликом, але без жесту AudioContext мовчить
+  await ctx.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'vibrate', { configurable: true, value: () => { (window as { buzz?: number }).buzz = ((window as { buzz?: number }).buzz ?? 0) + 1; return true; } });
+  });
   return { name, ctx, page: await ctx.newPage() };
 }
+const buzz = (p: P) => p.page.evaluate(() => (window as { buzz?: number }).buzz ?? 0);
+/** Вкладка схована чи видна: document.hidden і visibilityState з подією, як при перемиканні вкладок. */
+const hide = (p: P, hidden: boolean) => p.page.evaluate((h) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
+const icon = (p: P) => p.page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute('href');
+const GAME_TITLE = 'коробка · Кодові імена';
 
 const tile = (p: P, i: number) => p.page.locator('.cn-board .tile').nth(i);
 /** Ключ з дошки того, хто підказує: невідкриті k-*, відкриті is-*. В інших сторінках k-* немає. */
@@ -157,6 +170,8 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     const [cap1, g1, cap2, g2] = [find(first, true), find(first, false), find(second, true), find(second, false)];
     expect(new Set([cap1, g1, cap2, g2]).size).toBe(4);
     await expect(cap1.page.locator('.cmp__word')).toBeVisible();
+    // старт із лобі: стук лише тому, хто підказує першим (spec v1 4.7 п. 15)
+    expect(await Promise.all([cap1, g1, cap2, g2].map(buzz))).toEqual([1, 0, 0, 0]);
 
     // ---------- хід 1: дві плитки, обрив гравця суперників, «Завершити хід» ----------
     const key1 = await keys(cap1);
@@ -177,8 +192,22 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(tile(g2, t1[1])).toHaveClass(REVEALED);
     await expect(g2.page.locator('.play')).not.toHaveAttribute('inert', '');
 
+    // за час ходу 1 відгадувач g1 мав рівно один сигнал, хоч знімків з його ходом було кілька
+    expect(await buzz(g1)).toBe(1);
+
+    // прихована вкладка (spec v1 4.8): хід перейшов, мітка в заголовку й favicon; повернення у вкладку знімає їх
+    await hide(cap2, true);
+    await hide(g2, true);
     await g1.page.getByRole('button', { name: 'Завершити хід' }).click();
     await expect(cap2.page.locator('.cmp__word')).toBeVisible();
+    await expect(cap2.page).toHaveTitle('● Твій хід · коробка');
+    expect(await icon(cap2)).toBe('/favicon-turn.svg');
+    await expect(g2.page).toHaveTitle(GAME_TITLE);   // хід команди g2, але чекають на того, хто підказує
+    expect(await buzz(cap2)).toBe(1);
+    await hide(cap2, false);
+    await expect(cap2.page).toHaveTitle(GAME_TITLE);
+    expect(await icon(cap2)).toBe('/favicon.svg');
+    await hide(g2, false);
 
     // ---------- хід 2: усі 8 слів, рестарт сервера посеред відгадування ----------
     const t2 = (await keys(cap2)).flatMap((k, i) => (k === second ? [i] : []));
@@ -200,6 +229,8 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(tile(g2, t2[3])).toHaveClass(/\bis-mine\b/);
     await g2.page.locator('button.btn--primary', { hasText: 'Відкрити' }).click();
     for (const p of all) await expect(tile(p, t2[3])).toHaveClass(REVEALED);
+    expect(await buzz(g2)).toBe(1);   // перепідключення після рестарту не стукає вдруге
+    await hide(g1, true);
     for (const i of t2.slice(4)) await guess(g2, cap2, i, all);
 
     // ---------- підсумки: перемогли ті, хто відгадав усі 8 ----------
@@ -214,6 +245,11 @@ test('Кодові імена: повна партія на 4, обрив, ре�
       }
     }
     await expect(host.page.getByRole('button', { name: 'Ще раз' })).toBeVisible();
+    // кінець у прихованій вкладці: мітка без стуку
+    await expect(g1.page).toHaveTitle('● Кінець · коробка');
+    expect(await buzz(g1)).toBe(1);
+    await hide(g1, false);
+    await expect(g1.page).toHaveTitle(GAME_TITLE);
     await shot(host, '10-results-host');
     const guest = [olia, marko, all[3]].find((p) => winners.includes(p.name))!;
     await expect(guest.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
