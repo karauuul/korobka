@@ -5,7 +5,7 @@ import type { GameId } from '../games/meta.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
-import { Bar, MBar } from './Capsule.tsx';
+import { Bar, MBar, PlayerMenu } from './Capsule.tsx';
 import type { GameProps } from './game-props.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
@@ -52,7 +52,7 @@ const Logo = () => <span className="logo"><i className="spark" aria-hidden="true
 
 export function App() {
   const s = useStore(), phone = useMedia(PHONE);
-  const [profile, setProfile] = useState(false);
+  const [profile, setProfile] = useState(false), [menu, setMenu] = useState<string | null>(null);
   const { room, me } = s, session = room?.session ?? null;
   const inGame = !!session && s.peek !== session.id;
 
@@ -77,9 +77,11 @@ export function App() {
   if (!room) return <div className="app"><header className="bar"><Logo /></header><Wait /></div>;
 
   const online = room.members.filter((m) => m.online);
-  const bar = { room, me, online, inGame, offline: s.offline, back: backToRoom, openProfile: () => setProfile(true) };
+  const pick = room.hostId === me.id ? setMenu : undefined;   // меню гравця лише в того, хто керує
+  const picked = menu ? online.find((m) => m.id === menu) : undefined;
+  const bar = { room, me, online, inGame, offline: s.offline, back: backToRoom, openProfile: () => setProfile(true), pick };
   const stage = { room, me: me.id, online, offline: s.offline };
-  const side = { room, me, online, delta: s.delta };
+  const side = { room, me, online, delta: s.delta, pick };
   const G = inGame ? gameView(session!.game) : null;
 
   return (
@@ -103,6 +105,7 @@ export function App() {
       </div>
       {phone && !inGame && <div className="dock"><div className="dock__in glass"><Cta {...stage} /><Rules game={session?.game ?? room.pick} /></div></div>}
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
+      {picked && pick && <PlayerMenu key={picked.id} m={picked} onClose={() => setMenu(null)} />}
     </>
   );
 }

@@ -7,7 +7,7 @@ import { S } from '../shared/strings/index.ts';
 import { Invite, Art, Av, Who } from './ui.tsx';
 import type { Last } from './store.ts';
 
-type Ctx = { room: RoomView; me: Profile; online: MemberView[]; delta: Record<UserId, number> };
+type Ctx = { room: RoomView; me: Profile; online: MemberView[]; delta: Record<UserId, number>; pick?: (id: UserId) => void };
 const mine = (m: MemberView, me: Profile) => (m.id === me.id ? { ...m, avatar: me.avatar } : m);
 const plus = (d?: number) => (d ? <span className="delta">+{d}</span> : null);
 
@@ -34,19 +34,22 @@ export function Wins({ room, me, online, delta }: Ctx) {
 }
 
 /** Телефон: присутні з перемогами, бо капсули немає. */
-export function Players({ room, me, online, delta }: Ctx) {
+export function Players({ room, me, online, delta, pick }: Ctx) {
   return (
     <section className="block" aria-labelledby="pl-t">
       <div className="block__head"><span className="t-label" id="pl-t">{S.playersLabel}</span></div>
       <div className="party">
-        {online.map((m) => (
-          <div className="player" key={m.id}>
+        {online.map((m) => {
+          const inner = <>
             <Who a={mine(m, me).avatar} host={m.id === room.hostId} me={m.id === me.id} name={m.name} />
             <span className="player__n">{m.name}</span>
             <span className="player__w" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
             {plus(delta[m.id])}
-          </div>
-        ))}
+          </>;
+          return pick && m.id !== me.id
+            ? <button className="player" type="button" key={m.id} aria-haspopup="dialog" onClick={() => pick(m.id)}>{inner}</button>
+            : <div className="player" key={m.id}>{inner}</div>;
+        })}
       </div>
     </section>
   );

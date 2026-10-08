@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // Кімната (spec v2 етап 3): створити, другий контекст за посиланням, обидва бачать одне одного,
-// зміна профілю наживо, той, хто керує, обирає гру, гість не запускає. Справжній сервер і сокети.
+// зміна профілю наживо, той, хто керує, обирає гру, гість не запускає, передача керування. Справжній сервер і сокети.
 test('кімната на двох: посилання, живий профіль, вибір гри', async ({ browser }) => {
   const host = await (await browser.newContext()).newPage();
   await host.goto('/');
@@ -43,6 +43,12 @@ test('кімната на двох: посилання, живий профіл�
   // а в того, хто керує, «Грати» запечатана, поки людей менше за мінімум
   await expect(host.locator('.hero__cta .btn--primary')).toBeDisabled();
   await expect(host.locator('.hero__cta .btn--primary')).toHaveText('Ще 2 гравці');
+
+  // меню гравця: той, хто керує, передає керування; «Грати» переходить до гостя
+  await host.locator('.capsule button.member', { hasText: 'Ольга' }).click();
+  await host.getByRole('button', { name: 'Передати керування' }).click();
+  await expect(host.locator('.hold')).toContainText('Обирає Ольга');
+  await expect(guest.locator('.hero__cta .btn--primary')).toHaveText('Ще 2 гравці');
 
   // телефон на 320: та сама кімната без горизонтального скролу
   const narrow = await (await browser.newContext({ viewport: { width: 320, height: 640 }, storageState: await host.context().storageState() })).newPage();

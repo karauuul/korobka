@@ -39,4 +39,7 @@ export const room = {
   leave: 'Вийти з кімнати',
   leaveSure: 'Так, вийти',
   needNick: 'Потрібен нік',
+  crown: 'Передати керування',
+  kick: 'Прибрати з кімнати',
+  kickSure: 'Так, прибрати',
 } as const;

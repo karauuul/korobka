@@ -1,5 +1,5 @@
 // Дрібні спільні шматки кімнати: аватар, корона, арт ігор, медіазапит, «Запросити».
-import { useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { Avatar } from '../shared/avatar.ts';
 import { S } from '../shared/strings/index.ts';
@@ -27,6 +27,12 @@ export function Art({ game, className }: { game: GameId; className?: string }) {
   return game === 'codenames'
     ? <div className={cls(className, 'art-cn')} aria-hidden="true"><div className="board">{TILES.map((t, i) => <i key={i} className={t || undefined} />)}</div></div>
     : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;
+}
+
+/** Тап поза модальним dialog (по ::backdrop) закриває його. */
+export function lightDismiss(e: MouseEvent<HTMLDialogElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  if (e.target === e.currentTarget && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) e.currentTarget.close();
 }
 
 export function useMedia(q: string) {

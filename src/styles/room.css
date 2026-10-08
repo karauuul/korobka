@@ -31,7 +31,9 @@
 .room{flex:1;min-height:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap)}
 
 /* сцена: обрана гра */
-.room .hero{grid-column:span 8}
+.room .hero{grid-column:span 8;container-type:inline-size}
+/* «Детектив» (5.7 em) не влазить у сцену 1024 і телефон 360 на 112/52: кегль не більший за ширину сцени */
+.room .hero__title{font-size:min(var(--fs-hero),100cqi / 5.8)}
 .room .hero__art .art-cn{--u:16px;--bx:80%;--by:40%}
 .room .hero__art .art-dc{--u:15px;--fx:76%;--fy:52%}
 .room .hero__art::after{background:
@@ -86,9 +88,11 @@
 @media (max-width:1279px){
   .room .switch{width:calc(50% - 7px);flex:1 1 0}
   .room .hero__art .art-cn{--u:12px;--bx:86%;--by:34%}   /* сцена вужча: дошка відходить від мети й місць */
+  .room .hero__art .art-dc{--u:12px;--fx:84%}
 }
 @media (min-width:768px) and (max-width:1023px){
   .room .hero__art .art-cn{--u:14px;--bx:80%;--by:36%}
+  .room .hero__art .art-dc{--u:14px;--fx:78%}
   .room .hero{grid-column:1/-1;min-height:620px}
   .side{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -118,6 +122,30 @@
   .room .last{height:auto;min-height:150px}
 }
 @media (max-width:374px){.fit .seats{--seat:14px;gap:3px}}   /* 12 місць і «5 / 12» у 288 px сцени на 360 */
+
+/* ---------- меню гравця для того, хто керує: та сама поверхня, що панель профілю; на телефоні аркуш знизу ---------- */
+button.member,button.player{cursor:pointer;border-radius:12px}
+.pm{position:fixed;inset:0;margin:auto;width:min(340px,calc(100vw - 32px));max-width:none;height:fit-content;padding:20px 20px 12px;
+  border-radius:var(--r-4);color:var(--t1);display:grid;gap:2px;box-shadow:var(--sh-3),0 0 0 1px rgb(0 0 0/.4)}
+.pm:not([open]){display:none}
+.pm.glass{background:linear-gradient(180deg,rgb(27 28 36/.86),rgb(14 15 20/.92)) padding-box,var(--glass-rim) border-box}
+.pm::backdrop{background:rgb(5 5 8/.6)}
+.pm[open]{animation:pf-in var(--d-base) var(--ease-out)}
+.pm__who{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.pm__who .av{--size:48px}
+.pm__n{flex:1;min-width:0;font:600 18px/1.2 var(--font-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm__w{display:inline-flex;align-items:center;gap:5px;font:500 14px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
+.pm__w .i{--s:14px}
+.pm__act{height:48px;margin:0 -8px;padding:0 12px;border-radius:12px;display:flex;align-items:center;gap:12px;font:600 15px/1 var(--font-body);color:var(--t1);
+  transition:background-color var(--d-fast) var(--ease-out)}
+.pm__act .i{--s:18px;color:var(--t2)}
+.pm__act:hover{background:rgb(255 255 255/.06)}
+.pm__act.is-sure,.pm__act.is-sure .i{color:var(--danger)}
+.pm__msg{min-height:20px;font:500 13px/20px var(--font-body);color:var(--t2)}
+@media (max-width:767px){
+  .pm{inset:auto 0 0;margin:0;width:auto;border-radius:var(--r-5) var(--r-5) 0 0;padding:20px 16px calc(12px + env(safe-area-inset-bottom))}
+  .pm[open]{animation:sheet-in 320ms var(--ease-out)}
+}
 
 /* ---------- 04 профіль: панель поверх кімнати (десктоп), аркуш знизу (телефон) ---------- */
 .pf{position:fixed;inset:0;margin:auto;width:min(920px,calc(100vw - 48px));max-width:none;height:fit-content;max-height:calc(100dvh - 48px);overflow-y:auto;

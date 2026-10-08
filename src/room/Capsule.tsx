@@ -1,11 +1,15 @@
 // Шапка кімнати (system.md «Сітка», «Ідея»): десктоп = локап · капсула (учасники, код, «Запросити») · чіп профілю;
 // телефон = [←] знак · код · посилання · мій аватар. У грі першим «← Кімната».
+import { useEffect, useRef, useState } from 'react';
 import type { View as CnView } from '../games/codenames/types.ts';
-import type { MemberView, Profile, RoomView } from '../shared/protocol.ts';
+import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
-import { Av, Invite, Who, cls, useMedia } from './ui.tsx';
+import { send } from './net.ts';
+import { Av, Invite, Who, cls, lightDismiss, useMedia } from './ui.tsx';
 
-type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; back: () => void; openProfile: () => void };
+/** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. */
+type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; back: () => void; openProfile: () => void;
+  pick?: (id: UserId) => void };
 
 /** Рядок зв’язку: живе в шапці, нічого не перекриває. */
 const Conn = ({ offline }: { offline: boolean }) => <p className="conn" role="status">{offline ? S.offline : ''}</p>;
@@ -17,7 +21,7 @@ function sub(room: RoomView, me: Profile, inGame: boolean) {
   return <span>{S.winsN(room.members.find((m) => m.id === me.id)?.wins ?? 0)}</span>;
 }
 
-export function Bar({ room, me, online, inGame, offline, back, openProfile }: Props) {
+export function Bar({ room, me, online, inGame, offline, back, openProfile, pick }: Props) {
   // ponytail: стеля аватарів у капсулі за шириною шапки; решта лічильником «+N», повний склад у «Перемогах»
   const cap = useMedia('(min-width: 1280px)') ? (inGame ? 8 : 10) : 6;
   const shown = online.length > cap ? online.slice(0, cap - 1) : online;
@@ -30,12 +34,12 @@ export function Bar({ room, me, online, inGame, offline, back, openProfile }: Pr
           <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>
           <span className="capsule__sep" />
         </>}
-        {shown.map((m) => (
-          <span className={cls('member', m.id === me.id && 'is-me')} key={m.id}>
-            <Who a={m.id === me.id ? me.avatar : m.avatar} host={m.id === room.hostId} name={m.name} />
-            <span className="member__n">{m.name}</span>
-          </span>
-        ))}
+        {shown.map((m) => {
+          const inner = <><Who a={m.id === me.id ? me.avatar : m.avatar} host={m.id === room.hostId} name={m.name} /><span className="member__n">{m.name}</span></>;
+          return pick && m.id !== me.id
+            ? <button className="member" type="button" key={m.id} aria-haspopup="dialog" onClick={() => pick(m.id)}>{inner}</button>
+            : <span className={cls('member', m.id === me.id && 'is-me')} key={m.id}>{inner}</span>;
+        })}
         {shown.length < online.length && <span className="count member__more">+{online.length - shown.length}</span>}
         <span className="capsule__sep" />
         <span className="code-inline" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
@@ -60,5 +64,34 @@ export function MBar({ room, me, inGame, offline, back, openProfile }: Props) {
       <Conn offline={offline} />
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>
     </header>
+  );
+}
+
+/** Меню гравця (v1 4.4, v2 3.1) для того, хто керує: передати керування, прибрати з кімнати з підтвердженням тут само. */
+export function PlayerMenu({ m, onClose }: { m: MemberView; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [sure, setSure] = useState(false), [err, setErr] = useState('');
+  useEffect(() => {
+    ref.current?.showModal();
+    return onClose;   // зникло без події close (корону передали, людина пішла): меню не відкриється саме, коли вона повернеться
+  }, []);
+  const act = async (t: 'room.crown' | 'room.kick') => {
+    const a = await send({ t, user: m.id });
+    if (a.ok) ref.current?.close();
+    else setErr(a.code === 'OFFLINE' ? S.offline : S.tryAgain);
+  };
+  return (
+    <dialog className="pm glass" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="pm-t">
+      <header className="pm__who">
+        <Av a={m.avatar} />
+        <b className="pm__n" id="pm-t">{m.name}</b>
+        <span className="pm__w" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
+      </header>
+      <button className="pm__act" type="button" onClick={() => act('room.crown')}><i className="i i-crown" />{S.crown}</button>
+      <button className={cls('pm__act', sure && 'is-sure')} type="button" onClick={() => (sure ? act('room.kick') : setSure(true))}>
+        <i className="i i-leave" />{sure ? S.kickSure : S.kick}
+      </button>
+      <p className="pm__msg" role="status">{err}</p>
+    </dialog>
   );
 }

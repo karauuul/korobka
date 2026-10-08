@@ -1,6 +1,6 @@
 // Профіль (spec v2 2.5; 01-entry-invite, 04-profile, 04-profile-m): конструктор аватара, нік з кубиком,
 // перший вхід за посиланням (крок профілю перед сокетом) і панель профілю з чіпа (живі зміни, debounce 400 мс).
-import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
@@ -9,7 +9,7 @@ import { S } from '../shared/strings/index.ts';
 import { cleanText } from '../shared/text.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
-import { Art, Av, PHONE, cls, useMedia } from './ui.tsx';
+import { Art, Av, PHONE, cls, lightDismiss, useMedia } from './ui.tsx';
 
 /** POST /api/profile (В17): один шлях для створення і зміни. */
 async function save(p: ProfileUpdate): Promise<Profile> {
@@ -200,14 +200,10 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
     return () => clearTimeout(t);
   }, [sure]);
 
-  const light = (e: MouseEvent<HTMLDialogElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    if (e.target === e.currentTarget && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) e.currentTarget.close();
-  };
   const leave = () => { if (!sure) return setSure(true); void send({ t: 'room.leave' }); };   // далі сервер закриває 4003, net веде на /
 
   return (
-    <dialog className="pf glass" ref={ref} onClose={onClose} onClick={light} aria-labelledby="pf-t">
+    <dialog className="pf glass" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="pf-t">
       <i className="pf__grab" aria-hidden="true" />
       <header className="pf__head">
         <span className="t-label" id="pf-t">{S.profile}</span>
