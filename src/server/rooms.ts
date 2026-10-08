@@ -1,0 +1,373 @@
+// Кімнати (spec v2 1, 4.1, 4.2, 4.5; v1 3.3–3.6): учасники, присутність, хто керує, рушій сесії, проєкції, розсилка.
+// Node однопотоковий, а act синхронний, тож дії кімнати серіалізовані без локів.
+import { randomInt, randomUUID } from 'node:crypto';
+import type { WebSocket } from 'ws';
+import { z } from 'zod';
+import { GAMES, type GameId } from '../games/meta.ts';
+import { GameError, type Ctx, type GameDef, type Memory } from '../games/types.ts';
+import { CLOSE, type ClientMsg, type MemberView, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
+import type { Db } from './db.ts';
+
+export type Defs = Partial<Record<GameId, GameDef<unknown, unknown, unknown>>>;
+type Log = (ev: string, data?: object) => void;
+
+const MAX_MEMBERS = 24;           // В19
+const MAX_SOCKETS = 5;            // на користувача в кімнаті (v1 р. 18)
+const GRACE = 5_000;              // away після останнього сокета (v1 3.5)
+const HOST_GRACE = 30_000;        // запас власника (v1 р. 17)
+const EVENING = 6 * 3600_000;     // новий вечір (В18)
+const UNLOAD = 2 * 3600_000;      // вивантаження з пам’яті (v2 1.8)
+const IDLE = 60_000, HB = 25_000; // heartbeat (v1 3.4)
+const FLOOD = 20;                 // повідомлень за секунду
+
+type Session = { id: string; game: GameId; state: unknown; startedAt: number; matchStartedAt: number };
+type Client = { ws: WebSocket; user: UserId; seen: number; burst: number; burstAt: number; sent: string };
+type Room = {
+  code: string; ownerId: UserId | null; pick: GameId; session: Session | null; memory: Memory; rev: number; updatedAt: number;
+  members: Map<UserId, number>;                              // joinedAt
+  stats: Map<UserId, { wins: number; plays: number }>;
+  clients: Set<Client>;
+  away: Map<UserId, number>;                                 // коли закрився останній сокет
+  ring: object[];                                            // останні 100 дій, дамп при неочікуваній помилці
+  emptyAt: number;
+};
+
+const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
+const Id = z.string().min(1).max(64);
+const Msg: z.ZodType<ClientMsg> = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('room.pick'), id: Id, game: z.enum(GAME_IDS) }),
+  z.object({ t: z.literal('game.launch'), id: Id }),
+  z.object({ t: z.literal('game.action'), id: Id, a: z.unknown() }),
+  z.object({ t: z.literal('game.end'), id: Id }),
+  z.object({ t: z.literal('room.kick'), id: Id, user: Id }),
+  z.object({ t: z.literal('room.crown'), id: Id, user: Id }),
+  z.object({ t: z.literal('room.leave'), id: Id }),
+  z.object({ t: z.literal('hb') }),
+]);
+
+/** Єдине місце, що створює Projected (v1 3.3): стан іде в мережу лише через def.view(). */
+export const project = <V>(def: GameDef<unknown, unknown, V>, state: unknown, viewer: UserId | null) => def.view(state, viewer) as Projected<V>;
+
+const send = (ws: WebSocket, msg: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); };
+const rng = () => randomInt(2 ** 47) / 2 ** 47;
+
+export function createHub(db: Db, defs: Defs, log: Log, build: string) {
+  const live = new Map<string, Room>();
+  const profiles = new Map<UserId, Profile>();
+  let stopped = false;
+
+  function profile(id: UserId | null) {
+    if (!id) return null;
+    let p = profiles.get(id) ?? null;
+    if (!p && (p = db.getUser(id))) profiles.set(id, p);
+    return p;
+  }
+
+  const byJoined = (r: Room) => [...r.members].sort((a, b) => a[1] - b[1]).map(([id]) => id);
+  const hasSocket = (r: Room, u: UserId) => [...r.clients].some((c) => c.user === u);
+  const online = (r: Room, u: UserId, now: number, grace = GRACE) => hasSocket(r, u) || now - (r.away.get(u) ?? -Infinity) < grace;
+  /** v1 3.5: власник, якщо онлайн із запасом 30 с, інакше найдавніший за joinedAt серед онлайн. */
+  const hostOf = (r: Room, now: number) =>
+    (r.ownerId && online(r, r.ownerId, now, HOST_GRACE) ? r.ownerId : byJoined(r).find((u) => online(r, u, now))) ?? r.ownerId ?? '';
+
+  /** Однакові ніки: «Іван 2» (v1 р. 19). Найдавніший за joinedAt лишає нік без суфікса. */
+  function names(ids: UserId[]) {
+    const out = new Map<UserId, Profile>(), taken = new Set<string>();
+    for (const id of ids) {
+      const p = profile(id);
+      if (!p) continue;
+      let name = p.name;
+      for (let n = 2; taken.has(name.toLocaleLowerCase('uk')); n++) name = `${p.name} ${n}`;
+      taken.add(name.toLocaleLowerCase('uk'));
+      out.set(id, { ...p, name });
+    }
+    return out;
+  }
+
+  /** Новий вечір (В18): усі офлайн 6 год, тож скидаються usedWords і сесія. updatedAt рухають вхід, commit і вихід останнього. */
+  function evening(r: Room, now: number) {
+    if (r.clients.size || now - r.updatedAt < EVENING) return;
+    r.memory.usedWords = [];
+    r.session = null;
+  }
+
+  function load(code: string): Room | null {
+    const hit = live.get(code);
+    if (hit) return hit;
+    const row = db.room(code);
+    if (!row) return null;
+    const session: Session | null = row.session && JSON.parse(row.session);
+    const r: Room = {
+      code, ownerId: row.owner, pick: row.pick as GameId, memory: JSON.parse(row.memory), rev: row.rev, updatedAt: row.updated_at,
+      session: session && defs[session.game] ? session : null,     // гру прибрали з реєстру: сесія не відкривається
+      members: new Map(db.members(code).map((m) => [m.user, m.joined_at])),
+      stats: new Map(db.stats(code).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
+      clients: new Set(), away: new Map(), ring: [], emptyAt: Date.now(),
+    };
+    evening(r, Date.now());
+    live.set(code, r);
+    return r;
+  }
+
+  function ctx(r: Room, now: number, memory: Memory): Ctx {
+    const ids = byJoined(r), nm = names(ids);
+    return { now, rng, memory, hostId: hostOf(r, now), members: ids.map((id) => ({ id, name: nm.get(id)?.name ?? '', online: online(r, id, now) })) };
+  }
+
+  type Match = { players: UserId[]; winners: UserId[]; game: GameId; startedAt: number; log: unknown };
+  function commit(r: Room, match?: Match) {
+    const now = Date.now();
+    r.rev++;
+    r.updatedAt = now;
+    db.tx(() => {
+      db.saveRoom(r.ownerId, r.pick, r.session && JSON.stringify(r.session), JSON.stringify(r.memory), r.rev, now, r.code);
+      if (match) {
+        const players = match.players.map((id) => ({ id, won: match.winners.includes(id) ? 1 : 0 }));
+        db.addMatch(r.code, match.game, JSON.stringify(players), JSON.stringify({ players: match.players, winners: match.winners, log: match.log }), match.startedAt, now);
+      }
+    });
+    if (match) for (const id of match.players) {
+      const s = r.stats.get(id) ?? { wins: 0, plays: 0 };
+      s.plays++;
+      if (match.winners.includes(id)) s.wins++;
+      r.stats.set(id, s);
+    }
+  }
+
+  /** Виклик коду гри: GameError дає його код, будь-яка інша помилка лог з кільцем дій і INTERNAL. */
+  function attempt(r: Room, fn: () => void): string | null {
+    try { fn(); return null; } catch (e) {
+      if (e instanceof GameError) return e.message;
+      log('game_error', { room: r.code, msg: (e as Error).message, stack: (e as Error).stack, ring: r.ring });
+      return 'INTERNAL';
+    }
+  }
+
+  /** Рушій v1 3.3 з дельтами v2 4.5: act/join/leave на клоні, commit, запис матчу рівно раз. */
+  function run(r: Room, label: object, fn: (def: GameDef<unknown, unknown, unknown>, s: unknown, ctx: Ctx) => void): string | null {
+    const s = r.session!, def = defs[s.game]!, now = Date.now();
+    r.ring.push({ at: now, ...label });
+    if (r.ring.length > 100) r.ring.shift();
+    // Клон через JSON, а не structuredClone: стан однаково живе в SQLite як JSON, тож Map чи Set ламаються одразу, а не після рестарту
+    const before = JSON.stringify({ state: s.state, memory: r.memory });
+    const draft = JSON.parse(before) as { state: unknown; memory: Memory };
+    type Result = ReturnType<NonNullable<typeof def.result>>;
+    let prev: Result = null, next: Result = null, matchLog: unknown = null;
+    // result() і view() теж код гри: їхня помилка дає INTERNAL і лишає кімнату як була
+    const err = attempt(r, () => {
+      prev = def.result?.(s.state) ?? null;
+      fn(def, draft.state, ctx(r, now, draft.memory));
+      next = def.result?.(draft.state) ?? null;
+      // log партії береться з проєкції глядача: у ній немає секретів
+      if (!prev && next) matchLog = (project(def, draft.state, null) as { log?: unknown }).log ?? null;
+    });
+    if (err) return err;
+    if (JSON.stringify(draft) === before) return null;   // нічого не змінилось (join того, хто вже за столом): без rev++ і запису
+    s.state = draft.state;
+    r.memory = draft.memory;
+    if (prev && !next) s.matchStartedAt = now;   // rematch: нова партія тієї самої сесії
+    commit(r, !prev && next ? { ...(next as NonNullable<Result>), game: s.game, startedAt: s.matchStartedAt, log: matchLog } : undefined);
+    return null;
+  }
+
+  function broadcast(r: Room) {
+    if (stopped) return;
+    const now = Date.now(), ids = byJoined(r), nm = names(ids);
+    const members: MemberView[] = ids.flatMap((id) => {
+      const p = nm.get(id), st = r.stats.get(id);
+      return p ? [{ ...p, online: online(r, id, now), wins: st?.wins ?? 0, plays: st?.plays ?? 0 }] : [];
+    });
+    const base = { code: r.code, rev: r.rev, now: 0, hostId: hostOf(r, now), ownerId: r.ownerId, pick: r.pick, members };
+    const s = r.session, def = s && defs[s.game];
+    for (const c of r.clients) {
+      let session: RoomView['session'] = null;
+      if (s && def) try { session = { id: s.id, game: s.game, view: project(def, s.state, c.user) }; } catch (e) {
+        log('game_error', { room: r.code, msg: (e as Error).message, stack: (e as Error).stack, ring: r.ring });
+        continue;
+      }
+      const room: RoomView = { ...base, session };
+      // Однаковий знімок сокету вдруге не шлемо (v1 3.3); now у порівнянні не бере участі
+      const key = JSON.stringify(room);
+      if (key === c.sent) continue;
+      c.sent = key;
+      send(c.ws, { t: 'room.state', room: { ...room, now } });
+    }
+  }
+
+  const closeUser = (r: Room, u: UserId, code: number) => { for (const c of r.clients) if (c.user === u) c.ws.close(code); };
+
+  /** room.leave і room.kick (v2 2.10): def.leave у сесії, рядок members геть, власник переходить наступному за joinedAt. */
+  function remove(r: Room, u: UserId) {
+    if (r.session && defs[r.session.game]?.leave) run(r, { by: u, leave: true }, (def, s, cx) => def.leave!(s, u, cx));
+    r.members.delete(u);
+    r.away.delete(u);
+    db.removeMember(r.code, u);
+    if (r.ownerId === u) r.ownerId = byJoined(r)[0] ?? null;
+    commit(r);
+  }
+
+  function handle(r: Room, by: UserId, m: Exclude<ClientMsg, { t: 'hb' }>): string | null {
+    const now = Date.now();
+    if (m.t === 'game.action') {
+      if (!r.session) return 'NO_SESSION';
+      const parsed = defs[r.session.game]!.action.safeParse(m.a);
+      if (!parsed.success) return 'BAD_ACTION';
+      return run(r, { by, a: parsed.data }, (def, s, cx) => def.act(s, by, parsed.data, cx));
+    }
+    if (m.t === 'room.leave') {
+      remove(r, by);
+      return null;
+    }
+    if (hostOf(r, now) !== by) return 'NOT_HOST';
+    switch (m.t) {
+      case 'room.pick':
+        if (r.session) return 'IN_SESSION';
+        r.pick = m.game;
+        break;
+      case 'game.launch': {
+        if (r.session) return 'IN_SESSION';
+        const def = defs[r.pick];
+        if (!def) return 'BAD_ACTION';
+        const ids = byJoined(r).filter((u) => online(r, u, now));
+        if (ids.length < GAMES[r.pick].min) return 'NEED_PLAYERS';
+        const memory = JSON.parse(JSON.stringify(r.memory)) as Memory;
+        let state: unknown;
+        const err = attempt(r, () => { state = JSON.parse(JSON.stringify(def.init(ids, ctx(r, now, memory)))); });
+        if (err) return err;
+        r.memory = memory;
+        r.session = { id: randomUUID(), game: r.pick, state, startedAt: now, matchStartedAt: now };
+        break;
+      }
+      case 'game.end':
+        // Партія не в over нікуди не пишеться; та, що дійшла до over, уже записана в run()
+        if (!r.session) return 'NO_SESSION';
+        r.session = null;
+        break;
+      case 'room.crown':
+        if (!r.members.has(m.user)) return 'BAD_ACTION';
+        r.ownerId = m.user;
+        break;
+      case 'room.kick':
+        if (!r.members.has(m.user) || m.user === by) return 'BAD_ACTION';
+        remove(r, m.user);
+        return null;
+    }
+    commit(r);
+    return null;
+  }
+
+  function onMessage(r: Room, c: Client, raw: string) {
+    if (stopped || c.ws.readyState !== c.ws.OPEN) return;
+    const now = Date.now();
+    c.seen = now;
+    if (now - c.burstAt >= 1000) { c.burstAt = now; c.burst = 0; }
+    if (++c.burst > FLOOD) return c.ws.close(CLOSE.FLOOD);
+    let m: ClientMsg;
+    try { m = Msg.parse(JSON.parse(raw)); } catch { return c.ws.close(CLOSE.BAD_MSG); }
+    if (m.t === 'hb') return;
+    if (!r.members.has(c.user)) return c.ws.close(CLOSE.KICKED);
+    const code = handle(r, c.user, m);
+    send(c.ws, code ? { t: 'ack', id: m.id, ok: false, code } : { t: 'ack', id: m.id, ok: true, rev: r.rev });
+    if (code) return;
+    // Після ack: той, хто вийшов, і прибраний більше не в кімнаті, їхні сокети закриваються без перепідключення
+    if (m.t === 'room.leave') closeUser(r, c.user, CLOSE.KICKED);
+    if (m.t === 'room.kick') closeUser(r, m.user, CLOSE.KICKED);
+    broadcast(r);
+  }
+
+  /** room.join (v2 4.2): відкриття сокета /ws?room=CODE. Reconnect це те саме. */
+  function connect(ws: WebSocket, userId: UserId | null, code: string) {
+    const me = profile(userId);
+    if (!me) return ws.close(CLOSE.NO_PROFILE);
+    const r = load(code);
+    if (!r) return ws.close(CLOSE.NO_ROOM);
+    const isNew = !r.members.has(me.id);
+    if (isNew && r.members.size >= MAX_MEMBERS) return ws.close(CLOSE.FULL);
+    const now = Date.now();
+    evening(r, now);
+    const mine = [...r.clients].filter((c) => c.user === me.id);
+    // ponytail: шостий сокет витісняє найстаріший (зазвичай мертва вкладка); живий старий перепідключиться і витіснить наступний
+    if (mine.length >= MAX_SOCKETS) mine[0].ws.close(1008);
+    if (isNew) {
+      r.members.set(me.id, now);
+      db.addMember(code, me.id, now);
+    }
+    r.ownerId ??= me.id;   // кімната без власника: власником стає перший, хто зайде (v2 1.3)
+    r.updatedAt = now;
+    db.saveRoom(r.ownerId, r.pick, r.session && JSON.stringify(r.session), JSON.stringify(r.memory), r.rev, now, code);
+    db.seen(now, me.id);
+
+    const c: Client = { ws, user: me.id, seen: now, burst: 0, burstAt: now, sent: '' };
+    r.clients.add(c);
+    r.away.delete(me.id);
+    ws.on('message', (data) => {
+      // Остання сітка: виняток у слухачі ws інакше валив би весь процес
+      try { onMessage(r, c, String(data)); } catch (e) { log('error', { room: r.code, msg: (e as Error).message, stack: (e as Error).stack }); }
+    });
+    ws.on('close', () => {
+      r.clients.delete(c);
+      if (stopped || !r.members.has(c.user) || hasSocket(r, c.user)) return;
+      const t = Date.now();
+      r.away.set(c.user, t);
+      if (!r.clients.size) {
+        r.emptyAt = r.updatedAt = t;
+        db.touchRoom(t, r.code);
+      }
+      // ponytail: таймери на межі grace і запасу власника; зайвий broadcast нічого не шле, бо знімок не змінився
+      setTimeout(() => broadcast(r), GRACE + 50).unref();
+      if (c.user === r.ownerId) setTimeout(() => broadcast(r), HOST_GRACE + 50).unref();
+    });
+    send(ws, { t: 'welcome', me, build, now });
+    // Хто з’являється онлайн під час сесії, іде в def.join() за правилами гри; для того, хто вже за столом, join нічого не робить
+    if (r.session && !mine.length && defs[r.session.game]?.join) run(r, { by: me.id, join: true }, (def, s, cx) => def.join!(s, me.id, cx));
+    broadcast(r);
+  }
+
+  /** Профіль змінився (POST /api/profile): новий знімок у кожну живу кімнату, де людина учасник. */
+  function profileChanged(p: Profile) {
+    profiles.set(p.id, p);
+    for (const r of live.values()) if (r.members.has(p.id)) broadcast(r);
+  }
+
+  /** Кімната для boot і GET /api/rooms/:code без завантаження в пам’ять: з пам’яті, якщо жива, інакше з БД, усі офлайн. */
+  function peek(code: string) {
+    const r = live.get(code), now = Date.now();
+    const row = r ? null : db.room(code);
+    if (!r && !row) return null;
+    const ids = r ? byJoined(r) : db.members(code).map((m) => m.user);
+    const session: Session | null = r ? r.session : row!.session && JSON.parse(row!.session);
+    const fresh = r || now - row!.updated_at < EVENING;
+    return {
+      code,
+      game: fresh ? session?.game ?? null : null,
+      members: [...names(ids).entries()].map(([id, p]) => ({ name: p.name, avatar: p.avatar, online: r ? online(r, id, now) : false })),
+    };
+  }
+
+  // Heartbeat: hb кожні 25 с, сокет без вхідних 60 с отримує terminate. Вивантаження кімнат без людей 2 год.
+  const timers = [
+    setInterval(() => {
+      const now = Date.now();
+      for (const r of live.values()) for (const c of r.clients) {
+        if (now - c.seen > IDLE) c.ws.terminate();
+        else send(c.ws, { t: 'hb', now });
+      }
+    }, HB),
+    setInterval(() => {
+      const now = Date.now();
+      for (const [code, r] of live) if (!r.clients.size && now - r.emptyAt > UNLOAD) live.delete(code);
+    }, 60_000),
+  ];
+
+  /** SIGTERM і тести: bye і 1012 кожному сокету (клієнт перепідключається кожні 500 мс), далі БД закриває main. */
+  function stop() {
+    stopped = true;
+    timers.forEach(clearInterval);
+    for (const r of live.values()) for (const c of r.clients) {
+      send(c.ws, { t: 'bye', reason: 'restart' });
+      c.ws.close(1012);
+    }
+  }
+
+  return { connect, profile, profileChanged, peek, stop, live };
+}

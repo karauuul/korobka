@@ -1,19 +1,26 @@
-// HTTP-сервер (spec 3.8, 3.10): static з dist, boot-ін’єкція, кімнати, ліміти, ехо на /ws.
+// HTTP-сервер (spec v2 4.3, v1 3.8, 3.10): static з dist, boot і OG, кімнати, профіль, ліміти, WebSocket, SIGTERM.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { randomInt } from 'node:crypto';
 import { pipeline } from 'node:stream';
 import { createGzip, gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
-import { z } from 'zod';
-import { GAMES, type GameId } from '../games/meta.ts';
-import { boot, renderIndex, renderRoom } from './boot.ts';
+import { GAMES } from '../games/meta.ts';
+import { codenames } from '../games/codenames/rules.ts';
+import { CLOSE, type IndexBoot, type ProfileUpdate, type RoomBoot, type UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
+import { ProfileBody, newUserId, readSid, sidCookie } from './auth.ts';
+import { injectBoot, renderRoom } from './boot.ts';
+import { openDb } from './db.ts';
+import { createHub, type Defs } from './rooms.ts';
 
-const PORT = Number(process.env.PORT ?? 3000);
 const DIST = resolve(import.meta.dirname, '../../dist');
 const MAX_ROOMS = 300;
+const PERMANENT = (process.env.PERMANENT_ROOMS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+// Серверний реєстр правил; тести передають власний через start({ games }).
+const GAME_DEFS: Defs = { codenames };
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -48,13 +55,12 @@ function html(req: IncomingMessage, res: ServerResponse, body: string | null) {
   if (!gzip(req)) return send(res, 200, body, TYPES['.html'], 'no-cache', VARY);
   send(res, 200, gzipSync(body), TYPES['.html'], 'no-cache', { ...VARY, 'Content-Encoding': 'gzip' });
 }
-// 404: один рядок і локап додому (spec 1.8), без пояснень, куди йти далі
+// 404: один рядок і локап додому, без пояснень, куди йти далі. Кольори й шрифти «Іскри» (agent/design/v2/tokens.css).
 const NOT_FOUND = '<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-  '<meta name="robots" content="noindex"><meta name="theme-color" content="#0F0D0B"><title>коробка</title>' +
-  '<style>@font-face{font-family:D;src:url(/fonts/dela.v1.woff2)}@font-face{font-family:Y;src:url(/fonts/yanone.v1.woff2);font-weight:600 700}' +
-  'body{margin:0;min-height:100svh;display:grid;place-content:center;gap:16px;justify-items:center;padding:16px;box-sizing:border-box;' +
-  'background:radial-gradient(closest-side,#3B3026,#241D17 58%,#0F0D0B) 50%/max(100vw,100vh) max(100vw,100vh) #0F0D0B;color:#F2EBDD;text-align:center}' +
-  'main{display:grid;gap:16px;justify-items:center}a{font:400 40px/1 D,sans-serif;letter-spacing:-.02em;color:inherit;text-decoration:none;padding:4px 8px}h1{margin:0;font:600 18px/1.2 Y,sans-serif}</style>' +
+  '<meta name="robots" content="noindex"><meta name="theme-color" content="#0a0a0d"><title>коробка</title>' +
+  '<style>@font-face{font-family:U;src:url(/fonts/unbounded.v1.woff2)}@font-face{font-family:O;src:url(/fonts/onest.v1.woff2)}' +
+  'body{margin:0;min-height:100svh;display:grid;place-content:center;padding:16px;box-sizing:border-box;background:#0a0a0d;color:#f3f1ec;text-align:center}' +
+  'main{display:grid;gap:16px;justify-items:center}a{font:600 32px/1 U,sans-serif;color:inherit;text-decoration:none;padding:6px 8px}h1{margin:0;font:500 18px/1.3 O,sans-serif;color:#a3a2ad}</style>' +
   `<main><a href="/" aria-label="${S.homeAria}">коробка</a><h1>${S.notFound}</h1></main>`;
 const notFound = (res: ServerResponse) => send(res, 404, NOT_FOUND, TYPES['.html'], 'no-cache');
 
@@ -83,19 +89,20 @@ function sameOrigin(req: IncomingMessage) {
   if (!ok) log('origin_rejected', { origin: req.headers.origin ?? null, url: req.url });
   return ok;
 }
+/** Абсолютна адреса для OG: Discord не розгортає відносні. Host без PUBLIC_URL беремо, лише якщо він схожий на хост. */
+function absolute(req: IncomingMessage, path: string) {
+  const host = String(req.headers.host ?? '');
+  return (ORIGIN ?? (/^[\w.:-]+$/.test(host) ? `http://${host}` : '')) + path;
+}
 
-// ponytail: кімнати лише в пам’яті процесу й зникають з рестартом; SQLite, учасники, хост і сокети приходять на етапі 4.
-const rooms = new Map<string, { game: GameId; createdAt: number }>();
-const ROOM_TTL = 6 * 3600_000;
-
-// Раз на хвилину: прострочені вікна лімітів і кімнати, старші за 6 год від створення
-// (ponytail: заглушка до етапу 4, там вечір скидається після 6 год без нікого онлайн, spec 0 №38)
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, h] of hits) if (h.reset <= now) hits.delete(k);
-  for (const [c, r] of rooms) if (now - r.createdAt > ROOM_TTL) rooms.delete(c);
-}, 60_000).unref();
-const CreateRoom = z.object({ game: z.enum(Object.keys(GAMES) as [GameId, ...GameId[]]) });
+/** sid з cookie або новий (v1 р. 8): рядок users з’являється лише з першим POST /api/profile. */
+function identify(req: IncomingMessage, res: ServerResponse): UserId {
+  const id = readSid(req.headers.cookie);
+  if (id) return id;
+  const fresh = newUserId();
+  res.setHeader('Set-Cookie', sidCookie(fresh));
+  return fresh;
+}
 
 async function readJson(req: IncomingMessage, limit = 1024): Promise<unknown> {
   let body = '';
@@ -104,19 +111,6 @@ async function readJson(req: IncomingMessage, limit = 1024): Promise<unknown> {
     if (body.length > limit) throw new Error('body too large');
   }
   return JSON.parse(body);
-}
-
-async function createRoom(req: IncomingMessage, res: ServerResponse) {
-  if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
-  if (limited(req, 'rooms', 10)) return json(res, 429, { error: 'rate' });
-  let game: GameId;
-  try { game = CreateRoom.parse(await readJson(req)).game; } catch { return json(res, 400, { error: 'bad_request' }); }
-  if (rooms.size >= MAX_ROOMS) return json(res, 503, { error: 'full' });
-  let code: string;
-  do code = String(randomInt(1000, 10000)); while (rooms.has(code));
-  rooms.set(code, { game, createdAt: Date.now() });
-  log('room_created', { room: code, game });
-  json(res, 201, { code });
 }
 
 function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
@@ -137,63 +131,156 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string
   else pipeline(createReadStream(file), res, () => {});
 }
 
-async function route(req: IncomingMessage, res: ServerResponse) {
-  // URL.parse не кидає: ціль на кшталт //[/ дає 404, а не 500
-  const u = URL.parse(req.url ?? '/', 'http://localhost');
-  if (!u) return notFound(res);
-  const p = u.pathname;
-  const get = req.method === 'GET' || req.method === 'HEAD';
-  let m: RegExpMatchArray | null;
+/** Сервер на port (0 = будь-який вільний) з БД у dataDir. close() шле bye і 1012 сокетам і закриває БД (SIGTERM, тести). */
+export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS } = {}) {
+  const db = openDb(dataDir);
+  const hub = createHub(db, games, log, BUILD);
 
-  if (get && p === '/healthz') {
-    return json(res, 200, { ok: true, rooms: rooms.size, sockets: wss.clients.size, uptime: Math.round(process.uptime()), build: BUILD, rss: process.memoryUsage().rss });
+  const indexBoot = (me: ReturnType<typeof hub.profile>, gone?: string): IndexBoot => ({
+    me,
+    rooms: me ? db.userRooms(me.id).flatMap(({ code }) => hub.peek(code) ?? []) : [],
+    ...(gone && /^\d{4}$/.test(gone) ? { gone } : {}),
+  });
+  const roomBoot = (me: ReturnType<typeof hub.profile>, code: string): RoomBoot | null => {
+    const r = hub.peek(code);
+    return r && { me, code, game: r.game, present: r.members.filter((m) => m.online).map(({ name, avatar }) => ({ name, avatar })) };
+  };
+
+  async function createRoom(req: IncomingMessage, res: ServerResponse) {
+    if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
+    if (limited(req, 'rooms', 10)) return json(res, 429, { error: 'rate' });
+    if (hub.live.size >= MAX_ROOMS) return json(res, 503, { error: 'full' });
+    const owner = identify(req, res), now = Date.now();
+    // Колізію ловить PRIMARY KEY таблиці rooms; 50 промахів поспіль означає, що вільних кодів майже немає
+    for (let i = 0; i < 50; i++) {
+      const code = String(randomInt(1000, 10000));
+      if (db.createRoom(code, owner, Object.keys(GAMES)[0], now, now)) {
+        log('room_created', { room: code });
+        return json(res, 201, { code });
+      }
+    }
+    json(res, 503, { error: 'full' });
   }
-  if (get && (p === '/' || p === '/index.html')) {
-    const page = read('index.html');
-    // og:image для розгортки в Discord має бути абсолютним; Host без PUBLIC_URL беремо, лише якщо він схожий на хост
-    const host = String(req.headers.host ?? '');
-    const origin = ORIGIN ?? (/^[\w.:-]+$/.test(host) ? `http://${host}` : '');
-    return html(req, res, page && renderIndex(page, req.headers.cookie).replace('content="/og.v2.jpg"', `content="${origin}/og.v2.jpg"`));
+
+  async function postProfile(req: IncomingMessage, res: ServerResponse) {
+    if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
+    if (limited(req, 'profile', 60)) return json(res, 429, { error: 'rate' });
+    let body: ProfileUpdate;
+    try { body = ProfileBody.parse(await readJson(req)); } catch { return json(res, 400, { error: 'bad_request' }); }
+    const me = { id: identify(req, res), name: body.name, avatar: body.avatar };
+    db.putUser(me, Date.now());
+    hub.profileChanged(me);
+    json(res, 200, { me });
   }
-  if (get && p === '/api/boot') return json(res, 200, boot());
-  if (req.method === 'POST' && p === '/api/rooms') return createRoom(req, res);
-  if (get && (m = p.match(/^\/api\/rooms\/(\d{4})$/))) {
-    if (limited(req, 'room', 30)) return json(res, 429, { error: 'rate' });
-    const room = rooms.get(m[1]);
-    return room ? json(res, 200, { game: room.game, count: 0 }) : json(res, 404, { error: 'not_found' });
+
+  async function route(req: IncomingMessage, res: ServerResponse) {
+    // URL.parse не кидає: ціль на кшталт //[/ дає 404, а не 500
+    const u = URL.parse(req.url ?? '/', 'http://localhost');
+    if (!u) return notFound(res);
+    const p = u.pathname;
+    const get = req.method === 'GET' || req.method === 'HEAD';
+    let m: RegExpMatchArray | null;
+
+    if (get && p === '/healthz') {
+      return json(res, 200, { ok: true, rooms: hub.live.size, sockets: wss.clients.size, uptime: Math.round(process.uptime()), build: BUILD, rss: process.memoryUsage().rss });
+    }
+    if (get && (p === '/' || p === '/index.html')) {
+      const page = read('index.html');
+      const boot = indexBoot(hub.profile(identify(req, res)), u.searchParams.get('gone') ?? undefined);
+      return html(req, res, page && injectBoot(page.replace(/(property="og:image" content=")\//, (_, a) => a + absolute(req, '/')), boot));
+    }
+    // Fallback boot для dev (HTML віддає Vite) і bfcache: той самий JSON, що й у сторінці; ?room=CODE дає boot кімнати
+    if (get && p === '/api/boot') {
+      const me = hub.profile(identify(req, res)), code = u.searchParams.get('room');
+      if (code === null) return json(res, 200, indexBoot(me, u.searchParams.get('gone') ?? undefined));
+      if (limited(req, 'room', 30)) return json(res, 429, { error: 'rate' });
+      const boot = /^\d{4}$/.test(code) ? roomBoot(me, code) : null;
+      return boot ? json(res, 200, boot) : json(res, 404, { error: 'not_found' });
+    }
+    if (get && p === '/api/me') {
+      const me = hub.profile(readSid(req.headers.cookie));
+      return me ? json(res, 200, me) : json(res, 401, { error: 'no_profile' });
+    }
+    if (req.method === 'POST' && p === '/api/profile') return postProfile(req, res);
+    if (req.method === 'POST' && p === '/api/rooms') return createRoom(req, res);
+    if (get && (m = p.match(/^\/api\/rooms\/(\d{4})$/))) {
+      if (limited(req, 'room', 30)) return json(res, 429, { error: 'rate' });
+      const r = hub.peek(m[1]);
+      return r ? json(res, 200, { count: r.members.filter((x) => x.online).length }) : json(res, 404, { error: 'not_found' });
+    }
+    if (get && (m = p.match(/^\/r\/(\d{4})$/))) {
+      // Той самий кошик, що й GET /api/rooms/:code: /r/ відповідає на те саме питання «чи є кімната»
+      if (limited(req, 'room', 30)) return send(res, 429, S.codeTooMany);
+      const boot = roomBoot(hub.profile(identify(req, res)), m[1]);
+      if (!boot) return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: `/?gone=${m[1]}` });
+      const page = read('room.html');
+      // og:image та сама картинка зі знаком, що й на головній (v2 4.3)
+      const image = read('index.html')?.match(/property="og:image" content="([^"]+)"/)?.[1];
+      return html(req, res, page && renderRoom(page, boot, image ? absolute(req, image) : ''));
+    }
+    if (get && (m = p.match(/^\/rules\/(\w+)$/)) && Object.hasOwn(GAMES, m[1])) return html(req, res, read(`rules/${m[1]}.html`));
+    if (p.startsWith('/api/')) return json(res, 404, { error: 'not_found' });
+    if (get) return serveStatic(req, res, p);
+    send(res, 405, '', TYPES['.txt'], 'no-store', { Allow: 'GET, HEAD' });
   }
-  if (get && (m = p.match(/^\/r\/(\d{4})$/))) {
-    // Той самий кошик, що й GET /api/rooms/:code: /r/ відповідає на те саме питання «чи є кімната»
-    if (limited(req, 'room', 30)) return send(res, 429, S.codeTooMany);
-    const room = rooms.get(m[1]);
-    if (!room) return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: `/?gone=${m[1]}` });
-    const page = read('room.html');
-    return html(req, res, page && renderRoom(page, m[1], room.game));
-  }
-  if (get && (m = p.match(/^\/rules\/(\w+)$/)) && Object.hasOwn(GAMES, m[1])) return html(req, res, read(`rules/${m[1]}.html`));
-  if (p.startsWith('/api/')) return json(res, 404, { error: 'not_found' });
-  if (get) return serveStatic(req, res, p);
-  send(res, 405, '', TYPES['.txt'], 'no-store', { Allow: 'GET, HEAD' });
+
+  const server = createServer((req, res) => {
+    route(req, res).catch((err: Error) => {
+      log('error', { url: req.url, msg: err.message, stack: err.stack });
+      if (!res.headersSent) send(res, 500, '');
+      else res.destroy();
+    });
+  });
+
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  server.on('upgrade', (req, socket, head) => {
+    // URL.parse не кидає: кривий upgrade-запит без Origin інакше валив би весь процес
+    const u = URL.parse(req.url ?? '/', 'http://localhost');
+    if (u?.pathname !== '/ws' || !sameOrigin(req)) return socket.destroy();
+    const code = u.searchParams.get('room') ?? '';
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      // Кадр понад maxPayload чи кривий UTF-8: ws сам закриває сокет (1009/1007), а без слухача 'error' падав би весь процес
+      ws.on('error', (e) => log('ws_error', { msg: e.message }));
+      if (!/^\d{4}$/.test(code)) return ws.close(CLOSE.NO_ROOM);
+      try { hub.connect(ws, readSid(req.headers.cookie), code); } catch (e) {
+        log('error', { ev: 'connect', room: code, msg: (e as Error).message, stack: (e as Error).stack });
+        ws.close(1011);
+      }
+    });
+  });
+
+  // Раз на хвилину: прострочені вікна лімітів; о 04:00 бекап VACUUM INTO і очищення кімнат без входу 90 днів (v2 1.8)
+  let lastDaily = '';
+  const minute = setInterval(() => {
+    const now = Date.now(), d = new Date(now), day = d.toDateString();
+    for (const [k, h] of hits) if (h.reset <= now) hits.delete(k);
+    if (d.getHours() !== 4 || day === lastDaily) return;
+    lastDaily = day;
+    try { log('daily', { deleted: db.daily(now, PERMANENT) }); } catch (e) { log('error', { ev: 'daily', msg: (e as Error).message }); }
+  }, 60_000);
+
+  await new Promise<void>((ok) => server.listen(port, ok));
+  const actual = (server.address() as AddressInfo).port;
+  log('start', { port: actual, build: BUILD });
+  return {
+    port: actual,
+    async close() {
+      clearInterval(minute);
+      hub.stop();
+      // Клієнтам, що не відповіли на close, даємо 1 с, далі рвемо
+      const late = setTimeout(() => wss.clients.forEach((ws) => ws.terminate()), 1000);
+      const closed = new Promise((ok) => server.close(ok));
+      server.closeIdleConnections();
+      await closed;
+      clearTimeout(late);
+      db.close();
+      log('stop', {});
+    },
+  };
 }
 
-const server = createServer((req, res) => {
-  route(req, res).catch((err: Error) => {
-    log('error', { url: req.url, msg: err.message, stack: err.stack });
-    if (!res.headersSent) send(res, 500, '');
-    else res.destroy();
-  });
-});
-
-// ponytail: /ws поки лише ехо для перевірки проксі; протокол і кімнати приходять на етапі 4.
-const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
-server.on('upgrade', (req, socket, head) => {
-  // URL.parse не кидає: кривий upgrade-запит без Origin інакше валив би весь процес
-  if (URL.parse(req.url ?? '/', 'http://localhost')?.pathname !== '/ws' || !sameOrigin(req)) return socket.destroy();
-  wss.handleUpgrade(req, socket, head, (ws) => {
-    // Кадр понад maxPayload чи кривий UTF-8: ws сам закриває сокет (1009/1007), а без слухача 'error' падав би весь процес
-    ws.on('error', (e) => log('ws_error', { msg: e.message }));
-    ws.on('message', (data, binary) => ws.send(data, { binary }));
-  });
-});
-
-server.listen(PORT, () => log('start', { port: PORT, build: BUILD }));
+if (import.meta.main) {
+  const srv = await start();
+  // compose шле SIGTERM на деплої: bye і 1012 клієнтам, вони перепідключаються до нового контейнера
+  for (const sig of ['SIGTERM', 'SIGINT'] as const) process.once(sig, () => srv.close().then(() => process.exit(0)));
+}
