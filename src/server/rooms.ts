@@ -225,9 +225,11 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
   }
 
   /** Новий власник може бути не на зв’язку: таймер з close стоїть лише для того, хто був власником у мить від’єднання,
-   *  тож перехід до заступника через запас власника плануємо тут. Зайвий broadcast нічого не шле. */
+   *  тож перехід до заступника плануємо тут, на кінець запасу від його від’єднання, а не від зміни власника.
+   *  Без away (не заходив від рестарту) він і так не онлайн, корону бере заступник одразу. Зайвий broadcast нічого не шле. */
   function ownerMoved(r: Room) {
-    if (r.ownerId && !hasSocket(r, r.ownerId)) setTimeout(() => broadcast(r), hostGrace + 50).unref();
+    const away = r.ownerId && !hasSocket(r, r.ownerId) ? r.away.get(r.ownerId) : undefined;
+    if (away !== undefined) setTimeout(() => broadcast(r), Math.max(0, away + hostGrace - Date.now()) + 50).unref();
   }
 
   function handle(r: Room, by: UserId, m: Exclude<ClientMsg, { t: 'hb' }>): string | null {

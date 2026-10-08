@@ -430,7 +430,7 @@ test('корона: після рестарту в того, хто керува
 
 test('корона не йде тому, хто щойно від’єднався; новий власник без сокета передає керування заступнику за запасом', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: 400 });
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: 1000 });
   port = srv.port;
   const [O, S, G] = ['Власник', 'Наступник', 'Гість'].map((n) => new Bot(n));
   try {
@@ -441,14 +441,16 @@ test('корона не йде тому, хто щойно від’єднавс
     // S закрив вкладку: у межах grace ще «онлайн», але живого сокета немає
     S.ws!.close();
     await S.closeCode();
+    const awayAt = Date.now();
     fail(await O.send({ t: 'room.crown', user: S.me }), 'BAD_ACTION');
-    // власник вийшов: власником стає найдавніший, тобто S без сокета; за запасом власника керує G, без жодної нової події
+    // власник вийшов посеред запасу S: власником стає найдавніший, тобто S без сокета. Корону бере G, коли мине запас
+    // від від’єднання S, а не від зміни власника, і без жодної нової події
+    await new Promise((done) => setTimeout(done, 600));
     ok(await O.send({ t: 'room.leave' }));
     const r = await G.until((x) => x.ownerId === S.me);
     assert.equal(r.hostId, S.me);
-    const t0 = Date.now();
     await G.until((x) => x.hostId === G.me, 'корона в заступника');
-    assert.ok(Date.now() - t0 < 2000, `перехід за ${Date.now() - t0} мс`);
+    assert.ok(Date.now() - awayAt < 1500, `перехід через ${Date.now() - awayAt} мс від від’єднання`);
   } finally {
     [O, S, G].forEach((b) => b.ws?.close());
     await srv.close();
