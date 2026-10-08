@@ -176,7 +176,8 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
     const mine = ++n.current;
     save(p).then((saved) => {
       store(p);
-      if (mine === n.current) { setErr(''); set({ me: { ...get().me!, name: saved.name } }); }
+      const me = get().me;   // між POST і відповіддю сокет міг закритися 4001: тоді профіль знову крок профілю
+      if (mine === n.current && me) { setErr(''); set({ me: { ...me, name: saved.name } }); }
     }, () => { if (mine === n.current) setErr(S.saveFailed); });
   };
   /** Зміна видна одразу на всіх моїх аватарах (стор), на сервер летить з debounce 400 мс; порожній нік не шлемо. */
