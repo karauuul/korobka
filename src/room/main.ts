@@ -1,44 +1,35 @@
-// ponytail: оболонка кімнати до етапу 4 (React, сокет, місце за столом). Зараз той самий стіл: коробка гри, квиток з кодом, копіювання.
-import { GAMES, type GameId } from '../games/meta.ts';
+// ponytail: заглушка кімнати до етапу 3 (React, сокет, профіль). Зараз код з 4 клавіш і «Посилання».
 import { S } from '../shared/strings/index.ts';
-import { quietPageTransitions } from '../shared/flip.ts';
-import { lamp } from '../shared/lamp.ts';
-quietPageTransitions();
 
-type Boot = { code: string; game: GameId };
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-async function load(): Promise<Boot | null> {
+async function load(): Promise<string | null> {
   const tag = document.getElementById('boot');
-  if (tag) return JSON.parse(tag.textContent ?? 'null');
-  // Vite у dev віддає room.html без boot і без серверної підстановки, тож питаємо сервер і малюємо самі
+  if (tag) return (JSON.parse(tag.textContent ?? 'null') as { code?: string } | null)?.code ?? null;
+  // Vite у dev віддає room.html без boot, тож питаємо сервер, чи кімната є
   const code = location.pathname.match(/^\/r\/(\d{4})$/)?.[1];
   const r = code ? await fetch(`/api/rooms/${code}`) : null;
-  if (!r?.ok || !code) return null;
-  const game: GameId = (await r.json()).game;
-  document.documentElement.dataset.game = game;
-  $('game-name').textContent = GAMES[game].title;
-  $('code').textContent = code;
-  document.title = S.roomTitle(code);
-  return { code, game };
+  return r?.ok && code ? code : null;
 }
 
-const boot = await load();
-if (!boot) {
+const code = await load();
+if (!code) {
   location.replace(`/?gone=${location.pathname.match(/\d{4}/)?.[0] ?? ''}`);
 } else {
-  lamp($('table'));
-  const url = `${location.origin}/r/${boot.code}`;
-  const copy = $('copy'), icon = copy.querySelector('use')!;
+  document.title = S.roomTitle(code);
+  $('code').textContent = code;
+  [...$('keys').children].forEach((k, i) => { k.textContent = code[i]; });
+  const url = `${location.origin}/r/${code}`;
+  const icon = $('copy-i');
   let back: ReturnType<typeof setTimeout> | undefined;
-  copy.addEventListener('click', () => {
+  $('copy').addEventListener('click', () => {
     Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(
       () => {
-        // Фішка на 1.2 с показує галочку; «Скопійовано» чує лише скрінрідер
-        icon.setAttribute('href', '/icons.v2.svg#check');
+        // Іконка на 1.2 с стає галочкою; «Скопійовано» чує лише скрінрідер
+        icon.className = 'i i-check';
         $('msg').textContent = S.copied;
         clearTimeout(back);
-        back = setTimeout(() => { icon.setAttribute('href', '/icons.v2.svg#copy'); $('msg').textContent = ''; }, 1200);
+        back = setTimeout(() => { icon.className = 'i i-link'; $('msg').textContent = ''; }, 1200);
       },
       () => {
         const input = $<HTMLInputElement>('url');

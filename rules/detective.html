@@ -4,33 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a0a0d">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="preload" href="/fonts/dela.v1.woff2" as="font" type="font/woff2" crossorigin>
-  <title>%rules%: %title:detective% · коробка</title>
+  <link rel="preload" href="/fonts/unbounded.v1.woff2" as="font" type="font/woff2" crossorigin>
+  <title>коробка · %rules%: %title:detective%</title>
   <link rel="stylesheet" href="/src/styles/base.css">
-  <style>.rules{max-width:62ch;margin:0 auto;padding:var(--s-7) var(--gutter)}.rules h1{margin:0 0 var(--s-4);font:400 var(--t-h2)/1.1 var(--font-display);letter-spacing:var(--track-display)}</style>
+  <style>.rules{width:min(100%,62ch);padding-top:24px;display:flex;flex-direction:column;gap:12px}</style>
 </head>
-<body>
-  <header class="band">
-    <a class="lockup" href="/" aria-label="%homeAria%">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64" aria-hidden="true" overflow="visible">
-        <defs>
-          <rect id="kb-lid" x="3" y="12" width="76" height="22" rx="6" transform="rotate(-6 3 34)"/>
-          <clipPath id="kb-base"><rect x="7" y="26" width="68" height="36" rx="6"/></clipPath>
-        </defs>
-        <rect x="7" y="26" width="68" height="36" rx="6" fill="#3D5588"/>
-        <g class="kb-lid"><use href="#kb-lid" fill="#FF48B0"/></g>
-        <g clip-path="url(#kb-base)"><g class="kb-lid"><use href="#kb-lid" fill="#3D185E"/></g></g>
-      </svg><span>коробка</span>
-    </a>
+<body class="grain">
+<div class="app">
+  <header class="bar">
+    <a class="logo" href="/" aria-label="%homeAria%"><i class="spark" aria-hidden="true"></i>коробка</a>
   </header>
   <main class="rules">
-    <h1>%title:detective%</h1>
+    <span class="t-label">%rules%</span>
+    <h1 class="t-h1">%title:detective%</h1>
     <p class="sr-only">%credit:detective%</p>
   </main>
-  <div class="grain" aria-hidden="true"></div>
+</div>
 </body>
 </html>
