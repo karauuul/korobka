@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Ctx } from '../types.ts';
 import { codenames } from './rules.ts';
 import type { Action, State, Team, View } from './types.ts';
-import { blockerTeam, clueNumber, history, lastReveal, marksOn, needs, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
+import { agreedOn, blockerTeam, clueNumber, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
 import { waitingOnMe } from './signal.ts';
 
 // справжні правила: p0 капітан помаранчевих, p1 і p4 відгадують; p2 капітан синіх, p3 відгадує
@@ -75,8 +75,45 @@ test('гра: спроби, чипи, класи плиток, остання в
 
   const t2 = s.team;
   assert.deepEqual(waiting(), [t2 === 'a' ? 'p0' : 'p2']);
+  assert.deepEqual(news(v), { card: mine[0], turn: t2 }, 'відкриття і одразу «Завершити хід»: лог їх не розрізняє, рядок каже обидва');
   act(t2 === 'a' ? 'p0' : 'p2', { type: 'clue', word: 'безмежжя', number: 'inf', targets: [] });
   assert.equal(tries(view('p4')), null, '∞: без ліміту');
+  assert.deepEqual(news(view('p4')), { card: null, turn: null }, 'підказку каже смуга');
+});
+
+test('скрінрідер: відкриття і зміна ходу з хвоста логу', () => {
+  const v = view('p1');
+  const at = (log: View['log']) => news({ ...v, log });
+  assert.deepEqual(at([{ n: 1, kind: 'turn', team: 'b' }, { n: 2, kind: 'reveal', card: 4, by: 'p3' }]), { card: 4, turn: null });
+  assert.deepEqual(at([{ n: 1, kind: 'reveal', card: 4, by: 'p3' }, { n: 2, kind: 'turn', team: 'a' }]), { card: 4, turn: 'a' });
+  assert.deepEqual(at([{ n: 1, kind: 'clue', team: 'b', word: 'ріка', number: 1 }, { n: 2, kind: 'turn', team: 'a' }]), { card: null, turn: 'a' });
+  assert.deepEqual(at([]), { card: null, turn: null });
+});
+
+test('згода: усі, хто відгадує на зв’язку, від двох, на одній невідкритій плитці', () => {
+  const v: View = { ...view('p1'), phase: 'guess' };
+  const open = v.board.findIndex((x) => x.by !== null);
+  const shut = v.board.findIndex((x) => x.by === null);
+  const shut2 = v.board.findIndex((x, i) => x.by === null && i !== shut);
+  assert.equal(agreedOn({ ...v, marks: { p1: shut, p4: shut } }, ['p1', 'p4']), shut);
+  assert.equal(agreedOn({ ...v, marks: { p1: shut, p4: shut2 } }, ['p1', 'p4']), null, 'передумав');
+  assert.equal(agreedOn({ ...v, marks: { p1: shut } }, ['p1', 'p4']), null, 'один ще не обрав');
+  assert.equal(agreedOn({ ...v, marks: { p1: shut } }, ['p1']), null, 'одному нема з ким погоджуватись');
+  assert.equal(agreedOn({ ...v, phase: 'clue', marks: { p1: shut, p4: shut } }, ['p1', 'p4']), null);
+  if (open >= 0) assert.equal(agreedOn({ ...v, marks: { p1: open, p4: open } }, ['p1', 'p4']), null);
+  // мій чип з тапу випереджає знімок
+  assert.equal(agreedOn({ ...v, marks: { p1: shut2, p4: shut } }, ['p1', 'p4'], { p1: shut, p4: shut }), shut);
+  assert.equal(tileClass({ ...v, marks: { p1: shut, p4: shut } }, shut, 'p1', { mine: shut, targets: [], last: null, all: shut }), 'tile is-mine is-all');
+});
+
+test('стрілки по сітці 5×5 без переходу через край', () => {
+  assert.equal(gridStep(0, 'ArrowRight'), 1);
+  assert.equal(gridStep(4, 'ArrowRight'), null);
+  assert.equal(gridStep(5, 'ArrowLeft'), null);
+  assert.equal(gridStep(2, 'ArrowDown'), 7);
+  assert.equal(gridStep(2, 'ArrowUp'), null);
+  assert.equal(gridStep(24, 'ArrowDown'), null);
+  assert.equal(gridStep(12, 'Enter'), null);
 });
 
 test('число підказки: крок 0…9 і ∞, авто з задуманих', () => {

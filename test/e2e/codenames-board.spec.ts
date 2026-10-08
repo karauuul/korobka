@@ -1,5 +1,5 @@
 // Підгонка слів на дошці Кодових імен (spec 4.6, 5.10 п. 8): стенд фікстур на Vite dev, бо в прод-збірку він не входить.
-// Кожна плитка: один кегль на дошку, ≥ 13 px від 360, слово в один рядок і всередині плитки, чипи не лягають на слово.
+// Кожна плитка: один кегль на дошку, ≥ 13 px від 360, слово в один рядок і всередині плитки, чипи й знак ключа не лягають на слово.
 import { expect, test } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 
@@ -18,7 +18,7 @@ test.afterAll(async () => {
 });
 
 const SIZES: [number, number][] = [[320, 640], [360, 780], [375, 553], [390, 844], [768, 1024], [1440, 900]];
-for (const f of ['wide', 'guess', 'guess-captain', 'guess-tight', 'clue-captain']) {
+for (const f of ['wide', 'guess', 'guess-captain', 'guess-tight', 'guess-all', 'clue-captain']) {
   for (const [width, height] of SIZES) {
     test(`${f} ${width}x${height}`, async ({ browser }) => {
       const phone = width < 768;
@@ -32,11 +32,14 @@ for (const f of ['wide', 'guess', 'guess-captain', 'guess-tight', 'clue-captain'
         const w = t.querySelector<HTMLElement>('.tile__w')!;
         const wr = w.getBoundingClientRect();
         const mr = t.querySelector('.marks')?.getBoundingClientRect();
+        const gr = t.querySelector('.tile__g')?.getBoundingClientRect();
         return {
           word: w.textContent ?? '', size: parseFloat(cs.fontSize), lines: w.getClientRects().length,
           scrollW: t.scrollWidth, clientW: t.clientWidth, wordW: wr.width,
           room: t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
           overlap: mr ? mr.bottom > wr.top + 0.5 && mr.right > wr.left : false,
+          glyph: gr ? gr.bottom > wr.top + 0.5 && gr.left < wr.right : false,
+          glyphs: !!gr,
         };
       }));
       expect(tiles).toHaveLength(25);
@@ -49,7 +52,10 @@ for (const f of ['wide', 'guess', 'guess-captain', 'guess-tight', 'clue-captain'
         // але не за її межу. На Windows, macOS, iOS і Android ширини дробові, там тримаємо строгий запас 0.5 px.
         expect(t.wordW, t.word).toBeLessThanOrEqual(process.platform === 'linux' ? t.clientW : t.room + 0.5);
         expect(t.overlap, `чипи на слові ${t.word}`).toBe(false);
+        expect(t.glyph, `знак ключа на слові ${t.word}`).toBe(false);
       }
+      // відкриті плитки (і ключ того, хто підказує) мають знак: команди не лише кольором (spec 4.10)
+      expect(tiles.filter((t) => t.glyphs).length, 'знаки ключа').toBeGreaterThanOrEqual(f.includes('captain') ? 25 : 10);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'горизонтальний скрол').toBeLessThanOrEqual(0);
       // аудит F03: на телефоні нижній ряд дошки не ховається під кнопки дока, навіть з довгою підказкою і стрічкою підказок
       const under = await page.evaluate(() => {
