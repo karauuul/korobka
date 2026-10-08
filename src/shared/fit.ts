@@ -1,15 +1,15 @@
-// Підгонка слова на плитці без вимірювань у рантаймі (spec 4.6).
-import yanone700 from './yanone700.json' with { type: 'json' };
+// Підгонка слова на плитці без вимірювань у рантаймі (spec 4.6, шрифт плитки Onest 600 за 06-codenames).
+import onest600 from './onest600.json' with { type: 'json' };
 
-export type Metrics = { upm: number; adv: Record<string, number> };
+export type Metrics = { upm: number; adv: Record<string, number>; kern: Record<string, number> };
 
-const TRACK = 0.01; // --track-tile з tokens.css
-
-/** Ширина слова капсом у em: advance-ширини великих літер / upm + трекінг на кожну літеру.
- *  Невідомий символ рахується як найширша літера, тож оцінка безпечна. */
-export function wordEm(word: string, m: Metrics = yanone700): number {
+/** Ширина слова на плитці в em: перша літера велика, решта малі, трекінг 0, як у 06-codenames-m.
+ *  Додаємо лише додатний кернінг пар, а невідомий символ рахуємо найширшою літерою, тож оцінка не менша за справжню. */
+export function wordEm(word: string, m: Metrics = onest600): number {
   const widest = Math.max(...Object.values(m.adv));
+  const [first = '', ...rest] = word.toLocaleLowerCase('uk');
+  const chars = [first.toLocaleUpperCase('uk'), ...rest];
   let em = 0;
-  for (const ch of word.toLocaleUpperCase('uk')) em += (m.adv[ch] ?? widest) / m.upm + TRACK;
+  chars.forEach((ch, i) => (em += ((m.adv[ch] ?? widest) + (m.kern[ch + (chars[i + 1] ?? '')] ?? 0)) / m.upm));
   return em;
 }
