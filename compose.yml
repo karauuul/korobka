@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     init: true                       # tini: коректний SIGTERM для node як PID 1
     env_file: .env
-    ports: ["172.17.0.1:3002:3000"]  # вільний порт перевірити через ss -ltn
+    ports: ["127.0.0.1:3002:3000"]   # лише loopback: назовні веде nginx хоста (docs/deploy.md)
     volumes: ["./data:/data"]        # один раз: chown -R 1000:1000 ./data
     read_only: true
     tmpfs: [/tmp]
