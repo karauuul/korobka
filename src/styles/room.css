@@ -240,6 +240,23 @@ button.member,button.player{cursor:pointer;border-radius:12px}
 .entry--invite .me__stage{width:auto;height:auto;flex:1;min-height:160px}
 .entry--invite .me__nick{flex:none}
 .entry--invite .me__stage .av{--size:128px}
+/* гра, що вже йде: факт під кодом, хвилини з сервера */
+.door__live{display:flex;align-items:center;gap:10px;margin-top:16px;font:500 var(--fs-body)/1.2 var(--font-body);color:var(--t2)}
+.door__live b{color:var(--t1);font-weight:600}
+.door__live .dot{animation:live 1.6s var(--ease-in-out) infinite alternate}
+@keyframes live{to{opacity:.35}}
+/* посадка (Enter на кроці профілю): аватар підстрибує на світле місце, місце спалахує, нік стає в ряд; 600 мс, лише transform і opacity */
+.is-landing .ring__av--me{animation:land .6s var(--ease-out) both}
+@keyframes land{
+  38%{transform:rotate(var(--a)) translateY(-15em) rotate(calc(-1*var(--a))) rotateZ(28deg) rotateX(-58deg) translateY(-5em);animation-timing-function:cubic-bezier(.5,0,.9,.4)}
+  72%{transform:rotate(var(--a)) translateY(-15em) rotate(calc(-1*var(--a))) rotateZ(28deg) rotateX(-58deg) translateY(-.2em);animation-timing-function:var(--ease-out)}
+  86%{transform:rotate(var(--a)) translateY(-15em) rotate(calc(-1*var(--a))) rotateZ(28deg) rotateX(-58deg) translateY(-.9em)}
+}
+.is-landing .ring__seat--lit::after{inset:-.4em;border-radius:1.7em;box-shadow:inset 0 0 0 .14em rgb(255 138 95/.9),0 0 2.4em .5em rgb(255 107 61/.55);
+  animation:seat-flash .6s var(--ease-out) both}
+@keyframes seat-flash{0%,62%{opacity:0}80%{opacity:1}100%{opacity:.75}}
+.player--me{animation:seat-in .36s .24s var(--ease-spring) both}
+@keyframes seat-in{from{opacity:0;transform:translateY(8px) scale(.8)}}
 @media (min-width:1280px) and (min-height:900px){.app--invite{height:100dvh}}
 @media (max-width:767px){
   .app--invite{padding-bottom:calc(var(--btn-lg) + 48px + env(safe-area-inset-bottom))}

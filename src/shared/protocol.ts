@@ -26,7 +26,11 @@ export type IndexBoot = {
   rooms: { code: string; game: GameId | null; members: { name: string; avatar: Avatar; online: boolean }[] }[];
   gone?: string;
 };
-export type RoomBoot = { me: Profile | null; code: string; game: GameId | null; present: { name: string; avatar: Avatar; host?: boolean }[] };
+/** startedAt: початок сесії, що йде (хвилини гри на кроці профілю); now: годинник сервера, від нього рахує клієнт. */
+export type RoomBoot = {
+  me: Profile | null; code: string; game: GameId | null; startedAt: number | null; now: number;
+  present: { name: string; avatar: Avatar; host?: boolean }[];
+};
 
 export type ClientMsg =
   | { t: 'room.pick'; id: string; game: GameId }    // той, хто керує; лише без сесії

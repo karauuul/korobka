@@ -43,7 +43,7 @@ export function Ring({ me, others }: { me: Avatar; others: Avatar[] }) {
         <i className="ring__floor" /><i className="ring__pool" />
         {Array.from({ length: 12 }, (_, n) => <i key={n} className={cls('ring__seat', n === 7 && 'ring__seat--lit')} style={seat(n)} />)}
         {others.slice(0, SEATS.length).map((a, i) => <Fragment key={i}><i className="ring__sh" style={seat(SEATS[i])} /><Av a={a} className="ring__av" style={seat(SEATS[i])} /></Fragment>)}
-        <i className="ring__sh" style={seat(7)} /><Av a={me} className="ring__av" style={seat(7)} />
+        <i className="ring__sh" style={seat(7)} /><Av a={me} className="ring__av ring__av--me" style={seat(7)} />
       </div>
     </div>
   );

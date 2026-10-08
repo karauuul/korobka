@@ -369,17 +369,19 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     for (const r of live.values()) if (r.members.has(p.id)) broadcast(r);
   }
 
-  /** Кімната для boot і GET /api/rooms/:code без завантаження в пам’ять: з пам’яті, якщо жива, інакше з БД, усі офлайн. */
+  /** Кімната для boot і GET /api/rooms/:code без завантаження в пам’ять: з пам’яті, якщо жива, інакше з БД, усі офлайн.
+   *  Від сесії лише гра й startedAt (хвилини на кроці профілю), стан гри звідси не йде. */
   function peek(code: string) {
     const r = live.get(code), now = Date.now();
     const row = r ? null : db.room(code);
     if (!r && !row) return null;
     const ids = r ? byJoined(r) : db.members(code).map((m) => m.user);
     const session: Session | null = r ? r.session : row!.session && JSON.parse(row!.session);
-    const fresh = r || now - row!.updated_at < EVENING;
+    const cur = r || now - row!.updated_at < EVENING ? session : null;
     return {
       code,
-      game: fresh ? session?.game ?? null : null,
+      game: cur?.game ?? null,
+      startedAt: cur?.startedAt ?? null,
       members: [...names(ids).entries()].map(([id, p]) => ({
         name: p.name, avatar: p.avatar, online: r ? online(r, id, now) : false, host: r ? hostOf(r, now) === id : row!.owner === id,
       })),

@@ -50,7 +50,7 @@ const fake: GameDef<St, Act, View> = {
   result: (s) => (s.phase === 'over' ? { players: [...s.seats], winners: s.seats.filter((p) => (s.score[p] ?? 0) >= 3) } : null),
 };
 
-let port = 0, code = '';
+let port = 0, code = '', started = 0;   // started: startedAt сесії з boot, до і після рестарту
 const base = () => `http://127.0.0.1:${port}`;
 const AV: Avatar = { c: 1, s: 'leaf', p: 'solid' };
 type Ack = Extract<ServerMsg, { t: 'ack' }>;
@@ -175,8 +175,18 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
     });
 
     await t.test('запуск, проєкції без чужих секретів, дії', async () => {
+      const boot = async () => (await new Bot('гість').http('GET', `/api/boot?room=${code}`)).body;
+      assert.deepEqual(await boot().then((b) => [b.game, b.startedAt]), [null, null]);
+      const t0 = Date.now();
       const launched = ok(await A.send({ t: 'game.launch' }));
       for (const b of [A, B, C, D, E]) await b.until((x) => x.rev >= launched.rev && x.session !== null);
+      // boot кімнати для кроку профілю: гра і початок сесії, без стану гри
+      const mid = await boot();
+      assert.equal(mid.game, 'codenames');
+      assert.ok(mid.startedAt >= t0 && mid.startedAt <= mid.now, `startedAt ${mid.startedAt}`);
+      assert.deepEqual(Object.keys(mid).sort(), ['code', 'game', 'me', 'now', 'present', 'startedAt']);
+      for (const b of [A, B, C, D, E]) assert.ok(!JSON.stringify(mid).includes(b.view().mine!));
+      started = mid.startedAt;
       assert.deepEqual(A.view().seats, [A, B, C, D, E].map((b) => b.me));
       for (const b of [A, B, C, D, E]) {
         assert.ok(b.view().mine);
@@ -224,6 +234,7 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
         assert.equal(await b.closeCode(), 1012);
         assert.equal(b.bye, true);
       }
+      assert.equal((await A.http('GET', `/api/boot?room=${code}`)).body.startedAt, started);   // з SQLite, кімната ще не в пам’яті
       // власник ще не повернувся, але після рестарту має той самий запас 30 с: корона не стрибає до першого, хто прийшов
       await B.connect();
       assert.equal(B.room!.hostId, A.me);
