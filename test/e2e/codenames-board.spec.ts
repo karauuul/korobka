@@ -50,3 +50,16 @@ for (const f of ['wide', 'guess', 'guess-captain', 'clue-captain']) {
     });
   }
 }
+
+// spec v2 3.2: горизонтального скролу немає ніде, зокрема в лобі з 12 гравцями й довгими ніками і в підсумках
+for (const f of ['lobby-full', 'lobby-one', 'lobby-guest', 'end']) {
+  test(`${f} 320x640 без горизонтального скролу`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+    await page.waitForSelector('.app main');
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+}
