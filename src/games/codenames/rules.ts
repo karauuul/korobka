@@ -1,0 +1,291 @@
+// Кодові імена: правила, стани, проєкція (spec v1 5.2–5.7, 5.10; v2 1.5, 4.6). Лише сервер.
+// Коди відмов: тип Code у types.ts. Хост-дії перевіряються через ctx.hostId.
+import { readFileSync } from 'node:fs';
+import { GameError, type Ctx, type GameDef, type Memory, type PlayerId } from '../types.ts';
+import { GAMES } from '../meta.ts';
+import { wordEm } from '../../shared/fit.ts';
+import { cleanText } from '../../shared/text.ts';
+import { clueError } from './clue.ts';
+import { action, type Action, type Blocker, type Code, type Key, type LogEvent, type Over, type Seat, type State, type Team, type View } from './types.ts';
+
+export const WORDS = readFileSync(new URL('./words.uk.txt', import.meta.url), 'utf8')
+  .split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+
+const MAX = GAMES.codenames.max;
+const TEAMS: Team[] = ['a', 'b'];
+const other = (t: Team): Team => (t === 'a' ? 'b' : 'a');
+
+function need(ok: unknown, code: Code): asserts ok {
+  if (!ok) throw new GameError(code);
+}
+const set = (s: State, patch: Partial<State>) => Object.assign(s, patch);
+
+function shuffled<T>(xs: readonly T[], rng: () => number): T[] {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** 25 слів без повторів за вечір і без спільних перших 4 літер. Забракло: пам’ять вечора очищується. */
+export function pickWords(words: readonly string[], memory: Memory, rng: () => number): string[] {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const used = new Set(memory.usedWords);
+    const picked: string[] = [];
+    const prefixes = new Set<string>();
+    for (const w of shuffled(words.filter((x) => !used.has(x)), rng)) {
+      if (prefixes.has(w.slice(0, 4))) continue;
+      prefixes.add(w.slice(0, 4));
+      picked.push(w);
+      if (picked.length === 25) {
+        memory.usedWords.push(...picked);
+        return picked;
+      }
+    }
+    memory.usedWords = [];
+  }
+  throw new Error('словник замалий для поля');
+}
+
+// seats приходить з JSON, тож id з дії шукаємо лише серед власних ключів (не __proto__)
+const seatOf = (s: State, p: PlayerId): Seat | null | undefined => (Object.hasOwn(s.seats, p) ? s.seats[p] : undefined);
+const seated = (s: State) => Object.values(s.seats).filter((x) => x !== null).length;
+const captainOf = (s: State, t: Team) => Object.keys(s.seats).find((p) => s.seats[p]?.team === t && s.seats[p]?.role === 'captain');
+const found = (s: State, t: Team) => s.board.filter((x) => x.by !== null && x.key === t).length;
+const total = (s: State, t: Team) => (s.board.length === 0 ? 0 : t === s.first ? 9 : 8);
+
+export function blockers(seats: State['seats']): Blocker[] {
+  const list = Object.values(seats).filter((x) => x !== null);
+  const has = (team: Team, role: Seat['role']) => list.some((x) => x.team === team && x.role === role);
+  const out: Blocker[] = [];
+  if (list.length < 4) out.push('NEED_PLAYERS');
+  if (!has('a', 'captain')) out.push('NEED_CAPTAIN_A');
+  if (!has('b', 'captain')) out.push('NEED_CAPTAIN_B');
+  if (!has('a', 'guesser')) out.push('NEED_GUESSER_A');
+  if (!has('b', 'guesser')) out.push('NEED_GUESSER_B');
+  return out;
+}
+
+/** Перші MAX порівну у дві команди, по випадковому капітану в кожній; решта дивляться. */
+function seatAll(s: State, ids: PlayerId[], rng: () => number) {
+  for (const p of Object.keys(s.seats)) s.seats[p] = null;
+  for (const p of ids) {
+    s.seats[p] = null;
+    if (!s.order.includes(p)) s.order.push(p);
+  }
+  const odd: Team = rng() < 0.5 ? 'a' : 'b';   // команда, якій дістанеться непарний гравець
+  shuffled(ids.slice(0, MAX), rng).forEach((p, i) => {
+    s.seats[p] = { team: i % 2 === 0 ? odd : other(odd), role: i < 2 ? 'captain' : 'guesser' };
+  });
+}
+
+const log = (s: State, e: LogEvent) => s.log.push({ n: ++s.logN, ...e });
+
+const toSetup = (s: State) =>
+  set(s, { phase: 'setup', board: [], maxEm: 0, clues: [], marks: {}, over: null, exCaptains: [], log: [], guessesLeft: null, guessesMade: 0 });
+
+function newMatch(s: State, ctx: Ctx) {
+  const words = pickWords(WORDS, ctx.memory, ctx.rng);
+  const keys = shuffled<Key>([...Array<Key>(9).fill(s.first), ...Array<Key>(8).fill(other(s.first)), ...Array<Key>(7).fill('n'), 'x'], ctx.rng);
+  set(s, {
+    phase: 'clue', team: s.first, turn: s.turn + 1, guessesLeft: null, guessesMade: 0, clues: [], marks: {}, over: null, log: [],
+    board: words.map((word, i) => ({ word, key: keys[i], by: null, clue: null })),
+    maxEm: Math.ceil(Math.max(...words.map((w) => wordEm(w))) * 1000) / 1000,
+    exCaptains: TEAMS.map((t) => captainOf(s, t)).filter((p) => p !== undefined),
+  });
+}
+
+function passTurn(s: State) {
+  set(s, { team: other(s.team), phase: 'clue', turn: s.turn + 1, marks: {}, guessesLeft: null, guessesMade: 0 });
+  log(s, { kind: 'turn', team: s.team });
+}
+
+function finish(s: State, winner: Team | null, reason: Over['reason']) {
+  set(s, { phase: 'over', over: { winner, reason }, marks: {} });
+  log(s, { kind: 'over', winner, reason });
+}
+
+/** Капітан кожної команди переходить до наступного в order гравця тієї самої команди (spec 5.7). */
+function rotateCaptains(s: State) {
+  for (const t of TEAMS) {
+    const team = s.order.filter((p) => seatOf(s, p)?.team === t);
+    if (!team.length) continue;
+    const next = team[(team.findIndex((p) => s.seats[p]?.role === 'captain') + 1) % team.length];
+    for (const p of team) s.seats[p] = { team: t, role: p === next ? 'captain' : 'guesser' };
+  }
+}
+
+function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
+  const host = () => need(by === ctx.hostId, 'NOT_HOST');
+  const phase = (...ps: State['phase'][]) => need(ps.includes(s.phase), 'PHASE');
+  const guesser = () => {
+    const me = seatOf(s, by);
+    need(me?.team === s.team && me.role === 'guesser', 'NOT_YOUR_TURN');
+  };
+
+  switch (a.type) {
+    case 'seat': {
+      phase('setup');
+      if (a.team === null) {
+        s.seats[by] = null;
+        return;
+      }
+      const cap = captainOf(s, a.team);
+      need(a.role !== 'captain' || cap === undefined || cap === by, 'SEAT_TAKEN');
+      need(seatOf(s, by) || seated(s) < MAX, 'TABLE_FULL');
+      s.seats[by] = { team: a.team, role: a.role };
+      if (!s.order.includes(by)) s.order.push(by);
+      return;
+    }
+    case 'shuffle':
+      host(); phase('setup');
+      return seatAll(s, ctx.members.filter((m) => m.online).map((m) => m.id), ctx.rng);
+    case 'setRole': {
+      host(); phase('setup', 'clue', 'guess');
+      const cur = seatOf(s, a.player);
+      need(cur !== undefined, 'NO_PLAYER');
+      const inGame = s.phase !== 'setup';
+      if (a.team !== null) {
+        need(!inGame || a.role === 'captain' || !s.exCaptains.includes(a.player), 'SAW_KEY');
+        need(cur || seated(s) < MAX, 'TABLE_FULL');
+      }
+      delete s.marks[a.player];
+      if (a.team === null) {
+        s.seats[a.player] = null;
+        return;
+      }
+      if (a.role === 'captain') {
+        const old = captainOf(s, a.team);
+        // у грі колишній капітан бачив ключ, тож до кінця партії дивиться
+        if (old !== undefined && old !== a.player) s.seats[old] = inGame ? null : { team: a.team, role: 'guesser' };
+        if (inGame && !s.exCaptains.includes(a.player)) s.exCaptains.push(a.player);
+      }
+      s.seats[a.player] = { team: a.team, role: a.role };
+      return;
+    }
+    case 'start': {
+      host(); phase('setup');
+      const [blocker] = blockers(s.seats);
+      if (blocker) throw new GameError(blocker);
+      return newMatch(s, ctx);
+    }
+    case 'clue': {
+      phase('clue');
+      need(by === captainOf(s, s.team), 'NOT_YOUR_TURN');
+      const code = clueError(a.word, s.board.filter((x) => x.by === null).map((x) => x.word));
+      if (code) throw new GameError(code);
+      need(new Set(a.targets).size === a.targets.length && a.targets.every((i) => s.board[i].by === null), 'BAD_TARGETS');
+      const word = cleanText(a.word);
+      s.clues.push({ team: s.team, word, number: a.number, targets: a.targets, by });
+      set(s, { phase: 'guess', guessesLeft: a.number === 0 || a.number === 'inf' ? null : a.number + 1, guessesMade: 0, marks: {} });
+      log(s, { kind: 'clue', team: s.team, word, number: a.number });
+      return;
+    }
+    case 'mark':
+      phase('guess'); guesser();
+      if (a.card === null) {
+        delete s.marks[by];
+        return;
+      }
+      need(s.board[a.card].by === null, 'REVEALED');
+      s.marks[by] = a.card;
+      return;
+    case 'reveal': {
+      need(a.turn === s.turn, 'STALE');   // раніше за фазу: тап після зміни ходу завжди STALE
+      phase('guess'); guesser();
+      const tile = s.board[a.card];
+      if (tile.by !== null) return;      // подвійний тап: no-op
+      tile.by = by;
+      tile.clue = s.clues.length - 1;
+      s.guessesMade++;
+      for (const p of Object.keys(s.marks)) if (s.marks[p] === a.card) delete s.marks[p];
+      log(s, { kind: 'reveal', card: a.card, by });
+      const opp = other(s.team);
+      if (tile.key === 'x') return finish(s, opp, 'black');
+      if (tile.key === s.team) {
+        if (found(s, s.team) === total(s, s.team)) return finish(s, s.team, 'all');
+        if (s.guessesLeft !== null && --s.guessesLeft === 0) passTurn(s);
+        return;
+      }
+      if (tile.key === opp && found(s, opp) === total(s, opp)) return finish(s, opp, 'gift');
+      return passTurn(s);
+    }
+    case 'endTurn':
+      need(a.turn === s.turn, 'STALE');
+      phase('guess'); guesser();
+      need(s.guessesMade > 0, 'NEED_FIRST_GUESS');
+      return passTurn(s);
+    case 'endGame':
+      host(); phase('clue', 'guess');
+      return finish(s, null, 'ended');
+    case 'rematch':
+      host(); phase('over');
+      rotateCaptains(s);
+      s.first = other(s.first);
+      toSetup(s);
+      if (blockers(s.seats).length === 0) newMatch(s, ctx);   // інакше лобі зі збереженими місцями і причиною
+      return;
+    case 'toSetup':
+      host(); phase('over');
+      s.first = other(s.first);
+      toSetup(s);
+      return;
+  }
+}
+
+function view(s: State, viewer: PlayerId | null): View {
+  const me = viewer === null ? null : seatOf(s, viewer) ?? null;
+  const over = s.phase === 'over';
+  const captain = me?.role === 'captain';
+  return {
+    phase: s.phase, me: me && { ...me },
+    seats: structuredClone(s.seats), order: [...s.order], exCaptains: [...s.exCaptains],
+    board: s.board.map((t) => ({ word: t.word, key: over || captain || t.by !== null ? t.key : null, by: t.by, clue: t.clue })),
+    maxEm: s.maxEm,
+    first: s.first, team: s.team, turn: s.turn,
+    guessesLeft: s.guessesLeft, guessesMade: s.guessesMade,
+    clues: s.clues.map((c) => ({ team: c.team, word: c.word, number: c.number, by: c.by, targets: over || c.by === viewer ? [...c.targets] : null })),
+    marks: { ...s.marks },
+    found: { a: found(s, 'a'), b: found(s, 'b') }, total: { a: total(s, 'a'), b: total(s, 'b') },
+    startBlockers: blockers(s.seats),
+    over: s.over && { ...s.over },
+    log: structuredClone(s.log),
+  };
+}
+
+export const codenames: GameDef<State, Action, View> = {
+  id: 'codenames',
+  action,
+  init(members, ctx) {
+    const s: State = {
+      phase: 'setup', seats: {}, order: [], exCaptains: [], board: [], maxEm: 0,
+      first: ctx.rng() < 0.5 ? 'a' : 'b', team: 'a', turn: 0, guessesLeft: null, guessesMade: 0,
+      clues: [], marks: {}, over: null, log: [], logN: 0,
+    };
+    seatAll(s, members, ctx.rng);
+    return s;
+  },
+  act,
+  view,
+  /** У setup новенький обирає місце сам; у грі сідає відгадувати в меншу команду (при рівності в сині). */
+  join(s, p) {
+    if (seatOf(s, p) !== undefined) return;
+    s.seats[p] = null;
+    s.order.push(p);
+    if (s.phase === 'setup' || s.exCaptains.includes(p) || seated(s) >= MAX) return;
+    const size = (t: Team) => Object.values(s.seats).filter((x) => x?.team === t).length;
+    s.seats[p] = { team: size('a') < size('b') ? 'a' : 'b', role: 'guesser' };
+  },
+  leave(s, p) {
+    delete s.seats[p];
+    delete s.marks[p];
+    s.order = s.order.filter((x) => x !== p);
+  },
+  result(s) {
+    if (s.phase !== 'over' || !s.over) return null;
+    const players = Object.keys(s.seats).filter((p) => s.seats[p] !== null);
+    return { players, winners: players.filter((p) => s.seats[p]?.team === s.over?.winner) };
+  },
+};

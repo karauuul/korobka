@@ -1,0 +1,471 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { GameError, type Ctx, type Memory } from '../types.ts';
+import { wordEm } from '../../shared/fit.ts';
+import { blockers, codenames, pickWords, WORDS } from './rules.ts';
+import { clueError, similarOnBoard } from './clue.ts';
+import type { Key, State, Team, View } from './types.ts';
+
+const { join, leave, result } = codenames as Required<typeof codenames>;
+
+function mulberry32(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type G = { s: State; memory: Memory; members: string[]; host: string; rng: () => number };
+
+const ctxOf = (g: G): Ctx => ({
+  now: 0, rng: g.rng, hostId: g.host, memory: g.memory,
+  members: g.members.map((id) => ({ id, name: id, online: true })),
+});
+
+function launch(members: string[], seed = 1): G {
+  const g = { members: [...members], host: members[0], rng: mulberry32(seed), memory: { usedWords: [], seenCards: [] } } as unknown as G;
+  g.s = codenames.init(members, ctxOf(g));
+  return g;
+}
+
+/** Як рушій (spec 3.3): zod, act на клоні стану й пам’яті, commit лише без відмови. Не GameError = баг. */
+function run(g: G, by: string, raw: unknown): string | null {
+  const parsed = codenames.action.safeParse(raw);
+  if (!parsed.success) return 'BAD_ACTION';
+  const draft = structuredClone({ s: g.s, memory: g.memory });
+  try {
+    codenames.act(draft.s, by, parsed.data, { ...ctxOf(g), memory: draft.memory });
+  } catch (e) {
+    if (e instanceof GameError) return e.message;
+    throw e;
+  }
+  g.s = draft.s;
+  g.memory = draft.memory;
+  return null;
+}
+const ok = (g: G, by: string, a: unknown) => assert.equal(run(g, by, a), null);
+function no(g: G, by: string, a: unknown, code: string) {
+  const before = structuredClone(g.s);
+  assert.equal(run(g, by, a), code);
+  assert.deepEqual(g.s, before);
+}
+
+// p0 капітан помаранчевих, p1 відгадує; p2 капітан синіх, p3 відгадує.
+const CAP: Record<Team, string> = { a: 'p0', b: 'p2' };
+const GUESS: Record<Team, string> = { a: 'p1', b: 'p3' };
+function started(seed = 1, extra: string[] = []): G {
+  const g = launch(['p0', 'p1', 'p2', 'p3', ...extra], seed);
+  for (const t of ['a', 'b'] as Team[]) {
+    ok(g, 'p0', { type: 'setRole', player: CAP[t], team: t, role: 'captain' });
+    ok(g, 'p0', { type: 'setRole', player: GUESS[t], team: t, role: 'guesser' });
+  }
+  for (const p of extra) ok(g, 'p0', { type: 'setRole', player: p, team: null });
+  ok(g, 'p0', { type: 'start' });
+  return g;
+}
+const other = (t: Team): Team => (t === 'a' ? 'b' : 'a');
+const idx = (g: G, key: Key) => g.s.board.findIndex((t) => t.by === null && t.key === key);
+function clue(g: G, number: number | 'inf' = 1) {
+  ok(g, CAP[g.s.team], { type: 'clue', word: 'абв', number, targets: [] });
+}
+const reveal = (g: G, key: Key, by = GUESS[g.s.team]) => run(g, by, { type: 'reveal', card: idx(g, key), turn: g.s.turn });
+
+test('init: перші 12 порівну, по капітану в команді, решта дивляться', () => {
+  const ids = Array.from({ length: 13 }, (_, i) => `p${i}`);
+  const g = launch(ids);
+  const seats = ids.map((p) => g.s.seats[p]);
+  assert.equal(g.s.phase, 'setup');
+  assert.equal(seats[12], null);
+  for (const t of ['a', 'b'] as Team[]) {
+    assert.equal(seats.filter((x) => x?.team === t).length, 6);
+    assert.equal(seats.filter((x) => x?.team === t && x.role === 'captain').length, 1);
+  }
+  assert.deepEqual(codenames.view(g.s, 'p0').startBlockers, []);
+  const three = launch(['p0', 'p1', 'p2']);
+  no(three, 'p0', { type: 'start' }, 'NEED_PLAYERS');
+});
+
+test('старт: причини в порядку лотка, сервер повторно валідує', () => {
+  const g = launch(['p0', 'p1', 'p2', 'p3']);
+  for (const p of g.members) ok(g, 'p0', { type: 'setRole', player: p, team: 'a', role: 'guesser' });
+  ok(g, 'p0', { type: 'setRole', player: 'p0', team: 'a', role: 'captain' });
+  assert.deepEqual(blockers(g.s.seats), ['NEED_CAPTAIN_B', 'NEED_GUESSER_B']);
+  no(g, 'p0', { type: 'start' }, 'NEED_CAPTAIN_B');
+  ok(g, 'p0', { type: 'setRole', player: 'p1', team: 'b', role: 'captain' });
+  assert.deepEqual(codenames.view(g.s, null).startBlockers, ['NEED_GUESSER_B']);
+  no(g, 'p0', { type: 'start' }, 'NEED_GUESSER_B');
+  no(g, 'p3', { type: 'start' }, 'NOT_HOST');
+  ok(g, 'p0', { type: 'setRole', player: 'p2', team: 'b', role: 'guesser' });
+  no(g, 'p3', { type: 'seat', team: 'b', role: 'captain' }, 'SEAT_TAKEN');
+  ok(g, 'p3', { type: 'seat', team: null });
+  assert.deepEqual(blockers(g.s.seats), ['NEED_PLAYERS', 'NEED_GUESSER_A']);
+  ok(g, 'p3', { type: 'seat', team: 'a', role: 'guesser' });
+  ok(g, 'p0', { type: 'start' });
+  assert.equal(g.s.phase, 'clue');
+});
+
+test('поле: 25 слів, ключ 9/8/7/1, без спільних перших 4 літер, пам’ять вечора', () => {
+  const g = started();
+  const count = (k: Key) => g.s.board.filter((t) => t.key === k).length;
+  assert.equal(g.s.board.length, 25);
+  assert.equal(count(g.s.first), 9);
+  assert.equal(count(other(g.s.first)), 8);
+  assert.equal(count('n'), 7);
+  assert.equal(count('x'), 1);
+  assert.equal(g.s.team, g.s.first);
+  assert.equal(new Set(g.s.board.map((t) => t.word.slice(0, 4))).size, 25);
+  assert.deepEqual(g.memory.usedWords, g.s.board.map((t) => t.word));
+  assert.ok(g.s.maxEm >= Math.max(...g.s.board.map((t) => wordEm(t.word))));
+  // забракло невикористаних: пам’ять очищується
+  const mem = { usedWords: WORDS.slice(0, WORDS.length - 10), seenCards: [] };
+  assert.equal(pickWords(WORDS, mem, mulberry32(2)).length, 25);
+  assert.equal(mem.usedWords.length, 25);
+});
+
+test('хід: своє, нейтральне, чуже, ліміт число + 1, 0 і ∞ без ліміту', () => {
+  const g = started();
+  const t = g.s.team;
+  clue(g, 1);
+  assert.equal(g.s.guessesLeft, 2);
+  no(g, GUESS[t], { type: 'endTurn', turn: g.s.turn }, 'NEED_FIRST_GUESS');
+  no(g, CAP[t], { type: 'reveal', card: 0, turn: g.s.turn }, 'NOT_YOUR_TURN');
+  no(g, GUESS[other(t)], { type: 'reveal', card: 0, turn: g.s.turn }, 'NOT_YOUR_TURN');
+  assert.equal(reveal(g, t), null);
+  assert.equal(g.s.phase, 'guess');
+  assert.equal(reveal(g, t), null);                       // бонусна спроба
+  assert.equal(g.s.phase, 'clue');                        // спроби вичерпано
+  assert.equal(g.s.team, other(t));
+  clue(g, 0);
+  assert.equal(g.s.guessesLeft, null);
+  for (let i = 0; i < 3; i++) assert.equal(reveal(g, other(t)), null);
+  assert.equal(g.s.phase, 'guess');
+  ok(g, GUESS[other(t)], { type: 'endTurn', turn: g.s.turn });
+  assert.equal(g.s.team, t);
+  clue(g, 'inf');
+  assert.equal(reveal(g, 'n'), null);                     // нейтральне передає хід
+  assert.equal(g.s.team, other(t));
+  clue(g, 3);
+  const before = g.s.board.filter((x) => x.key === t && x.by !== null).length;
+  assert.equal(reveal(g, t), null);                       // чуже зараховується суперникові й передає хід
+  assert.equal(g.s.board.filter((x) => x.key === t && x.by !== null).length, before + 1);
+  assert.equal(g.s.team, t);
+  assert.equal(result(g.s), null);
+});
+
+test('кінець: чорна, усі свої на бонусній спробі, останнє слово суперника', () => {
+  const black = started(3);
+  const t = black.s.team;
+  clue(black);
+  assert.equal(reveal(black, 'x'), null);
+  assert.deepEqual(black.s.over, { winner: other(t), reason: 'black' });
+  const res = result(black.s);
+  assert.deepEqual(res?.players.toSorted(), ['p0', 'p1', 'p2', 'p3']);
+  assert.deepEqual(res?.winners.toSorted(), [CAP[other(t)], GUESS[other(t)]].toSorted());
+  no(black, 'p0', { type: 'endGame' }, 'PHASE');
+  no(black, GUESS[t], { type: 'reveal', card: 0, turn: black.s.turn }, 'PHASE');
+
+  const all = started(4);
+  const a = all.s.team;
+  for (const x of all.s.board) if (x.key === a) x.by = 'p9';
+  all.s.board.find((x) => x.key === a)!.by = null;       // лишилось одне своє
+  clue(all, 0);
+  assert.equal(reveal(all, a), null);
+  assert.deepEqual(all.s.over, { winner: a, reason: 'all' });
+
+  const bonus = started(5);
+  const b = bonus.s.team;
+  for (const x of bonus.s.board) if (x.key === b) x.by = 'p9';
+  for (const x of bonus.s.board.filter((y) => y.key === b).slice(0, 2)) x.by = null;
+  clue(bonus, 1);
+  assert.equal(reveal(bonus, b), null);
+  assert.equal(reveal(bonus, b), null);                   // друга, бонусна
+  assert.deepEqual(bonus.s.over, { winner: b, reason: 'all' });
+
+  const gift = started(6);
+  const c = gift.s.team;
+  for (const x of gift.s.board) if (x.key === other(c)) x.by = 'p9';
+  gift.s.board.find((x) => x.key === other(c))!.by = null;
+  clue(gift);
+  assert.equal(reveal(gift, other(c)), null);
+  assert.deepEqual(gift.s.over, { winner: other(c), reason: 'gift' });
+
+  const ended = started(7);
+  no(ended, 'p1', { type: 'endGame' }, 'NOT_HOST');
+  ok(ended, 'p0', { type: 'endGame' });
+  assert.deepEqual(ended.s.over, { winner: null, reason: 'ended' });
+  assert.deepEqual(result(ended.s)?.winners, []);
+});
+
+test('підказка: формат, збіг з невідкритим словом, м’яке попередження', () => {
+  const board = ['міст', 'дуб'];
+  for (const w of ['міст', 'Міст', 'MICT', 'мі\u{301}ст', 'МІСТ ', 'мi\u{301}cт']) assert.equal(clueError(w, board), 'CLUE_ON_BOARD', w);
+  for (const w of ['два слова', '', ' ', '-міст', 'міст-', 'а'.repeat(25), 'ліс!']) assert.equal(clueError(w, board), 'CLUE_FORMAT', w);
+  for (const w of ['річка', 'Нью-Йорк', 'НЛО', '7', 'сім’я', 'м\x27яч']) assert.equal(clueError(w, board), null, w);
+  assert.equal(clueError('міст', ['дуб']), null);         // плитку МІСТ відкрито
+  assert.equal(similarOnBoard('мостовий', board), 'міст');
+  assert.equal(similarOnBoard('місто', board), 'міст');
+  assert.equal(similarOnBoard('Дубовий', board), 'дуб');
+  for (const w of ['річка', 'НЛО', '7', 'Нью-Йорк']) assert.equal(similarOnBoard(w, board), null, w);
+
+  const g = started();
+  const t = g.s.team;
+  const i = idx(g, 'n');
+  g.s.board[i].word = 'міст';
+  no(g, CAP[t], { type: 'clue', word: 'MICT', number: 1, targets: [] }, 'CLUE_ON_BOARD');
+  no(g, CAP[t], { type: 'clue', word: 'два слова', number: 1, targets: [] }, 'CLUE_FORMAT');
+  no(g, CAP[t], { type: 'clue', word: 'абв', number: 1, targets: [1, 1] }, 'BAD_TARGETS');
+  no(g, CAP[t], { type: 'clue', word: 'абв', number: 10, targets: [] }, 'BAD_ACTION');
+  no(g, GUESS[t], { type: 'clue', word: 'абв', number: 1, targets: [] }, 'NOT_YOUR_TURN');
+  g.s.board[i].by = 'p9';
+  ok(g, CAP[t], { type: 'clue', word: 'Міст', number: 2, targets: [idx(g, t)] });
+  assert.equal(g.s.clues[0].word, 'Міст');
+});
+
+function assertHidden(v: View, viewer: string | null) {
+  for (const t of v.board) if (t.by === null) assert.equal(t.key, null, `${viewer}: ключ невідкритої плитки`);
+  for (const c of v.clues) if (c.by !== viewer) assert.equal(c.targets, null, `${viewer}: чужі targets`);
+}
+
+test('проєкція: ключ лише капітанам, targets лише автору, після over усім', () => {
+  const g = started(1, ['p4']);
+  const t = g.s.team;
+  ok(g, CAP[t], { type: 'clue', word: 'абв', number: 2, targets: [idx(g, t)] });
+  for (const viewer of [GUESS[t], GUESS[other(t)], 'p4', null, 'stranger', '__proto__', 'constructor']) {
+    const v = codenames.view(g.s, viewer);
+    assertHidden(v, viewer);
+    assert.equal(v.board.filter((x) => x.key !== null).length, 0);
+  }
+  for (const c of ['p0', 'p2']) assert.ok(codenames.view(g.s, c).board.every((x) => x.key !== null));
+  assert.deepEqual(codenames.view(g.s, CAP[t]).clues[0].targets, g.s.clues[0].targets);
+  assert.equal(codenames.view(g.s, CAP[other(t)]).clues[0].targets, null);
+  assert.equal(reveal(g, 'n'), null);
+  const v = codenames.view(g.s, null);
+  assert.equal(v.board.filter((x) => x.key !== null).length, 1);
+  assert.equal(v.found.a + v.found.b, 0);
+  ok(g, 'p0', { type: 'endGame' });
+  for (const viewer of ['p1', 'p4', null]) {
+    const o = codenames.view(g.s, viewer);
+    assert.ok(o.board.every((x) => x.key !== null));
+    assert.deepEqual(o.clues[0].targets, g.s.clues[0].targets);
+  }
+});
+
+test('гонка: два reveal в одному тіку, перший нейтральний', () => {
+  const g = started();
+  clue(g, 3);
+  const turn = g.s.turn;
+  const t = g.s.team;
+  ok(g, GUESS[t], { type: 'reveal', card: idx(g, 'n'), turn });
+  const second = g.s.board.findIndex((x) => x.by === null);
+  no(g, GUESS[t], { type: 'reveal', card: second, turn }, 'STALE');
+  no(g, GUESS[t], { type: 'endTurn', turn }, 'STALE');
+  assert.equal(g.s.board.filter((x) => x.by !== null).length, 1);
+  // подвійний тап по своєму: друга дія no-op
+  const h = started(2);
+  clue(h, 3);
+  const card = idx(h, h.s.team);
+  ok(h, GUESS[h.s.team], { type: 'reveal', card, turn: h.s.turn });
+  const before = structuredClone(h.s);
+  ok(h, GUESS[h.s.team], { type: 'reveal', card, turn: h.s.turn });
+  assert.deepEqual(h.s, before);
+});
+
+test('чипи: лише той, хто відгадує в активній команді; знімаються на відкритті й зміні ходу', () => {
+  const g = started();
+  const t = g.s.team;
+  clue(g, 3);
+  const own = idx(g, t);
+  ok(g, GUESS[t], { type: 'mark', card: own });
+  no(g, CAP[t], { type: 'mark', card: own }, 'NOT_YOUR_TURN');
+  assert.deepEqual(codenames.view(g.s, null).marks, { [GUESS[t]]: own });
+  ok(g, GUESS[t], { type: 'reveal', card: own, turn: g.s.turn });
+  assert.deepEqual(g.s.marks, {});
+  no(g, GUESS[t], { type: 'mark', card: own }, 'REVEALED');
+  ok(g, GUESS[t], { type: 'mark', card: idx(g, 'n') });
+  ok(g, GUESS[t], { type: 'mark', card: null });
+  ok(g, GUESS[t], { type: 'mark', card: idx(g, 'n') });
+  ok(g, GUESS[t], { type: 'endTurn', turn: g.s.turn });
+  assert.deepEqual(g.s.marks, {});
+});
+
+test('реванш: ті самі команди, капітан по колу, перша команда чергується, слова нові', () => {
+  const g = started(1, ['p4', 'p5']);
+  ok(g, 'p0', { type: 'setRole', player: 'p4', team: 'a', role: 'guesser' });
+  ok(g, 'p0', { type: 'setRole', player: 'p5', team: 'b', role: 'guesser' });
+  const words = new Set<string>();
+  for (let round = 0; round < 4; round++) {
+    for (const w of g.s.board) {
+      assert.ok(!words.has(w.word), `повтор ${w.word}`);
+      words.add(w.word);
+    }
+    const first = g.s.first;
+    const caps = (['a', 'b'] as Team[]).map((t) => Object.keys(g.s.seats).find((p) => g.s.seats[p]?.team === t && g.s.seats[p]?.role === 'captain'));
+    ok(g, 'p0', { type: 'endGame' });
+    no(g, 'p1', { type: 'rematch' }, 'NOT_HOST');
+    ok(g, 'p0', { type: 'rematch' });
+    assert.equal(g.s.phase, 'clue');
+    assert.equal(g.s.first, other(first));
+    assert.equal(result(g.s), null);
+    const next = (['a', 'b'] as Team[]).map((t) => Object.keys(g.s.seats).find((p) => g.s.seats[p]?.team === t && g.s.seats[p]?.role === 'captain'));
+    assert.notDeepEqual(next, caps);
+    assert.deepEqual(['p0', 'p1', 'p4'].map((p) => g.s.seats[p]?.team), ['a', 'a', 'a']);
+  }
+  // по колу за order: a = p0, p1, p4; після 3 реваншів знову p0... тут 4, тож p1
+  assert.equal(g.s.seats.p1?.role, 'captain');
+  // когось бракує: лобі зі збереженими місцями
+  leave(g.s, 'p5', ctxOf(g));
+  leave(g.s, 'p3', ctxOf(g));
+  ok(g, 'p0', { type: 'endGame' });
+  ok(g, 'p0', { type: 'rematch' });
+  assert.equal(g.s.phase, 'setup');
+  assert.deepEqual(codenames.view(g.s, null).startBlockers, ['NEED_GUESSER_B']);
+  assert.equal(g.s.seats.p0?.team, 'a');
+});
+
+test('join і leave, заміна капітана посеред гри', () => {
+  const g = started(1);
+  const t = g.s.team;
+  join(g.s, 'p4', ctxOf(g));
+  assert.deepEqual(g.s.seats.p4, { team: 'b', role: 'guesser' });   // рівність: у сині
+  join(g.s, 'p5', ctxOf(g));
+  assert.deepEqual(g.s.seats.p5, { team: 'a', role: 'guesser' });
+  join(g.s, 'p4', ctxOf(g));                               // повторний join нічого не міняє
+  assert.deepEqual(g.s.seats.p4, { team: 'b', role: 'guesser' });
+  // капітан пішов: команда чекає, хост призначає
+  leave(g.s, CAP[t], ctxOf(g));
+  assert.ok(codenames.view(g.s, null).startBlockers.includes(t === 'a' ? 'NEED_CAPTAIN_A' : 'NEED_CAPTAIN_B'));
+  g.host = 'p1';
+  const sub = t === 'a' ? 'p5' : 'p4';
+  ok(g, 'p1', { type: 'setRole', player: sub, team: t, role: 'captain' });
+  assert.ok(codenames.view(g.s, sub).board.every((x) => x.key !== null));
+  assert.ok(g.s.exCaptains.includes(sub));
+  // новий капітан замінює чинного: колишній дивиться, відгадувати йому не можна
+  const subOther = CAP[other(t)];
+  ok(g, 'p1', { type: 'setRole', player: GUESS[other(t)], team: other(t), role: 'captain' });
+  assert.equal(g.s.seats[subOther], null);
+  no(g, 'p1', { type: 'setRole', player: subOther, team: other(t), role: 'guesser' }, 'SAW_KEY');
+  no(g, 'p1', { type: 'setRole', player: 'nobody', team: 'a', role: 'guesser' }, 'NO_PLAYER');
+  no(g, 'p1', { type: 'setRole', player: '__proto__', team: 'a', role: 'guesser' }, 'NO_PLAYER');
+  assertHidden(codenames.view(g.s, subOther), subOther);
+  // той, хто бачив ключ, повернувся: дивиться
+  leave(g.s, subOther, ctxOf(g));
+  join(g.s, subOther, ctxOf(g));
+  assert.equal(g.s.seats[subOther], null);
+  // у setup новенький обирає сам
+  const s = launch(['p0', 'p1', 'p2', 'p3']);
+  join(s.s, 'p4', ctxOf(s));
+  assert.equal(s.s.seats.p4, null);
+});
+
+test('fuzz: 5 seeds, випадкові дії, інваріанти, ключ не витікає, партії закінчуються', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const rng = mulberry32(seed * 7919);
+    const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rng() * xs.length)];
+    const ids = Array.from({ length: 4 + Math.floor(rng() * 9) }, (_, i) => `p${i}`);
+    const g = launch(ids, seed);
+    let nextId = ids.length, matches = 0, lastTurn = 0, matchTurn = -1;
+    for (let step = 0; step < 2500; step++) {
+      // учасники приходять і йдуть (хост p0 лишається)
+      if (rng() < 0.02) {
+        const p = `p${nextId++}`;
+        g.members.push(p);
+        join(g.s, p, ctxOf(g));
+      } else if (rng() < 0.02 && g.members.length > 1) {
+        const p = pick(g.members.slice(1));
+        g.members = g.members.filter((x) => x !== p);
+        leave(g.s, p, ctxOf(g));
+      }
+      const s = g.s;
+      const capOf = (t: Team) => Object.keys(s.seats).find((p) => s.seats[p]?.team === t && s.seats[p]?.role === 'captain');
+      const guessers = Object.keys(s.seats).filter((p) => s.seats[p]?.team === s.team && s.seats[p]?.role === 'guesser');
+      const hidden = s.board.flatMap((t, i) => (t.by === null ? [i] : []));
+      const actor = rng() < 0.15 ? pick([...g.members, 'stranger']) : null;
+      let by = 'p0';
+      let a: unknown;
+      if (actor !== null) {
+        by = actor;
+        a = pick<unknown>([
+          { type: 'seat', team: pick(['a', 'b', null]), role: pick(['captain', 'guesser']) },
+          { type: 'shuffle' }, { type: 'start' }, { type: 'endGame' }, { type: 'rematch' }, { type: 'toSetup' },
+          { type: 'setRole', player: pick([...g.members, 'x']), team: pick(['a', 'b', null]), role: pick(['captain', 'guesser']) },
+          { type: 'clue', word: pick(['абв', 'MICT', s.board[0]?.word ?? 'ліс', 'два слова', '']), number: pick([0, 3, 'inf', 12]), targets: [pick([0, 24, 30])] },
+          { type: 'mark', card: pick([0, 12, 24, null, -1]) },
+          { type: 'reveal', card: pick([0, 12, 24, 25]), turn: s.turn - pick([0, 1]) },
+          { type: 'endTurn', turn: s.turn - pick([0, 1]) },
+          { type: 'junk' }, null, 'reveal',
+        ]);
+      } else if (s.phase === 'setup') {
+        a = blockers(s.seats).length ? { type: 'shuffle' } : { type: 'start' };
+      } else if (s.phase === 'clue') {
+        const cap = capOf(s.team);
+        if (cap === undefined) a = { type: 'setRole', player: pick(g.members), team: s.team, role: 'captain' };
+        else {
+          by = cap;
+          a = { type: 'clue', word: pick(['абв', 'річка', 'Нью-Йорк']), number: pick([0, 1, 2, 3, 9, 'inf']), targets: hidden.slice(0, Math.floor(rng() * 4)) };
+        }
+      } else if (s.phase === 'guess') {
+        if (!guessers.length) a = rng() < 0.5 ? { type: 'endGame' } : { type: 'setRole', player: pick(g.members), team: s.team, role: 'guesser' };
+        else {
+          by = pick(guessers);
+          const r = rng();
+          a = r < 0.6 ? { type: 'reveal', card: pick(hidden), turn: s.turn }
+            : r < 0.8 ? { type: 'mark', card: pick([...hidden, null]) }
+            : r < 0.95 ? { type: 'endTurn', turn: s.turn } : { type: 'endGame' };
+        }
+      } else a = pick([{ type: 'rematch' }, { type: 'rematch' }, { type: 'toSetup' }]);
+
+      const before = g.s;
+      const code = run(g, by, a);
+      g.s = JSON.parse(JSON.stringify(g.s));   // стан живе в SQLite як JSON
+      const t = (a as { type?: string } | null)?.type;
+      if (before.phase === 'over' && t !== 'rematch' && t !== 'toSetup') {
+        assert.ok(code !== null || JSON.stringify(g.s) === JSON.stringify(before), `після over змінилось: ${t}`);
+      }
+      if (before.phase !== 'over' && g.s.phase === 'over') {
+        matches++;
+        assert.ok(result(g.s));
+      }
+      if (g.s.phase === 'clue' && g.s.clues.length === 0) matchTurn = g.s.turn;   // щойно роздана партія
+      invariants(g.s, [...g.members, 'stranger', null], matchTurn);
+      assert.ok(g.s.turn >= lastTurn, 'turn монотонний');
+      lastTurn = g.s.turn;
+    }
+    assert.ok(matches >= 20, `seed ${seed}: лише ${matches} партій`);
+  }
+});
+
+function invariants(s: State, viewers: (string | null)[], matchTurn: number) {
+  const seatedN = Object.values(s.seats).filter((x) => x !== null).length;
+  assert.ok(seatedN <= 12);
+  for (const team of ['a', 'b'] as Team[]) assert.ok(Object.values(s.seats).filter((x) => x?.team === team && x.role === 'captain').length <= 1);
+  assert.equal(result(s) !== null, s.phase === 'over');
+  if (s.board.length) {
+    const count = (k: Key) => s.board.filter((t) => t.key === k).length;
+    assert.deepEqual([count(s.first), count(s.first === 'a' ? 'b' : 'a'), count('n'), count('x')], [9, 8, 7, 1]);
+    // кожна зміна ходу йде після щонайменше одного відкриття, тож ходів за партію ≤ 25 і партія скінченна
+    assert.ok(s.turn - matchTurn <= s.board.filter((t) => t.by !== null).length, 'хід без відкриття');
+  } else assert.equal(s.phase, 'setup');
+  const last = s.clues.at(-1);
+  if (s.phase === 'guess' && last && typeof last.number === 'number' && last.number > 0) {
+    assert.ok(s.guessesMade <= last.number + 1);
+    assert.equal(s.guessesLeft, last.number + 1 - s.guessesMade);
+  }
+  for (const [p, card] of Object.entries(s.marks)) {
+    assert.equal(s.phase, 'guess');
+    assert.deepEqual(s.seats[p], { team: s.team, role: 'guesser' });
+    assert.equal(s.board[card].by, null);
+  }
+  for (const viewer of viewers) {
+    const v = codenames.view(s, viewer);
+    const seat = viewer === null ? null : Object.hasOwn(s.seats, viewer) ? s.seats[viewer] : null;
+    if (s.phase === 'over') assert.ok(v.board.every((t) => t.key !== null));
+    else if (seat?.role === 'captain') assert.deepEqual(v.board.map((t) => t.key), s.board.map((t) => t.key));
+    else assertHidden(v, viewer);
+    for (const team of ['a', 'b'] as Team[]) {
+      assert.equal(v.found[team], s.board.filter((t) => t.by !== null && t.key === team).length);
+      assert.ok(v.found[team] <= v.total[team]);
+    }
+  }
+}

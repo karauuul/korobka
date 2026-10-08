@@ -26,7 +26,7 @@ test('nb', () => {
 
 test('wordEm', () => {
   assert.ok(Math.abs(wordEm('ііі') - wordEm('ІІІ')) < 1e-9);
-  assert.ok(wordEm('електричка') < 3.807);
+  assert.ok(wordEm('млинець') < 4.369 && wordEm('велосипед') > 4.369); // межа lint: 56.8 px плитки / 13 px
   assert.ok(wordEm('\u{2605}') >= wordEm('щ')); // невідомий символ рахується найширшим
 });
 
