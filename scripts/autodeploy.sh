@@ -13,9 +13,11 @@ SHA=$(git rev-parse origin/main)
 SHORT=$(git rev-parse --short origin/main)
 LIVE=$(curl -fsS https://korobka.katr.net/healthz | sed -n 's/.*"build":"\([^"]*\)".*/\1/p')
 [ "$LIVE" = "$SHORT" ] && exit 0
-# CI цього коміту: усі check runs завершені й жоден не впав; поки щось біжить, чекаємо наступного тіку
-RUNS=$(gh api "repos/$REPO/commits/$SHA/check-runs" --jq '[.check_runs[] | .status + ":" + (.conclusion // "")] | join(" ")')
-[ -n "$RUNS" ] || exit 0
+# CI цього коміту: джоб test з ci.yml мусить бути серед check runs і зелений, решта завершені й не впали;
+# поки щось біжить або test ще не з’явився, чекаємо наступного тіку
+CHECKS=$(gh api "repos/$REPO/commits/$SHA/check-runs" --jq '.check_runs')
+[ "$(echo "$CHECKS" | jq -r '[.[] | select(.name == "test" and .conclusion == "success")] | length')" -gt 0 ] || exit 0
+RUNS=$(echo "$CHECKS" | jq -r '[.[] | .status + ":" + (.conclusion // "")] | join(" ")')
 for r in $RUNS; do
   case "$r" in completed:success|completed:skipped|completed:neutral) ;; completed:*) echo "CI $SHORT: $r, не деплоїмо"; exit 0 ;; *) exit 0 ;; esac
 done
