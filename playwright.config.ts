@@ -1,10 +1,15 @@
 import { defineConfig } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 // e2e (spec 3.12): прод-сервер на окремому порту віддає свіжий dist (npm run e2e спершу збирає).
 const PORT = process.env.E2E_PORT ?? '3199';
+// Окрема тимчасова БД на кожен запуск; воркери читають конфіг знову, тож шлях один через env
+const DATA_DIR = (process.env.E2E_DATA ??= mkdtempSync(join(tmpdir(), 'korobka-e2e-')));
 
 export default defineConfig({
   testDir: 'test/e2e',
   use: { baseURL: `http://localhost:${PORT}` },
-  webServer: { command: 'node src/server/main.ts', env: { PORT }, url: `http://localhost:${PORT}/healthz` },
+  webServer: { command: 'node src/server/main.ts', env: { PORT, DATA_DIR }, url: `http://localhost:${PORT}/healthz` },
 });
