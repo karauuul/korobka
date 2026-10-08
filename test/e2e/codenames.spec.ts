@@ -212,7 +212,14 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // ---------- хід 2: усі 8 слів, рестарт сервера посеред відгадування ----------
     const t2 = (await keys(cap2)).flatMap((k, i) => (k === second ? [i] : []));
     expect(t2).toHaveLength(8);
-    await giveClue(cap2, t2, 'велосипедист', all, '08-clue-captain-2');
+    // хід g2 настав, поки його не було на зв’язку: перший знімок нового сокета не стукає
+    await g2.ctx.setOffline(true);
+    await expect(g2.page.locator('.conn')).toHaveText(OFFLINE);
+    await giveClue(cap2, t2, 'велосипедист', [], '08-clue-captain-2');   // без g2 смуга каже «Нікому відгадувати», «Спроб» немає
+    await g2.ctx.setOffline(false);
+    await expect(g2.page.locator('.conn')).toHaveText('');
+    for (const p of all) await clueFits(p, 'велосипедист');
+    expect(await buzz(g2)).toBe(0);
     for (const i of t2.slice(0, 3)) await guess(g2, cap2, i, all);
     await tile(g2, t2[3]).click();   // мітка до рестарту живе в стані сесії
     await expect(tile(cap2, t2[3]).locator('.marks .av')).toHaveCount(1);
@@ -229,7 +236,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(tile(g2, t2[3])).toHaveClass(/\bis-mine\b/);
     await g2.page.locator('button.btn--primary', { hasText: 'Відкрити' }).click();
     for (const p of all) await expect(tile(p, t2[3])).toHaveClass(REVEALED);
-    expect(await buzz(g2)).toBe(1);   // перепідключення після рестарту не стукає вдруге
+    expect(await buzz(g2)).toBe(0);   // ні рестарт сервера, ні знімки того самого ходу
     await hide(g1, true);
     for (const i of t2.slice(4)) await guess(g2, cap2, i, all);
 
