@@ -1,11 +1,13 @@
 @import "./base.css";
 
 /* Геометрія коробки (--box-w, --lid-h, --box-top, --box-x) лежить у base.css, бо смуга хедера на всіх сторінках має розміри кришки */
-:root{--rim:10px; --pad:16px; --well-pad:20px; --tile-w:168px; --card-w:104px; --peek:14px; --cell:44px}
-@media (max-width:640px){:root{--rim:6px; --pad:10px; --well-pad:10px; --tile-w:96px; --card-w:60px}}
+:root{--rim:10px; --pad:16px; --well-pad:20px; --tile-w:168px; --card-w:104px; --peek:14px; --cell:44px; --team-mark:12px;
+  /* Кришка сидить на основі, яка вужча на 10 px з кожного боку (знак «Кришка»): край основи визирає на 15 px під торцем */
+  --box-edge:0 3px 0 var(--board-core),0 22px 0 -10px color-mix(in srgb,var(--paper) 86%,var(--board-core)),0 25px 0 -10px var(--board-core),var(--sh-rest)}
+@media (max-width:640px){:root{--rim:6px; --pad:10px; --well-pad:10px; --tile-w:96px; --card-w:60px; --team-mark:9px}}
 
 /* Лампа: єдиний градієнт на сторінці, нерухома */
-.lamp{position:fixed;z-index:0;left:var(--box-x);top:calc(var(--box-top) + var(--lid-h) * .46);width:calc(var(--box-w) * 2.4);aspect-ratio:1;
+.lamp{position:fixed;z-index:0;left:var(--box-x);top:calc(var(--box-top) + var(--lid-h) * .46);width:calc(var(--box-w) * 2.1);aspect-ratio:1;
   translate:-50% -50%;background:var(--lamp-pool);pointer-events:none}
 
 /* ---------- Кришка (spec 2.3) ----------
@@ -13,7 +15,7 @@
    контактна тінь на ::before ще нижче: кришка є stacking context (container-type), тож фон самого елемента ліг би над тінню. */
 .lid{position:absolute;z-index:3;top:var(--box-top);left:var(--box-x);box-sizing:border-box;width:var(--box-w);height:var(--lid-h);
   transform:translateX(-50%);display:grid;grid-template-rows:minmax(0,1fr) var(--header-h);container-type:inline-size;color:var(--ink);cursor:pointer}
-.lid::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;background:var(--paper);box-shadow:0 3px 0 var(--board-core),var(--sh-rest)}
+.lid::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;background:var(--paper);box-shadow:var(--box-edge)}
 /* 80% ширини: навіть на scale 1.22 тінь не ширша за кришку, тож не дає горизонтального скролу на телефоні */
 .lid::before{content:"";position:absolute;z-index:-1;left:10%;right:10%;bottom:-20px;height:48px;background:var(--contact);opacity:.9;pointer-events:none}
 
@@ -27,12 +29,18 @@
 .lid__band{display:grid;align-items:center;padding:0 5.5cqi;border-top:1.5px solid var(--ink)}
 .lid__shut,.lid__bar{grid-area:1/1;display:flex;align-items:center;gap:var(--s-3);min-width:0}
 /* Смужка піднята на ті 3 px, на які піднята грань фішки поруч: flex центрує коробку фішки, а не видиму грань */
-.lid__shut .strip{flex:1;margin:0;translate:0 -3px}
+.lid__shut .strip{flex:1;margin:0;translate:0 -3px;text-wrap:balance}
+/* Вузька кришка: друга половина смужки йде новим рядком, а точка між половинами зникає, тож точка ніколи не висить у кінці рядка */
+@media (max-width:640px){@container (max-width:335px){.strip__br{display:block;height:0;visibility:hidden}}}
+@media (min-width:641px){@container (max-width:350px){.strip__br{display:block;height:0;visibility:hidden}}}
 .lid__open{flex:none}
 .lid__open::after{content:"";position:absolute;inset:0;border-radius:14px} /* тап будь-де по кришці; кільце фокусу лишається на фішці */
 .lid__bar .lockup{margin-right:auto;border:0;background:none;cursor:pointer}
 .lid__sound .chit__face{width:var(--tap);padding:0}
-@media (hover:hover) and (pointer:fine){.lid__bar .lockup:hover .kb-lid{transform:rotate(6deg)}}
+@media (hover:hover) and (pointer:fine){
+  .lid__bar .lockup:hover .kb-lid{transform:rotate(6deg)}
+  [data-lid=closed] .lid:hover .lid__mark .kb-lid{transform:rotate(-6deg)} /* знак прочиняє кришку ще на 6deg: «відкрий мене» */
+}
 @media (max-width:640px){.lid__open{--chit-h:var(--tap)}}
 
 /* Заміна вмісту смуги: закриття 0–120 мс; відкриття 380–500 мс геть, 450–590 мс сюди */
@@ -45,6 +53,8 @@
 /* Док: кришка стає хедером, на екрані лишається лише смуга */
 [data-lid=open] .lid{position:fixed;top:env(safe-area-inset-top);transform:translate(-50%,calc(var(--header-h) - 100%));cursor:auto}
 [data-lid=open] .lid::before{scale:1.18;opacity:.5}
+/* Без основи, поки кришка в повітрі й у доку: основа це вкладка, вона лишається на столі */
+:is([data-lid=open],[data-closing]) .lid::after{box-shadow:0 3px 0 var(--board-core),var(--sh-rest)}
 [data-lid=open] .lid__open::after{display:none}
 [data-lid=open] .lid__face{visibility:hidden;transition:visibility 0s 730ms}
 /* h1 лишається в дереві доступності; opacity 0 з тією ж затримкою, що й обличчя, тож у safe area над смугою нічого не видно */
@@ -56,7 +66,7 @@
 /* ---------- Вкладка (spec 2.5) ---------- */
 .land{position:relative;z-index:1;padding:var(--box-top) max(var(--gutter),env(safe-area-inset-right)) 0 max(var(--gutter),env(safe-area-inset-left))}
 .insert{position:relative;z-index:2;box-sizing:border-box;display:grid;width:var(--box-w);min-height:var(--lid-h);margin:0 auto;padding:var(--rim);
-  border-radius:14px;background:var(--paper);box-shadow:0 3px 0 var(--board-core),var(--sh-rest);container:insert/inline-size}
+  border-radius:14px;background:var(--paper);box-shadow:var(--box-edge);container:insert/inline-size}
 /* Під закритою кришкою вкладка не вища за кришку: на телефоні відсіки довші, а квиток має стояти під коробкою */
 [data-lid=closed]:not([data-closing]) .insert{height:var(--lid-h);overflow:clip}
 /* Поки кришка їде в док, невидимі ще фішки не ловлять другий тап по «Відкрити» */
@@ -71,9 +81,9 @@
 .well{position:relative;display:grid;grid-template:minmax(110px,1fr) repeat(3,auto)/minmax(0,1fr);padding:var(--well-pad);border-radius:10px;
   box-shadow:var(--well);container-type:inline-size}
 /* Вузькі відсіки (телефон, 200% зуму): тексти довші за об’єкт, і різницю їхньої довжини бере рядок тексту,
-   а не об’єкта, тож назви сусідніх відсіків на одній висоті. Рядок об’єкта не нижчий за віяло (вищий з двох об’єктів).
-   Широка вкладка тримає рядки spec 2.5. */
-@container insert (max-width:40em){.well{grid-template-rows:minmax(max(110px,var(--card-w) * 1.7),auto) 1fr auto auto}}
+   а не об’єкта, тож назви сусідніх відсіків на одній висоті. Рядок об’єкта заввишки з віяло (вищий з двох об’єктів, 102 px на телефоні),
+   без запасу до 110 px, тож квиток коду ближче до згину. Широка вкладка тримає рядки spec 2.5. */
+@container insert (max-width:40em){.well{grid-template-rows:minmax(calc(var(--card-w) * 1.7),auto) 1fr auto auto}}
 .well__obj{position:relative;place-self:center;rotate:-.6deg}
 .well:nth-child(2n) .well__obj{rotate:.6deg}
 .well__obj::before{content:"";position:absolute;z-index:-1;left:6%;right:6%;bottom:-12%;height:30%;background:var(--contact);opacity:.42}
@@ -89,6 +99,9 @@
 .well [data-new]::after{content:"";position:absolute;inset:0;border-radius:10px} /* уся лунка є ціллю тапу */
 /* Висота під найдовшу помилку на цій ширині лунки, тож помилка не зсуває квитки (CLS 0) */
 .well__err{min-height:1.5em;margin:var(--s-1) 0 0;font-size:var(--t-small)}
+/* Десктоп: лунка велика, тож і об’єкти більші. Стос 252×168, віяло 150×225, слово тією ж формулою зі стелею 48 px.
+   Від 740 px, а не 700: вужча вкладка з ними вища за кришку (до 49 px на 720), і квиток їхав би на відкритті */
+@container insert (min-width:740px){.well{--tile-w:252px;--card-w:150px;--peek:20px;--tile-max:48px}}
 @container (max-width:340px){.well__err{min-height:3em}}
 @container (max-width:200px){.well__err{min-height:4.5em}}
 @container (max-width:128px){.well__err{min-height:6em}}
@@ -97,6 +110,10 @@
   .well__blurb{font-size:var(--t-small);line-height:1.45}
   .well [data-new]{--chit-h:var(--tap);flex:1 1 100%}
   .well [data-new] .chit__face{padding:0 var(--s-2)}
+  .well__chits .chit--tertiary .chit__face{padding:0} /* «Правила» на лінії тексту відсіку */
+  /* Помилка ділить рядок з «Правила» (той ховається, поки вона є), тож під ним немає порожнього крафту; резерв висоти той самий, CLS 0 */
+  .well__err{margin-top:calc(-1 * var(--tap))}
+  .well:has(.well__err:not(:empty)) .chit--tertiary{visibility:hidden}
 }
 
 /* № 01: стос плиток. Шари зсунуті на 2 px, з-під стосу визирають помаранчева ● і синя ■ */
@@ -105,14 +122,15 @@
   left:calc(var(--peek) + var(--k,0) * 2px);top:calc(var(--peek) + var(--k,0) * 2px);box-shadow:0 2px 0 var(--board-core),0 1px 2px rgba(0,0,0,.2)}
 .stack .tile:nth-child(3n+1){--rot:-.6deg}
 .stack .tile:nth-child(3n+2){--rot:.6deg}
+.stack .stack__top{--rot:.6deg} /* явно: на роздачі hover під нею лежить наступна плитка, і nth-child зсувається */
 .stack .tile:nth-child(3){--k:5}.stack .tile:nth-child(4){--k:4}.stack .tile:nth-child(5){--k:3}.stack .tile:nth-child(6){--k:2}.stack .tile:nth-child(7){--k:1}
 .stack .stack__peek--b{left:0;top:0;background:var(--ink-blue);box-shadow:0 0 0 2px var(--paper),0 3px 0 1px var(--board-core)}
 .stack .stack__peek--a{left:calc(var(--peek) * 2 + 10px);top:calc(var(--peek) * 2 + 10px);background:var(--ink-orange)}
-.stack__peek::after{content:"";position:absolute;width:7px;height:7px}
-.stack__peek--b::after{left:3.5px;top:3.5px;background:var(--paper)}
-.stack__peek--a::after{right:3.5px;bottom:3.5px;border-radius:50%;background:var(--ink)}
+.stack__peek::after{content:"";position:absolute;width:var(--team-mark);aspect-ratio:1;margin:calc((var(--peek) - var(--team-mark)) / 2)}
+.stack__peek--b::after{left:0;top:0;background:var(--paper)}
+.stack__peek--a::after{right:0;bottom:0;border-radius:50%;background:var(--ink)}
 /* Та сама формула, що й на дошці (spec 4.6), для однієї плитки: ширина тексту / --max-em слова з boot */
-.stack .tile__word{--t-tile:clamp(11px,calc((var(--tile-w) - 2 * var(--tile-pad)) / var(--max-em,3.807)),34px)}
+.stack .tile__word{--t-tile:clamp(11px,calc((var(--tile-w) - 2 * var(--tile-pad)) / var(--max-em,3.807)),var(--tile-max,34px))}
 
 /* № 02: віяло з 5 карток, вісь унизу по центру */
 .fan{width:calc(var(--card-w) * 1.95);height:calc(var(--card-w) * 1.7)}
@@ -120,10 +138,18 @@
   padding:3px;border-radius:8px;background:var(--paper);box-shadow:0 2px 0 var(--board-core),0 1px 3px rgba(0,0,0,.22);transform-origin:50% 118%;rotate:var(--a)}
 .card:nth-child(1){--a:-16deg}.card:nth-child(2){--a:-8deg}.card:nth-child(3){--a:0deg}.card:nth-child(4){--a:8deg}.card:nth-child(5){--a:16deg}
 .card svg{display:block;width:100%;height:100%;clip-path:inset(0 round 5px)}
+/* Десктоп: hover або фокус розгортає віяло ширше, верхня картка трохи піднімається; стос роздає слово з main.ts */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .card{transition:rotate var(--d-move) var(--ease-settle),translate var(--d-move) var(--ease-settle)}
+  .well:is(:hover,:has(:focus-visible)) .card:nth-child(1){--a:-26deg}
+  .well:is(:hover,:has(:focus-visible)) .card:nth-child(2){--a:-13deg}
+  .well:is(:hover,:has(:focus-visible)) .card:nth-child(4){--a:13deg}
+  .well:is(:hover,:has(:focus-visible)) .card:nth-child(5){--a:26deg;translate:0 -6px}
+}
 @media (max-width:640px){.card{border-radius:6px;padding:2.5px}.card svg{clip-path:inset(0 round 3.5px)}}
 
 /* ---------- Квитки (spec 2.6) ---------- */
-.below{position:relative;z-index:1;display:grid;justify-items:center;margin-top:-10px}
+.below{position:relative;z-index:1;display:grid;justify-items:center;margin-top:5px} /* квиток заходить на 10 px під край основи (15 px під коробкою) */
 .tickets{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s-4)}
 .ticket__paper{box-sizing:border-box;height:92px;padding-top:18px;align-items:center}
 .ticket__stub{align-self:stretch;margin-top:-18px;padding-top:18px}
@@ -150,9 +176,9 @@
 .ticket__go{flex:none;min-width:72px;margin-right:10px}
 
 .ticket--back{position:relative;color:var(--ink);text-decoration:none}
-/* Кільце фокусу лише навколо видимої частини квитка: верхні 10 px ховаються під коробкою, ще 3 px під її торцем */
+/* Кільце фокусу лише навколо видимої частини квитка: верхні 10 px ховаються під краєм основи */
 .ticket--back:focus-visible{box-shadow:none}
-.ticket--back:focus-visible::after{content:"";position:absolute;inset:19px 0 0;border-radius:var(--r-ticket);box-shadow:var(--focus-ring);pointer-events:none}
+.ticket--back:focus-visible::after{content:"";position:absolute;inset:16px 0 0;border-radius:var(--r-ticket);box-shadow:var(--focus-ring);pointer-events:none}
 .ticket--back .ticket__paper{width:260px}
 .ticket--back .ticket__stub{background:var(--g-dark);color:var(--g-on-dark)}
 .ticket__row{display:flex;align-items:baseline;gap:var(--s-2);min-width:0}
@@ -163,7 +189,9 @@
 
 @media (max-width:640px){
   .tickets{flex-direction:column;align-items:center;width:100%;gap:var(--s-3)}
-  .ticket--code,.ticket--code .ticket__paper{width:100%}
+  /* Завширшки з основу (коробка без 2 × 10 px): повний квиток визирав би кутами з-під країв основи */
+  .ticket--code{width:calc(100% - 20px)}
+  .ticket--code .ticket__paper{width:100%}
   .ticket__paper{height:88px}
   .msg{min-height:3em}
 }

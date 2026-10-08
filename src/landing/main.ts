@@ -5,7 +5,8 @@ import { isMuted, play, setMuted, unlock } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { roomCode } from '../shared/text.ts';
 
-type Boot = { stackWord: { word: string; em: number }; discord: boolean };
+type Word = { word: string; em: number };
+type Boot = { stackWords: Word[]; discord: boolean };
 
 const html = document.documentElement;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -18,9 +19,14 @@ const say = (text: string) => { msg.textContent = text; };
 
 // Boot з HTML; без нього (dev, bfcache) питаємо сервер (spec 3.8)
 const boot: Boot = JSON.parse($('boot')?.textContent ?? 'null') ?? await (await fetch('/api/boot')).json();
-const word = $('stack-word');
-word.textContent = boot.stackWord.word;
-word.style.setProperty('--max-em', String(boot.stackWord.em));
+/** Слово на плитці стосу: кегль рахує CSS з його em (spec 4.6). */
+const putWord = (tile: Element, w: Word) => {
+  const el = tile.querySelector<HTMLElement>('.tile__word')!;
+  el.textContent = w.word;
+  el.style.setProperty('--max-em', String(w.em));
+};
+const stackWell = document.querySelector<HTMLElement>('.well[data-game=codenames]')!;
+putWord(stackWell.querySelector('.stack__top')!, boot.stackWords[0]);
 $('login').hidden = !boot.discord;
 
 // Інтро: чистий CSS під data-intro; будь-який ввід ставить усе в кінцевий стан
@@ -56,9 +62,10 @@ async function fade(swap: () => void) {
 
 /* Телефон: відсіки довші за кришку, тож під закритою кришкою вкладка обрізана до її висоти (cut px ховає обрізка).
    Край вкладки (clip-path), квитки й футер (translate) їдуть в одному таймлайні з кришкою, тож квиток не ховається під крафт.
-   Збоку кліп виходить на 40 px за коробку, щоб тінь не зникала; знизу його край іде рівно з квитком (до торця 3 px),
-   інакше крафт на ходу накрив би підпис квитка. */
+   Збоку кліп виходить на 40 px за коробку, щоб тінь не зникала; знизу його край іде на 10 px нижче за верх квитка,
+   як край основи (BASE px під коробкою, --box-edge), інакше крафт на ходу накрив би підпис квитка. */
 const clip = (cut: number) => `inset(-40px -40px ${cut}px)`;
+const BASE = 15;
 
 function open() {
   if (moving || html.dataset.lid === 'open') return;
@@ -87,7 +94,7 @@ function open() {
   lid.animate([{ scale: 1, easing: cssVar('--ease-out') }, { scale: 1.008, offset: 80 / 730, easing: heavy }, { scale: 1 }], 730);
   lid.animate([{ scale: 1, opacity: 0.9 }, { scale: 1.18, opacity: 0.5 }], { duration: 80, easing: cssVar('--ease-out'), pseudoElement: '::before' });
   const cut = insert.offsetHeight - lid.offsetHeight;
-  if (cut) insert.animate({ clipPath: [clip(cut), clip(-3)] }, dock);
+  if (cut) insert.animate({ clipPath: [clip(cut - BASE), clip(-BASE)] }, dock);
   moved.forEach((el, i) => {
     const dy = from[i] - top(el);
     if (dy) el.animate({ translate: [`0 ${dy}px`, '0 0'] }, dock);
@@ -142,7 +149,7 @@ function close() {
     { [prop]: a, easing: fall }, { [prop]: b, offset: 0.5, easing: cushion }, { [prop]: c },
   ], { duration: 900, fill: 'forwards', composite: prop === 'translate' ? 'add' : 'replace' }));
   // На подушці край крафту йде рівно з низом кришки (вона за 18 px над місцем), тож з-під неї видно стіл, а не ряд фішок
-  if (cut) land(insert, 'clipPath', clip(-3), clip(cut + 18), clip(cut));
+  if (cut) land(insert, 'clipPath', clip(-BASE), clip(cut + 18), clip(cut));
   moved.forEach((el, i) => {
     const dy = to[i] - from[i];
     if (dy) land(el, 'translate', '0 0', `0 ${dy * half}px`, `0 ${dy}px`);
@@ -273,6 +280,29 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-new]')) {
     creating = false;
   });
 }
+
+// ---------- Hover стосу (spec 2.5): одна роздача на кожен захід мишею чи фокусом, лише десктоп ----------
+// Верхня плитка з’їжджає праворуч і гасне, з-під неї піднімається наступна з новим словом. Reduced motion: слово міняється миттєво.
+const fine = matchMedia('(hover: hover) and (pointer: fine)');
+let wordAt = 0, dealing = false;
+function dealWord() {
+  if (!fine.matches || dealing || moving) return;
+  const top = stackWell.querySelector('.stack__top')!;
+  wordAt = (wordAt + 1) % boot.stackWords.length;
+  const next = top.cloneNode(true) as HTMLElement;
+  putWord(next, boot.stackWords[wordAt]);
+  top.before(next); // під верхньою: пізніший сусід малюється згори
+  if (reduced()) return top.remove();
+  dealing = true;
+  next.animate({ translate: ['2px 2px', '0 0'] }, { duration: 320, easing: cssVar('--ease-settle') }); // з місця шару під нею
+  // половину шляху плитка ще ціла й відкриває нове слово зліва, далі швидко гасне (≈ 90 мс), тож два слова не накладаються довго
+  void done(top.animate([{ translate: '0 0', opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.85 }, { translate: '40% 0', opacity: 0 }],
+    { duration: 320, easing: cssVar('--ease-out'), fill: 'forwards' })).then(() => { top.remove(); dealing = false; });
+}
+stackWell.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') dealWord(); });
+stackWell.addEventListener('focusin', (e) => {
+  if (!stackWell.contains(e.relatedTarget as Node | null) && (e.target as Element).matches(':focus-visible')) dealWord();
+});
 
 // Повернення кнопкою «Назад» з bfcache: знімаємо стани очікування
 addEventListener('pageshow', (e) => {

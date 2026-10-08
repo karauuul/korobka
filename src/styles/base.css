@@ -37,9 +37,10 @@ html{-webkit-tap-highlight-color:transparent}
 }
 /* Телефон у ландшафті: коробка ліворуч на висоту екрана під смугою дока, квитки праворуч; хедер телефонний.
    Від 600 px: вужчий ландшафт (568×320) бере портретний стовпчик, а портретних телефонів такої ширини немає.
-   Ширина коробки: що лишилося від в’юпорта після полів з safe area, квитка коду 336 px і проміжку 16 px. */
+   Ширина коробки: що лишилося від в’юпорта після полів з safe area, квитка коду 336 px і проміжку 16 px.
+   Знизу 31 px: край основи під кришкою (15 px) і ще 16 px до краю екрана. */
 @media (max-height:500px) and (orientation:landscape) and (min-width:600px){
-  :root{--header-h:52px; --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 8px); --lid-h:calc(100svh - var(--box-top) - 16px);
+  :root{--header-h:52px; --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 8px); --lid-h:calc(100svh - var(--box-top) - 31px);
     --box-w:min(var(--lid-h) * 1.25,100vw - max(16px,env(safe-area-inset-left)) - max(16px,env(safe-area-inset-right)) - 336px - 16px);
     --box-x:calc(max(16px,env(safe-area-inset-left)) + var(--box-w) / 2)}
 }

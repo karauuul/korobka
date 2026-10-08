@@ -9,13 +9,18 @@ const WORDS = readFileSync(new URL('../games/codenames/words.uk.txt', import.met
 
 export type LastRoom = { code: string; game: GameId; count: number };
 
-/** Boot для головної: me і lastRoom з’являться разом із сесіями (етап 4). discord: чи налаштовано вхід через Discord. */
+/** Boot для головної: me і lastRoom з’являться разом із сесіями (етап 4). discord: чи налаштовано вхід через Discord.
+ *  stackWords: 6 різних слів словника для стосу на лендінгу (перше лежить згори, решту роздає hover), кожне з em. */
 export function boot() {
-  const word = WORDS[Math.floor(Math.random() * WORDS.length)];
+  const pool = [...WORDS];
+  const stackWords = Array.from({ length: 6 }, () => {
+    const [word] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+    return { word, em: Math.round(wordEm(word) * 1000) / 1000 };
+  });
   return {
     me: null,
     lastRoom: null as LastRoom | null,
-    stackWord: { word, em: Math.round(wordEm(word) * 1000) / 1000 },
+    stackWords,
     games: GAMES,
     discord: Boolean(process.env.DISCORD_CLIENT_ID),
   };

@@ -20,12 +20,11 @@ export const S = {
   open: 'Відкрити',
   openAria: 'Відкрити коробку',
   closeAria: 'Закрити коробку',
-  boxStrip: strip(
-    no('00'),
-    players(Math.min(...all.map((g) => g.min)), Math.max(...all.map((g) => g.max))),
-    `${range(Math.min(...all.map((g) => g.minutes[0])), Math.max(...all.map((g) => g.minutes[1])))} хв`,
-    'для своїх',
-  ),
+  /** Двома половинами: на вузькій кришці друга йде новим рядком без точки між ними (index.html, landing.css). */
+  boxStrip: {
+    head: strip(no('00'), players(Math.min(...all.map((g) => g.min)), Math.max(...all.map((g) => g.max)))),
+    tail: strip(`${range(Math.min(...all.map((g) => g.minutes[0])), Math.max(...all.map((g) => g.minutes[1])))} хв`, 'для своїх'),
+  },
 
   sound: 'Звук',
   gamesAria: 'Ігри',
