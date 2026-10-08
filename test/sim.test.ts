@@ -2,7 +2,9 @@
 // Запуск: node --test test/sim.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
@@ -435,6 +437,25 @@ test('кімнати, куди ніхто не зайшов, прибирає х
     assert.deepEqual(['1111', '2222', '3333', '4444'].map((c) => !!db.room(c)), [true, false, true, true]);
   } finally {
     db.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Регресія CI: браузер відкриває з’єднання наперед (preconnect) і може не надіслати жодного запиту. closeIdleConnections()
+// таке з’єднання простоєм не вважає, тож close() чекав, поки браузер сам його закриє (на CI хвилинами, тест падав за таймаутом).
+test('close() не чекає на з’єднання без жодного запиту', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const srv = await start({ port: 0, dataDir });
+  const sock = connect(srv.port, '127.0.0.1');
+  await once(sock, 'connect');
+  const guard = setTimeout(() => sock.destroy(), 4000);   // без фіксу close() інакше висів би, поки клієнт сам не піде
+  try {
+    const t0 = Date.now();
+    await srv.close();
+    assert.ok(Date.now() - t0 < 3000, `close() тривав ${Date.now() - t0} мс`);
+  } finally {
+    clearTimeout(guard);
+    sock.destroy();
     rmSync(dataDir, { recursive: true, force: true });
   }
 });

@@ -283,8 +283,12 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     async close() {
       clearInterval(minute);
       hub.stop();
-      // Клієнтам, що не відповіли на close, даємо 1 с, далі рвемо
-      const late = setTimeout(() => wss.clients.forEach((ws) => ws.terminate()), 1000);
+      // Клієнтам, що не відповіли на close, даємо 1 с, далі рвемо. closeAllConnections рве й HTTP-з’єднання без жодного запиту
+      // (preconnect браузера): closeIdleConnections їх не чіпає, і server.close() чекав би, поки браузер сам їх закриє
+      const late = setTimeout(() => {
+        wss.clients.forEach((ws) => ws.terminate());
+        server.closeAllConnections();
+      }, 1000);
       const closed = new Promise((ok) => server.close(ok));
       server.closeIdleConnections();
       await closed;
