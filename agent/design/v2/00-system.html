@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>коробка · система v2</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<style>
+html,body{width:1440px;height:1800px;overflow:hidden}
+.sheet{height:1800px;padding:32px 40px;display:grid;grid-template-columns:repeat(12,1fr);
+  grid-template-rows:72px 340px 400px 410px 1fr;gap:16px}
+.s5{grid-column:span 5}.s7{grid-column:span 7}.s4{grid-column:span 4}.s3{grid-column:span 3}.s8{grid-column:span 8}.s12{grid-column:1/-1}
+.col{display:flex;flex-direction:column}
+.cap{font:500 12px/1.3 var(--font-body);color:var(--t3)}
+.cap b{color:var(--t2);font-weight:600}
+
+/* шапка */
+
+/* знак */
+.lock{flex:1;display:grid;place-items:center;position:relative;margin-top:14px;border-radius:var(--r-3);
+  background:radial-gradient(60% 80% at 50% 50%,rgb(255 107 61/.08),transparent 70%)}
+.clear{position:relative;padding:37px;outline:1px dashed rgb(255 255 255/.16);border-radius:4px}
+.clear>.logo{outline:1px solid rgb(255 107 61/.28)}
+.marks{display:flex;align-items:flex-end;gap:22px;margin-top:18px}
+.marks figure{display:flex;flex-direction:column;align-items:center;gap:10px}
+.marks .gap{flex:1}
+
+/* палітра */
+.pal{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.pal-row{display:grid;grid-template-columns:112px 1fr;align-items:center;gap:12px}
+.pal-row>span{font:500 13px/1.2 var(--font-body);color:var(--t2)}
+.strip{display:flex;height:35px;border-radius:11px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.strip i{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 9px;font:600 12px/1.1 var(--font-body);font-style:normal;color:var(--ink);min-width:0;white-space:nowrap;overflow:hidden}
+.strip i em{font-style:normal;font-weight:500;opacity:.7;font-size:12px}
+.strip i.d{color:var(--t1)}
+.strip i.d+i.d{box-shadow:inset 1px 0 0 var(--line)}
+
+/* типографіка */
+.fam{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.fam>div{padding:10px 14px;border-radius:var(--r-3);background:var(--well);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fam .big{line-height:1}
+.fam .cap{text-align:right}
+.ty{display:flex;flex-direction:column;margin-top:6px}
+.ty>div{display:grid;grid-template-columns:96px 1fr;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
+.ty>div:last-child{border-bottom:0}
+.ty .cap{white-space:nowrap}
+
+/* керування */
+.rowx{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.icons{display:grid;grid-template-columns:repeat(14,1fr);padding:12px 10px;border-radius:var(--r-3);background:var(--well);border:1px solid var(--line);color:var(--t2);justify-items:center}
+
+/* аватари */
+.avgrid{display:grid;grid-template-columns:232px 1fr;gap:28px;margin-top:14px}
+.stage{height:232px;display:grid;place-items:center;position:relative;
+  background:radial-gradient(110px 90px at 50% 50%,rgb(141 178 255/.22),transparent 70%),radial-gradient(circle,rgb(255 255 255/.09) 1px,transparent 1.4px) 0 0/16px 16px,rgb(0 0 0/.22)}
+.stage .av{--size:128px;filter:drop-shadow(0 18px 28px rgb(0 0 0/.5))}
+.namebar{display:flex;gap:8px;margin-top:12px}
+.pickx{display:grid;grid-template-columns:96px 1fr;align-items:center;row-gap:10px}
+.pickx .opts{display:flex;gap:6px}
+.pickx .opts.sw{gap:2px;margin-left:-6px}
+.pickx .patch{width:26px;height:26px;border-radius:8px}
+.sizes{align-items:flex-end;gap:14px!important}
+.sizes>span{display:flex;flex-direction:column;align-items:center;gap:6px;font:500 11px/1 var(--font-body);color:var(--t3)}
+.sizes__sep{width:1px;align-self:stretch;background:var(--line)}
+.sizes .av-wrap{margin-bottom:8px}
+.marks .cap{white-space:nowrap}
+.matrix{display:flex;justify-content:space-between;margin-top:auto;padding-top:20px;border-top:1px solid var(--line)}
+.matrix .av{--size:56px}
+
+/* гравці */
+.seatrow{display:flex;flex-direction:column;gap:9px;padding:11px 0 0;margin-top:11px;border-top:1px solid var(--line)}
+.seatrow header{display:flex;justify-content:space-between;align-items:baseline;font:600 15px/1 var(--font-body)}
+.seatrow header span{font:500 13px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
+.seatrow header span b{color:var(--acc);font-weight:600}
+
+/* hero у листі: кегль сцени на ширині 8 колонок */
+.sheet .hero{--fs-hero:80px;padding:38px 40px 26px}
+.sheet .hero__art .art-cn{--u:10.5px;--bx:74%;--by:43%}
+.sheet .switch{width:236px;height:80px}
+.sheet .switch .art-cn{--u:4.6px}
+.sheet .switch .art-dc{--u:3.2px}
+.sheet .game .art-dc{--u:9.5px}
+</style>
+</head>
+<body class="grain">
+<main class="sheet">
+
+  <!-- капсула: шапка кімнати -->
+  <header class="bar top s12">
+    <span class="logo"><i class="spark" aria-hidden="true"></i>коробка</span>
+    <div class="capsule glass" role="group" aria-label="Кімната 4821">
+      <span class="member is-me"><span class="av-wrap"><span class="av" data-c="5" data-shape="leaf"></span><span class="host" title="Керує Іван"><i class="i i-crown"></i></span></span>Іван</span>
+      <span class="member"><span class="av-wrap"><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span></span>Оля</span>
+      <span class="member"><span class="av-wrap"><span class="av" data-c="1" data-shape="tri"></span></span>Марко</span>
+      <span class="member"><span class="av-wrap"><span class="av" data-c="6" data-shape="plus" data-pat="split"></span></span>Денис</span>
+      <span class="member"><span class="av-wrap"><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span></span>Катя</span>
+      <span class="capsule__sep"></span>
+      <span class="code-inline">4821</span>
+      <button class="btn btn--secondary btn--sm"><i class="i i-link"></i>Запросити</button>
+    </div>
+    <div class="me-chip glass">
+      <span class="av" data-me data-c="5" data-shape="leaf"></span>
+      <span class="me-chip__t"><b>Іван</b><span>12 перемог</span></span>
+      <button class="btn btn--secondary btn--icon btn--sm" aria-label="Профіль"><i class="i i-edit"></i></button>
+    </div>
+  </header>
+
+  <!-- знак -->
+  <section class="block s5 col">
+    <div class="block__head"><span class="t-label">Знак</span><span class="cap">поле = ½ знака</span></div>
+    <div class="lock">
+      <div class="clear"><span class="logo" style="--size:58px"><i class="spark"></i>коробка</span></div>
+    </div>
+    <div class="marks">
+      <figure><span class="app-icon"><i class="spark"></i></span><span class="cap">64</span></figure>
+      <figure><span class="app-icon app-icon--dark"><i class="spark"></i></span><span class="cap">64</span></figure>
+      <figure><img src="favicon.svg" width="32" height="32" alt=""><span class="cap">favicon</span></figure>
+      <figure><img src="favicon.svg" width="16" height="16" alt=""><span class="cap">16</span></figure>
+      <span class="gap"></span>
+      <figure><span class="logo logo--mono" style="--size:18px"><i class="spark"></i>коробка</span><span class="cap">моно</span></figure>
+      <figure><i class="spark spark--load" style="--s:30px;transform:rotate(26deg)"></i><span class="cap">завантаження</span></figure>
+    </div>
+  </section>
+
+  <!-- палітра -->
+  <section class="block s7 col">
+    <div class="block__head"><span class="t-label">Палітра</span><span class="cap">акцент: дія, знак, фокус</span></div>
+    <div class="pal">
+      <div class="pal-row"><span>Поверхні</span><div class="strip">
+        <i class="d" style="background:var(--bg)">bg<em>#0A0A0D</em></i><i class="d" style="background:var(--s-hero)">hero<em>#0B0C12</em></i><i class="d" style="background:var(--s1)">s1 блок<em>#121216</em></i><i class="d" style="background:var(--s2)">s2<em>#18181E</em></i><i class="d" style="background:var(--s3)">s3<em>#202028</em></i></div></div>
+      <div class="pal-row"><span>Текст</span><div class="strip">
+        <i style="background:var(--t1)">t1<em>#F3F1EC</em></i><i style="background:var(--t2)">t2 · 7.4:1<em>#A3A2AD</em></i><i style="background:var(--t3)">t3 · 5.1:1<em>#86858F</em></i><i class="d" style="background:var(--ink)">ink<em>#101114</em></i></div></div>
+      <div class="pal-row"><span>Іскра</span><div class="strip">
+        <i style="background:var(--acc-hi)">acc-hi<em>#FF8A5F</em></i><i style="background:var(--acc);flex:2">acc<em>#FF6B3D</em></i><i style="background:var(--acc-lo)">acc-lo<em>#D9481C</em></i><i class="d" style="background:linear-gradient(var(--acc-soft),var(--acc-soft)),var(--s1);color:var(--acc)">soft<em>12%</em></i></div></div>
+      <div class="pal-row"><span>Кодові імена</span><div class="strip">
+        <i style="background:var(--team-a)">Помаранчеві<em>#FF6B3D</em></i><i style="background:var(--team-b)">Сині<em>#5B82FF</em></i><i style="background:var(--cn-paper)">слово<em>#E9E2D1</em></i><i class="d" style="background:var(--cn-black);box-shadow:inset 0 0 0 2px rgb(243 241 236/.6)">вбивця<em>#050507</em></i><i class="d" style="background:var(--cn-glow)">сяйво<em>#2F4DFF</em></i></div></div>
+      <div class="pal-row"><span>Детектив клуб</span><div class="strip">
+        <i style="background:var(--dc-amber)">карта<em>#FFB547</em></i><i class="d" style="background:var(--dc-glow)">сяйво<em>#B3263F</em></i><i class="d" style="background:var(--dc-wine)">вино<em>#5C1626</em></i><i class="d" style="background:var(--dc-card)">сорочка<em>#241B21</em></i><i class="d" style="background:var(--dc-deep)">тло<em>#1D0A10</em></i></div></div>
+      <div class="pal-row"><span>Аватари</span><div class="strip">
+        <i style="background:var(--av-1)">сонце<em>#FFC24A</em></i><i style="background:var(--av-2)">корал<em>#FF8A73</em></i><i style="background:var(--av-3)">фламінго<em>#FF9CCC</em></i><i style="background:var(--av-4)">бузок<em>#B7A6FF</em></i><i style="background:var(--av-5)">небо<em>#8DB2FF</em></i><i style="background:var(--av-6)">м’ята<em>#6FD8AE</em></i><i style="background:var(--av-7)">лайм<em>#CFE86A</em></i><i style="background:var(--av-8)">крейда<em>#ECE5D6</em></i></div></div>
+    </div>
+  </section>
+
+  <!-- типографіка -->
+  <section class="block s5 col">
+    <div class="block__head"><span class="t-label">Шрифти</span><span class="cap">десктоп / телефон</span></div>
+    <div class="fam">
+      <div><span class="big" style="font:600 28px/1 var(--font-display);letter-spacing:-.03em">Ґґ Її</span><span class="cap"><b>Unbounded</b><br>назви, цифри</span></div>
+      <div><span class="big" style="font:600 28px/1 var(--font-body)">Єє ’</span><span class="cap"><b>Onest</b><br>усе інше</span></div>
+    </div>
+    <div class="ty">
+      <div><span class="cap"><b>h1</b> 40 / 30</span><span class="t-h1">Кімната 4821</span></div>
+      <div><span class="cap"><b>h2</b> 28 / 22</span><span class="t-h2">Детектив клуб</span></div>
+      <div><span class="cap"><b>h3</b> 20 / 18</span><span class="t-h3">Ходить Марко</span></div>
+      <div><span class="cap"><b>body-l</b> 17</span><span class="t-body-l">Відкрито: ЯБЛУКО · Оля</span></div>
+      <div><span class="cap"><b>body</b> 15 / 16</span><span class="t-body">Сині 4 з 9 · Помаранчеві 4 з 8</span></div>
+      <div><span class="cap"><b>small</b> 13</span><span class="t-small">4–12 гравців · 15 хв</span></div>
+      <div><span class="cap"><b>label</b> 12</span><span class="t-label">Гравці</span></div>
+    </div>
+  </section>
+
+  <!-- керування -->
+  <section class="block s4 col" style="gap:14px">
+    <div class="block__head"><span class="t-label">Керування</span><span class="cap">ціль ≥ 44 на телефоні</span></div>
+    <div class="rowx">
+      <button class="btn btn--primary btn--lg"><i class="i i-play"></i>Грати</button>
+      <button class="btn btn--primary btn--lg" disabled>Ще 1 гравець</button>
+    </div>
+    <div class="rowx">
+      <button class="btn btn--primary">Увійти</button>
+      <button class="btn btn--secondary"><i class="i i-link"></i>Запросити</button>
+      <button class="btn btn--secondary btn--icon" aria-label="Змінити"><i class="i i-edit"></i></button>
+      <button class="btn btn--secondary btn--icon" aria-label="Назад"><i class="i i-back"></i></button>
+    </div>
+    <div class="rowx">
+      <button class="btn btn--secondary btn--sm"><i class="i i-back"></i>Кімната</button>
+      <button class="btn btn--secondary btn--sm"><i class="i i-rules"></i>Правила</button>
+      <button class="btn btn--secondary btn--sm"><i class="i i-leave"></i>Вийти з кімнати</button>
+    </div>
+    <div class="rowx" style="gap:8px">
+      <span class="chip chip--acc"><i class="i i-crown"></i>Керує Іван</span>
+      <span class="chip chip--solid-b">Хід синіх</span>
+      <span class="chip chip--a">Помаранчеві 4 з 8</span>
+    </div>
+    <div class="icons">
+      <i class="i i-play"></i><i class="i i-users"></i><i class="i i-clock"></i><i class="i i-link"></i><i class="i i-copy"></i><i class="i i-edit"></i><i class="i i-crown"></i>
+      <i class="i i-cup"></i><i class="i i-rules"></i><i class="i i-eye"></i><i class="i i-dice"></i><i class="i i-swap"></i><i class="i i-back"></i><i class="i i-leave"></i><i class="i i-close"></i>
+    </div>
+  </section>
+
+  <!-- кімната -->
+  <section class="block s3 col">
+    <div class="block__head"><span class="t-label">Кімната</span><button class="btn btn--secondary btn--sm"><i class="i i-copy"></i>Посилання</button></div>
+    <div class="code" style="margin-top:16px"><b class="key">4</b><b class="key">8</b><b class="key">2</b><b class="key">1</b></div>
+    <div class="t-label" style="margin-top:26px">Вхід за кодом</div>
+    <div class="code code--sm" style="margin-top:12px"><b class="key">4</b><b class="key">8</b><b class="key is-empty is-focus"></b><b class="key is-empty"></b></div>
+    <button class="btn btn--primary" disabled style="margin-top:auto;width:100%">Увійти</button>
+  </section>
+
+  <!-- аватар -->
+  <section class="block s8 col">
+    <div class="block__head"><span class="t-label">Аватар</span><span class="cap"><b>8</b> кольорів × <b>8</b> форм × <b>4</b> візерунки</span></div>
+    <div class="avgrid">
+      <div>
+        <div class="stage stage-dots"><span class="av" data-c="5" data-shape="leaf"></span></div>
+        <div class="namebar"><input class="field" value="Іван" placeholder="Нік" aria-label="Нік"><button class="btn btn--secondary btn--icon" aria-label="Випадковий профіль"><i class="i i-dice"></i></button></div>
+      </div>
+      <div class="col">
+        <div class="pickx" data-c="5">
+          <span class="t-label">Колір</span>
+          <div class="opts sw">
+            <button class="swatch" data-c="1"></button><button class="swatch" data-c="2"></button><button class="swatch" data-c="3"></button><button class="swatch" data-c="4"></button>
+            <button class="swatch is-on" data-c="5"></button><button class="swatch" data-c="6"></button><button class="swatch" data-c="7"></button><button class="swatch" data-c="8"></button>
+          </div>
+          <span class="t-label">Форма</span>
+          <div class="opts">
+            <button class="opt is-on"><i class="glyph" data-shape="leaf"></i></button><button class="opt"><i class="glyph" data-shape="ring"></i></button><button class="opt"><i class="glyph" data-shape="tri"></i></button><button class="opt"><i class="glyph" data-shape="plus"></i></button>
+            <button class="opt"><i class="glyph" data-shape="rhomb"></i></button><button class="opt"><i class="glyph" data-shape="arch"></i></button><button class="opt"><i class="glyph" data-shape="drop"></i></button><button class="opt"><i class="glyph" data-shape="clover"></i></button>
+          </div>
+          <span class="t-label">Візерунок</span>
+          <div class="opts">
+            <button class="opt is-on"><i class="patch"></i></button><button class="opt"><i class="patch" data-pat="stripes"></i></button><button class="opt"><i class="patch" data-pat="dots"></i></button><button class="opt"><i class="patch" data-pat="split"></i></button>
+          </div>
+          <span class="t-label">Розмір</span>
+          <div class="opts sizes">
+            <span><span class="av" data-c="5" data-shape="leaf" style="--size:44px"></span>44</span><span><span class="av" data-c="5" data-shape="leaf" style="--size:36px"></span>36</span><span><span class="av" data-c="5" data-shape="leaf" style="--size:28px"></span>28</span><span><span class="av" data-c="5" data-shape="leaf" style="--size:24px"></span>24</span><span><span class="av" data-c="5" data-shape="leaf" style="--size:16px"></span>16</span>
+            <span class="sizes__sep"></span>
+            <span><span class="av-wrap team--b"><span class="av" data-c="2" data-shape="ring" data-pat="dots" style="--size:44px"></span><span class="capt"><i class="i i-eye"></i></span></span>підказує</span><span><span class="av-wrap"><span class="av" data-c="5" data-shape="leaf" style="--size:44px"></span><span class="host"><i class="i i-crown"></i></span></span>керує</span>
+          </div>
+        </div>
+        <div class="matrix">
+          <span class="av" data-c="1" data-shape="leaf" data-pat="stripes"></span>
+          <span class="av" data-c="2" data-shape="ring" data-pat="dots"></span>
+          <span class="av" data-c="3" data-shape="tri" data-pat="split"></span>
+          <span class="av" data-c="4" data-shape="plus"></span>
+          <span class="av" data-c="5" data-shape="rhomb" data-pat="stripes"></span>
+          <span class="av" data-c="6" data-shape="arch" data-pat="dots"></span>
+          <span class="av" data-c="7" data-shape="drop" data-pat="split"></span>
+          <span class="av" data-c="8" data-shape="clover"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- гравці і місця -->
+  <section class="block s4 col">
+    <div class="block__head"><span class="t-label">Гравці</span></div>
+    <div class="party" style="margin:14px 0 6px">
+      <div class="player"><span class="av-wrap"><span class="av is-me" data-c="5" data-shape="leaf" style="--size:48px"></span><span class="host"><i class="i i-crown"></i></span></span><span class="player__n">Іван</span><span class="player__w"><i class="i i-cup"></i>12</span></div>
+      <div class="player"><span class="av" data-c="2" data-shape="ring" data-pat="dots" style="--size:48px"></span><span class="player__n">Оля</span><span class="player__w"><i class="i i-cup"></i>9</span></div>
+      <div class="player"><span class="av" data-c="1" data-shape="tri" style="--size:48px"></span><span class="player__n">Марко</span><span class="player__w"><i class="i i-cup"></i>7</span></div>
+      <div class="player"><span class="av" data-c="6" data-shape="plus" data-pat="split" style="--size:48px"></span><span class="player__n">Денис</span><span class="player__w"><i class="i i-cup"></i>4</span></div>
+      <div class="player"><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes" style="--size:48px"></span><span class="player__n">Катя</span><span class="player__w"><i class="i i-cup"></i>3</span></div>
+    </div>
+    <div class="seatrow">
+      <header>Кодові імена<span>5 / 12</span></header>
+      <div class="seats"><span class="av" data-c="5" data-shape="leaf"></span><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span><span class="av" data-c="1" data-shape="tri"></span><span class="av" data-c="6" data-shape="plus" data-pat="split"></span><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span><i class="seat"></i><i class="seat"></i><i class="seat"></i><i class="seat"></i><i class="seat"></i><i class="seat"></i><i class="seat"></i></div>
+    </div>
+    <div class="seatrow">
+      <header>Детектив клуб<span>5 / 8</span></header>
+      <div class="seats"><span class="av" data-c="5" data-shape="leaf"></span><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span><span class="av" data-c="1" data-shape="tri"></span><span class="av" data-c="6" data-shape="plus" data-pat="split"></span><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span><i class="seat"></i><i class="seat"></i><i class="seat"></i></div>
+    </div>
+    <div class="seatrow">
+      <header>Детектив клуб<span><b>ще 1</b> · 3 / 8</span></header>
+      <div class="seats"><span class="av" data-c="5" data-shape="leaf"></span><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span><span class="av" data-c="1" data-shape="tri"></span><i class="seat seat--need"></i><i class="seat"></i><i class="seat"></i><i class="seat"></i><i class="seat"></i></div>
+    </div>
+  </section>
+
+  <!-- сцена гри -->
+  <section class="hero s8">
+    <div class="hero__art"><div class="art-cn"><div class="board">
+      <i></i><i class="b"></i><i class="n"></i><i class="a"></i><i></i>
+      <i class="a"></i><i></i><i class="b"></i><i></i><i class="n"></i>
+      <i class="b"></i><i class="n"></i><i class="b up"></i><i class="a"></i><i></i>
+      <i></i><i class="a"></i><i class="k"></i><i></i><i class="b"></i>
+      <i class="n"></i><i></i><i class="a"></i><i class="b"></i><i class="n"></i>
+    </div></div></div>
+    <h2 class="hero__title">Кодові<br>імена</h2>
+    <div class="meta">
+      <span><span class="seats seats--sm"><span class="av" data-c="5" data-shape="leaf"></span><span class="av" data-c="2" data-shape="ring"></span><span class="av" data-c="1" data-shape="tri"></span><span class="av" data-c="6" data-shape="plus"></span><span class="av" data-c="4" data-shape="rhomb"></span><i class="seat"></i><i class="seat"></i><i class="seat"></i><i class="seat"></i><i class="seat"></i><i class="seat"></i><i class="seat"></i></span>4–12 гравців</span>
+      <span><i class="i i-clock"></i>15 хв</span>
+    </div>
+    <div class="hero__cta">
+      <button class="btn btn--primary btn--lg"><i class="i i-play"></i>Грати</button>
+      <button class="btn btn--secondary btn--lg btn--icon" aria-label="Правила"><i class="i i-rules"></i></button>
+    </div>
+    <nav class="switcher">
+      <a class="switch is-on"><div class="art-cn"><div class="board"><i></i><i class="b"></i><i class="n"></i><i class="a"></i><i></i><i class="a"></i><i></i><i class="b"></i><i></i><i class="n"></i><i class="b"></i><i class="n"></i><i class="b"></i><i class="a"></i><i></i><i></i><i class="a"></i><i class="k"></i><i></i><i class="b"></i><i class="n"></i><i></i><i class="a"></i><i class="b"></i><i class="n"></i></div></div>
+        <span class="switch__l"><b>Кодові імена</b><span>4–12 · 15 хв</span></span></a>
+      <a class="switch"><div class="art-dc"><div class="fan"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <span class="switch__l"><b>Детектив клуб</b><span>4–8 · 45 хв</span></span></a>
+    </nav>
+  </section>
+
+  <!-- плитка гри -->
+  <section class="block game s4">
+    <div class="game__art art-dc"><div class="fan"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="game__body">
+      <h2 class="game__title">Детектив клуб</h2>
+      <div class="meta"><span><i class="i i-users"></i>4–8 гравців</span><span><i class="i i-clock"></i>45 хв</span></div>
+      <div class="game__foot">
+        <div class="seats"><span class="av" data-c="5" data-shape="leaf"></span><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span><span class="av" data-c="1" data-shape="tri"></span><span class="av" data-c="6" data-shape="plus" data-pat="split"></span><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span><i class="seat"></i><i class="seat"></i><i class="seat"></i></div>
+        <button class="btn btn--primary"><i class="i i-play"></i>Грати</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>

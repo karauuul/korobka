@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0d">
+<title>коробка · Кодові імена</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="06-codenames.css">
+</head>
+<body class="grain">
+<div class="app" data-game="codenames" data-phase="play" data-my-team="b">
+
+<header class="bar">
+  <span class="logo"><i class="spark" aria-hidden="true"></i>коробка</span>
+  <div class="capsule glass" role="group" aria-label="Кімната 4821">
+    <a class="btn btn--secondary btn--sm capsule__back" href="02-room.html"><i class="i i-back"></i>Кімната</a>
+    <span class="capsule__sep"></span>
+    <span class="member is-me"><span class="av-wrap"><span class="av" data-c="5" data-shape="leaf"></span><span class="host" title="Керує Іван"><i class="i i-crown"></i></span></span>Іван</span>
+    <span class="member"><span class="av-wrap"><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span></span>Оля</span>
+    <span class="member"><span class="av-wrap"><span class="av" data-c="1" data-shape="tri"></span></span>Марко</span>
+    <span class="member"><span class="av-wrap"><span class="av" data-c="6" data-shape="plus" data-pat="split"></span></span>Денис</span>
+    <span class="member"><span class="av-wrap"><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span></span>Катя</span>
+    <span class="capsule__sep"></span>
+    <span class="code-inline">4821</span>
+    <button class="btn btn--secondary btn--sm"><i class="i i-link"></i>Запросити</button>
+  </div>
+  <div class="me-chip glass">
+    <span class="av" data-me data-c="5" data-shape="leaf"></span>
+    <span class="me-chip__t"><b>Іван</b><span class="t-b">Сині</span></span>
+    <button class="btn btn--secondary btn--icon btn--sm" aria-label="Профіль"><i class="i i-edit"></i></button>
+  </div>
+</header>
+
+<main class="cn">
+
+    <!-- Помаранчеві -->
+    <aside class="block team team--a" aria-label="Помаранчеві">
+      <div class="team__head"><span class="team__name">Помаранчеві</span></div>
+      <div class="score"><span class="score__n">4<small>з 8</small></span><span class="pips" aria-label="Знайдено 4 з 8"><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i></span></div>
+      <ul class="roster" aria-label="Гравці">
+        <li><span class="av-wrap"><span class="av" data-c="1" data-shape="tri"></span><span class="capt" title="Підказує"><i class="i i-eye"></i></span></span>Марко</li>
+        <li><span class="av-wrap"><span class="av" data-c="6" data-shape="plus" data-pat="split"></span></span>Денис</li>
+      </ul>
+      <ol class="history" aria-label="Підказки">
+        <li><span class="history__c">ЛІС<span>2</span></span><span class="words"><span class="w is-a">ВОВК</span><span class="w is-a">СОКИРА</span></span></li>
+        <li><span class="history__c">АРЕНА<span>1</span></span><span class="words"><span class="w is-a">ЦИРК</span></span></li>
+        <li><span class="history__c">КОСМОС<span>2</span></span><span class="words"><span class="w is-a">РАКЕТА</span><span class="w is-n">ВІКНО</span></span></li>
+      </ol>
+    </aside>
+
+    <!-- стіл -->
+    <section class="table" aria-label="Поле">
+      <div class="clue">
+        <span class="chip chip--solid-b">Хід синіх</span>
+        <span class="clue__word">ПТАХ</span>
+        <span class="clue__n" aria-label="2 слова">2</span>
+        <span class="clue__sep"></span>
+        <span class="clue__from"><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span><span><small>Підказує</small>Оля</span></span>
+        <span class="tries">
+          <span class="t-label">Спроби</span>
+          <span class="tries__p" aria-label="Лишилось 2 з 3"><b>2</b><i></i><i></i><i class="off"></i></span>
+        </span>
+      </div>
+
+      <div class="cn-board">
+        <button class="tile"><span class="tile__w">Дино&shy;завр</span></button>
+        <button class="tile is-a" disabled><span class="tile__w">Цирк</span></button>
+        <button class="tile"><span class="tile__w">Небо</span></button>
+        <button class="tile is-b is-last" disabled><span class="tile__w">Перо</span></button>
+        <button class="tile"><span class="tile__w">Гриб</span></button>
+
+        <button class="tile is-b" disabled><span class="tile__w">Лимон</span></button>
+        <button class="tile"><span class="tile__w">Клітка</span></button>
+        <button class="tile is-a" disabled><span class="tile__w">Вовк</span></button>
+        <button class="tile is-pick"><span class="tile__w">Крило</span><span class="marks"><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes" aria-label="Катя"></span></span></button>
+        <button class="tile"><span class="tile__w">Якір</span></button>
+
+        <button class="tile is-n" disabled><span class="tile__w">Пісок</span></button>
+        <button class="tile"><span class="tile__w">Шахи</span></button>
+        <button class="tile is-mine" aria-pressed="true"><span class="tile__w">Гніздо</span><span class="marks"><span class="av is-me" data-c="5" data-shape="leaf" aria-label="Іван"></span><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes" aria-label="Катя"></span></span></button>
+        <button class="tile"><span class="tile__w">Кіт</span></button>
+        <button class="tile is-b" disabled><span class="tile__w">Потяг</span></button>
+
+        <button class="tile is-a" disabled><span class="tile__w">Сокира</span></button>
+        <button class="tile"><span class="tile__w">Блис&shy;кавка</span></button>
+        <button class="tile"><span class="tile__w">Під&shy;водник</span></button>
+        <button class="tile"><span class="tile__w">Корона</span></button>
+        <button class="tile is-b" disabled><span class="tile__w">Міст</span></button>
+
+        <button class="tile"><span class="tile__w">Верто&shy;літ</span></button>
+        <button class="tile is-n" disabled><span class="tile__w">Вікно</span></button>
+        <button class="tile"><span class="tile__w">Палац</span></button>
+        <button class="tile is-a" disabled><span class="tile__w">Ракета</span></button>
+        <button class="tile"><span class="tile__w">Пара&shy;шут</span></button>
+      </div>
+
+      <div class="foot">
+        <span class="foot__log">Відкрито: <b>ПЕРО</b> · <span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span>Катя</span>
+        <button class="btn btn--secondary">Завершити хід</button>
+        <button class="btn btn--primary"><i class="i i-check"></i>Відкрити ГНІЗДО</button>
+      </div>
+    </section>
+
+    <!-- Сині, мій хід -->
+    <aside class="block team team--b is-turn" aria-label="Сині">
+      <div class="team__head"><span class="team__name">Сині</span></div>
+      <div class="score"><span class="score__n">4<small>з 9</small></span><span class="pips" aria-label="Знайдено 4 з 9"><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i><i class="off"></i></span></div>
+      <ul class="roster" aria-label="Гравці">
+        <li><span class="av-wrap"><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span><span class="capt" title="Підказує"><i class="i i-eye"></i></span></span>Оля</li>
+        <li><span class="av-wrap"><span class="av is-me" data-c="5" data-shape="leaf"></span><span class="host" title="Керує Іван"><i class="i i-crown"></i></span></span>Іван</li>
+        <li><span class="av-wrap"><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span></span>Катя</li>
+      </ul>
+      <ol class="history" aria-label="Підказки">
+        <li><span class="history__c">ЖОВТИЙ<span>1</span></span><span class="words"><span class="w is-b">ЛИМОН</span></span></li>
+        <li><span class="history__c">РІКА<span>2</span></span><span class="words"><span class="w is-b">МІСТ</span><span class="w is-n">ПІСОК</span></span></li>
+        <li><span class="history__c">ВОКЗАЛ<span>1</span></span><span class="words"><span class="w is-b">ПОТЯГ</span></span></li>
+      </ol>
+    </aside>
+
+</main>
+</div>
+<script src="06-codenames.js"></script>
+</body>
+</html>

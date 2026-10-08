@@ -1,0 +1,62 @@
+/* 04 профіль: панель поверх кімнати (десктоп), аркуш знизу (телефон). Конструктор .mk у tokens.css, спільний з 01 */
+
+/* тло й затемнення: .backdrop і .scrim у tokens.css */
+
+/* панель */
+.pf{position:fixed;inset:0;margin:auto;width:min(920px,calc(100vw - 48px));height:fit-content;max-height:calc(100dvh - 48px);overflow-y:auto;border-radius:var(--r-5);padding:22px 28px 28px;
+  display:grid;grid-template-columns:380px 1fr;gap:20px 32px;box-shadow:var(--sh-3),0 0 0 1px rgb(0 0 0/.4)}
+.pf.glass{background:linear-gradient(180deg,rgb(27 28 36/.82),rgb(14 15 20/.88)) padding-box,var(--glass-rim) border-box}
+.pf__grab{display:none}
+.pf__head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;min-height:36px}
+
+/* картка: як тебе бачать інші */
+.pf-card{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pf-stage{flex:1;min-height:230px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  border-radius:var(--r-4);border:1px solid var(--line);
+  background:radial-gradient(46% 40% at 50% 40%,color-mix(in oklab,var(--av) 48%,transparent),transparent 76%),
+    radial-gradient(34% 8% at 50% 74%,rgb(0 0 0/.55),transparent 80%),
+    radial-gradient(circle,rgb(255 255 255/.09) 1px,transparent 1.4px) 0 0/16px 16px,rgb(0 0 0/.3);
+  transition:background var(--d-base) var(--ease-out)}
+.pf-stage .av{--size:128px;filter:drop-shadow(0 20px 30px rgb(0 0 0/.55))}
+.pf-name{font:600 26px/1 var(--font-display);letter-spacing:-.03em;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.pf-stats{display:grid;grid-template-columns:1fr 1fr 1.7fr;gap:10px}
+.stat{height:76px;position:relative;isolation:isolate;overflow:hidden;border-radius:var(--r-3);padding:14px 16px;
+  display:flex;flex-direction:column;justify-content:space-between;background:var(--well);border:1px solid var(--line)}
+.stat b{font:500 26px/1 var(--font-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat span{font:500 13px/1 var(--font-body);color:var(--t2)}
+.stat--fav b{font:600 16px/1.1 var(--font-body);letter-spacing:-.01em;margin-top:5px}
+.stat--fav>.art-cn{position:absolute;inset:0;z-index:-2;--u:2.1px;--bx:97%;--by:50%}
+.stat--fav::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgb(10 10 14/.96) 0 56%,rgb(10 10 14/.45) 82%,rgb(10 10 14/.1))}
+/* вихід з кімнати живе лише тут; у грі його немає, там лише «← Кімната». Тиха текстова дія: зміни живі, головної кнопки в панелі немає */
+.pf-leave{grid-column:1;justify-self:start;align-self:end;height:44px;margin:4px 0 -10px -4px;padding:0 6px;border-radius:10px;
+  display:inline-flex;align-items:center;gap:10px;font:600 15px/1 var(--font-body);color:var(--t2);transition:color var(--d-fast) var(--ease-out)}
+.pf-leave .i{--s:18px}
+.pf-leave:hover{color:var(--danger)}
+.pf .mk{grid-column:2;grid-row:2/span 2;justify-content:space-between}
+
+.pf .field{height:52px;font-size:18px}
+.pf .namebar .btn{--h:52px;border-radius:14px}
+
+/* планшет вужче 1024: панель одною колонкою, гортається всередині */
+@media (min-width:768px) and (max-width:1023px){
+  .pf{width:min(600px,calc(100vw - 48px));grid-template-columns:minmax(0,1fr)}
+  .pf .mk,.pf-leave{grid-column:auto;grid-row:auto}
+  .pf-stage{flex:none;min-height:200px}
+}
+
+/* телефон: аркуш на всю висоту знизу */
+@media (max-width:767px){
+  .pf{inset:var(--sheet-top,12px) 0 0;margin:0;width:auto;height:auto;overflow-y:auto;overscroll-behavior:contain;
+    border-radius:var(--r-5) var(--r-5) 0 0;padding:0 16px 24px;grid-template-columns:minmax(0,1fr);gap:16px;box-shadow:0 -1px 0 var(--line-2),var(--sh-3)}
+  .pf__grab{display:block;justify-self:center;width:40px;height:5px;margin-top:8px;margin-bottom:-12px;border-radius:3px;background:var(--line-3)}
+  .pf__head{min-height:44px}
+  .pf-stage{flex:none;min-height:0;height:190px;gap:14px}
+  .pf-stage .av{--size:112px}
+  .pf-name{font-size:22px}
+  .stat{height:68px;padding:12px 14px}
+  .stat b{font-size:22px}
+  .stat--fav b{font-size:15px}
+  .pf .mk,.pf-leave{grid-column:auto;grid-row:auto}
+  .pf-leave{margin:0 0 0 -4px}
+}

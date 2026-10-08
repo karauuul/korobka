@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0d">
+<title>коробка · Кодові імена</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="08-results.css">
+</head>
+<body class="grain">
+
+<!-- фінальний стіл під шаром -->
+<iframe class="backdrop" src="06-codenames.html" title="Кодові імена" aria-hidden="true" tabindex="-1" inert></iframe>
+<div class="scrim scrim--b"></div>
+
+<section class="res glass" role="dialog" aria-modal="true" aria-labelledby="r-t">
+  <div class="res__top">
+    <span class="t-label">Перемога</span>
+    <h1 class="res__t is-b" id="r-t">Сині</h1>
+    <p class="res__s"><b>9 з 9</b> · Помаранчеві 6 з 8</p>
+  </div>
+  <ul class="res__win is-b" aria-label="Сині">
+      <li><span class="av-wrap"><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span><span class="capt" title="Підказує"><i class="i i-eye"></i></span></span><span class="res__n">Оля</span><span class="res__w"><span class="delta">+1</span><i class="i i-cup"></i>10</span></li>
+      <li><span class="av-wrap"><span class="av is-me" data-c="5" data-shape="leaf"></span><span class="host" title="Керує Іван"><i class="i i-crown"></i></span></span><span class="res__n">Іван</span><span class="res__w"><span class="delta">+1</span><i class="i i-cup"></i>13</span></li>
+      <li><span class="av-wrap"><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span></span><span class="res__n">Катя</span><span class="res__w"><span class="delta">+1</span><i class="i i-cup"></i>4</span></li>
+  </ul>
+  <div class="res__rest" aria-label="Помаранчеві"><span class="who"><span class="av" data-c="1" data-shape="tri"></span>Марко<span class="cup"><i class="i i-cup"></i>7</span></span><span class="who"><span class="av" data-c="6" data-shape="plus" data-pat="split"></span>Денис<span class="cup"><i class="i i-cup"></i>4</span></span></div>
+  <div class="res__cta">
+    <a class="btn btn--primary btn--lg" href="02-room-after.html">У кімнату</a>
+    <button class="btn btn--secondary btn--lg"><i class="i i-play"></i>Ще раз</button>
+  </div>
+</section>
+</body>
+</html>

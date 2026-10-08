@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0d">
+<title>коробка · Детектив клуб</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="07-detective.css">
+</head>
+<body class="grain m">
+
+<!-- шапка гри на телефоні: ← кімната · знак · код · посилання · я -->
+<div class="app" data-game="detective">
+<header class="bar mbar">
+  <a class="btn btn--secondary btn--icon btn--sm back" href="03-room-m.html" aria-label="Кімната"><i class="i i-back"></i></a>
+  <span class="logo logo--mark" role="img" aria-label="коробка"><i class="spark" aria-hidden="true"></i></span>
+  <span class="code-inline" aria-label="Код кімнати 4821">4821</span>
+  <button class="btn btn--secondary btn--icon btn--sm" aria-label="Посилання на кімнату"><i class="i i-link"></i></button>
+  <button class="me-btn" aria-label="Профіль: Іван"><span class="av" data-me data-c="5" data-shape="leaf"></span></button>
+</header>
+
+<!-- гра: раунд і слово -->
+<section class="mgame">
+  <div class="mgame__t"><b>Раунд 3<small>з 10</small></b></div>
+  <button class="wd wd--sm" aria-label="Слово">
+    <span class="wd__l">Слово</span>
+    <span class="wd__mask" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <span class="wd__open" aria-live="polite"><b>МАЯК</b></span>
+    <span class="wd__eye"><i class="i i-eye"></i></span>
+  </button>
+</section>
+
+<ol class="phases--m" aria-label="Фаза раунду">
+  <li class="phm is-done"><i></i>Слово</li>
+  <li class="phm is-now" aria-current="step" style="--p:60%"><i></i>Картки 6/10</li>
+  <li class="phm"><i></i>Обговорення</li>
+  <li class="phm"><i></i>Голосування</li>
+</ol>
+
+<!-- стіл: рядок на гравця в порядку ходу, номер на кожному місці -->
+<section class="mtable" aria-label="Детектив клуб: стіл">
+  <div class="mrow mrow--ap">
+    <span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span>
+    <div class="mrow__n"><b>Катя</b><span>Загадує</span></div>
+    <div class="mrow__c"><figure class="card ca-1"><span class="ord">1</span></figure><figure class="card ca-2"><span class="ord">6</span></figure></div>
+  </div>
+  <div class="mrow is-now">
+    <span class="av is-me" data-c="5" data-shape="leaf"></span>
+    <div class="mrow__n"><b>Іван</b></div>
+    <div class="mrow__c"><figure class="card ca-3"><span class="ord">2</span></figure><span class="slot slot--now">7</span></div>
+  </div>
+  <div class="mrow">
+    <span class="av" data-c="2" data-shape="ring" data-pat="dots"></span>
+    <div class="mrow__n"><b>Оля</b></div>
+    <div class="mrow__c"><figure class="card ca-4"><span class="ord">3</span></figure><span class="slot">8</span></div>
+  </div>
+  <div class="mrow">
+    <span class="av" data-c="1" data-shape="tri"></span>
+    <div class="mrow__n"><b>Марко</b></div>
+    <div class="mrow__c"><figure class="card ca-5"><span class="ord">4</span></figure><span class="slot">9</span></div>
+  </div>
+  <div class="mrow">
+    <span class="av" data-c="6" data-shape="plus" data-pat="split"></span>
+    <div class="mrow__n"><b>Денис</b></div>
+    <div class="mrow__c"><figure class="card ca-6"><span class="ord">5</span></figure><span class="slot">10</span></div>
+  </div>
+</section>
+
+<!-- нижче складки: ведучі по колу, очки, історія -->
+<div class="side-m">
+  <section class="block">
+    <div class="block__head"><span class="t-label">Раунд</span><span class="t-label">Твої очки</span></div>
+    <div class="rnd__nums">
+      <span class="t-num">3<small>з 10</small></span>
+      <span class="t-num">8</span>
+    </div>
+    <ol class="track" aria-label="Раунди: хто загадує">
+          <li><span class="av" data-c="1" data-shape="tri"></span></li>
+          <li><span class="av" data-c="6" data-shape="plus" data-pat="split"></span></li>
+          <li class="is-now" aria-current="step"><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span></li>
+          <li class="is-next"><i class="seat"></i></li>
+          <li class="is-next"><i class="seat"></i></li>
+          <li class="is-next"><i class="seat"></i></li>
+          <li class="is-next"><i class="seat"></i></li>
+          <li class="is-next"><i class="seat"></i></li>
+          <li class="is-next"><i class="seat"></i></li>
+          <li class="is-next"><i class="seat"></i></li>
+        </ol>
+  </section>
+  <section class="block">
+    <div class="block__head"><span class="t-label">Історія</span></div>
+    <ol class="hist">
+          <li><span class="hist__n">2</span>
+            <div><b>СВІЧКА</b><span class="hist__who"><span class="av" data-c="6" data-shape="plus" data-pat="split"></span>Слово: Денис</span><span class="hist__who"><span class="av" data-c="5" data-shape="leaf"></span>Змова: ти · не спіймали</span></div>
+            <span class="delta">+5</span></li>
+          <li><span class="hist__n">1</span>
+            <div><b>ПОТЯГ</b><span class="hist__who"><span class="av" data-c="1" data-shape="tri"></span>Слово: Марко</span><span class="hist__who"><span class="av" data-c="6" data-shape="plus" data-pat="split"></span>Змова: Денис · спіймали</span></div>
+            <span class="delta">+3</span></li>
+        </ol>
+  </section>
+</div>
+
+</div>
+
+<!-- лоток: рука і дія, прилиплий до низу -->
+<div class="tray">
+  <div class="hand" aria-label="Твоя рука">
+    <button class="card ca-9" aria-label="Картка 1"></button>
+    <button class="card ca-10" aria-label="Картка 2"></button>
+    <button class="card ca-7 is-on" aria-label="Картка 3" aria-pressed="true"></button>
+    <button class="card ca-11" aria-label="Картка 4"></button>
+    <button class="card ca-8" aria-label="Картка 5"></button>
+    <button class="card ca-12" aria-label="Картка 6"></button>
+  </div>
+  <div class="tray__row">
+    <div class="turn"><b>Твій хід</b><span>Картка 2 з 2</span></div>
+    <button class="btn btn--primary btn--lg"><i class="i i-play"></i>Зіграти</button>
+  </div>
+</div>
+
+<script>
+// слово: видно лише поки утримуєш (палець, миша, Space чи Enter)
+for (const e of document.querySelectorAll('.wd')) {
+  const on = () => e.classList.add('is-open'), off = () => e.classList.remove('is-open');
+  e.addEventListener('pointerdown', on);
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel', 'blur', 'keyup']) e.addEventListener(t, off);
+  e.addEventListener('keydown', k => { if (k.key === ' ' || k.key === 'Enter') { k.preventDefault(); on(); } });
+}
+// рука: тап обирає картку
+for (const h of document.querySelectorAll('.hand')) h.addEventListener('click', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  for (const o of h.querySelectorAll('.is-on')) { o.classList.remove('is-on'); o.setAttribute('aria-pressed', 'false'); }
+  c.classList.add('is-on'); c.setAttribute('aria-pressed', 'true');
+});
+</script>
+</body>
+</html>

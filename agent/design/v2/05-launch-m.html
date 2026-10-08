@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0d">
+<title>коробка · Кодові імена</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="05-launch.css">
+</head>
+<body class="grain">
+<div class="app" data-game="codenames" data-my-team="b">
+
+<header class="bar mbar">
+  <a class="btn btn--secondary btn--icon btn--sm back" href="03-room-m.html" aria-label="Кімната"><i class="i i-back"></i></a>
+  <span class="logo logo--mark" role="img" aria-label="коробка"><i class="spark" aria-hidden="true"></i></span>
+  <span class="code-inline" aria-label="Код кімнати 4821">4821</span>
+  <button class="btn btn--secondary btn--icon btn--sm" aria-label="Посилання на кімнату"><i class="i i-link"></i></button>
+  <button class="me-btn" aria-label="Профіль: Іван"><span class="av" data-me data-c="5" data-shape="leaf"></span></button>
+</header>
+
+<main class="launch">
+
+    <section class="band" aria-labelledby="g-t">
+      <div class="band__art" aria-hidden="true"><div class="art-cn"><div class="board"><i></i><i class="b"></i><i class="n"></i><i class="a"></i><i></i><i class="a"></i><i></i><i class="b"></i><i></i><i class="n"></i><i class="b"></i><i class="n"></i><i class="b up"></i><i class="a"></i><i></i><i></i><i class="a"></i><i class="k"></i><i></i><i class="b"></i><i class="n"></i><i></i><i class="a"></i><i class="b"></i><i class="n"></i></div></div></div>
+      <div class="band__t">
+        <h1 class="band__title" id="g-t">Кодові імена</h1>
+        <div class="meta"><span><i class="i i-users"></i>5 гравців</span><span><i class="i i-clock"></i>15 хв</span></div>
+      </div>
+    </section>
+
+    <section class="block team team--a" aria-labelledby="t-a">
+      <div class="team__head">
+        <h2 class="team__name" id="t-a">Помаранчеві</h2>
+        <button class="capt-btn" aria-label="Підказує Марко"><i class="i i-eye"></i><span class="av" data-c="1" data-shape="tri"></span></button>
+        <span class="team__info"><span class="team__meta"><b>8</b> слів</span><span class="count">2 / 6</span></span>
+      </div>
+      <ul class="places">
+        <li><button class="place" aria-label="Перенести Марка до синіх"><i class="i i-swap place__swap" aria-hidden="true"></i><span class="av-wrap"><span class="av" data-c="1" data-shape="tri"></span><span class="capt" title="Підказує"><i class="i i-eye"></i></span></span><span class="place__n">Марко</span><span class="place__w"><i class="i i-cup"></i>7</span></button></li>
+        <li><button class="place" aria-label="Перенести Дениса до синіх"><i class="i i-swap place__swap" aria-hidden="true"></i><span class="av-wrap"><span class="av" data-c="6" data-shape="plus" data-pat="split"></span></span><span class="place__n">Денис</span><span class="place__w"><i class="i i-cup"></i>4</span></button></li>
+        <li><button class="place place--free place--join"><span class="place__slot"><i class="i i-swap"></i></span><span class="place__n">Перейти</span></button></li>
+      </ul>
+    </section>
+
+    <section class="block team team--b" aria-labelledby="t-b">
+      <div class="team__head">
+        <h2 class="team__name" id="t-b">Сині</h2><span class="chip chip--b">Починають</span>
+        <button class="capt-btn" aria-label="Підказує Оля"><i class="i i-eye"></i><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span></button>
+        <span class="team__info"><span class="team__meta"><b>9</b> слів</span><span class="count">3 / 6</span></span>
+      </div>
+      <ul class="places">
+        <li><button class="place" aria-label="Перенести Олю до помаранчевих"><i class="i i-swap place__swap" aria-hidden="true"></i><span class="av-wrap"><span class="av" data-c="2" data-shape="ring" data-pat="dots"></span><span class="capt" title="Підказує"><i class="i i-eye"></i></span></span><span class="place__n">Оля</span><span class="place__w"><i class="i i-cup"></i>9</span></button></li>
+        <li><button class="place" aria-label="Перенести Івана до помаранчевих"><i class="i i-swap place__swap" aria-hidden="true"></i><span class="av-wrap"><span class="av is-me" data-c="5" data-shape="leaf"></span><span class="host" title="Керує Іван"><i class="i i-crown"></i></span></span><span class="place__n">Іван</span><span class="place__w"><i class="i i-cup"></i>12</span></button></li>
+        <li><button class="place" aria-label="Перенести Катю до помаранчевих"><i class="i i-swap place__swap" aria-hidden="true"></i><span class="av-wrap"><span class="av" data-c="4" data-shape="rhomb" data-pat="stripes"></span></span><span class="place__n">Катя</span><span class="place__w"><i class="i i-cup"></i>3</span></button></li>
+        <li class="place place--free"><span class="place__slot"></span></li>
+      </ul>
+    </section>
+
+</main>
+</div>
+
+<div class="dock">
+  <div class="dock__in glass">
+    <button class="btn btn--primary btn--lg"><i class="i i-play"></i>Почати</button>
+    <button class="btn btn--secondary btn--lg btn--icon" aria-label="Перемішати"><i class="i i-dice"></i></button>
+    <button class="btn btn--secondary btn--lg btn--icon" aria-label="Правила"><i class="i i-rules"></i></button>
+  </div>
+</div>
+</body>
+</html>

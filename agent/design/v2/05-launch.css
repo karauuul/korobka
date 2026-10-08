@@ -1,0 +1,121 @@
+/* 05 запуск Кодових імен: команди перед дошкою. Хост (05-launch, 05-launch-m), гість (05-launch-guest). Дія тут брендова: «Почати» стосується всіх */
+.app{height:100dvh;min-height:800px}
+/* смуга забирає висоту, яку не займають команди: команди завжди своєї висоти, без порожніх клітинок */
+.launch{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(184px,1fr) auto;gap:var(--gap)}
+
+/* смуга гри: арт на всю смугу, назва й мета ліворуч унизу, дії праворуч унизу */
+.band{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;border-radius:var(--r-5);background:var(--s-hero);container-type:size;
+  border:1px solid var(--line);box-shadow:var(--sh-3);display:flex;align-items:flex-end;gap:var(--sp-3);padding:0 32px 32px 40px}
+.band__art{position:absolute;inset:0;z-index:-1}
+.band__art>.art-cn{position:absolute;inset:0;--u:clamp(7.6px,2.7cqh,13px);--bx:56%;--by:44%}
+.band__art::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.86) 26%,rgb(11 12 18/.2) 56%,transparent 74%),
+  linear-gradient(90deg,rgb(11 12 18/.85) 0%,transparent 34%,transparent 74%,rgb(11 12 18/.7) 100%)}
+.band__t{margin-right:auto;min-width:0}
+.band__title{font:600 56px/1 var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
+.band .meta{margin-top:16px;font-size:var(--fs-body-l)}
+.band .btn--icon .i{--s:22px}
+
+/* гість: моя роль і на кого чекаємо */
+.role{display:flex;align-items:center;gap:14px;height:var(--btn-lg);padding:0 22px 0 10px;border-radius:18px;
+  background:linear-gradient(var(--tc-soft),var(--tc-soft)),var(--s2);border:1px solid var(--tc-rim)}
+.role .av{--size:44px}
+.role .capt{--ring:#1b2236}
+.role__t{display:flex;flex-direction:column;gap:6px}
+.role__t b{font:600 18px/1 var(--font-display);letter-spacing:-.02em}
+.role__t span{font:500 14px/1 var(--font-body);color:var(--tc-t)}
+.wait{display:inline-flex;align-items:center;gap:12px;margin:0 10px 0 14px;font:500 var(--fs-body-l)/1 var(--font-body);color:var(--t2);white-space:nowrap}
+.wait b{color:var(--t1);font-weight:600}
+.wait .spark{--s:24px}
+
+/* команди */
+.team{display:flex;flex-direction:column;gap:18px}
+.team::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 90% at 0% 0%,var(--tc-soft),transparent 70%)}
+.team>*{position:relative}
+.team__head{display:flex;align-items:center;gap:12px;min-height:44px}
+.team__name{display:flex;align-items:center;gap:12px;font:600 24px/1 var(--font-display);letter-spacing:-.03em;white-space:nowrap}
+.team__name::before{content:"";width:14px;height:14px;border-radius:5px;background:var(--tc)}
+.team__info{display:flex;align-items:center;gap:12px}
+.team__meta{font:500 15px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.team__meta b{color:var(--t1);font-weight:600}
+/* хто підказує: око й аватар; гравець команди тапом стає сам, хост обирає будь-кого */
+.capt-btn{margin-left:auto;height:44px;padding:0 6px 0 12px;border-radius:var(--r-full);display:inline-flex;align-items:center;gap:8px;flex:none;
+  background:var(--tc-soft);border:1px solid var(--tc-rim);color:var(--tc-t);transition:background-color var(--d-fast) var(--ease-out)}
+.capt-btn .i{--s:20px}
+.capt-btn .av{--size:30px}
+button.capt-btn:hover{background:color-mix(in srgb,var(--tc) 22%,transparent)}
+
+/* місця: зайняті й одне вільне, однакова картка; скільки місць лишилось, каже «2 / 6» */
+.places{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-content:start}
+.places>li{display:flex;min-width:0}
+.places>li>.place{flex:1}
+.place{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:168px;padding:20px 8px 18px;
+  border-radius:var(--r-3);background:rgb(255 255 255/.03);border:1px solid var(--line);color:inherit;text-align:center;
+  transition:border-color var(--d-fast) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
+button.place{cursor:pointer}
+.place .av{--size:64px}
+.place .capt{--ring:#17171d}
+.place .host{box-shadow:0 0 0 3px #17171d}
+.place__n{margin-top:16px;font:600 16px/1.2 var(--font-body);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.place__w{margin-top:6px;display:flex;align-items:center;gap:5px;font:500 13px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
+.place__w .i{--s:14px}
+/* вільне місце: та сама картка пунктиром; в іншій команді це «Перейти» */
+.place--free{background:none;border:1px dashed var(--line-2)}
+.place__slot{width:64px;height:64px;border-radius:var(--r-av);border:1.5px dashed var(--line-2);display:grid;place-items:center;color:var(--t2)}
+.place--join{color:var(--t2)}
+.place--join .place__n{font-size:15px}
+.place--join:hover{border-color:var(--tc-rim);background:var(--tc-soft);color:var(--t1)}
+/* хост переносить гравця тапом (на десктопі ще й тягне): гліф обміну, на дотик видно завжди */
+.place__swap{position:absolute;top:10px;left:10px;--s:16px;color:var(--t3);opacity:0;transition:opacity var(--d-fast) var(--ease-out)}
+button.place:hover .place__swap{opacity:1}
+@media (hover:none),(max-width:767px){.place__swap{opacity:1}}
+/* наведення показує колір команди, куди перейде гравець */
+.team--a button.place:not(.place--free):hover{border-color:rgb(91 130 255/.55);background:rgb(91 130 255/.06)}
+.team--b button.place:not(.place--free):hover{border-color:rgb(255 107 61/.55);background:rgb(255 107 61/.06)}
+
+/* ---------- планшет: та сама смуга, назва h1, «Перемішати» іконкою ---------- */
+@media (min-width:768px) and (max-width:1279px){
+  .band{padding:0 24px 28px 32px}
+  .team__name{font-size:20px}
+  .band__title{font-size:var(--fs-h1)}
+  .band .meta{margin-top:12px;font-size:16px}
+  .band__mix{width:var(--btn-lg);padding:0;gap:0;font-size:0}
+}
+/* вужче 1024: висота за вмістом, команди одна під одною */
+@media (min-width:768px) and (max-width:1023px){
+  .app{height:auto;min-height:100dvh}
+  .launch{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-content:start}
+  /* смуга як на телефоні: арт угорі, назва, дії рядком під нею */
+  .band{container-type:normal;flex-wrap:wrap;row-gap:20px;padding:112px 24px 24px 32px}
+  .band__t{flex:1 1 100%}
+  .band__art{bottom:auto;height:156px}
+  .band__art>.art-cn{--u:6px;--bx:56%;--by:36%}
+  .band__art::after{background:linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.85) 32%,transparent 72%)}
+}
+
+/* ---------- телефон ---------- */
+@media (max-width:767px){
+  .app{height:auto;min-height:100dvh;padding-bottom:calc(var(--dock-h,88px) + 24px)}
+  .launch{display:flex;flex-direction:column}
+  .band{container-type:normal;--art-h:96px;flex-direction:column;align-items:stretch;padding:var(--art-h) 20px 18px}
+  .band__art{bottom:auto;height:calc(var(--art-h) + 30px)}
+  .band__art>.art-cn{--u:5.4px;--bx:50%;--by:44%}
+  .band__art::after{background:linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.6) 26%,transparent 60%)}
+  .band__title{font-size:var(--fs-h1)}
+  .band .meta{margin-top:10px;font-size:16px}
+  .team{gap:12px}
+  .team__head{flex-wrap:wrap;min-height:44px;column-gap:8px;row-gap:2px}
+  .team__name{font-size:20px;gap:10px}
+  .team__name::before{width:12px;height:12px;border-radius:4px}
+  .team__info{order:9;flex-basis:100%;gap:10px;margin-top:-6px}   /* слова й місця другим рядком під назвою */
+  .team__meta{font-size:14px}
+  .places{gap:6px}
+  .place{min-height:116px;padding:22px 4px 10px;border-radius:14px}
+  .place .av{--size:44px}
+  .place__slot{width:44px;height:44px}
+  .place__n{margin-top:12px;font-size:14px}
+  .place--join .place__n{font-size:13px}
+  .place__w{margin-top:4px;font-size:12px}
+  .place__swap{top:4px;left:4px;--s:13px}
+  .capt-btn .av{--size:28px}
+}

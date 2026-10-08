@@ -1,0 +1,25 @@
+/* 03 кімната, телефон 390: хост (03-room-m) і гість (03-room-m-guest). Лише розкладка; шапка, плитки, «Остання гра» в tokens.css */
+:root{--dock-h:88px}
+.app{max-width:480px;padding-bottom:calc(var(--dock-h) + 24px)}
+
+/* сцена: арт смугою, текст під ним */
+.app .hero{--art-h:200px;padding-bottom:16px}
+.app .hero__art{height:calc(var(--art-h) + 40px)}
+.app .hero__art .art-cn{--u:8.6px;--bx:50%;--by:47%}
+.app .hero__art::after{background:linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.75) 18%,transparent 46%)}
+.app .hero .meta{margin-top:14px;font-size:16px;gap:8px 20px}
+.fit{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.fit .seats{--seat:17px;gap:4px;flex-wrap:nowrap}
+.fit__n{font:500 16px/1 var(--font-display);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--t2);white-space:nowrap}
+.fit__n b{color:var(--t1);font-weight:500}
+.app .switcher{padding-top:16px}
+
+/* гравці */
+.app .block__head{margin-bottom:12px}
+.app .party{gap:4px}
+.app .player .av{--size:48px}
+.app .player__n{margin-top:10px;font-size:15px}
+.app .host{box-shadow:0 0 0 3px #16161b}
+.app .last{height:auto;min-height:150px}
+
+/* док: tokens.css */

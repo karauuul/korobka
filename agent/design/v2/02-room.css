@@ -1,0 +1,59 @@
+/* 02 кімната, десктоп: хост (02-room), гість (02-room-guest), одразу після гри (02-room-after). Лише розкладка; компоненти в tokens.css */
+.app{height:100dvh;min-height:800px}
+.room{flex:1;min-height:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap)}
+
+/* сцена: обрана гра */
+.room .hero{grid-column:span 8}
+.room .hero__art .art-cn{--u:16px;--bx:80%;--by:40%}
+.room .hero__art .art-dc{--u:15px;--fx:76%;--fy:52%}
+.room .hero__art::after{background:
+  linear-gradient(90deg,var(--s-hero) 0%,rgb(11 12 18/.94) 36%,rgb(11 12 18/.82) 50%,rgb(11 12 18/.4) 62%,transparent 78%),
+  linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.88) 22%,rgb(11 12 18/.35) 38%,transparent 54%)}
+.fit{display:flex;align-items:center;gap:14px;margin-top:20px}
+.fit .seats{--seat:22px;gap:5px}
+.fit__n{white-space:nowrap;font:500 18px/1 var(--font-display);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--t2)}
+.fit__n b{color:var(--t1);font-weight:500}
+.hero__cta .btn--icon .i{--s:22px}
+
+/* перемикач: рейка гортається всередині сцени, коли ігор більше, ніж влазить */
+.rail{margin-top:auto;padding-top:28px}
+.rail__head{display:flex;align-items:center;justify-content:space-between;min-height:24px}
+.room .switcher{margin:6px -8px -8px;padding:8px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:8px;scrollbar-width:none}
+.room .switcher::-webkit-scrollbar{display:none}
+.room .switch{scroll-snap-align:start}
+
+/* права колонка: лише те, що є тільки в кімнаті */
+.side{grid-column:span 4;display:flex;flex-direction:column;gap:var(--gap);min-height:0}
+
+/* перемоги: рейтинг, від більшої; хто присутній, каже капсула, тут хто виграє */
+.lb{flex:none;display:flex;flex-direction:column;padding-bottom:12px}
+.lb__list{display:flex;flex-direction:column;margin-top:4px}
+.lb__row{display:flex;align-items:center;gap:14px;height:64px;border-top:1px solid var(--line)}
+.lb__row:first-child{border-top:0}
+.lb__r{width:14px;flex:none;text-align:center;font:500 15px/1 var(--font-display);color:var(--t3);font-variant-numeric:tabular-nums}
+.lb__row .av{--size:40px}
+.lb__row .host{width:20px;height:20px;border-radius:7px;right:-6px;top:-6px;box-shadow:0 0 0 3px #15151a}
+.lb__row .host .i{--s:12px}
+.lb__b{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
+.lb__n{font:600 16px/1.1 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb__bar{display:block;height:6px;border-radius:3px;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--av) 50%,transparent) var(--w),rgb(255 255 255/.05) var(--w))}
+.lb__w{min-width:36px;text-align:right;font:500 24px/1 var(--font-display);letter-spacing:-.02em}
+
+/* остання гра забирає решту висоти: арт згори, підпис знизу */
+.side .last{flex:1;height:auto;min-height:176px;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(96px,1fr) auto}
+.side .last__art{border-right:0;border-bottom:1px solid var(--line)}
+.side .last__art.art-dc{--u:4.6px;--fy:72%}
+.side .last__art.art-cn{--u:6.4px;--bx:56%}
+
+/* планшет: шапка вже стиснута в tokens.css; плитки ігор діляться навпіл */
+@media (max-width:1279px){
+  .room .switch{width:calc(50% - 7px);flex:1 1 0}
+  .room .hero__art .art-cn{--u:12px;--bx:86%;--by:34%}   /* сцена вужча: дошка відходить від мети й місць */
+}
+@media (max-width:1023px){.room .hero__art .art-cn{--u:14px;--bx:80%;--by:36%}}
+@media (max-width:1023px){
+  .app{height:auto}
+  .room .hero{grid-column:1/-1;min-height:620px}
+  .side{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}

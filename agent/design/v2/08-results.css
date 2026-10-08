@@ -1,0 +1,50 @@
+/* 08 підсумки гри: шар поверх фінального столу. Кодові імена (08-results) і Детектив клуб (08-results-detective). Одна помаранчева дія для всіх: «У кімнату»; «Ще раз» лише в того, хто керує */
+.scrim--b{background:radial-gradient(60% 70% at 50% 45%,rgb(47 77 255/.3),transparent 70%),radial-gradient(70% 70% at 50% 50%,rgb(5 5 8/.6),rgb(5 5 8/.84))}
+.scrim--dc{background:radial-gradient(60% 70% at 50% 45%,rgb(179 38 63/.3),transparent 70%),radial-gradient(70% 70% at 50% 50%,rgb(5 5 8/.6),rgb(5 5 8/.84))}
+
+.res{position:fixed;inset:0;margin:auto;width:680px;height:fit-content;border-radius:var(--r-5);padding:36px 40px 32px;
+  display:flex;flex-direction:column;gap:28px;box-shadow:var(--sh-3),0 0 0 1px rgb(0 0 0/.4)}
+.res.glass{background:linear-gradient(180deg,rgb(27 28 36/.84),rgb(14 15 20/.9)) padding-box,var(--glass-rim) border-box}
+.res__top{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px}
+.res__t{font:600 var(--fs-d1)/1 var(--font-display);letter-spacing:var(--ls-display)}
+.res__t.is-b{color:var(--tc)}
+.res__s{font:500 var(--fs-body-l)/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
+.res__s b{color:var(--t1);font-weight:600}
+
+/* переможці: великі, з +1 */
+.res__win{display:flex;justify-content:center;gap:12px}
+.res__win li{width:148px;padding:22px 12px 18px;border-radius:var(--r-4);display:flex;flex-direction:column;align-items:center;gap:0;
+  background:linear-gradient(var(--tc-soft),var(--tc-soft)),var(--s2);border:1px solid var(--tc-rim)}
+.res__win .av{--size:64px}
+.res__win .host{box-shadow:0 0 0 3px #1a1f33}
+.res__win .capt{--ring:#1a1f33}
+.res__n{margin-top:18px;font:600 17px/1.2 var(--font-body)}
+.res__w{margin-top:10px;display:flex;align-items:center;gap:8px;font:500 20px/1 var(--font-display);font-variant-numeric:tabular-nums}
+.res__w .i{--s:16px;color:var(--t3)}
+
+/* інші: рядком, тихіше */
+.res__rest{display:flex;align-items:center;justify-content:center;gap:20px;padding-top:22px;border-top:1px solid var(--line);
+  font:500 15px/1 var(--font-body);color:var(--t2)}
+.res__rest .who{display:inline-flex;align-items:center;gap:10px;color:var(--t1)}
+.res__rest .av{--size:36px}
+.res__rest .cup{display:inline-flex;align-items:center;gap:5px;color:var(--t2);font-variant-numeric:tabular-nums}
+.res__rest .cup .i{--s:14px}
+
+/* Детектив клуб: таблиця очок */
+.rank{display:flex;flex-direction:column}
+.rank li{display:grid;grid-template-columns:28px 48px minmax(0,1fr) auto 64px;align-items:center;gap:14px;height:60px;border-top:1px solid var(--line)}
+.rank li:first-child{border-top:0}
+.rank__p{font:600 15px/1 var(--font-display);color:var(--t3);text-align:center}
+.rank .av{--size:44px}
+.rank__n{font:600 17px/1.2 var(--font-body)}
+.rank__pts{font:500 20px/1 var(--font-display);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.rank__pts small{font:500 14px/1 var(--font-body);color:var(--t2);margin-left:6px}
+.rank__w{display:flex;justify-content:flex-end}
+.rank li.is-top{margin:0 -16px;padding:0 16px;height:72px;border-radius:var(--r-3);border-top:0;
+  background:radial-gradient(90% 140% at 0% 50%,rgb(255 181 71/.14),transparent 70%),rgb(255 255 255/.03);box-shadow:inset 0 0 0 1px rgb(255 181 71/.28)}
+.rank li.is-top+li{border-top:0}
+.rank li.is-top .rank__p{color:var(--dc-amber)}
+.rank li.is-top .av{--size:48px}
+
+.res__cta{display:flex;justify-content:center;gap:var(--sp-3)}
+.res__cta .btn--primary{min-width:220px}

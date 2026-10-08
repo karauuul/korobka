@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0d">
+<title>коробка · профіль</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="04-profile.css">
+</head>
+<body class="grain">
+
+<!-- кімната під панеллю -->
+<iframe class="backdrop" src="02-room.html" title="Кімната 4821" aria-hidden="true" tabindex="-1" inert></iframe>
+<div class="scrim"></div>
+
+<section class="pf glass" role="dialog" aria-modal="true" aria-labelledby="pf-t">
+  <i class="pf__grab" aria-hidden="true"></i>
+  <header class="pf__head">
+    <span class="t-label" id="pf-t">Профіль</span>
+    <button class="btn btn--secondary btn--icon btn--sm" aria-label="Закрити"><i class="i i-close"></i></button>
+  </header>
+
+  <!-- картка: як тебе бачать інші -->
+  <div class="pf-card">
+    <div class="pf-stage" data-me-c data-c="5">
+      <span class="av" data-me data-c="5" data-shape="leaf"></span>
+      <b class="pf-name" data-me-name>Іван</b>
+    </div>
+    <div class="pf-stats">
+      <div class="stat"><b>12</b><span>перемог</span></div>
+      <div class="stat"><b>38</b><span>ігор</span></div>
+      <div class="stat stat--fav">
+        <div class="art-cn" aria-hidden="true"><div class="board"><i></i><i class="b"></i><i class="n"></i><i class="a"></i><i></i><i class="a"></i><i></i><i class="b"></i><i></i><i class="n"></i><i class="b"></i><i class="n"></i><i class="b up"></i><i class="a"></i><i></i><i></i><i class="a"></i><i class="k"></i><i></i><i class="b"></i><i class="n"></i><i></i><i class="a"></i><i class="b"></i><i class="n"></i></div></div>
+        <b>Кодові імена</b><span>улюблена гра</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- конструктор: той самий, що на вході -->
+  <div class="mk" data-me-c data-c="5">
+    <div class="mk-row">
+      <label class="mk-row__h" for="nick"><span class="t-label">Нік</span></label>
+      <div class="namebar">
+        <input id="nick" class="field mk-nick" value="Іван" placeholder="Нік" maxlength="16" autocomplete="nickname" spellcheck="false">
+        <button class="btn btn--secondary btn--icon" data-dice aria-label="Випадковий профіль"><i class="i i-dice"></i></button>
+      </div>
+    </div>
+    <div class="mk-row" role="group" aria-labelledby="mk-c">
+      <span class="mk-row__h"><span class="t-label" id="mk-c">Колір</span><em>небо</em></span>
+      <div class="mk-grid mk-grid--sw">
+        <button class="swatch" data-c="1" data-k="c" data-v="1" aria-label="Сонце" aria-pressed="false"></button>
+        <button class="swatch" data-c="2" data-k="c" data-v="2" aria-label="Корал" aria-pressed="false"></button>
+        <button class="swatch" data-c="3" data-k="c" data-v="3" aria-label="Фламінго" aria-pressed="false"></button>
+        <button class="swatch" data-c="4" data-k="c" data-v="4" aria-label="Бузок" aria-pressed="false"></button>
+        <button class="swatch is-on" data-c="5" data-k="c" data-v="5" aria-label="Небо" aria-pressed="true"></button>
+        <button class="swatch" data-c="6" data-k="c" data-v="6" aria-label="М’ята" aria-pressed="false"></button>
+        <button class="swatch" data-c="7" data-k="c" data-v="7" aria-label="Лайм" aria-pressed="false"></button>
+        <button class="swatch" data-c="8" data-k="c" data-v="8" aria-label="Крейда" aria-pressed="false"></button>
+      </div>
+    </div>
+    <div class="mk-row" role="group" aria-labelledby="mk-s">
+      <span class="mk-row__h"><span class="t-label" id="mk-s">Форма</span><em>лист</em></span>
+      <div class="mk-grid">
+        <button class="opt is-on" data-k="shape" data-v="leaf" aria-label="Лист" aria-pressed="true"><i class="glyph" data-shape="leaf"></i></button>
+        <button class="opt" data-k="shape" data-v="ring" aria-label="Кільце" aria-pressed="false"><i class="glyph" data-shape="ring"></i></button>
+        <button class="opt" data-k="shape" data-v="tri" aria-label="Трикутник" aria-pressed="false"><i class="glyph" data-shape="tri"></i></button>
+        <button class="opt" data-k="shape" data-v="plus" aria-label="Хрест" aria-pressed="false"><i class="glyph" data-shape="plus"></i></button>
+        <button class="opt" data-k="shape" data-v="rhomb" aria-label="Ромб" aria-pressed="false"><i class="glyph" data-shape="rhomb"></i></button>
+        <button class="opt" data-k="shape" data-v="arch" aria-label="Арка" aria-pressed="false"><i class="glyph" data-shape="arch"></i></button>
+        <button class="opt" data-k="shape" data-v="drop" aria-label="Крапля" aria-pressed="false"><i class="glyph" data-shape="drop"></i></button>
+        <button class="opt" data-k="shape" data-v="clover" aria-label="Конюшина" aria-pressed="false"><i class="glyph" data-shape="clover"></i></button>
+      </div>
+    </div>
+    <div class="mk-row" role="group" aria-labelledby="mk-p">
+      <span class="mk-row__h"><span class="t-label" id="mk-p">Візерунок</span><em>суцільний</em></span>
+      <div class="mk-grid mk-grid--pat">
+        <button class="opt is-on" data-k="pat" data-v="" aria-label="Суцільний" aria-pressed="true"><i class="patch"></i></button>
+        <button class="opt" data-k="pat" data-v="stripes" aria-label="Смуги" aria-pressed="false"><i class="patch" data-pat="stripes"></i></button>
+        <button class="opt" data-k="pat" data-v="dots" aria-label="Горох" aria-pressed="false"><i class="patch" data-pat="dots"></i></button>
+        <button class="opt" data-k="pat" data-v="split" aria-label="Навпіл" aria-pressed="false"><i class="patch" data-pat="split"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <button class="pf-leave"><i class="i i-leave"></i>Вийти з кімнати</button>
+</section>
+
+<script src="maker.js"></script>
+</body>
+</html>
