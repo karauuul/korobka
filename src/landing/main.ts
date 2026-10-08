@@ -9,12 +9,11 @@ type Boot = { stackWord: { word: string; em: number }; discord: boolean };
 
 const html = document.documentElement;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const lid = $('lid'), insert = $('insert'), openBtn = $('open'), plate = $('plate-pink');
+const lid = $('lid'), insert = $('insert'), openBtn = $('open'), closeBtn = $('close'), plate = $('plate-pink');
 const below = document.querySelector<HTMLElement>('.below')!, foot = document.querySelector<HTMLElement>('.foot')!;
 const form = $<HTMLFormElement>('code-form'), code = $<HTMLInputElement>('code'), msg = $('msg');
 const sound = $('sound'), soundIcon = sound.querySelector('use')!;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const store = (fn: () => void) => { try { fn(); } catch { /* сторінка працює і без сховища */ } };
 const say = (text: string) => { msg.textContent = text; };
 
 // Boot з HTML; без нього (dev, bfcache) питаємо сервер (spec 3.8)
@@ -31,22 +30,35 @@ if (html.dataset.intro !== undefined) {
   setTimeout(skip, 1000);
 }
 
-// Роздача повторного візиту лише раз за сесію
-store(() => {
-  if (sessionStorage.getItem('kb_dealt')) html.dataset.dealt = '';
-  sessionStorage.setItem('kb_dealt', '1');
-});
+// Роздача повторного візиту лише раз за сесію: сесійне cookie читає сервер і ставить data-dealt уже в HTML,
+// тож роздача не стартує на першому кадрі, щоб обірватися, коли доїде модуль
+document.cookie = 'kb_dealt=1; Path=/; SameSite=Lax';
 insert.inert = html.dataset.lid !== 'open';
 openBtn.setAttribute('aria-expanded', String(!insert.inert));
 
 // ---------- Кришка (spec 2.4) ----------
 let moving = false;
 const done = (a: Animation) => a.finished.catch(() => {});
-/** FLIP квитків і футера, якщо вкладка під кришкою змінила висоту (телефон: відсіки довші за кришку). */
-function follow(top: number, opts: KeyframeAnimationOptions) {
-  const dy = top - below.getBoundingClientRect().top;
-  if (dy && !reduced()) for (const el of [below, foot]) el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], opts);
+const top = (el: Element) => el.getBoundingClientRect().top;
+const moved = [below, foot];
+/** Фокус переносимо, лише якщо він лишився на тригері: поки йшла анімація, людина могла почати вводити код. */
+const focusFrom = (from: HTMLElement, to: HTMLElement | null) => {
+  if (document.activeElement === from || document.activeElement === document.body) to?.focus({ preventScroll: true });
+};
+/** Reduced motion: кросфейд ≈ 120 мс (2 × 50 мс і кадр на перемикання): кришка гасне на місці й проявляється в новому стані. */
+async function fade(swap: () => void) {
+  const out = lid.animate({ opacity: [1, 0] }, { duration: 50, fill: 'forwards' });
+  await done(out);
+  swap();
+  out.cancel();
+  await done(lid.animate({ opacity: [0, 1] }, 50));
 }
+
+/* Телефон: відсіки довші за кришку, тож під закритою кришкою вкладка обрізана до її висоти (cut px ховає обрізка).
+   Край вкладки (clip-path), квитки й футер (translate) їдуть в одному таймлайні з кришкою, тож квиток не ховається під крафт.
+   Збоку кліп виходить на 40 px за коробку, щоб тінь не зникала; знизу його край іде рівно з квитком (до торця 3 px),
+   інакше крафт на ходу накрив би підпис квитка. */
+const clip = (cut: number) => `inset(-40px -40px ${cut}px)`;
 
 function open() {
   if (moving || html.dataset.lid === 'open') return;
@@ -56,70 +68,92 @@ function open() {
   document.cookie = 'kb_seen=1; Max-Age=31536000; Path=/; SameSite=Lax';
   insert.inert = false;
   openBtn.setAttribute('aria-expanded', 'true');
-  const lidTop = lid.getBoundingClientRect().top, belowTop = below.getBoundingClientRect().top;
   html.dataset.dealt = '';
-  if (!reduced()) html.dataset.opening = '';
-  html.dataset.lid = 'open';
-  let anim: Animation;
-  if (reduced()) {
-    anim = lid.animate({ opacity: [0, 1] }, 120);
-  } else {
-    const heavy = cssVar('--ease-heavy');
-    const dock: KeyframeAnimationOptions = { duration: 650, delay: 80, easing: heavy, fill: 'backwards' };
-    anim = lid.animate([{ translate: `0 ${lidTop - lid.getBoundingClientRect().top}px` }, { translate: '0 0' }], dock);
-    lid.animate([{ scale: 1, easing: cssVar('--ease-out') }, { scale: 1.008, offset: 80 / 730, easing: heavy }, { scale: 1 }], 730);
-    lid.animate([{ scale: 1, opacity: 0.9 }, { scale: 1.18, opacity: 0.5 }], { duration: 80, easing: cssVar('--ease-out'), pseudoElement: '::before' });
-    follow(belowTop, dock);
-  }
-  void done(anim).then(() => {
+  const finish = () => {
     delete html.dataset.opening;
     moving = false;
-    document.querySelector<HTMLElement>('[data-new]')?.focus();
+    focusFrom(openBtn, document.querySelector<HTMLElement>('[data-new]'));
+  };
+  if (reduced()) {
+    void fade(() => { html.dataset.lid = 'open'; }).then(finish);
+    return;
+  }
+  const lidTop = top(lid), from = moved.map(top);
+  html.dataset.opening = '';
+  html.dataset.lid = 'open';
+  const heavy = cssVar('--ease-heavy');
+  const dock: KeyframeAnimationOptions = { duration: 650, delay: 80, easing: heavy, fill: 'backwards' };
+  const anim = lid.animate([{ translate: `0 ${lidTop - top(lid)}px` }, { translate: '0 0' }], dock);
+  lid.animate([{ scale: 1, easing: cssVar('--ease-out') }, { scale: 1.008, offset: 80 / 730, easing: heavy }, { scale: 1 }], 730);
+  lid.animate([{ scale: 1, opacity: 0.9 }, { scale: 1.18, opacity: 0.5 }], { duration: 80, easing: cssVar('--ease-out'), pseudoElement: '::before' });
+  const cut = insert.offsetHeight - lid.offsetHeight;
+  if (cut) insert.animate({ clipPath: [clip(cut), clip(-3)] }, dock);
+  moved.forEach((el, i) => {
+    const dy = from[i] - top(el);
+    if (dy) el.animate({ translate: [`0 ${dy}px`, '0 0'] }, dock);
   });
+  void done(anim).then(finish);
 }
 
 function close() {
   if (moving || html.dataset.lid !== 'open') return;
   moving = true;
-  scrollTo(0, 0);
-  const lidTop = lid.getBoundingClientRect().top;
+  void unlock(); // повторний візит починається відкритим, тож AudioContext ще немає, а thup має прозвучати
   openBtn.setAttribute('aria-expanded', 'false');
-  html.dataset.closing = '';
-  html.dataset.lid = 'closed';
-  let anim: Animation;
-  if (reduced()) {
-    anim = lid.animate({ opacity: [0, 1] }, 120);
-    setTimeout(() => play('thup'), 100);
-  } else {
-    // Повітряна подушка: з дока розгін, на півдорозі кришка за 18 px над місцем, далі повільно сідає
-    const fall = 'cubic-bezier(.4,0,1,1)', cushion = 'cubic-bezier(0,0,.2,1)';
-    anim = lid.animate([
-      { translate: `0 ${lidTop - lid.getBoundingClientRect().top}px`, easing: fall },
-      { translate: '0 -18px', offset: 0.5, easing: cushion },
-      { translate: '0 0' },
-    ], 900);
-    lid.animate([
-      { scale: 1.18, opacity: 0.5, easing: fall },
-      { scale: 1.1, opacity: 0.6, offset: 0.5, easing: cushion },
-      { scale: 1, opacity: 0.9 },
-    ], { duration: 900, pseudoElement: '::before' });
-    setTimeout(() => {
-      play('thup');
-      plate.animate([{ translate: '0 0' }, { translate: '1px 0' }, { translate: '0 0' }], { duration: 120, easing: cssVar('--ease-out') });
-    }, 880);
-  }
-  void done(anim).then(() => {
+  const finish = () => {
     insert.inert = true;
-    const top = below.getBoundingClientRect().top;
-    delete html.dataset.closing;
-    follow(top, { duration: 320, easing: cssVar('--ease-settle') });
     moving = false;
-    openBtn.focus();
+    focusFrom(closeBtn, openBtn);
+  };
+  const y = scrollY;
+  scrollTo(0, 0);
+  if (reduced()) {
+    setTimeout(() => play('thup'), 100);
+    void fade(() => { html.dataset.lid = 'closed'; }).then(finish);
+    return;
+  }
+  const fall = 'cubic-bezier(.4,0,1,1)', cushion = 'cubic-bezier(0,0,.2,1)';
+  // Зі скроленої сторінки стрибок нагору ховає FLIP: вміст сповзає на місце, поки кришка падає
+  if (y) for (const el of [document.querySelector('.land')!, foot]) el.animate({ translate: [`0 ${-y}px`, '0 0'] }, { duration: 450, easing: fall });
+  const lidTop = top(lid), from = moved.map(top), cut = insert.offsetHeight - lid.offsetHeight;
+  html.dataset.lid = 'closed';
+  const to = moved.map(top); // де квитки й футер стануть, коли вкладку обріже
+  html.dataset.closing = ''; // а поки кришка падає, вкладка лишається на всю висоту
+  // Повітряна подушка: з дока розгін, на півдорозі кришка за 18 px над місцем, далі повільно сідає
+  const start = lidTop - top(lid), half = 1 - 18 / Math.max(18, Math.abs(start));
+  const anim = lid.animate([
+    { translate: `0 ${start}px`, easing: fall },
+    { translate: '0 -18px', offset: 0.5, easing: cushion },
+    { translate: '0 0' },
+  ], 900);
+  lid.animate([
+    { scale: 1.18, opacity: 0.5, easing: fall },
+    { scale: 1.1, opacity: 0.6, offset: 0.5, easing: cushion },
+    { scale: 1, opacity: 0.9 },
+  ], { duration: 900, pseudoElement: '::before' });
+  // Край вкладки, квитки й футер сідають тими ж ключами, що й кришка; на 900 мс обрізку перебирає CSS
+  const held: Animation[] = [];
+  const land = (el: Element, prop: 'clipPath' | 'translate', a: string, b: string, c: string) => held.push(el.animate([
+    { [prop]: a, easing: fall }, { [prop]: b, offset: 0.5, easing: cushion }, { [prop]: c },
+  ], { duration: 900, fill: 'forwards', composite: prop === 'translate' ? 'add' : 'replace' }));
+  if (cut) land(insert, 'clipPath', clip(-3), clip(-3 + (cut + 3) * half), clip(cut));
+  moved.forEach((el, i) => {
+    const dy = to[i] - from[i];
+    if (dy) land(el, 'translate', '0 0', `0 ${dy * half}px`, `0 ${dy}px`);
+  });
+  setTimeout(() => {
+    play('thup');
+    plate.animate([{ translate: '0 0' }, { translate: '1px 0' }, { translate: '0 0' }], { duration: 120, easing: cssVar('--ease-out') });
+  }, 880);
+  void done(anim).then(() => {
+    delete html.dataset.closing;
+    for (const a of held) a.cancel();
+    finish();
   });
 }
 
 openBtn.addEventListener('click', open);
-$('close').addEventListener('click', close);
+closeBtn.addEventListener('click', close);
 
 // ---------- Звук (spec 1.7): фішка в хедері і клавіша M ----------
 const paintSound = () => {
@@ -137,6 +171,7 @@ function onCode() {
   const v = roomCode(code.value);
   if (v !== code.value) code.value = v;
   delete form.dataset.state;
+  code.removeAttribute('aria-invalid');
   say('');
   clearTimeout(timer);
   if (v.length === 4) timer = setTimeout(check, 120, v); // 4-та цифра встигає намалюватися
@@ -157,6 +192,7 @@ async function check(v: string) {
     location.assign(`/r/${v}`);
   } else if (status === 404) {
     form.dataset.state = 'bad';
+    code.setAttribute('aria-invalid', 'true');
     say(S.codeWrong);
     code.focus();
     code.select(); // наступна цифра замінить код
@@ -176,7 +212,7 @@ form.addEventListener('submit', (e) => {
 // Мертве посилання: сервер шле /r/9999 на /?gone=9999
 const gone = new URLSearchParams(location.search).get('gone');
 if (gone !== null) {
-  if (/^\d{4}$/.test(gone)) { code.value = gone; form.dataset.state = 'bad'; }
+  if (/^\d{4}$/.test(gone)) { code.value = gone; form.dataset.state = 'bad'; code.setAttribute('aria-invalid', 'true'); }
   say(S.gone);
   history.replaceState(null, '', '/');
 }
@@ -234,6 +270,7 @@ addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
   html.classList.remove('is-loading', 'is-closed');
   delete form.dataset.state;
+  code.removeAttribute('aria-invalid');
   for (const b of document.querySelectorAll('[aria-busy]')) b.removeAttribute('aria-busy');
   creating = false;
 });

@@ -4,17 +4,20 @@
 :root{
   --box-w:min(860px,88vw,(100svh - 210px) * 1.25);
   --lid-h:calc(var(--box-w) * .8);
-  --box-top:calc(var(--header-h) + 16px);
+  --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 16px);
   --box-x:50%;
   --rim:10px; --pad:16px; --well-pad:20px; --tile-w:168px; --card-w:104px; --peek:14px; --cell:44px;
 }
 @media (max-width:640px){
-  :root{--box-w:calc(100vw - 32px); --lid-h:clamp(320px,min(var(--box-w) * 1.25,100svh - 188px),520px); --box-top:calc(var(--header-h) + 8px);
+  :root{--box-w:calc(100vw - 32px); --lid-h:clamp(320px,min(var(--box-w) * 1.25,100svh - 188px),520px); --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 8px);
     --rim:6px; --pad:10px; --well-pad:10px; --tile-w:96px; --card-w:60px}
 }
-/* Телефон у ландшафті: коробка ліворуч на висоту екрана під смугою дока, квитки праворуч; хедер телефонний */
-@media (max-height:500px) and (orientation:landscape){
-  :root{--header-h:52px; --box-top:calc(var(--header-h) + 8px); --lid-h:calc(100svh - var(--box-top) - 16px); --box-w:min(var(--lid-h) * 1.25,100vw - 400px);
+/* Телефон у ландшафті: коробка ліворуч на висоту екрана під смугою дока, квитки праворуч; хедер телефонний.
+   Від 641 px: вужчий ландшафт (568×320, портрет зі зменшеною клавіатурою висотою) бере портретний стовпчик.
+   Ширина коробки: що лишилося від в’юпорта після полів з safe area, квитка коду 336 px і проміжку 16 px. */
+@media (max-height:500px) and (orientation:landscape) and (min-width:641px){
+  :root{--header-h:52px; --box-top:calc(env(safe-area-inset-top) + var(--header-h) + 8px); --lid-h:calc(100svh - var(--box-top) - 16px);
+    --box-w:min(var(--lid-h) * 1.25,100vw - max(16px,env(safe-area-inset-left)) - max(16px,env(safe-area-inset-right)) - 336px - 16px);
     --box-x:calc(max(16px,env(safe-area-inset-left)) + var(--box-w) / 2); --rim:6px; --pad:10px; --well-pad:10px; --tile-w:96px; --card-w:60px}
 }
 
@@ -40,10 +43,11 @@
 
 .lid__band{display:grid;align-items:center;padding:0 5.5cqi;border-top:1.5px solid var(--ink)}
 .lid__shut,.lid__bar{grid-area:1/1;display:flex;align-items:center;gap:var(--s-3);min-width:0}
-.lid__shut .strip{flex:1;margin:0}
+/* Смужка піднята на ті 3 px, на які піднята грань фішки поруч: flex центрує коробку фішки, а не видиму грань */
+.lid__shut .strip{flex:1;margin:0;translate:0 -3px}
 .lid__open{flex:none}
 .lid__open::after{content:"";position:absolute;inset:0;border-radius:14px} /* тап будь-де по кришці; кільце фокусу лишається на фішці */
-.lid__bar .lockup{margin-right:auto;border:0;padding:0;background:none;cursor:pointer}
+.lid__bar .lockup{margin-right:auto;border:0;background:none;cursor:pointer}
 .lid__sound .chit__face{width:var(--tap);padding:0}
 @media (hover:hover) and (pointer:fine){.lid__bar .lockup:hover .kb-lid{transform:rotate(6deg)}}
 @media (max-width:640px){.lid__open{--chit-h:var(--tap)}}
@@ -55,10 +59,12 @@
 [data-lid=open] .lid__bar{opacity:1;visibility:visible;transition:opacity 140ms 450ms}
 
 /* Док: кришка стає хедером, на екрані лишається лише смуга */
-[data-lid=open] .lid{position:fixed;top:0;transform:translate(-50%,calc(var(--header-h) - 100%));cursor:auto}
+[data-lid=open] .lid{position:fixed;top:env(safe-area-inset-top);transform:translate(-50%,calc(var(--header-h) - 100%));cursor:auto}
 [data-lid=open] .lid::before{scale:1.18;opacity:.5}
 [data-lid=open] .lid__open::after{display:none}
 [data-lid=open] .lid__face{visibility:hidden;transition:visibility 0s 730ms}
+/* h1 лишається в дереві доступності: у доку він над краєм в’юпорта, тож на екрані нічого не з’являється */
+[data-lid=open] .lid__word{visibility:visible}
 [data-lid=open] .lid__band{view-transition-name:lid-band}
 
 /* ---------- Вкладка (spec 2.5) ---------- */
@@ -70,8 +76,13 @@
 .insert__kraft{display:grid;grid-template-columns:1fr 1fr;gap:var(--pad);padding:var(--pad);border-radius:calc(14px - var(--rim));background:var(--kraft);color:var(--ink)}
 @container insert (max-width:17.5em){.insert__kraft{grid-template-columns:1fr}}
 
-.well{position:relative;display:grid;grid-template:minmax(110px,1fr) repeat(5,auto)/minmax(0,1fr);padding:var(--well-pad);border-radius:10px;
+/* Рядки spec 2.5: об’єкт, назва зі смужкою й суттю (.well__text, одна обгортка на фейд), фішки, помилка */
+.well{position:relative;display:grid;grid-template:minmax(110px,1fr) repeat(3,auto)/minmax(0,1fr);padding:var(--well-pad);border-radius:10px;
   box-shadow:var(--well);container-type:inline-size}
+/* Вузькі відсіки (телефон, 200% зуму): тексти довші за об’єкт, і різницю їхньої довжини бере рядок тексту,
+   а не об’єкта, тож назви сусідніх відсіків на одній висоті. Рядок об’єкта не нижчий за віяло (вищий з двох об’єктів).
+   Широка вкладка тримає рядки spec 2.5. */
+@container insert (max-width:40em){.well{grid-template-rows:minmax(max(110px,var(--card-w) * 1.7),auto) 1fr auto auto}}
 .well__obj{position:relative;place-self:center;rotate:-.6deg}
 .well:nth-child(2n) .well__obj{rotate:.6deg}
 .well__obj::before{content:"";position:absolute;z-index:-1;left:6%;right:6%;bottom:-12%;height:30%;background:var(--contact);opacity:.42}
@@ -80,8 +91,13 @@
 .well__blurb{margin:var(--s-2) 0 0;max-width:40ch}
 .well__chits{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s-2);margin-top:var(--s-4)}
 .well__chits .chit--tertiary{position:relative;z-index:1}
+.well__chits .chit--tertiary .chit__face{transform:translateY(-3px)} /* на одній лінії з піднятою гранню «Нова кімната» */
 .well [data-new]::after{content:"";position:absolute;inset:0;border-radius:10px} /* уся лунка є ціллю тапу */
+/* Висота під найдовшу помилку на цій ширині лунки, тож помилка не зсуває квитки (CLS 0) */
 .well__err{min-height:1.5em;margin:var(--s-1) 0 0;font-size:var(--t-small)}
+@container (max-width:340px){.well__err{min-height:3em}}
+@container (max-width:200px){.well__err{min-height:4.5em}}
+@container (max-width:128px){.well__err{min-height:6em}}
 @media (max-width:640px){
   .well__blurb{font-size:var(--t-small);line-height:1.45}
   .well [data-new]{--chit-h:var(--tap);flex:1 1 100%}
@@ -117,21 +133,26 @@
 .ticket__paper{box-sizing:border-box;height:92px;padding-top:18px;align-items:center}
 .ticket__stub{align-self:stretch;margin-top:-18px;padding-top:18px}
 .ticket__body{display:grid;gap:0;flex:1;min-width:0;padding:0 8px 0 10px}
-.ticket__label{font-size:var(--t-small);line-height:1.3;color:var(--ink-2)}
+/* Повне чорнило, не ink-2: квиток заходить під коробку, і в її тіні ink-2 падає нижче 4.5:1 */
+.ticket__label{font-size:var(--t-small);line-height:1.3;color:var(--ink)}
 
 .ticket--code .ticket__paper{width:336px}
+.ticket--code .ticket__body{position:relative;top:-3px} /* оптичний центр між краєм коробки й нижньою виїмкою */
 .ticket__cells{position:relative;display:block;width:max-content}
 .code{box-sizing:content-box;width:calc(4 * var(--cell));height:40px;margin:0;padding:0 0 4px calc((var(--cell) - .4em) / 2);border:0;border-radius:2px;
   font:700 40px/1 var(--font-label);letter-spacing:calc(var(--cell) - .4em);color:var(--ink);caret-color:var(--ink);
   background:repeating-linear-gradient(90deg,transparent 0 6px,var(--cells,var(--board-core)) 6px calc(var(--cell) - 6px),transparent calc(var(--cell) - 6px) var(--cell)) 0 100%/calc(4 * var(--cell)) 2px no-repeat}
-/* Фокус поля: клітинки темнішають до чорнила (кільце навколо поля різало б підпис над ним); виділення жовтим хайлайтером */
-.code:focus-visible{box-shadow:none;--cells:var(--ink)}
+/* Фокус поля: клітинки темнішають до чорнила й товщають до 3 px (кільце навколо поля різало б підпис над ним); виділення жовтим хайлайтером */
+.code:focus-visible{box-shadow:none;--cells:var(--ink);background-size:calc(4 * var(--cell)) 3px}
 .code::selection{background:var(--highlight);color:var(--ink)}
 .ticket--code[data-state=bad] .ticket__cells::after{content:"";position:absolute;left:3px;width:calc(4 * var(--cell) - 6px);top:calc(50% - 2px);height:2px;background:var(--ink);pointer-events:none}
 .ticket--code[data-state=ok] .ticket__paper{--hole:radial-gradient(circle 5px at 22px 34px,#0000 98%,#000)}
 .ticket__go{flex:none;min-width:72px;margin-right:10px}
 
-.ticket--back{color:var(--ink);text-decoration:none}
+.ticket--back{position:relative;color:var(--ink);text-decoration:none}
+/* Кільце фокусу лише навколо видимої частини квитка: верхні 10 px ховаються під коробкою, ще 3 px під її торцем */
+.ticket--back:focus-visible{box-shadow:none}
+.ticket--back:focus-visible::after{content:"";position:absolute;inset:19px 0 0;border-radius:var(--r-ticket);box-shadow:var(--focus-ring);pointer-events:none}
 .ticket--back .ticket__paper{width:260px}
 .ticket--back .ticket__stub{background:var(--g-dark);color:var(--g-on-dark)}
 .ticket__row{display:flex;align-items:baseline;gap:var(--s-2);min-width:0}
@@ -164,10 +185,13 @@
 .foot .strip{font-size:13px;letter-spacing:var(--track-stamp)}
 
 /* ---------- Ландшафт ---------- */
-@media (max-height:500px) and (orientation:landscape){
-  .land{display:grid;grid-template-columns:var(--box-w) auto;column-gap:var(--s-4);justify-content:start;align-items:center}
+/* Квитки біля верху коробки й не їдуть з екрана, поки відсіки скроляться (повторний візит починається з відкритої).
+   Коробка тут 283–374 px, тож відсіки в одну колонку; сюди ж потрапляє десктоп на 200% зуму (1440×900 дає 720×450). */
+@media (max-height:500px) and (orientation:landscape) and (min-width:641px){
+  .land{display:grid;grid-template-columns:var(--box-w) auto;column-gap:var(--s-4);justify-content:start;align-items:start}
   .insert{margin:0}
-  .below{margin:0}
+  .insert__kraft{grid-template-columns:1fr}
+  .below{position:sticky;top:var(--box-top);margin:0}
 }
 
 /* ---------- Інтро і роздача (spec 2.4). Стилі вище описують кінцевий стан, тож пропуск інтро нічого не коштує ---------- */
@@ -191,6 +215,6 @@
   [data-lid=open]:not([data-dealt]) .deal::before{animation:kb-deal-shadow 160ms var(--ease-settle) calc(var(--i) * 28ms) backwards}
   [data-opening] .deal{animation:kb-deal 320ms var(--ease-settle) calc(220ms + var(--i) * 28ms) backwards}
   [data-opening] .deal::before{animation:kb-deal-shadow 320ms var(--ease-settle) calc(220ms + var(--i) * 28ms) backwards}
-  [data-opening] .well > :is(.well__title,.strip,.well__blurb){animation:kb-fade 140ms 400ms backwards}
+  [data-opening] .well :is(.well__text,.well__chits .chit--tertiary){animation:kb-fade 140ms 400ms backwards}
 }
 @media (prefers-reduced-motion:reduce){[data-lid] :is(.lid__shut,.lid__bar,.lid__face){transition:none}}

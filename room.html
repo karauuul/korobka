@@ -10,7 +10,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="preload" href="/fonts/dela.v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/yanone.v1.woff2" as="font" type="font/woff2" crossorigin>
-  <title>Кімната · коробка</title>
+  <title>%room% · коробка</title>
   <link rel="stylesheet" href="/src/styles/room.css">
   <!--og-->
   <script type="module" src="/src/room/main.ts"></script>
@@ -18,7 +18,7 @@
 <body>
   <div class="lamp" aria-hidden="true"></div>
   <header class="band">
-    <a class="lockup" href="/" aria-label="коробка, на головну">
+    <a class="lockup" href="/" aria-label="%homeAria%">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64" aria-hidden="true" overflow="visible">
         <defs>
           <rect id="kb-lid" x="3" y="12" width="76" height="22" rx="6" transform="rotate(-6 3 34)"/>
@@ -35,11 +35,11 @@
     <div class="ticket">
       <div class="ticket__paper">
         <span class="ticket__stub" aria-hidden="true">№</span>
-        <span class="room__code"><span class="room__label">Кімната</span><span class="room__digits" id="code"></span></span>
+        <h1 class="room__code"><span class="room__label">%room%</span> <span class="room__digits" id="code"></span></h1>
       </div>
     </div>
-    <button class="chit" type="button" id="copy"><span class="chit__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#copy"/></svg>Скопіювати посилання</span></button>
-    <p class="room__note">Стіл ще розкладаємо. Ігри з’являться в наступній збірці.</p>
+    <button class="chit" type="button" id="copy"><span class="chit__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#copy"/></svg>%copyLink%</span></button>
+    <p class="room__note">%tableSetup%</p>
     <p class="room__msg" id="msg" aria-live="polite"></p>
   </main>
   <!--boot-->

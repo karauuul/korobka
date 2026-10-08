@@ -3,6 +3,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { randomInt } from 'node:crypto';
+import { pipeline } from 'node:stream';
+import { createGzip, gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { GAMES, type GameId } from '../games/meta.ts';
@@ -31,11 +33,21 @@ const read = (rel: string) => { try { return readFileSync(join(DIST, rel), 'utf8
 const BUILD = read('build.txt')?.trim() ?? 'dev';
 const log = (ev: string, data: object = {}) => console.log(JSON.stringify({ ts: Date.now(), ev, ...data }));
 
-function send(res: ServerResponse, status: number, body: string, type = TYPES['.txt'], cache = 'no-store', extra: Record<string, string> = {}) {
+function send(res: ServerResponse, status: number, body: string | Buffer, type = TYPES['.txt'], cache = 'no-store', extra: Record<string, string> = {}) {
   res.writeHead(status, { ...SECURITY, 'Content-Type': type, 'Cache-Control': cache, ...extra }).end(body);
 }
 const json = (res: ServerResponse, status: number, data: unknown) => send(res, status, JSON.stringify(data), TYPES['.json']);
-const html = (res: ServerResponse, body: string | null) => (body ? send(res, 200, body, TYPES['.html'], 'no-cache') : notFound(res));
+
+// Бюджети spec 2.10 рахуються стиснутими, а NPM за замовчуванням CSS і JS не стискає, тож gzip робить застосунок.
+// ponytail: стискаємо на кожен запит; assets immutable і кешуються браузером, brotli на збірці, якщо колись знадобиться.
+const GZIP = /\.(html|js|css|svg|json|txt|webmanifest)$/;
+const gzip = (req: IncomingMessage) => /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+const VARY = { Vary: 'Accept-Encoding' };
+function html(req: IncomingMessage, res: ServerResponse, body: string | null) {
+  if (!body) return notFound(res);
+  if (!gzip(req)) return send(res, 200, body, TYPES['.html'], 'no-cache', VARY);
+  send(res, 200, gzipSync(body), TYPES['.html'], 'no-cache', { ...VARY, 'Content-Encoding': 'gzip' });
+}
 const notFound = (res: ServerResponse) => send(res, 404, S.notFound, TYPES['.txt'], 'no-cache');
 
 // X-Real-IP ставить NPM. Віримо йому лише від loopback чи docker bridge (172.16/12), інакше беремо адресу сокета.
@@ -53,13 +65,21 @@ function limited(req: IncomingMessage, route: string, max: number) {
   if (!h || h.reset <= now) { hits.set(key, { n: 1, reset: now + 60_000 }); return false; }
   return ++h.n > max;
 }
-setInterval(() => { const now = Date.now(); for (const [k, h] of hits) if (h.reset <= now) hits.delete(k); }, 60_000).unref();
 
 // CSRF: Origin має збігатися з PUBLIC_URL. Без PUBLIC_URL (локально) порівнюємо з Host цього ж запиту.
 const sameOrigin = (req: IncomingMessage) => req.headers.origin === (process.env.PUBLIC_URL ?? `http://${req.headers.host}`);
 
 // ponytail: кімнати лише в пам’яті процесу й зникають з рестартом; SQLite, учасники, хост і сокети приходять на етапі 4.
 const rooms = new Map<string, { game: GameId; createdAt: number }>();
+const ROOM_TTL = 6 * 3600_000;
+
+// Раз на хвилину: прострочені вікна лімітів і кімнати, старші за 6 год від створення
+// (ponytail: заглушка до етапу 4, там вечір скидається після 6 год без нікого онлайн, spec 0 №38)
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, h] of hits) if (h.reset <= now) hits.delete(k);
+  for (const [c, r] of rooms) if (now - r.createdAt > ROOM_TTL) rooms.delete(c);
+}, 60_000).unref();
 const CreateRoom = z.object({ game: z.enum(Object.keys(GAMES) as [GameId, ...GameId[]]) });
 
 async function readJson(req: IncomingMessage, limit = 1024): Promise<unknown> {
@@ -93,14 +113,20 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string
   let size: number;
   try { const st = statSync(file); if (!st.isFile()) return notFound(res); size = st.size; } catch { return notFound(res); }
   const immutable = /^\/(assets|fonts|img)\//.test(p) || /\.v\d+\.\w+$/.test(p);
-  res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
-    'Content-Length': size, 'Cache-Control': immutable ? IMMUTABLE : 'no-cache' });
+  const gz = GZIP.test(file) && gzip(req);
+  res.writeHead(200, { ...SECURITY, ...VARY, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+    'Cache-Control': immutable ? IMMUTABLE : 'no-cache', ...(gz ? { 'Content-Encoding': 'gzip' } : { 'Content-Length': size }) });
   if (req.method === 'HEAD') return res.end();
-  createReadStream(file).pipe(res);
+  // pipeline, а не pipe: помилка читання (файл зник між stat і open) закриває відповідь, а не валить процес
+  if (gz) pipeline(createReadStream(file), createGzip(), res, () => {});
+  else pipeline(createReadStream(file), res, () => {});
 }
 
 async function route(req: IncomingMessage, res: ServerResponse) {
-  const { pathname: p } = new URL(req.url ?? '/', 'http://localhost');
+  // URL.parse не кидає: ціль на кшталт //[/ дає 404, а не 500
+  const u = URL.parse(req.url ?? '/', 'http://localhost');
+  if (!u) return notFound(res);
+  const p = u.pathname;
   const get = req.method === 'GET' || req.method === 'HEAD';
   let m: RegExpMatchArray | null;
 
@@ -109,7 +135,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   if (get && (p === '/' || p === '/index.html')) {
     const page = read('index.html');
-    return html(res, page && renderIndex(page, req.headers.cookie));
+    return html(req, res, page && renderIndex(page, req.headers.cookie));
   }
   if (get && p === '/api/boot') return json(res, 200, boot());
   if (req.method === 'POST' && p === '/api/rooms') return createRoom(req, res);
@@ -119,12 +145,14 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return room ? json(res, 200, { game: room.game, count: 0 }) : json(res, 404, { error: 'not_found' });
   }
   if (get && (m = p.match(/^\/r\/(\d{4})$/))) {
+    // Той самий кошик, що й GET /api/rooms/:code: /r/ відповідає на те саме питання «чи є кімната»
+    if (limited(req, 'room', 30)) return send(res, 429, S.codeTooMany);
     const room = rooms.get(m[1]);
     if (!room) return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: `/?gone=${m[1]}` });
     const page = read('room.html');
-    return html(res, page && injectBoot(page, { me: null, code: m[1], game: room.game, phase: 'setup', members: [] }));
+    return html(req, res, page && injectBoot(page, { me: null, code: m[1], game: room.game, phase: 'setup', members: [] }));
   }
-  if (get && (m = p.match(/^\/rules\/(\w+)$/)) && Object.hasOwn(GAMES, m[1])) return html(res, read(`rules/${m[1]}.html`));
+  if (get && (m = p.match(/^\/rules\/(\w+)$/)) && Object.hasOwn(GAMES, m[1])) return html(req, res, read(`rules/${m[1]}.html`));
   if (p.startsWith('/api/')) return json(res, 404, { error: 'not_found' });
   if (get) return serveStatic(req, res, p);
   send(res, 405, '', TYPES['.txt'], 'no-store', { Allow: 'GET, HEAD' });
@@ -141,7 +169,8 @@ const server = createServer((req, res) => {
 // ponytail: /ws поки лише ехо для перевірки проксі; протокол і кімнати приходять на етапі 4.
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 server.on('upgrade', (req, socket, head) => {
-  if (new URL(req.url ?? '/', 'http://localhost').pathname !== '/ws' || !sameOrigin(req)) return socket.destroy();
+  // URL.parse не кидає: кривий upgrade-запит без Origin інакше валив би весь процес
+  if (URL.parse(req.url ?? '/', 'http://localhost')?.pathname !== '/ws' || !sameOrigin(req)) return socket.destroy();
   wss.handleUpgrade(req, socket, head, (ws) => ws.on('message', (data, binary) => ws.send(data, { binary })));
 });
 

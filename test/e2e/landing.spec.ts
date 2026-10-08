@@ -75,7 +75,8 @@ test.describe('reduced motion', () => {
     const ms = await page.evaluate(async () => {
       const t = performance.now();
       document.getElementById('open')!.click();
-      await Promise.all(document.getAnimations().map((a) => a.finished));
+      // кросфейд двофазний: чекаємо і перемикання стану, і кінця обох анімацій
+      while (document.documentElement.dataset.lid !== 'open' || document.getAnimations().length) await new Promise((r) => requestAnimationFrame(r));
       return performance.now() - t;
     });
     expect(ms).toBeLessThanOrEqual(150);

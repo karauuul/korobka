@@ -44,7 +44,7 @@
             <path d="M-60 20h120v65a6 6 0 0 1-6 6H-54a6 6 0 0 1-6-6z"/>
             <path d="M-38 35h48M-31 47h34M-24 59h20M-18 71h8" fill="none" stroke="#F2EBDD" stroke-width="3.5" stroke-linecap="round"/>
           </g>
-          <rect x="-24" y="-24" width="48" height="48" rx="8" transform="translate(420 314) rotate(8)"/>
+          <rect x="-22" y="-22" width="44" height="44" rx="8" transform="translate(420 314) rotate(8)"/>
         </g>
         <g id="plate-pink" class="plate" fill="#FF48B0" style="mix-blend-mode:multiply">
           <path fill="url(#dot1)" d="M262-69l75.3 173H186.7z"/>
@@ -52,8 +52,8 @@
           <path fill="url(#dot3)" d="M141.3 208h241.4l45.3 104H96z"/>
           <g transform="translate(370 208) rotate(11)"><use href="#art-card"/><use href="#art-line" stroke="#FFF"/></g>
           <circle cx="-14" cy="20" r="28" transform="translate(268 196) rotate(-2)"/>
-          <circle cx="112" cy="300" r="28"/>
-          <circle cx="112" cy="300" r="18.5" fill="none" stroke="#FFF" stroke-width="2.5"/>
+          <circle cx="112" cy="300" r="26"/>
+          <circle cx="112" cy="300" r="17" fill="none" stroke="#FFF" stroke-width="2.5"/>
         </g>
       </svg>
       <h1 class="lid__word">коробка</h1>
@@ -90,9 +90,11 @@
             <span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span>
             <span class="tile stack__top"><span class="tile__word" id="stack-word"></span></span>
           </div>
-          <h2 class="well__title">%title:codenames%</h2>
-          <p class="strip">%gameStrip:codenames%</p>
-          <p class="well__blurb">%blurb:codenames%</p>
+          <div class="well__text">
+            <h2 class="well__title">%title:codenames%</h2>
+            <p class="strip">%gameStrip:codenames%</p>
+            <p class="well__blurb">%blurb:codenames%</p>
+          </div>
           <div class="well__chits">
             <button class="chit chit--primary deal" style="--i:2" type="button" data-new="codenames" aria-label="%newRoomAria:codenames%" aria-describedby="err-codenames"><span class="chit__face">%newRoom%</span></button>
             <a class="chit chit--tertiary" href="/rules/codenames"><span class="chit__face">%rules%</span></a>
@@ -107,9 +109,11 @@
             <span class="card"><svg viewBox="0 0 100 150"><path fill="#F2EBDD" d="M0 0h100v150H0z"/><path fill="#FFB511" d="M25 62h50v24H25z"/><path fill="#914E72" d="M25 86h50l-4 20q-2 8-10 8H39q-8 0-10-8zM16 120h68v5H16z"/><path fill="#F2EBDD" d="M37 86a8 8 0 0 1 16 0z"/><path fill="none" stroke="#914E72" stroke-width="4" d="M25 62h50l-4 44q-2 8-10 8H39q-8 0-10-8zM75 72q13 0 12 12t-14 12"/><path fill="none" stroke="#F2EBDD" stroke-width="2" stroke-linecap="round" d="M40 96h20M46 104h10"/></svg></span>
             <span class="card"><svg viewBox="0 0 100 150"><path fill="#914E72" d="M0 0h100v150H0z"/><path fill="none" stroke="#F2EBDD" stroke-width="2.5" stroke-linecap="round" d="M14 10l-4 9M40 6l-4 9M66 12l-4 9M90 6l-4 9M10 40l-4 9M94 34l-4 9M8 72l-4 9M96 66l-4 9"/><path fill="#FFB511" d="M18 62h64l-8 70H26z"/><circle cx="38" cy="90" r="11" fill="#F2EBDD"/><path fill="#F2EBDD" d="M16 62a34 34 0 0 1 68 0q-5-6-11 0-6-6-12 0-6-6-12 0-6-6-11 0-6-6-11 0-6-6-11 0z"/><path fill="none" stroke="#F2EBDD" stroke-width="3" stroke-linecap="round" d="M50 62v62q0 7 7 7t7-7"/></svg></span>
           </div>
-          <h2 class="well__title">%title:detective%</h2>
-          <p class="strip">%gameStrip:detective%</p>
-          <p class="well__blurb">%blurb:detective%</p>
+          <div class="well__text">
+            <h2 class="well__title">%title:detective%</h2>
+            <p class="strip">%gameStrip:detective%</p>
+            <p class="well__blurb">%blurb:detective%</p>
+          </div>
           <div class="well__chits">
             <button class="chit chit--primary deal" style="--i:3" type="button" data-new="detective" aria-label="%newRoomAria:detective%" aria-describedby="err-detective"><span class="chit__face">%newRoom%</span></button>
             <a class="chit chit--tertiary" href="/rules/detective"><span class="chit__face">%rules%</span></a>

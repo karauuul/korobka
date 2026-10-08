@@ -36,11 +36,12 @@ const backTicket = ({ code, game, count }: LastRoom) =>
   `<span class="ticket__label">${S.back}</span><span class="ticket__row"><span class="ticket__digits">${code}</span>` +
   `<span class="strip">${S.backMeta(game, count)}</span></span></span></span></a>`;
 
-/** GET /: стан кришки з cookie kb_seen, квиток повернення і boot JSON.
+/** GET /: стан кришки з cookie kb_seen, квиток повернення і boot JSON. Сесійне kb_dealt: роздача вже була в цій сесії.
  *  Відкрита коробка знімає inert з вкладки вже в HTML, щоб клавіатура працювала до JS. */
 export function renderIndex(html: string, cookie = '', data = boot()) {
-  const seen = /(?:^|;\s*)kb_seen=1(?:;|$)/.test(cookie);
-  let page = html.replace(/<html\b[^>]*/, (m) => m + (seen ? ' data-lid="open"' : ' data-lid="closed" data-intro'));
+  const has = (name: string) => new RegExp(`(?:^|;\\s*)${name}=1(?:;|$)`).test(cookie);
+  const seen = has('kb_seen');
+  let page = html.replace(/<html\b[^>]*/, (m) => m + (seen ? ' data-lid="open"' : ' data-lid="closed" data-intro') + (has('kb_dealt') ? ' data-dealt' : ''));
   if (seen) page = page.replace('id="insert" inert', 'id="insert"');
   page = page.replace('<!--back-->', () => (data.lastRoom ? backTicket(data.lastRoom) : ''));
   return injectBoot(page, data);

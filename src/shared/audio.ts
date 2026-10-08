@@ -18,12 +18,18 @@ export function setMuted(m: boolean) {
  *  resume() асинхронний (Safari), тож перший звук граємо після нього: unlock().then(() => play('whff')). */
 export function unlock(): Promise<void> {
   if (!ctx) {
-    ctx = new AudioContext();
-    out = new GainNode(ctx, { gain: 0.35 });
-    out.connect(ctx.destination);
-    noise = new AudioBuffer({ length: ctx.sampleRate, sampleRate: ctx.sampleRate });
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // Без Web Audio (старий Safari, вимкнено приватністю) сайт мовчить, але кришка й фішки працюють
+    try {
+      ctx = new AudioContext();
+      out = new GainNode(ctx, { gain: 0.35 });
+      out.connect(ctx.destination);
+      noise = new AudioBuffer({ length: ctx.sampleRate, sampleRate: ctx.sampleRate });
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch {
+      ctx = null;
+      return Promise.resolve();
+    }
   }
   return ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
 }
