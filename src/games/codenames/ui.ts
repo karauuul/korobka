@@ -1,0 +1,87 @@
+// Чисті помічники екрана Кодових імен: лише з View, без DOM. Тести в ui.test.ts.
+import type { UserId } from '../../shared/protocol.ts';
+import { GAMES } from '../meta.ts';
+import type { Blocker, Clue, Team, View } from './types.ts';
+
+export const TEAMS: readonly Team[] = ['a', 'b'];
+export const other = (t: Team): Team => (t === 'a' ? 'b' : 'a');
+/** Місць у команді на запуску (05: «2 / 6»). Сервер обмежує лише стіл (12), тож лобі само не садить сьому людину. */
+export const TEAM_MAX = GAMES.codenames.max / 2;
+
+/** Гравці команди: хто підказує першим, далі за порядком посадки. */
+export function teamOf(v: View, t: Team): UserId[] {
+  const cap = (p: UserId) => Number(v.seats[p]?.role === 'captain');
+  return v.order.filter((p) => v.seats[p]?.team === t).sort((x, y) => cap(y) - cap(x));
+}
+
+export const captainOf = (v: View, t: Team): UserId | undefined =>
+  v.order.find((p) => v.seats[p]?.team === t && v.seats[p]?.role === 'captain');
+
+export const seatedCount = (v: View) => Object.values(v.seats).filter((s) => s !== null).length;
+
+/** Чого бракує команді для старту (spec 5.4): місце підсвічується. */
+export const needs = (v: View, t: Team) => ({
+  captain: v.startBlockers.includes(t === 'a' ? 'NEED_CAPTAIN_A' : 'NEED_CAPTAIN_B'),
+  guesser: v.startBlockers.includes(t === 'a' ? 'NEED_GUESSER_A' : 'NEED_GUESSER_B'),
+});
+/** Команда причини старту; NEED_PLAYERS нічия. */
+export const blockerTeam = (b: Blocker): Team | null => (b === 'NEED_PLAYERS' ? null : b.endsWith('_A') ? 'a' : 'b');
+
+/** Куди садити того, хто дивиться: у меншу команду, при рівності в сині (як join на сервері). */
+export const smallerTeam = (v: View): Team => (teamOf(v, 'a').length < teamOf(v, 'b').length ? 'a' : 'b');
+
+/** Остання відкрита плитка: вона одна має повну заливку й світло. */
+export const lastReveal = (v: View): number | null => v.log.findLast((e) => e.kind === 'reveal')?.card ?? null;
+
+/** Поточна підказка: лише у guess. */
+export const currentClue = (v: View): View['clues'][number] | null => (v.phase === 'guess' ? v.clues.at(-1) ?? null : null);
+
+export type Past = { team: Team; word: string; number: Clue['number']; cards: number[] };
+/** Попередні підказки (поточну показує смуга) з відкритими під ними словами в порядку відкриття. */
+export function history(v: View): Past[] {
+  const reveals = v.log.flatMap((e) => (e.kind === 'reveal' ? [e.card] : []));
+  const done = v.phase === 'guess' ? v.clues.length - 1 : v.clues.length;
+  return v.clues.slice(0, done).map((c, i) => ({ team: c.team, word: c.word, number: c.number, cards: reveals.filter((k) => v.board[k].clue === i) }));
+}
+
+/** Спроби поточного ходу: лишилось і з скількох; null означає без ліміту (0 і ∞). */
+export function tries(v: View): { left: number; total: number } | null {
+  const c = currentClue(v);
+  if (!c || v.guessesLeft === null || c.number === 'inf') return null;
+  return { left: v.guessesLeft, total: c.number + 1 };
+}
+
+/** Хто з гравців поставив чип на плитку; я першим. */
+export function marksOn(v: View, card: number, me: UserId): UserId[] {
+  const ids = Object.keys(v.marks).filter((p) => v.marks[p] === card);
+  return ids.sort((x, y) => Number(y === me) - Number(x === me));
+}
+
+/** Класи плитки: відкрита (is-*), ключ капітана чи кінця (k-*), чипи (is-pick, is-mine), задумана капітаном (is-target). */
+export function tileClass(v: View, card: number, me: UserId, o: { mine: number | null; targets: readonly number[]; last: number | null }): string {
+  const t = v.board[card];
+  const c = ['tile'];
+  if (t.by !== null) {
+    c.push(`is-${t.key}`);
+    if (card === o.last) c.push('is-last');
+    return c.join(' ');
+  }
+  if (t.key) c.push(`k-${t.key}`);
+  if (card === o.mine) c.push('is-mine');
+  else if (marksOn(v, card, me).length) c.push('is-pick');
+  if (o.targets.includes(card)) c.push('is-target');
+  return c.join(' ');
+}
+
+export type Num = number | 'inf';
+const NUMS: Num[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 'inf'];
+/** Число підказки кроком: 0…9, далі ∞. З порожнього + дає 1, − дає 0. */
+export function step(n: Num | null, d: 1 | -1): Num {
+  if (n === null) return d > 0 ? 1 : 0;
+  return NUMS[Math.min(NUMS.length - 1, Math.max(0, NUMS.indexOf(n) + d))];
+}
+/** Число дорівнює кількості задуманих плиток, поки капітан не змінив його сам. */
+export const clueNumber = (manual: Num | null, targets: readonly number[]): Num | null => manual ?? (targets.length || null);
+
+/** Слово на плитці: перша велика, решта як у словнику (так рахує wordEm). */
+export const tileWord = (w: string) => w.charAt(0).toLocaleUpperCase('uk') + w.slice(1);
