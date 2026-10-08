@@ -1,0 +1,106 @@
+# Деплой на VPS
+
+Живе на `https://korobka.katr.net` з 08.10.2026. VPS: Hetzner ARM64, публічна адреса `46.225.58.162`, Tailscale `100.80.115.57`. Замінює розділ 3.11 spec v1 там, де вони розходяться.
+
+## Як влаштовано
+
+- **Контейнер** `korobka` (образ `korobka-app`) збирається на VPS з `Dockerfile` (multi-stage, `node:24-alpine`). `restart: unless-stopped`, healthcheck `/healthz`, користувач `node`, rootfs лише для читання. Порт `127.0.0.1:3002`: лише loopback, назовні його не видно.
+- **Тека** `/root/korobka`: розпакований `git archive HEAD` без `agent/`, плюс `.env` (600, root) і `data/` (власник uid 1000, у контейнері `/data`). Git-клону на VPS немає.
+- **Проксі.** 80 і 443 тримає nginx хоста (NPM на VPS не запущений). Vhost `/etc/nginx/sites-available/korobka` з симлінком у `sites-enabled`, текст нижче. HSTS ставить nginx, решту заголовків (CSP, nosniff, Referrer-Policy) і gzip робить застосунок.
+- **Сертифікат**: certbot `dns-cloudflare` з `/root/.secrets/cloudflare-katr.ini`, ecdsa, той самий ACME-акаунт, що й у school. Поновлює `certbot.timer`, nginx перезавантажує `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh`.
+- **DNS**: A `korobka.katr.net` → `46.225.58.162`, DNS only (сіра хмарка). Створено через API Cloudflare тим самим токеном.
+- **IP клієнта.** nginx шле `X-Real-IP`, а застосунок вірить йому лише з loopback чи 172.16.0.0/12. Через docker-proxy запит приходить з gateway мережі `korobka_default` (172.19.0.1), тож ліміти рахуються на справжній IP.
+
+## Деплой
+
+З ПК у Git Bash, з кореня репозиторію, на закоміченому стані:
+
+```sh
+sh deploy.sh
+VPS=root@46.225.58.162 sh deploy.sh   # якщо Tailscale лежить
+```
+
+Один ssh-виклик, тобто одне підтвердження в 1Password. Що відбувається:
+
+1. Архів HEAD іде tar-ом у `/root/korobka`. Перед розпакуванням там видаляється все, крім `data` і `.env`, тож файли, яких більше немає в git, не лишаються.
+2. `docker compose up -d --build` збирає образ на VPS (близько 40 с) і замінює контейнер.
+3. `docker image prune -f` і `docker builder prune -f --filter until=72h`.
+4. Скрипт до 30 с чекає, доки `https://korobka.katr.net/healthz` покаже `build`, рівний короткому хешу HEAD, і пише `live: <хеш>`. Інакше код виходу 1.
+
+Незакомічені зміни на сервер не їдуть. Якщо збірка впала, працює старий контейнер.
+
+## Перевірка
+
+```sh
+curl -sI https://korobka.katr.net              # 200, Strict-Transport-Security, CSP
+curl -s https://korobka.katr.net/healthz       # {"ok":true,...,"build":"<хеш>"}
+ssh -F none -o BatchMode=yes root@100.80.115.57 'docker ps --filter name=korobka; docker logs --tail 50 korobka'
+```
+
+Ехо по wss, з кореня репозиторію (`ws` береться з node_modules):
+
+```sh
+node --input-type=module -e "import W from 'ws'; const w = new W('wss://korobka.katr.net/ws', { origin: 'https://korobka.katr.net' }); w.on('open', () => w.send('hi')); w.on('message', (d) => { console.log(String(d)); w.close(); })"
+```
+
+Без правильного `origin` сервер рве upgrade (`origin_rejected` у логах), і nginx віддає 502.
+
+## Зупинка й відкат
+
+- Відкат: `git checkout <коміт>` і `sh deploy.sh`, бо збирається HEAD.
+- Зупинка: `ssh ... 'cd /root/korobka && docker compose stop'`. `data/` і `.env` лишаються.
+
+## Новий сервер з нуля
+
+На цьому VPS усе вже зроблено, тут лише для повтору. Кожен крок одним скриптом через `ssh ... 'bash -s' < script.sh`, секрети не друкувати.
+
+1. DNS: A `korobka` → IP сервера, `proxied: false` (python `CloudFlare`, токен з `cloudflare-katr.ini`).
+2. Сертифікат:
+   ```sh
+   certbot certonly -n --dns-cloudflare --dns-cloudflare-credentials /root/.secrets/cloudflare-katr.ini \
+     --dns-cloudflare-propagation-seconds 30 --key-type ecdsa -d korobka.katr.net
+   ```
+3. Тека й секрети:
+   ```sh
+   mkdir -p /root/korobka/data && chown 1000:1000 /root/korobka/data
+   (umask 077; printf 'PUBLIC_URL=https://korobka.katr.net\nSESSION_SECRET=%s\n' "$(openssl rand -hex 32)" > /root/korobka/.env)
+   ```
+   Решта змінних з `.env.example` має дефолти в `Dockerfile` або порожня.
+4. Vhost нижче в `/etc/nginx/sites-available/korobka`, `ln -s` у `sites-enabled`, `nginx -t`, `systemctl reload nginx`. Адреси в `listen` такі самі, як у сусідніх vhost: голий `listen 443` тут не спрацює, бо 443 на адресі Tailscale тримає `tailscaled`.
+5. `sh deploy.sh` з ПК.
+
+```nginx
+server {
+    listen 46.225.58.162:443 ssl http2;
+    listen [2a01:4f8:1c19:75c::1]:443 ssl http2;
+    server_name korobka.katr.net;
+    ssl_certificate /etc/letsencrypt/live/korobka.katr.net/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/korobka.katr.net/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    client_max_body_size 64k;
+    location / {
+        proxy_pass http://127.0.0.1:3002;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+    location = /ws {
+        proxy_pass http://127.0.0.1:3002;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 90s;
+        proxy_send_timeout 90s;
+    }
+}
+server { listen 80; server_name korobka.katr.net; return 301 https://$host$request_uri; }
+```
+
+`proxy_read_timeout 90s`: сервер шле `hb` кожні 25 с (spec 3.4), тож запас утричі.
+
+## Сусіди
+
+На тому ж nginx живуть `katr.net`, `school.katr.net`, `git.katr.net`, `panel.katr.net`, у Docker ще `portfolio-static`. Їх не перезапускати. `docker image prune -f` прибирає лише висячі образи.
