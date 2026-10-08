@@ -1,8 +1,42 @@
 // Кімната (/r/:code). Той, хто керує, у тексті «Керує Іван», ніколи не «ведучий».
+import { GAMES, type GameId } from '../../games/meta.ts';
+import { pluralUk } from '../text.ts';
+import { players, range } from './common.ts';
+
+/** Форма іменника за числом: one, few, many (spec v2 В14: 1 перемога, 2–4 перемоги, 5 перемог). */
+const form = (n: number, one: string, few: string, many: string) => ({ one, few, many } as Record<string, string>)[pluralUk.select(n)] ?? few;
+
 export const room = {
   room: 'Кімната',
   roomTitle: (code: string) => `коробка ${code}`,   // v2 4.3: <title> і og:title
+  gameTitle: (id: GameId) => `коробка · ${GAMES[id].title}`,
   copyLink: 'Скопіювати посилання',
   copied: 'Скопійовано',
   copyFailed: 'Не вийшло скопіювати.',
+  invite: 'Запросити',
+  linkAria: 'Посилання на кімнату',
+  roomCodeAria: (code: string) => `Код кімнати ${code}`,
+  chosenGame: 'Обрана гра',
+  hostTitle: (name: string) => `Керує ${name}`,
+  picks: (name: string) => `Обирає ${name}`,
+  /** «4–12 гравців» на сцені. */
+  gamePlayers: (id: GameId) => players(GAMES[id].max).replace(/^\d+/, range(GAMES[id].min, GAMES[id].max)),
+  minutes: (id: GameId) => `${GAMES[id].minutes} хв`,
+  /** Головна кнопка, поки онлайн менше за мінімум: «Ще 1 гравець». */
+  needPlayers: (n: number) => `Ще ${players(n)}`,
+  seatsNeed: (n: number) => `ще ${n}`,
+  watching: (n: number) => `${n} ${form(n, 'дивиться', 'дивляться', 'дивляться')}`,
+  winsLabel: 'Перемоги',
+  playersLabel: 'Гравці',
+  lastGame: 'Остання гра',
+  winsWord: (n: number) => form(n, 'перемога', 'перемоги', 'перемог'),
+  playsWord: (n: number) => form(n, 'гра', 'гри', 'ігор'),
+  winsN: (n: number) => `${n} ${form(n, 'перемога', 'перемоги', 'перемог')}`,
+  chipTeam: { a: 'Помаранчеві', b: 'Сині' },
+  tryAgain: 'Не вийшло, спробуй ще раз',
+  roomFull: 'Кімната повна',
+  profileOf: (name: string) => `Профіль: ${name}`,
+  leave: 'Вийти з кімнати',
+  leaveSure: 'Так, вийти',
+  needNick: 'Потрібен нік',
 } as const;

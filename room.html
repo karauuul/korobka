@@ -12,29 +12,13 @@
   <link rel="preload" href="/fonts/onest.v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/unbounded.v1.woff2" as="font" type="font/woff2" crossorigin>
   <title>коробка</title>
-  <link rel="stylesheet" href="/src/styles/base.css">
-  <style>.stub{width:min(100%,440px);display:flex;flex-direction:column;gap:14px}</style>
+  <link rel="stylesheet" href="/src/styles/room.css">
   <!--og-->
-  <script type="module" src="/src/room/main.ts"></script>
+  <script type="module" src="/src/room/main.tsx"></script>
 </head>
 <body class="grain">
-<!-- ponytail: заглушка кімнати до етапу 3 (W2): шапка, код і «Посилання» у системі «Іскра» -->
-<div class="app">
-<header class="bar">
-  <span class="logo"><i class="spark" aria-hidden="true"></i>коробка</span>
-</header>
-<main>
-  <section class="block stub" aria-labelledby="room-t">
-    <div class="block__head">
-      <h1 class="t-label" id="room-t">%room% <span class="sr-only" id="code"><!--code--></span></h1>
-      <button class="btn btn--secondary btn--sm" id="copy" type="button" aria-label="%copyLink%"><i class="i i-link" id="copy-i"></i>%link%</button>
-    </div>
-    <div class="code" id="keys" aria-hidden="true"><b class="key"></b><b class="key"></b><b class="key"></b><b class="key"></b></div>
-    <div id="fail" hidden><p class="t-small" id="fail-text"></p><input class="field" id="url" readonly aria-labelledby="fail-text"></div>
-    <p class="sr-only" id="msg" role="status" aria-live="polite"></p>
-  </section>
-</main>
-</div>
+<!-- до першого рендеру React: шапка і знак завантаження, який з’являється лише після 300 мс -->
+<div id="root"><div class="app"><header class="bar"><span class="logo"><i class="spark" aria-hidden="true"></i>коробка</span></header><div class="wait"><i class="spark spark--load" aria-hidden="true"></i></div></div></div>
 <!--boot-->
 </body>
 </html>

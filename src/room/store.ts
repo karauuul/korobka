@@ -1,0 +1,34 @@
+// Один стор сторінки кімнати: незмінний об’єкт, нова копія на кожну зміну, підписка через useSyncExternalStore.
+import { useSyncExternalStore } from 'react';
+import type { GameId } from '../games/meta.ts';
+import type { Profile, RoomBoot, RoomView, UserId } from '../shared/protocol.ts';
+
+/** Остання гра, яку бачив цей браузер: RoomView матчів не несе (v2 4.7 п. 5), тож її виводить клієнт з різниці wins/plays. */
+export type Last = { game: GameId; winners: UserId[]; players: number };
+
+export type State = {
+  code: string;
+  me: Profile | null;               // null: крок профілю (немає профілю або сервер закрив 4001)
+  present: RoomBoot['present'];     // хто всередині, з boot: для кроку профілю
+  room: RoomView | null;            // останній room.state
+  offline: boolean;                 // понад 1.5 с без сокета
+  full: boolean;                    // закриття 4409
+  peek: string | null;              // id сесії, поверх якої людина дивиться на кімнату
+  last: Last | null;
+  delta: Record<UserId, number>;    // +N перемог за останню сесію, до наступного запуску
+};
+
+let state: State;
+const subs = new Set<() => void>();
+
+export const get = () => state;
+export const init = (s: State) => { state = s; };
+export function set(patch: Partial<State>) {
+  state = { ...state, ...patch };
+  for (const f of subs) f();
+}
+const subscribe = (f: () => void) => {
+  subs.add(f);
+  return () => { subs.delete(f); };
+};
+export const useStore = () => useSyncExternalStore(subscribe, get);

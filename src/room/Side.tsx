@@ -1,0 +1,86 @@
+// Те, що є лише в кімнаті (02-room «side», 03-room-m): «Перемоги» (рейтинг присутніх), «Гравці» (телефон),
+// «Остання гра», блок коду, поки людей менше за 4 або гри ще не було.
+import type { CSSProperties } from 'react';
+import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
+import { players } from '../shared/strings/common.ts';
+import { S } from '../shared/strings/index.ts';
+import { Invite, Art, Av, Who } from './ui.tsx';
+import type { Last } from './store.ts';
+
+type Ctx = { room: RoomView; me: Profile; online: MemberView[]; delta: Record<UserId, number> };
+const mine = (m: MemberView, me: Profile) => (m.id === me.id ? { ...m, avatar: me.avatar } : m);
+const plus = (d?: number) => (d ? <span className="delta">+{d}</span> : null);
+
+/** Рейтинг від більшої кількості перемог; однакові ділять місце (1, 2, 3, 4, 4). */
+export function Wins({ room, me, online, delta }: Ctx) {
+  const rows = [...online].sort((a, b) => b.wins - a.wins), top = rows[0]?.wins || 1;
+  return (
+    <section className="block lb" aria-labelledby="lb-t">
+      <div className="block__head"><span className="t-label" id="lb-t">{S.winsLabel}</span></div>
+      <ol className="lb__list">
+        {rows.map((m) => (
+          <li className="lb__row" key={m.id}>
+            <span className="lb__r">{rows.findIndex((x) => x.wins === m.wins) + 1}</span>
+            <Who a={mine(m, me).avatar} host={m.id === room.hostId} me={m.id === me.id} name={m.name} />
+            <span className="lb__b"><span className="lb__n">{m.name}</span>
+              <i className="lb__bar" data-c={mine(m, me).avatar.c} style={{ '--w': `${(m.wins / top) * 100}%` } as CSSProperties} /></span>
+            {plus(delta[m.id])}
+            <span className="lb__w num" aria-label={S.winsN(m.wins)}>{m.wins}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Телефон: присутні з перемогами, бо капсули немає. */
+export function Players({ room, me, online, delta }: Ctx) {
+  return (
+    <section className="block" aria-labelledby="pl-t">
+      <div className="block__head"><span className="t-label" id="pl-t">{S.playersLabel}</span></div>
+      <div className="party">
+        {online.map((m) => (
+          <div className="player" key={m.id}>
+            <Who a={mine(m, me).avatar} host={m.id === room.hostId} me={m.id === me.id} name={m.name} />
+            <span className="player__n">{m.name}</span>
+            <span className="player__w" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}{plus(delta[m.id])}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function LastGame({ last, room }: { last: Last; room: RoomView }) {
+  const winners = last.winners.flatMap((id) => room.members.find((m) => m.id === id) ?? []);
+  return (
+    <section className="block last" aria-label={S.lastGame}>
+      <Art game={last.game} className="last__art" />
+      <div className="last__b">
+        <div className="block__head"><span className="t-label">{S.lastGame}</span></div>
+        <b className="last__g">{S.title(last.game)}</b>
+        {winners.length > 0 && (
+          <div className="last__w">
+            <span className="avs">{winners.map((m) => <Av key={m.id} a={m.avatar} />)}</span>
+            {winners.length === 1 && <b>{winners[0].name}</b>}
+            <span className="delta">+1</span>
+          </div>
+        )}
+        <span className="last__s">{players(last.players)}</span>
+      </div>
+    </section>
+  );
+}
+
+/** Код з 4 клавішами і «Посилання» (system.md «Кімната»: замість «Остання гра», поки людей менше за 4). */
+export function CodeBlock({ code }: { code: string }) {
+  return (
+    <section className="block roomcode" aria-labelledby="rc-t">
+      <div className="block__head">
+        <span className="t-label" id="rc-t">{S.room}</span>
+        <Invite code={code} label={S.link} />
+      </div>
+      <div className="code" aria-label={S.roomCodeAria(code)} role="img">{[...code].map((d, i) => <b className="key" key={i}>{d}</b>)}</div>
+    </section>
+  );
+}

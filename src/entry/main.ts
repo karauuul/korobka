@@ -1,5 +1,6 @@
 // Вхід (/, spec v2 2.1–2.5, макети 01-entry*): нова кімната або повернення в свою, код з 4 клавіш, швидкий профіль.
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
+import { randomAvatar, store, stored } from '../shared/me.ts';
 import type { IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { keyAction } from '../shared/keys.ts';
@@ -13,19 +14,6 @@ const boot: IndexBoot = { me: null, rooms: [], ...(bootTag ? JSON.parse(bootTag.
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- профіль: localStorage зараз, POST /api/profile з debounce 400 мс (В17) ----------
-/** Останній профіль цього браузера: нік і аватар. Читає й екран профілю кімнати (spec v2 1.4). */
-const KEY = 'kb_profile';
-const any = <T>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)];
-const randomAvatar = (): Avatar => ({ c: any(COLORS), s: any(SHAPES), p: any(PATTERNS) });
-const isAvatar = (a: Avatar | undefined) =>
-  !!a && COLORS.includes(a.c) && SHAPES.includes(a.s) && PATTERNS.includes(a.p);
-
-function stored(): ProfileUpdate | null {
-  try {
-    const p = JSON.parse(localStorage.getItem(KEY) ?? 'null') as ProfileUpdate | null;
-    return p && typeof p.name === 'string' && isAvatar(p.avatar) ? p : null;
-  } catch { return null; }
-}
 const me: ProfileUpdate = boot.me ? { name: boot.me.name, avatar: boot.me.avatar } : stored() ?? { name: '', avatar: randomAvatar() };
 let synced = !!boot.me, saveTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -87,7 +75,7 @@ async function push() {
 
 function changed() {
   paintMe();
-  try { localStorage.setItem(KEY, JSON.stringify({ name: cleanText(me.name), avatar: me.avatar })); } catch { /* приватний режим */ }
+  store({ name: cleanText(me.name), avatar: me.avatar });
   synced = false;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(push, 400);
