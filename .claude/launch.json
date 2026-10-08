@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "korobka",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d C:\\Users\\ivank\\Projects\\korobka && set PORT=3200&& node src/server/main.ts"],
+      "port": 3200
+    }
+  ]
+}

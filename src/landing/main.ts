@@ -1,9 +1,10 @@
 // Лендінг (spec 2): пропуск інтро, кришка (FLIP-док і закриття з повітряною подушкою), роздача, квитки, швидкий ввід, створення кімнати.
 import { S } from '../shared/strings.uk.ts';
-import { cssVar } from '../shared/flip.ts';
+import { cssVar, quietPageTransitions } from '../shared/flip.ts';
 import { isMuted, play, setMuted, unlock } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { roomCode } from '../shared/text.ts';
+quietPageTransitions();
 
 type Word = { word: string; em: number };
 type Boot = { stackWords: Word[]; discord: boolean };

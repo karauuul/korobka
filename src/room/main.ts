@@ -1,6 +1,8 @@
 // ponytail: оболонка кімнати до етапу 4 (React, сокет, місце за столом). Зараз лише код, гра й копіювання посилання.
 import { GAMES, type GameId } from '../games/meta.ts';
 import { S, no } from '../shared/strings.uk.ts';
+import { quietPageTransitions } from '../shared/flip.ts';
+quietPageTransitions();
 
 type Boot = { code: string; game: GameId };
 const $ = (id: string) => document.getElementById(id)!;
