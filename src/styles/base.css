@@ -49,7 +49,7 @@ html{-webkit-tap-highlight-color:transparent}
    ті самі, що в смуги кришки в доку (5.5cqi, spec 2.3), тож на переході з лендінгу смуга стоїть на місці */
 .band{box-sizing:border-box;display:flex;align-items:center;gap:var(--s-4);width:var(--box-w);height:var(--header-h);
   margin:env(safe-area-inset-top) 0 0 calc(var(--box-x) - var(--box-w) / 2);padding:0 calc(var(--box-w) * .055);
-  background:var(--paper);color:var(--ink);border-radius:0 0 14px 14px;box-shadow:0 3px 0 var(--board-core),var(--sh-rest);view-transition-name:lid-band}
+  background:var(--paper);color:var(--ink);border-radius:0 0 14px 14px;box-shadow:0 3px 0 var(--board-core),var(--sh-rest)}
 /* Padding з від’ємним margin дає кільцю фокусу місце навколо кришки знака, яка виходить за svg, і не зсуває макет.
    Ціль тапу ≥ 44 px добирає ::after: кільце з таким padding не влізло б у смугу 52 px. */
 .lockup{position:relative;display:inline-flex;align-items:baseline;gap:.26em;padding:5px 8px;margin:-5px -8px;font:400 28px/1 var(--font-display);letter-spacing:var(--track-display);

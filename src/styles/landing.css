@@ -4,8 +4,8 @@
    Десктоп 1440×900: діагональ від кришки (ліворуч угорі, обрізана краями) через ігри до квитка праворуч унизу.
    --ax/--ay: край кришки, з-під якого виїжджають предмети в інтро. */
 :root{--ax:470;--ay:300;--lx:820;--ly:430}
-.game{--x:806;--y:466;--w:400;--l:316;--r:-3deg;--i:0;--tile:252;--card:130;--st:92;--name:44;--sx:22;--sy:-48;--rx:-34;--ry:276}
-.game[data-game=detective]{--x:1216;--y:398;--w:360;--l:340;--r:4deg;--i:1;--name:42;--sx:34;--sy:-78;--rx:330;--ry:-30}
+.game{--x:806;--y:466;--w:400;--l:316;--r:-3deg;--i:0;--tile:228;--card:130;--st:92;--name:44;--sx:16;--sy:-44;--rx:-34;--ry:276}
+.game[data-game=detective]{--pt:-86;--x:1216;--y:398;--w:360;--l:340;--r:4deg;--i:1;--name:42;--sx:34;--sy:-78;--rx:330;--ry:-30}
 .ticket--code{--x:1150;--y:770;--w:344;--l:118;--r:5deg;--i:2;z-index:2}
 .ticket--back{--x:842;--y:800;--w:228;--l:92;--r:-7deg;--i:2}
 .sound{--x:1384;--y:56;--r:-6deg;--i:3}
@@ -15,8 +15,8 @@
 /* Телефон 375×667: кришка обрізана згори, дві коробки навскіс одна під одною, квиток на всю ширину внизу */
 @media (max-aspect-ratio:4/5){
   :root{--ax:220;--ay:90;--lx:190;--ly:340}
-  .game{--x:118;--y:240;--w:220;--l:184;--tile:122;--card:72;--st:72;--name:28;--sx:104;--sy:6;--rx:280;--ry:-6}
-  .game[data-game=detective]{--x:257;--y:446;--w:220;--l:184;--r:3deg;--name:26;--sx:84;--sy:-46;--rx:-112;--ry:30}
+  .game{--pt:-8;--pr:-42;--x:118;--y:240;--w:220;--l:184;--tile:122;--card:72;--st:72;--name:28;--sx:104;--sy:6;--rx:280;--ry:-6}
+  .game[data-game=detective]{--pt:-52;--pr:-12;--pl:-30;--x:257;--y:446;--w:220;--l:184;--r:3deg;--name:26;--sx:84;--sy:-46;--rx:-112;--ry:30}
   .ticket--code{--x:187.5;--y:596;--w:343;--l:88;--r:-1.5deg}
   .ticket--back{--x:70;--y:470;--w:124;--l:58;--r:-5deg}
   .sound{--x:342;--y:34;--w:44;--l:44}
@@ -26,8 +26,8 @@
 /* Телефон боком 800×400: кришка ліворуч угорі, дві коробки поруч праворуч, квиток під кришкою */
 @media (max-height:500px) and (min-aspect-ratio:3/2){
   :root{--ax:240;--ay:120;--lx:420;--ly:200}
-  .game{--x:430;--y:226;--w:220;--l:184;--tile:122;--card:72;--st:60;--name:24;--sx:84;--sy:-30;--rx:218;--ry:-34}
-  .game[data-game=detective]{--x:672;--y:236;--w:220;--l:184;--r:3deg;--name:22;--sx:58;--sy:-56;--rx:196;--ry:-36}
+  .game{--pt:-34;--pr:-22;--x:430;--y:226;--w:220;--l:184;--tile:122;--card:72;--st:60;--name:24;--sx:84;--sy:-30;--rx:218;--ry:-34}
+  .game[data-game=detective]{--pt:-62;--pr:-16;--pl:0;--x:672;--y:236;--w:220;--l:184;--r:3deg;--name:22;--sx:58;--sy:-56;--rx:196;--ry:-36}
   .ticket--code{--x:166;--y:332;--w:284;--l:76;--r:-2deg}
   .ticket--back{--x:430;--y:362;--w:116;--l:48;--r:4deg}
   .sound{--x:766;--y:30;--w:44;--l:44}
@@ -38,8 +38,9 @@
 /* ---------- Ігри ---------- */
 .game{color:var(--ink)}
 .game .body{transition:scale 160ms var(--ease-out)}
+.game .cast{transition:opacity 160ms var(--ease-out)}
 /* Уся коробка з предметом і наліпкою є однією кнопкою: прозорий .play накриває кришку, звис стосу чи віяла й звис наліпки */
-.play{position:absolute;z-index:2;inset:calc(-48 * var(--px)) calc(-16 * var(--px)) calc(-16 * var(--px)) 0;margin:0;padding:0;border:0;border-radius:3px;
+.play{position:absolute;z-index:2;inset:calc(var(--pt,-52) * var(--px)) calc(var(--pr,-16) * var(--px)) calc(-16 * var(--px)) calc(var(--pl,0) * var(--px));margin:0;padding:0;border:0;border-radius:3px;
   background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .play:focus-visible{box-shadow:none}
 .game:has(.play:focus-visible) .body::before{content:"";position:absolute;inset:-7px;border-radius:8px;box-shadow:0 0 0 3px var(--highlight);pointer-events:none}
@@ -52,7 +53,6 @@
   .game[data-game=codenames] .sticker{right:calc(14 * var(--px));bottom:calc(18 * var(--px))}
   .game[data-game=detective] .sticker{right:auto;left:calc(-14 * var(--px));rotate:7deg}
   .game[data-game=detective] .box__name{left:auto;right:calc(14 * var(--px));text-align:right}
-  .game[data-game=detective] .play{inset:calc(-56 * var(--px)) 0 calc(-16 * var(--px)) calc(-16 * var(--px))}
   .box__name{font-size:max(24px,calc(28 * var(--px)))}
 }
 /* Правила: паперова фішка з іконкою лежить на столі біля кута коробки, над кнопкою гри */
@@ -89,8 +89,9 @@
 /* Hover (миша) і фокус з клавіатури: коробка відривається від столу, тінь росте й м’якшає (висоту веде main.ts), лампа хилиться до неї.
    data-still: курсор, що лежав над коробкою під час завантаження, не піднімає її до першого руху миші */
 @media (hover:hover) and (pointer:fine){
-  :root:not([data-still]) .game:hover:not(:active) .body,.game:has(.play:focus-visible) .body{scale:1.012}
-  :root:not([data-still]) .game:hover .cast--soft,.game:has(.play:focus-visible) .cast--soft{opacity:.5}
+  :root:not([data-still]) .game:hover:not(:active) .body,.game:has(.play:focus-visible) .body{scale:1.03}
+  :root:not([data-still]) .game:hover .cast--soft,.game:has(.play:focus-visible) .cast--soft{opacity:.62}
+  :root:not([data-still]) .game:hover .cast:not(.cast--soft),.game:has(.play:focus-visible) .cast:not(.cast--soft){opacity:.4}
 }
 .game:active .body{scale:.996;transition-duration:80ms}
 .game:active .cast--soft{opacity:0}
@@ -158,4 +159,9 @@
   .cells > span{width:calc(46 * var(--px));height:calc(52 * var(--px))}
   .ticket__paper{--stub:calc(54 * var(--px))}
   .box__name{font-size:max(18px,calc(var(--name) * var(--px)))}
+}
+
+/* Reduced motion: підйом, нахил квитка, поштовх клітинок і наліпки міняють стан миттєво */
+@media (prefers-reduced-motion:reduce){
+  .game .body,.ticket .sh,.ticket .contact,.ticket .body,.cells > span,.sticker,.rules .chit__face{transition:none}
 }

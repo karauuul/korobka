@@ -18,7 +18,13 @@ const sound = $('sound'), soundIcon = sound.querySelector('use')!;
 const games = [...document.querySelectorAll<HTMLElement>('.game')];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
-const say = (text: string) => { msg.textContent = text; };
+const say = (text: string, near?: HTMLElement) => {
+  msg.textContent = text;
+  // Десктоп: помилка створення лягає на стіл під коробкою, яку натиснули; решта помилок під квитком
+  const dw = Number(getComputedStyle(table).getPropertyValue('--dw')), px = table.offsetWidth / dw;
+  const at = near && dw === 1440 ? [(near.offsetLeft + near.offsetWidth / 2) / px, (near.offsetTop + near.offsetHeight) / px + 30] : null;
+  for (const [i, k] of ['--x', '--y'].entries()) at ? msg.style.setProperty(k, String(at[i])) : msg.style.removeProperty(k);
+};
 const done = (a: Animation) => a.finished.catch(() => {});
 
 // Boot з HTML; без нього (dev, bfcache) питаємо сервер (spec 3.8)
@@ -149,7 +155,7 @@ addEventListener('keydown', (e) => {
 // ---------- Коробки ігор: hover піднімає, натискання притискає, клік створює кімнату (spec 2.5, 2.7) ----------
 for (const g of games) {
   const btn = g.querySelector<HTMLButtonElement>('[data-new]')!;
-  const up = () => { hovered = g; light.lift(g, 34); lean(); if (g === stackGame) dealWord(); };
+  const up = () => { hovered = g; light.lift(g, 44); lean(); if (g === stackGame) dealWord(); };
   const down = () => { if (hovered === g) hovered = null; light.lift(g); lean(); };
   g.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && html.dataset.still === undefined) up(); });
   g.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') down(); });
@@ -162,7 +168,7 @@ for (const g of games) {
     lean();
   });
   const release = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse' && g.matches(':hover')) return light.lift(g, 34);
+    if (e.pointerType === 'mouse' && g.matches(':hover')) return light.lift(g, 44);
     if (!creating) down();
   };
   btn.addEventListener('pointerup', release);
@@ -194,7 +200,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-new]')) {
       if (r.status === 429) text = S.roomsTooMany;
       else if (r.status === 503) text = S.roomsFull;
     } catch { /* 8 с без відповіді або мережа */ }
-    say(text);
+    say(text, b.closest<HTMLElement>('.game')!);
     b.removeAttribute('aria-busy');
     creating = false;
     light.lift(b.closest('.game')!);

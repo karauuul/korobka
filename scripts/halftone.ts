@@ -5,9 +5,9 @@
 // Запуск: node scripts/halftone.ts (переписує блок між <!--cone--> і <!--/cone--> у index.html і room.html)
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const APEX = [430, -110], TILT = 7, HALF = 17, LEN = 720; // вершина за верхнім краєм кришки, нахил осі, половина кута, довжина (px кришки)
+const APEX = [700, 40], TILT = 40, HALF = 15, LEN = 760; // вершина на правому краї кришки (лампа на столі теж праворуч), промінь навскіс через вордмарк
 const R0 = 0.6, R1 = 3.0, STEP = 0.2, SCREEN = 7;
-const f = (t: number, u: number) => (1 - u * u) * (1 - 0.5 * t); // t: частка довжини від вершини, u: частка півширини від осі
+// f = (1 − u²)(1 − 0.55t), t: частка довжини від вершини, u: частка півширини від осі
 
 const rad = (TILT * Math.PI) / 180, tan = Math.tan((HALF * Math.PI) / 180);
 const toLid = (along: number, lat: number) => [APEX[0] + lat * Math.cos(rad) - along * Math.sin(rad), APEX[1] + lat * Math.sin(rad) + along * Math.cos(rad)];
@@ -20,7 +20,7 @@ for (let k = 0; k <= levels; k++) {
   const r = R0 + k * STEP, need = k / levels; // зона, де f ≥ need
   const right: number[][] = [], left: number[][] = [];
   for (let i = 0; i <= 40; i++) {
-    const t = i / 40, room = 1 - 0.5 * t;
+    const t = i / 40, room = 1 - 0.55 * t;
     if (room < need) break;
     const u = Math.sqrt(Math.max(0, 1 - need / room)), w = t * LEN * tan * u;
     right.push(toLid(t * LEN, w)); left.unshift(toLid(t * LEN, -w));

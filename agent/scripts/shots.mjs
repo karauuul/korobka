@@ -51,7 +51,24 @@ async function measure(p, name) {
       if (el) { const k = el.getAttribute('aria-label') ?? el.id; hits[k] = (hits[k] ?? 0) + 1; }
     }
     const texts = [...document.querySelectorAll('body *')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+    // Точкові перевірки: центр наліпки й край предмета влучають у свою кнопку гри, центр фішки правил у себе
+    const at = (x, y) => document.elementFromPoint(x, y)?.closest('[data-new], .rules, a[href], button, input');
+    const name = (el) => el?.getAttribute('aria-label')?.split(',')[0] ?? el?.id ?? 'стіл';
+    const probes = [];
+    for (const g of document.querySelectorAll('.game:has([data-new])')) {
+      const own = g.querySelector('[data-new]');
+      const pts = { sticker: g.querySelector('.sticker'), rules: g.querySelector('.rules'), object: g.querySelector('.stack, .fan') };
+      for (const [k, el] of Object.entries(pts)) {
+        const r = el.getBoundingClientRect();
+        const spots = k === 'object' ? [[r.left + 4, r.top + r.height / 2], [r.right - 4, r.top + r.height / 2], [r.left + r.width / 2, r.top + 4]] : [[r.left + r.width / 2, r.top + r.height / 2]];
+        for (const [x, y] of spots) {
+          const hit = at(x, y), want = k === 'rules' ? el : own;
+          if (hit !== want) probes.push(`${g.dataset.game} ${k} @${Math.round(x)},${Math.round(y)} → ${name(hit)}`);
+        }
+      }
+    }
     return {
+      probes,
       hScroll: document.documentElement.scrollWidth > innerWidth, vScroll: document.documentElement.scrollHeight > innerHeight,
       small, hits,
       visibleText: [...new Set(texts.filter((el) => !el.closest('.sr-only, [aria-hidden=true] text, clipPath')).map((el) => el.textContent.trim()))],
@@ -150,7 +167,14 @@ for (const [name, viewport, opts, game] of [['room-desktop', { width: 1440, heig
   await shot(p, name); await measure(p, name);
   await ctx.close();
 }
-// 9. 404
+// 9. Картинка розгортки в Discord: спокій столу 1200×630 прямо в public/og.v1.png
+if (ONLY === 'og') {
+  const { ctx, p } = await page('og', { width: 1200, height: 630 }, DESKTOP);
+  await p.addStyleTag({ content: '.grain{display:none}' }); // зерно роздуває PNG у 5 разів, а на прев’ю в Discord його не видно
+  await p.screenshot({ path: join(ROOT, 'public/og.v1.png') });
+  await ctx.close();
+}
+// 10. 404
 if (want('notfound')) {
   const { ctx, p } = await page('404', { width: 375, height: 667 }, { ...PHONE, path: '/nope' });
   await shot(p, 'mobile-375-notfound');
