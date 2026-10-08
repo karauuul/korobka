@@ -43,7 +43,8 @@ export function Players({ room, me, online, delta }: Ctx) {
           <div className="player" key={m.id}>
             <Who a={mine(m, me).avatar} host={m.id === room.hostId} me={m.id === me.id} name={m.name} />
             <span className="player__n">{m.name}</span>
-            <span className="player__w" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}{plus(delta[m.id])}</span>
+            <span className="player__w" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
+            {plus(delta[m.id])}
           </div>
         ))}
       </div>

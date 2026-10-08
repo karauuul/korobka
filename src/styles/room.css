@@ -114,7 +114,7 @@
   .room .player .av{--size:48px}
   .room .player__n{margin-top:10px;font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .room .player .host{box-shadow:0 0 0 3px #16161b}
-  .room .player__w .delta{height:20px;min-width:0;padding:0 5px;margin-left:3px;font-size:12px;border-radius:7px}
+  .room .player .delta{height:22px;min-width:0;margin-top:6px;padding:0 6px;font-size:12px;border-radius:7px}
   .room .last{height:auto;min-height:150px}
 }
 @media (max-width:374px){.fit .seats{--seat:14px;gap:3px}}   /* 12 місць і «5 / 12» у 288 px сцени на 360 */
