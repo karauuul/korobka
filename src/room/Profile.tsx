@@ -68,6 +68,22 @@ function NameBar({ id, name, setName, dice, onEnter }: { id: string; name: strin
 }
 
 // ---------- перший вхід за посиланням (01-entry-invite): профіль, далі сокет ----------
+const FINE = '(hover: hover) and (pointer: fine)';   // як поле коду на головній: на телефоні клавіатура сама не вискакує
+const LAND = 600;   // посадка аватара: екран кімнати чекає на неї, але не довше
+
+/** Хвилини гри, що йде, від since; перемальовується на межі кожної хвилини. */
+function useMinutes(since: number | null) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (since === null) return;
+    let t: ReturnType<typeof setTimeout>;
+    const next = () => { t = setTimeout(() => { tick((n) => n + 1); next(); }, 60_000 - ((Date.now() - since) % 60_000)); };
+    next();
+    return () => clearTimeout(t);
+  }, [since]);
+  return since === null ? 0 : Math.max(1, Math.floor((Date.now() - since) / 60_000));
+}
+
 /** «Увійти» прилипає над клавіатурою телефона (spec v2 3.2): висота клавіатури з visualViewport у --kb. */
 function useKeyboardInset() {
   useEffect(() => {
@@ -82,24 +98,33 @@ function useKeyboardInset() {
 }
 
 export function ProfileStep() {
-  const { code, present } = useStore();
+  const { code, present, game } = useStore();
   const phone = useMedia(PHONE);
   const [p, setP] = useState<ProfileUpdate>(() => stored() ?? { name: '', avatar: randomAvatar(present.map((x) => x.avatar.c)) });
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [landing, setLanding] = useState(false);
+  const minutes = useMinutes(game?.since ?? null);
   useKeyboardInset();
+  useEffect(() => {
+    if (!p.name && matchMedia(FINE).matches) document.getElementById('nick')?.focus({ preventScroll: true });
+  }, []);
   const name = cleanText(p.name);
+  /** Посадка (аватар підстрибує на світле місце, нік стає в ряд) грає, поки летять POST і сокет; без руху екран міняється одразу. */
   const enter = async () => {
     if (!name || busy) return;
     setBusy(true);
     setErr('');
+    const move = !matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now();
+    setLanding(move);
     try {
       const me = await save({ name, avatar: p.avatar });
       store({ name: me.name, avatar: me.avatar });
-      set({ me });
+      set({ me, landing: move });
       connect();
+      if (move) setTimeout(() => set({ landing: false }), Math.max(0, LAND - (performance.now() - t0)));
     } catch {
       setErr(S.saveFailed);
       setBusy(false);
+      setLanding(false);
     }
   };
   const go = (
@@ -111,14 +136,16 @@ export function ProfileStep() {
     <div className="app app--invite">
       <header className="bar"><span className="logo"><i className="spark" aria-hidden="true" />коробка</span></header>
       <main className="entry entry--invite">
-        <section className="door door--room" aria-labelledby="door-t" data-c={p.avatar.c}>
+        <section className={cls('door door--room', landing && 'is-landing')} aria-labelledby="door-t" data-c={p.avatar.c}>
           <Ring me={p.avatar} others={present.map((m) => m.avatar)} />
           <span className="t-label">{S.room}</span>
           <h1 className="door__code num" id="door-t">{code}</h1>
+          {game && <p className="door__live"><i className="dot dot--live" aria-hidden="true" /><span><b>{S.title(game.id)}</b> · {S.minutesN(minutes)}</span></p>}
           <div className="door__party" role="group" aria-label={S.inRoom(present.length)}>
             {present.map((m, i) => (
               <div className="player" key={i}><Who a={m.avatar} host={!!m.host} name={m.name} /><span className="player__n">{m.name}</span></div>
             ))}
+            {landing && <div className="player player--me"><Who a={p.avatar} host={false} name={name} /><span className="player__n">{name}</span></div>}
           </div>
           {!phone && <div className="door__cta">{go}</div>}
           <p className="door__msg" role="status">{err}</p>

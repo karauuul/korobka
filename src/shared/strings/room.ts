@@ -22,6 +22,8 @@ export const room = {
   /** «4–12 гравців» на сцені. */
   gamePlayers: (id: GameId) => players(GAMES[id].max).replace(/^\d+/, range(GAMES[id].min, GAMES[id].max)),
   minutes: (id: GameId) => `${GAMES[id].minutes} хв`,
+  /** Скільки хвилин іде гра (крок профілю). */
+  minutesN: (n: number) => `${n} хв`,
   /** Головна кнопка, поки онлайн менше за мінімум: «Ще 1 гравець». */
   needPlayers: (n: number) => `Ще ${players(n)}`,
   seatsNeed: (n: number) => `ще ${n}`,

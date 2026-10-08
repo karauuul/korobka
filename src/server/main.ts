@@ -151,7 +151,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   });
   const roomBoot = (me: ReturnType<typeof hub.profile>, code: string): RoomBoot | null => {
     const r = hub.peek(code);
-    return r && { me, code, game: r.game, present: r.members.filter((m) => m.online).map(({ name, avatar, host }) => ({ name, avatar, host })) };
+    return r && { me, code, game: r.game, startedAt: r.startedAt, now: Date.now(), present: r.members.filter((m) => m.online).map(({ name, avatar, host }) => ({ name, avatar, host })) };
   };
 
   async function createRoom(req: IncomingMessage, res: ServerResponse) {
