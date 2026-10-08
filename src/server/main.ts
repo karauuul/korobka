@@ -8,7 +8,7 @@ import { createGzip, gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { GAMES, type GameId } from '../games/meta.ts';
-import { boot, injectBoot, renderIndex } from './boot.ts';
+import { boot, renderIndex, renderRoom } from './boot.ts';
 import { S } from '../shared/strings.uk.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -48,11 +48,14 @@ function html(req: IncomingMessage, res: ServerResponse, body: string | null) {
   if (!gzip(req)) return send(res, 200, body, TYPES['.html'], 'no-cache', VARY);
   send(res, 200, gzipSync(body), TYPES['.html'], 'no-cache', { ...VARY, 'Content-Encoding': 'gzip' });
 }
-// 404 каже, що сталося і куди далі (spec 1.8): крихітна сторінка з посиланням на головну замість глухого text/plain
+// 404: один рядок і локап додому (spec 1.8), без пояснень, куди йти далі
 const NOT_FOUND = '<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-  '<meta name="robots" content="noindex"><title>коробка</title>' +
-  '<style>body{margin:0;padding:16px;background:#1D1A17;color:#F2EBDD;font:16px/1.5 Georgia,serif}a{color:inherit}</style>' +
-  `<p>${S.notFound} <a href="/">${S.notFoundNext}</a></p>`;
+  '<meta name="robots" content="noindex"><meta name="theme-color" content="#0F0D0B"><title>коробка</title>' +
+  '<style>@font-face{font-family:D;src:url(/fonts/dela.v1.woff2)}@font-face{font-family:Y;src:url(/fonts/yanone.v1.woff2);font-weight:600 700}' +
+  'body{margin:0;min-height:100svh;display:grid;place-content:center;gap:16px;justify-items:center;padding:16px;box-sizing:border-box;' +
+  'background:radial-gradient(closest-side,#3B3026,#241D17 58%,#0F0D0B) 50%/max(100vw,100vh) max(100vw,100vh) #0F0D0B;color:#F2EBDD;text-align:center}' +
+  'a{font:400 40px/1 D,sans-serif;letter-spacing:-.02em;color:inherit;text-decoration:none;padding:4px 8px}p{margin:0;font:600 18px/1.2 Y,sans-serif}</style>' +
+  `<a href="/" aria-label="${S.homeAria}">коробка</a><p>${S.notFound}</p>`;
 const notFound = (res: ServerResponse) => send(res, 404, NOT_FOUND, TYPES['.html'], 'no-cache');
 
 // X-Real-IP ставить NPM. Віримо йому лише від loopback чи docker bridge (172.16/12), інакше беремо адресу сокета.
@@ -147,7 +150,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   if (get && (p === '/' || p === '/index.html')) {
     const page = read('index.html');
-    return html(req, res, page && renderIndex(page, req.headers.cookie));
+    // og:image для розгортки в Discord має бути абсолютним; Host без PUBLIC_URL беремо, лише якщо він схожий на хост
+    const host = String(req.headers.host ?? '');
+    const origin = ORIGIN ?? (/^[\w.:-]+$/.test(host) ? `http://${host}` : '');
+    return html(req, res, page && renderIndex(page, req.headers.cookie).replace('content="/og.v1.png"', `content="${origin}/og.v1.png"`));
   }
   if (get && p === '/api/boot') return json(res, 200, boot());
   if (req.method === 'POST' && p === '/api/rooms') return createRoom(req, res);
@@ -162,7 +168,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const room = rooms.get(m[1]);
     if (!room) return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: `/?gone=${m[1]}` });
     const page = read('room.html');
-    return html(req, res, page && injectBoot(page, { me: null, code: m[1], game: room.game, phase: 'setup', members: [] }));
+    return html(req, res, page && renderRoom(page, m[1], room.game));
   }
   if (get && (m = p.match(/^\/rules\/(\w+)$/)) && Object.hasOwn(GAMES, m[1])) return html(req, res, read(`rules/${m[1]}.html`));
   if (p.startsWith('/api/')) return json(res, 404, { error: 'not_found' });

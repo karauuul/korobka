@@ -5,6 +5,9 @@
   <style>@view-transition{navigation:auto}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0F0D0B">
+  <meta property="og:title" content="коробка">
+  <meta property="og:image" content="/og.v1.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -16,138 +19,95 @@
   <script type="module" src="/src/landing/main.ts"></script>
 </head>
 <body>
+<main class="table" id="table">
   <div class="lamp" aria-hidden="true"></div>
+  <h1 class="sr-only">коробка</h1>
 
-  <header class="lid on-light" id="lid">
-    <div class="lid__face">
-      <svg class="lid__mark" viewBox="0 0 80 64" aria-hidden="true" overflow="visible">
-        <defs>
-          <rect id="kb-lid" x="3" y="12" width="76" height="22" rx="6" transform="rotate(-6 3 34)"/>
-          <clipPath id="kb-base"><rect x="7" y="26" width="68" height="36" rx="6"/></clipPath>
-        </defs>
-        <rect x="7" y="26" width="68" height="36" rx="6" fill="#3D5588"/>
-        <g class="kb-lid"><use href="#kb-lid" fill="#FF48B0"/></g>
-        <g class="seam" clip-path="url(#kb-base)"><g class="kb-lid"><use href="#kb-lid" fill="#3D185E"/></g></g>
+  <div class="obj lid" data-h="24" aria-hidden="true">
+    <span class="sh"><span class="cast"></span></span><span class="contact"></span>
+    <div class="body lid__print">
+      <svg viewBox="0 0 700 520">
+        <!--cone--><defs><pattern id="ht0" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="0.6" fill="#fff"/></pattern><pattern id="ht1" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="0.8" fill="#fff"/></pattern><pattern id="ht2" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="1" fill="#fff"/></pattern><pattern id="ht3" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="1.2" fill="#fff"/></pattern><pattern id="ht4" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="1.4" fill="#fff"/></pattern><pattern id="ht5" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="1.6" fill="#fff"/></pattern><pattern id="ht6" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="1.8" fill="#fff"/></pattern><pattern id="ht7" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="2" fill="#fff"/></pattern><pattern id="ht8" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="2.2" fill="#fff"/></pattern><pattern id="ht9" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="2.4" fill="#fff"/></pattern><pattern id="ht10" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="2.6" fill="#fff"/></pattern><pattern id="ht11" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3.5" cy="3.5" r="2.8" fill="#fff"/></pattern><mask id="cone" maskUnits="userSpaceOnUse" x="0" y="0" width="700" height="520"><path fill="url(#ht0)" d="M430 -110 433.3 -91.5 436.5 -72.9 439.8 -54.4 443.1 -35.9 446.3 -17.3 449.6 1.2 452.9 19.8 456.1 38.3 459.4 56.8 462.7 75.4 466 93.9 469.2 112.4 472.5 131 475.8 149.5 479 168 482.3 186.6 485.6 205.1 488.8 223.7 492.1 242.2 495.4 260.7 498.6 279.3 501.9 297.8 505.2 316.3 508.4 334.9 511.7 353.4 515 371.9 518.2 390.5 521.5 409 524.8 427.6 528.1 446.1 531.3 464.6 534.6 483.2 537.9 501.7 541.1 520.2 544.4 538.8 547.7 557.3 550.9 575.9 554.2 594.4 557.5 612.9 560.7 631.5 123.8 577.8 131.4 560.6 139.1 543.4 146.7 526.2 154.4 509 162 491.8 169.7 474.6 177.4 457.4 185 440.2 192.7 423.1 200.3 405.9 208 388.7 215.6 371.5 223.3 354.3 230.9 337.1 238.6 319.9 246.3 302.7 253.9 285.5 261.6 268.3 269.2 251.1 276.9 233.9 284.5 216.7 292.2 199.5 299.9 182.3 307.5 165.1 315.2 147.9 322.8 130.7 330.5 113.5 338.1 96.3 345.8 79.1 353.4 62 361.1 44.8 368.8 27.6 376.4 10.4 384.1 -6.8 391.7 -24 399.4 -41.2 407 -58.4 414.7 -75.6 422.3 -92.8 430 -110z"/><path fill="url(#ht1)" d="M430 -110 433 -91.5 436.1 -73 439.1 -54.5 442.1 -36 445.1 -17.5 448.1 1 451.1 19.5 454.1 38 457.1 56.5 460 75 463 93.5 465.9 112 468.9 130.5 471.8 149 474.7 167.5 477.6 186 480.5 204.5 483.4 223 486.3 241.5 489.1 260 492 278.4 494.8 296.9 497.6 315.4 500.4 333.9 503.2 352.4 505.9 370.8 508.7 389.3 511.4 407.8 514.1 426.2 516.7 444.7 519.4 463.2 522 481.6 524.6 500.1 527.1 518.5 529.7 537 532.2 555.4 534.6 573.8 537 592.3 539.4 610.7 541.7 629.1 142.8 580.1 149.5 562.8 156.3 545.5 163.1 528.2 169.9 510.9 176.8 493.6 183.7 476.4 190.6 459.1 197.6 441.8 204.6 424.5 211.6 407.2 218.7 390 225.8 372.7 232.9 355.4 240 338.2 247.1 320.9 254.3 303.7 261.5 286.4 268.7 269.2 275.9 251.9 283.1 234.7 290.4 217.4 297.6 200.2 304.9 182.9 312.2 165.7 319.5 148.5 326.8 131.2 334.1 114 341.4 96.7 348.8 79.5 356.1 62.3 363.5 45 370.8 27.8 378.2 10.6 385.6 -6.6 393 -23.9 400.4 -41.1 407.8 -58.3 415.2 -75.6 422.6 -92.8 430 -110z"/><path fill="url(#ht2)" d="M430 -110 432.8 -91.5 435.6 -73 438.3 -54.6 441.1 -36.1 443.8 -17.6 446.5 0.8 449.2 19.3 451.9 37.8 454.6 56.2 457.2 74.7 459.8 93.2 462.4 111.6 465 130.1 467.6 148.5 470.1 167 472.7 185.4 475.2 203.8 477.6 222.3 480.1 240.7 482.5 259.1 484.8 277.6 487.2 296 489.5 314.4 491.8 332.8 494 351.2 496.2 369.6 498.4 388 500.5 406.4 502.5 424.8 504.5 443.2 506.5 461.6 508.3 479.9 510.2 498.3 511.9 516.7 513.6 535 515.2 553.3 516.7 571.6 518.1 590 519.4 608.3 520.6 626.5 163.9 582.7 169.5 565.3 175.2 547.8 181 530.4 186.9 513 192.9 495.6 198.9 478.2 205.1 460.8 211.3 443.5 217.5 426.1 223.9 408.7 230.3 391.4 236.7 374.1 243.2 356.7 249.7 339.4 256.3 322.1 262.9 304.7 269.6 287.4 276.3 270.1 283 252.8 289.8 235.5 296.6 218.2 303.4 200.9 310.3 183.6 317.1 166.3 324 149 331 131.7 337.9 114.5 344.9 97.2 351.9 79.9 358.9 62.6 366 45.4 373 28.1 380.1 10.8 387.2 -6.4 394.3 -23.7 401.4 -41 408.5 -58.2 415.7 -75.5 422.8 -92.7 430 -110z"/><path fill="url(#ht3)" d="M430 -110 432.5 -91.6 435 -73.1 437.5 -54.7 440 -36.2 442.4 -17.8 444.8 0.6 447.2 19.1 449.6 37.5 451.9 55.9 454.2 74.3 456.5 92.7 458.7 111.2 461 129.6 463.1 148 465.3 166.4 467.4 184.8 469.4 203.1 471.4 221.5 473.4 239.9 475.3 258.3 477.2 276.6 479 295 480.8 313.3 482.5 331.7 484.1 350 485.7 368.3 487.1 386.7 488.6 405 489.9 423.3 491.1 441.6 492.3 459.8 493.3 478.1 494.2 496.3 495 514.6 495.7 532.8 496.3 551 496.6 569.2 496.9 587.3 496.9 605.5 496.7 623.6 187.8 585.7 192 568 196.4 550.5 201 532.9 205.8 515.3 210.7 497.8 215.8 480.3 221 462.8 226.3 445.3 231.7 427.8 237.3 410.4 242.9 392.9 248.6 375.5 254.4 358.1 260.3 340.7 266.2 323.3 272.2 305.9 278.3 288.5 284.5 271.1 290.7 253.7 296.9 236.4 303.2 219 309.6 201.6 316 184.3 322.4 167 328.9 149.6 335.4 132.3 342 115 348.6 97.6 355.2 80.3 361.9 63 368.6 45.7 375.3 28.4 382.1 11.1 388.8 -6.2 395.6 -23.5 402.5 -40.8 409.3 -58.1 416.2 -75.4 423.1 -92.7 430 -110z"/><path fill="url(#ht4)" d="M430 -110 432.3 -91.6 434.5 -73.2 436.7 -54.8 438.8 -36.4 441 -18 443 0.4 445.1 18.8 447.1 37.2 449.1 55.6 451 73.9 452.9 92.3 454.8 110.7 456.6 129 458.3 147.4 460 165.7 461.6 184 463.2 202.4 464.7 220.7 466.2 239 467.6 257.3 468.8 275.6 470.1 293.9 471.2 312.2 472.2 330.4 473.2 348.7 474 366.9 474.7 385.1 475.3 403.4 475.8 421.5 476.1 439.7 476.3 457.9 476.3 476 476.2 494.1 475.8 512.2 475.2 530.3 474.4 548.3 473.4 566.3 472.1 584.3 470.4 602.2 468.4 620.1 216.1 589.1 218.5 571.3 221.2 553.5 224.3 535.7 227.6 518 231.2 500.3 235 482.7 239.1 465 243.3 447.4 247.7 429.8 252.3 412.2 257 394.7 261.8 377.1 266.8 359.6 271.9 342.1 277.1 324.6 282.5 307.1 287.9 289.7 293.4 272.2 299 254.8 304.7 237.3 310.5 219.9 316.3 202.5 322.2 185.1 328.2 167.7 334.2 150.3 340.3 132.9 346.4 115.5 352.6 98.1 358.8 80.7 365.1 63.4 371.4 46 377.8 28.7 384.2 11.3 390.6 -6 397.1 -23.4 403.6 -40.7 410.2 -58 416.8 -75.4 423.4 -92.7 430 -110z"/><path fill="url(#ht5)" d="M430 -110 432 -91.6 433.9 -73.3 435.8 -54.9 437.6 -36.5 439.4 -18.2 441.1 0.2 442.8 18.5 444.5 36.9 446.1 55.2 447.6 73.5 449.1 91.8 450.5 110.1 451.8 128.4 453.1 146.7 454.3 165 455.4 183.3 456.4 201.5 457.4 219.8 458.2 238 459 256.3 459.6 274.5 460.1 292.7 460.5 310.9 460.8 329 460.9 347.2 460.8 365.3 460.6 383.4 460.2 401.5 459.6 419.6 458.8 437.6 457.7 455.6 456.4 473.6 454.8 491.5 452.9 509.4 450.6 527.3 447.8 545.1 444.7 562.8 440.9 580.5 436.6 598.1 431.5 615.6 253.1 593.7 252.3 575.5 252.4 557.3 253 539.3 254.2 521.3 255.9 503.4 258 485.5 260.4 467.6 263.2 449.8 266.3 432.1 269.6 414.4 273.2 396.7 276.9 379 280.9 361.3 285.1 343.7 289.5 326.1 294 308.5 298.6 291 303.4 273.4 308.3 255.9 313.3 238.4 318.4 220.9 323.7 203.4 329 185.9 334.4 168.4 339.9 151 345.5 133.5 351.1 116.1 356.9 98.6 362.7 81.2 368.5 63.8 374.5 46.4 380.4 29 386.5 11.6 392.5 -5.8 398.7 -23.2 404.9 -40.5 411.1 -57.9 417.3 -75.3 423.7 -92.6 430 -110z"/><path fill="url(#ht6)" d="M430 -110 431.6 -91.7 433.2 -73.3 434.8 -55 436.3 -36.7 437.7 -18.4 439.1 -0.1 440.4 18.2 441.6 36.5 442.7 54.8 443.8 73 444.8 91.3 445.7 109.6 446.6 127.8 447.3 146 447.9 164.2 448.4 182.4 448.8 200.6 449.1 218.8 449.2 236.9 449.2 255.1 449 273.2 448.7 291.3 448.2 309.3 447.4 327.4 446.5 345.4 445.3 363.4 443.8 381.3 442 399.3 439.9 417.1 437.5 435 434.6 452.8 431.2 470.5 427.2 488.1 422.5 505.7 416.9 523.1 410.3 540.4 402.2 557.6 391.9 574.5 377.7 590.9 342.3 604.6 342.3 604.6 311.2 582.7 301.3 563.3 295.5 544.5 291.7 525.9 289.5 507.5 288.3 489.2 288 471 288.4 452.9 289.4 434.9 290.9 417 292.8 399.1 295.1 381.2 297.7 363.4 300.7 345.6 303.8 327.9 307.3 310.2 310.9 292.5 314.8 274.8 318.8 257.2 323.1 239.6 327.4 222 331.9 204.4 336.6 186.8 341.4 169.3 346.3 151.7 351.3 134.2 356.4 116.7 361.6 99.2 366.9 81.7 372.3 64.3 377.8 46.8 383.3 29.3 388.9 11.9 394.6 -5.5 400.4 -23 406.2 -40.4 412.1 -57.8 418 -75.2 424 -92.6 430 -110z"/><path fill="url(#ht7)" d="M430 -110 431.3 -91.7 432.5 -73.4 433.7 -55.1 434.8 -36.9 435.8 -18.6 436.8 -0.4 437.6 17.9 438.4 36.1 439 54.3 439.6 72.5 440.1 90.7 440.4 108.9 440.6 127.1 440.7 145.2 440.6 163.3 440.4 181.4 440 199.5 439.4 217.6 438.6 235.6 437.6 253.6 436.4 271.6 434.9 289.6 433 307.5 430.9 325.4 428.3 343.2 425.3 360.9 421.8 378.6 417.6 396.3 412.6 413.8 406.5 431.2 398.9 448.4 388.9 465.3 372.8 481.4 342.4 477.7 330.7 458.1 325 439.3 321.9 420.8 320.2 402.4 319.6 384.2 319.8 366.1 320.6 348.1 322 330.1 323.8 312.2 326.1 294.3 328.6 276.5 331.5 258.7 334.6 241 338 223.3 341.6 205.6 345.4 187.9 349.4 170.3 353.6 152.6 357.9 135 362.4 117.5 367 99.9 371.7 82.3 376.5 64.8 381.5 47.3 386.5 29.7 391.7 12.2 396.9 -5.3 402.2 -22.7 407.7 -40.2 413.1 -57.7 418.7 -75.1 424.3 -92.6 430 -110z"/><path fill="url(#ht8)" d="M430 -110 430.9 -91.8 431.8 -73.5 432.5 -55.3 433.2 -37.1 433.7 -18.9 434.2 -0.7 434.5 17.5 434.7 35.7 434.8 53.8 434.7 71.9 434.5 90 434.1 108.1 433.6 126.2 432.8 144.2 431.8 162.2 430.6 180.2 429.1 198.2 427.3 216.1 425.1 234 422.5 251.8 419.5 269.5 415.8 287.2 411.4 304.8 406 322.3 398.9 339.6 388.7 356.4 357.2 352.6 351.4 333.7 348.7 315.3 347.7 297 347.7 278.9 348.4 260.8 349.7 242.8 351.5 224.9 353.8 207.1 356.3 189.3 359.2 171.5 362.4 153.7 365.8 136 369.4 118.3 373.2 100.7 377.2 83 381.4 65.4 385.7 47.8 390.2 30.2 394.8 12.6 399.5 -4.9 404.4 -22.5 409.3 -40 414.3 -57.5 419.5 -75 424.7 -92.5 430 -110z"/><path fill="url(#ht9)" d="M430 -110 430.5 -91.8 430.9 -73.6 431.1 -55.5 431.3 -37.3 431.2 -19.2 431.1 -1.1 430.8 17 430.3 35.1 429.6 53.2 428.7 71.2 427.6 89.2 426.2 107.2 424.4 125.1 422.3 143 419.8 160.8 416.8 178.5 413 196.2 408.2 213.8 401.6 231.1 386.1 247.3 386.1 247.3 375 227.8 372.9 209.4 372.4 191.2 373.1 173.2 374.4 155.2 376.2 137.3 378.5 119.4 381.2 101.6 384.2 83.9 387.4 66.1 390.9 48.4 394.6 30.7 398.5 13.1 402.6 -4.6 406.8 -22.2 411.2 -39.8 415.7 -57.3 420.4 -74.9 425.1 -92.5 430 -110z"/><path fill="url(#ht10)" d="M430 -110 430 -91.9 429.8 -73.8 429.4 -55.7 428.9 -37.6 428.1 -19.6 427.2 -1.5 425.9 16.4 424.3 34.4 422.4 52.3 420 70.1 416.9 87.9 412.9 105.5 406.5 122.9 396.5 121.6 394.5 103.3 394.8 85.2 396.1 67.2 398.1 49.3 400.6 31.5 403.4 13.7 406.5 -4.1 409.9 -21.8 413.6 -39.5 417.4 -57.1 421.4 -74.8 425.6 -92.4 430 -110z"/><path fill="url(#ht11)" d="M430 -110 429.3 -92 428.3 -73.9 427 -56 425.3 -38 423.1 -20.2 419.9 -2.4 413.7 -3.2 415 -21.2 417.1 -39 419.8 -56.8 422.9 -74.6 426.3 -92.3 430 -110z"/></mask></defs><!--/cone-->
+        <defs><clipPath id="word"><text class="lid__word" x="668" y="472" text-anchor="end">коробка</text></clipPath></defs>
+        <text class="lid__word" x="668" y="472" text-anchor="end" fill="#3D5588">коробка</text>
+        <rect width="700" height="520" fill="#FF48B0" mask="url(#cone)" transform="translate(1.5 -1)"/>
+        <g clip-path="url(#word)"><rect width="700" height="520" fill="#3D185E" mask="url(#cone)" transform="translate(1.5 -1)"/></g>
       </svg>
-      <svg class="lid__art" viewBox="0 0 480 360" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
-        <defs>
-          <pattern id="dot1" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3" cy="3" r="2" fill="#FF48B0"/></pattern>
-          <pattern id="dot2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3" cy="3" r="1.45" fill="#FF48B0"/></pattern>
-          <pattern id="dot3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="3" cy="3" r=".9" fill="#FF48B0"/></pattern>
-          <rect id="art-card" x="-68" y="-102" width="136" height="204" rx="11"/>
-          <rect id="art-line" x="-57" y="-91" width="114" height="182" rx="5" fill="none" stroke-width="2.5"/>
-        </defs>
-        <rect y="-120" width="480" height="480" fill="#F2EBDD"/>
-        <g id="plate-blue" fill="#3D5588">
-          <g transform="translate(178 212) rotate(-14)"><use href="#art-card"/><use href="#art-line" stroke="#F2EBDD"/></g>
-          <g transform="translate(268 196) rotate(-2)">
-            <rect x="-70" y="-103" width="140" height="206" rx="11" fill="#F2EBDD" stroke="#3D5588" stroke-width="4"/>
-            <path d="M-60 20h120v65a6 6 0 0 1-6 6H-54a6 6 0 0 1-6-6z"/>
-            <path d="M-38 35h48M-31 47h34M-24 59h20M-18 71h8" fill="none" stroke="#F2EBDD" stroke-width="3.5" stroke-linecap="round"/>
-          </g>
-          <rect x="-22" y="-22" width="44" height="44" rx="8" transform="translate(420 314) rotate(8)"/>
-        </g>
-        <g id="plate-pink" class="plate" fill="#FF48B0" style="mix-blend-mode:multiply">
-          <path fill="url(#dot1)" d="M262-69l75.3 173H186.7z"/>
-          <path fill="url(#dot2)" d="M186.7 104h150.6l45.4 104H141.3z"/>
-          <path fill="url(#dot3)" d="M141.3 208h241.4l45.3 104H96z"/>
-          <g transform="translate(370 208) rotate(11)"><use href="#art-card"/><use href="#art-line" stroke="#FFF"/></g>
-          <circle cx="-14" cy="20" r="28" transform="translate(268 196) rotate(-2)"/>
-          <circle cx="112" cy="300" r="26"/>
-          <circle cx="112" cy="300" r="17" fill="none" stroke="#FFF" stroke-width="2.5"/>
-        </g>
-      </svg>
-      <h1 class="lid__word">коробка</h1>
-      <p class="lid__tag">%tagline%</p>
     </div>
-    <div class="lid__band">
-      <div class="lid__shut">
-        <p class="strip">%boxStrip:head%<span class="strip__br">&nbsp;· </span>%boxStrip:tail%</p>
-        <button class="chit chit--primary lid__open" id="open" type="button" aria-label="%openAria%" aria-expanded="false" aria-controls="insert"><span class="chit__face">%open%</span></button>
+  </div>
+
+  <section class="games" aria-label="%gamesAria%">
+    <article class="obj game" data-game="codenames" data-h="18">
+      <span class="sh" aria-hidden="true"><span class="cast"></span><span class="cast cast--soft"></span></span><span class="contact"></span>
+      <div class="body box">
+        <svg class="box__print" viewBox="0 0 380 300" preserveAspectRatio="xMinYMax slice" aria-hidden="true">
+          <defs><clipPath id="plate-cn"><circle cx="322" cy="58" r="110"/></clipPath></defs>
+          <rect width="380" height="300" fill="#3D5588"/>
+          <circle cx="322" cy="58" r="110" fill="#3D2419" transform="translate(1.5 -1)"/>
+          <circle cx="322" cy="58" r="110" fill="#F2EBDD"/>
+          <g clip-path="url(#plate-cn)"><circle cx="322" cy="58" r="110" fill="#FF6C2F" transform="translate(1.5 -1)"/></g>
+        </svg>
+        <h2 class="box__name">%title:codenames%</h2>
+        <div class="stack" aria-hidden="true">
+          <span class="tile stack__peek stack__peek--b"></span>
+          <span class="tile stack__peek stack__peek--a"></span>
+          <span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span>
+          <span class="tile stack__top"><span class="tile__word"></span></span>
+        </div>
+        <button class="play" type="button" data-new="codenames" aria-label="%newRoomAria:codenames%"><span class="sticker">%play%</span></button>
       </div>
-      <div class="lid__bar">
-        <button class="lockup" id="close" type="button" aria-label="%closeAria%"><svg viewBox="0 0 80 64" aria-hidden="true" overflow="visible">
-          <defs>
-            <rect id="kb-lid-2" x="3" y="12" width="76" height="22" rx="6" transform="rotate(-6 3 34)"/>
-            <clipPath id="kb-base-2"><rect x="7" y="26" width="68" height="36" rx="6"/></clipPath>
-          </defs>
-          <rect x="7" y="26" width="68" height="36" rx="6" fill="#3D5588"/>
-          <g class="kb-lid"><use href="#kb-lid-2" fill="#FF48B0"/></g>
-          <g clip-path="url(#kb-base-2)"><g class="kb-lid"><use href="#kb-lid-2" fill="#3D185E"/></g></g>
-        </svg><span>коробка</span></button>
-        <button class="chit chit--s lid__sound" id="sound" type="button" aria-label="%sound%" aria-pressed="true"><span class="chit__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#sound"/></svg></span></button>
-        <a class="chit chit--tertiary" id="login" href="/auth/discord?next=/" hidden><span class="chit__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#discord"/></svg>%login%</span></a>
+      <a class="chit rules" href="/rules/codenames" aria-label="%rulesAria:codenames%"><span class="chit__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#rules"/></svg></span></a>
+    </article>
+
+    <article class="obj game" data-game="detective" data-h="16">
+      <span class="sh" aria-hidden="true"><span class="cast"></span><span class="cast cast--soft"></span></span><span class="contact"></span>
+      <div class="body box">
+        <svg class="box__print" viewBox="0 0 340 320" preserveAspectRatio="xMinYMax slice" aria-hidden="true">
+          <defs><clipPath id="plate-dc"><path d="M196 0h144v232z"/></clipPath></defs>
+          <rect width="340" height="320" fill="#914E72"/>
+          <path d="M196 0h144v232z" fill="#913708" transform="translate(1.5 -1)"/>
+          <path d="M196 0h144v232z" fill="#F2EBDD"/>
+          <g clip-path="url(#plate-dc)"><path d="M196 0h144v232z" fill="#FFB511" transform="translate(1.5 -1)"/></g>
+        </svg>
+        <h2 class="box__name">%title:detective%</h2>
+        <div class="fan" aria-hidden="true">
+          <span class="card"><svg viewBox="0 0 100 150"><path fill="#FFB511" d="M0 0h100v106H0z"/><path fill="#914E72" d="M0 106h100v44H0zM34 43h32v65H34z"/><path fill="#F2EBDD" d="M38 47h24v59H38z"/><path fill="#FFB511" d="M38 108h24l22 42H26z"/><path fill="#914E72" d="M34 43 19 50v64l15-6z"/><circle cx="23" cy="80" r="2" fill="#FFB511"/></svg></span>
+          <span class="card"><svg viewBox="0 0 100 150"><path fill="#F2EBDD" d="M0 0h100v150H0z"/><path fill="#914E72" d="M0 0h100v26H0z"/><path fill="#FFB511" d="M0 124h100v26H0z"/><path fill="none" stroke="#914E72" stroke-width="5" stroke-linecap="round" d="M37 26v36m26-36v36M29 64h42M68 64v42"/><path fill="#FFB511" d="M30 124h40l-6-8H36z"/></svg></span>
+          <span class="card"><svg viewBox="0 0 100 150"><path fill="#914E72" d="M0 0h100v150H0z"/><path fill="#F2EBDD" d="M30 56h40l26 84H4z"/><path fill="#FFB511" d="M49 0h2v36h-2zM36 34h28l10 24H26z"/><path fill="#914E72" d="M33 98h34v34H33z"/></svg></span>
+          <span class="card"><svg viewBox="0 0 100 150"><path fill="#F2EBDD" d="M0 0h100v150H0z"/><path fill="#FFB511" d="M25 62h50v24H25z"/><path fill="#914E72" d="M25 86h50l-4 20q-2 8-10 8H39q-8 0-10-8zM16 120h68v5H16z"/><path fill="#F2EBDD" d="M37 86a8 8 0 0 1 16 0z"/><path fill="none" stroke="#914E72" stroke-width="4" d="M25 62h50l-4 44q-2 8-10 8H39q-8 0-10-8zM75 72q13 0 12 12t-14 12"/><path fill="none" stroke="#F2EBDD" stroke-width="2" stroke-linecap="round" d="M40 96h20M46 104h10"/></svg></span>
+          <span class="card"><svg viewBox="0 0 100 150"><path fill="#914E72" d="M0 0h100v150H0z"/><path fill="none" stroke="#F2EBDD" stroke-width="2.5" stroke-linecap="round" d="M14 10l-4 9M40 6l-4 9M66 12l-4 9M90 6l-4 9M10 40l-4 9M94 34l-4 9M8 72l-4 9M96 66l-4 9"/><path fill="#FFB511" d="M18 62h64l-8 70H26z"/><circle cx="38" cy="90" r="11" fill="#F2EBDD"/><path fill="#F2EBDD" d="M16 62a34 34 0 0 1 68 0q-5-6-11 0-6-6-12 0-6-6-12 0-6-6-11 0-6-6-11 0-6-6-11 0z"/><path fill="none" stroke="#F2EBDD" stroke-width="3" stroke-linecap="round" d="M50 62v62q0 7 7 7t7-7"/></svg></span>
+        </div>
+        <button class="play" type="button" data-new="detective" aria-label="%newRoomAria:detective%"><span class="sticker">%play%</span></button>
       </div>
+      <a class="chit rules" href="/rules/detective" aria-label="%rulesAria:detective%"><span class="chit__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#rules"/></svg></span></a>
+    </article>
+  </section>
+
+  <!--back-->
+  <form class="obj ticket ticket--code" id="code-form" data-h="1" aria-label="%codeForm%">
+    <span class="sh" aria-hidden="true"><span class="cast"></span><span class="cast cast--soft"></span></span><span class="contact"></span>
+    <div class="body ticket__paper">
+      <span class="ticket__stub" aria-hidden="true">№</span>
+      <span class="ticket__cells">
+        <span class="cells" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <input class="code" id="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="go" maxlength="64" aria-label="%codeAria%">
+      </span>
     </div>
-  </header>
+  </form>
+  <p class="msg" id="msg" role="status" aria-live="polite"></p>
 
-  <main class="land">
-    <section class="insert on-light" id="insert" inert aria-label="%gamesAria%">
-      <div class="insert__kraft">
-        <article class="well" data-game="codenames">
-          <div class="well__obj stack deal" style="--i:0" aria-hidden="true">
-            <span class="tile stack__peek stack__peek--b"></span>
-            <span class="tile stack__peek stack__peek--a"></span>
-            <span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span><span class="tile"></span>
-            <span class="tile stack__top"><span class="tile__word"></span></span>
-          </div>
-          <div class="well__text">
-            <h2 class="well__title">%title:codenames%</h2>
-            <p class="strip">%gameStrip:codenames%</p>
-            <p class="well__blurb">%blurb:codenames%</p>
-          </div>
-          <div class="well__chits">
-            <button class="chit chit--primary deal" style="--i:2" type="button" data-new="codenames" aria-label="%newRoomAria:codenames%" aria-describedby="err-codenames"><span class="chit__face">%newRoom%</span></button>
-            <a class="chit chit--tertiary" href="/rules/codenames" aria-label="%rulesAria:codenames%"><span class="chit__face">%rules%</span></a>
-          </div>
-          <p class="well__err" id="err-codenames" aria-live="polite"></p>
-        </article>
-        <article class="well" data-game="detective">
-          <div class="well__obj fan deal" style="--i:1" aria-hidden="true">
-            <span class="card"><svg viewBox="0 0 100 150"><path fill="#FFB511" d="M0 0h100v106H0z"/><path fill="#914E72" d="M0 106h100v44H0zM34 43h32v65H34z"/><path fill="#F2EBDD" d="M38 47h24v59H38z"/><path fill="#FFB511" d="M38 108h24l22 42H26z"/><path fill="#914E72" d="M34 43 19 50v64l15-6z"/><circle cx="23" cy="80" r="2" fill="#FFB511"/></svg></span>
-            <span class="card"><svg viewBox="0 0 100 150"><path fill="#F2EBDD" d="M0 0h100v150H0z"/><path fill="#914E72" d="M0 0h100v26H0z"/><path fill="#FFB511" d="M0 124h100v26H0z"/><path fill="none" stroke="#914E72" stroke-width="5" stroke-linecap="round" d="M37 26v36m26-36v36M29 64h42M68 64v42"/><path fill="#FFB511" d="M30 124h40l-6-8H36z"/></svg></span>
-            <span class="card"><svg viewBox="0 0 100 150"><path fill="#914E72" d="M0 0h100v150H0z"/><path fill="#F2EBDD" d="M30 56h40l26 84H4z"/><path fill="#FFB511" d="M49 0h2v36h-2zM36 34h28l10 24H26z"/><path fill="#914E72" d="M33 98h34v34H33z"/></svg></span>
-            <span class="card"><svg viewBox="0 0 100 150"><path fill="#F2EBDD" d="M0 0h100v150H0z"/><path fill="#FFB511" d="M25 62h50v24H25z"/><path fill="#914E72" d="M25 86h50l-4 20q-2 8-10 8H39q-8 0-10-8zM16 120h68v5H16z"/><path fill="#F2EBDD" d="M37 86a8 8 0 0 1 16 0z"/><path fill="none" stroke="#914E72" stroke-width="4" d="M25 62h50l-4 44q-2 8-10 8H39q-8 0-10-8zM75 72q13 0 12 12t-14 12"/><path fill="none" stroke="#F2EBDD" stroke-width="2" stroke-linecap="round" d="M40 96h20M46 104h10"/></svg></span>
-            <span class="card"><svg viewBox="0 0 100 150"><path fill="#914E72" d="M0 0h100v150H0z"/><path fill="none" stroke="#F2EBDD" stroke-width="2.5" stroke-linecap="round" d="M14 10l-4 9M40 6l-4 9M66 12l-4 9M90 6l-4 9M10 40l-4 9M94 34l-4 9M8 72l-4 9M96 66l-4 9"/><path fill="#FFB511" d="M18 62h64l-8 70H26z"/><circle cx="38" cy="90" r="11" fill="#F2EBDD"/><path fill="#F2EBDD" d="M16 62a34 34 0 0 1 68 0q-5-6-11 0-6-6-12 0-6-6-12 0-6-6-11 0-6-6-11 0-6-6-11 0z"/><path fill="none" stroke="#F2EBDD" stroke-width="3" stroke-linecap="round" d="M50 62v62q0 7 7 7t7-7"/></svg></span>
-          </div>
-          <div class="well__text">
-            <h2 class="well__title">%title:detective%</h2>
-            <p class="strip">%gameStrip:detective%</p>
-            <p class="well__blurb">%blurb:detective%</p>
-          </div>
-          <div class="well__chits">
-            <button class="chit chit--primary deal" style="--i:3" type="button" data-new="detective" aria-label="%newRoomAria:detective%" aria-describedby="err-detective"><span class="chit__face">%newRoom%</span></button>
-            <a class="chit chit--tertiary" href="/rules/detective" aria-label="%rulesAria:detective%"><span class="chit__face">%rules%</span></a>
-          </div>
-          <p class="well__err" id="err-detective" aria-live="polite"></p>
-        </article>
-      </div>
-    </section>
+  <button class="obj token sound" id="sound" data-h="4" type="button" aria-label="%sound%" aria-pressed="true">
+    <span class="sh" aria-hidden="true"><span class="cast"></span></span><span class="contact"></span>
+    <span class="body token__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#sound"/></svg></span>
+  </button>
+  <a class="obj token login" id="login" data-h="4" href="/auth/discord?next=/" aria-label="%login%" hidden>
+    <span class="sh" aria-hidden="true"><span class="cast"></span></span><span class="contact"></span>
+    <span class="body token__face"><svg class="icon" aria-hidden="true"><use href="/icons.v1.svg#discord"/></svg></span>
+  </a>
 
-    <div class="below">
-      <div class="tickets">
-        <!--back-->
-        <form class="ticket ticket--code" id="code-form" aria-label="%codeForm%" style="--i:1">
-          <div class="ticket__paper">
-            <span class="ticket__stub" aria-hidden="true">№</span>
-            <div class="ticket__body">
-              <label class="ticket__label" for="code">%codeLabel%</label>
-              <span class="ticket__cells"><input class="code" id="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="go" aria-label="%codeAria%" aria-describedby="msg"></span>
-            </div>
-            <button class="chit chit--s ticket__go" type="submit"><span class="chit__face">%enter%</span></button>
-          </div>
-        </form>
-      </div>
-      <p class="msg" id="msg" aria-live="polite"></p>
-    </div>
-  </main>
-
-  <footer class="foot">
-    <p>%credits%</p>
-    <p class="foot__rules">%rules%: <a class="chit chit--tertiary" href="/rules/codenames"><span class="chit__face">%title:codenames%</span></a> · <a class="chit chit--tertiary" href="/rules/detective"><span class="chit__face">%title:detective%</span></a></p>
-    <p class="strip">%footerStamp%</p>
-  </footer>
-  <!--boot-->
-  <div class="grain" aria-hidden="true"></div>
+  <div class="falloff" aria-hidden="true"></div>
+</main>
+<!--boot-->
+<div class="grain" aria-hidden="true"></div>
 </body>
 </html>

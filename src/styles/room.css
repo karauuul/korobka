@@ -1,14 +1,36 @@
-@import "./base.css";
+@import "./table.css";
 
-.lamp{position:fixed;left:50%;top:42%;width:min(150vw,1000px);aspect-ratio:1;translate:-50% -50%;background:var(--lamp-pool);pointer-events:none;z-index:-1}
-.band .strip{margin-left:auto;text-align:right} /* смуга вузька, як кришка лендінгу в ландшафті (від 256 px): назва гри переноситься */
+/* ponytail: оболонка кімнати до етапу 4. Той самий стіл: кришка «коробка» на тому ж місці (додому), коробка обраної гри
+   приїхала в пляму з лендінгу (перехід сторінок), поруч квиток удвічі більший з кодом і фішка копіювання. Більше тексту немає. */
+.room{--lx:700;--ly:420}
+.room .game{--x:500;--y:560;--w:380;--l:300;--r:-3deg}
+:root[data-game=detective] .room .game{--w:340;--l:320;--r:4deg}
+.ticket--room{--x:1040;--y:430;--w:620;--l:240;--r:3deg;z-index:2}
+.copy{--x:1290;--y:600;--w:56;--l:56;--r:-8deg}
+@media (max-aspect-ratio:4/5){
+  .room{--lx:188;--ly:390}
+  .room .game{--x:150;--y:290;--w:220;--l:184}
+  :root[data-game=detective] .room .game{--w:220;--l:184;--r:3deg}
+  .ticket--room{--x:187.5;--y:494;--w:343;--l:150;--r:-1.5deg}
+  .copy{--x:316;--y:600;--w:56;--l:56}
+}
 
-/* ponytail: оболонка кімнати до етапу 4: квиток з кодом, копіювання посилання, чесний рядок */
-.room{box-sizing:border-box;display:grid;justify-items:center;gap:var(--s-5);width:min(420px,100%);margin:0 auto;
-  padding:var(--s-8) var(--gutter) var(--s-7);text-align:center}
-.room .ticket__stub{background:var(--g-dark);color:var(--g-on-dark)}
-.room__code{display:grid;justify-items:start;gap:2px;margin:0;padding:var(--s-3) var(--s-5) var(--s-3) var(--s-4);font:inherit} /* h1 сторінки: «Кімната 4821» */
-.room__label{font-size:var(--t-small);line-height:1.2;color:var(--ink-2)}
-.room__digits{min-width:calc(4ch + .48em);font:700 var(--t-code)/1 var(--font-label);letter-spacing:.12em}
-.room__note{max-width:32ch;margin:0;color:var(--on-table)}
-.room__msg{min-height:1.5em;margin:0;font-size:var(--t-small);color:var(--on-table-2);overflow-wrap:anywhere}
+
+.room .game{view-transition-name:game-box}
+.box__print--detective,:root[data-game=detective] .box__print--codenames{display:none}
+:root[data-game=detective] .box__print--detective{display:block}
+.room .box__name{margin:0}
+
+.ticket--room .ticket__paper{--stub:calc(128 * var(--px))}
+.ticket--room .ticket__stub{font-size:calc(56 * var(--px))}
+.room__code{flex:1;display:grid;place-items:center;margin:0;font:inherit}
+.room__digits{font:700 min(26vw,220px)/1 var(--font-label);letter-spacing:.04em;color:var(--ink)}
+@media (max-aspect-ratio:4/5){.ticket--room .ticket__paper{--stub:calc(58 * var(--px))}.ticket--room .ticket__stub{font-size:calc(28 * var(--px))}}
+
+.copy{--blur:28}
+.copy .icon{width:28px;height:28px}
+
+/* Буфер не дався: один рядок і посилання у полі, вже виділене */
+.room__fail{position:absolute;z-index:2;left:50%;bottom:calc(24 * var(--px));translate:-50% 0;display:grid;gap:8px;justify-items:center;width:min(90vw,420px)}
+.room__fail p{margin:0;font:600 18px/1.2 var(--font-label);color:var(--paper)}
+.room__url{box-sizing:border-box;width:100%;height:44px;padding:0 12px;border:0;border-radius:4px;background:var(--paper);color:var(--ink);font:600 18px/1 var(--font-label)}

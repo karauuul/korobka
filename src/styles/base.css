@@ -48,7 +48,7 @@ html{-webkit-tap-highlight-color:transparent}
 /* Хедер: прикріплена смуга кришки з локапом (spec 1.4, 2.7, 4.4). Ширина, місце, чорнильна лінія згори й відступ 5.5% ширини
    ті самі, що в смуги кришки в доку (5.5cqi, spec 2.3), тож на переході з лендінгу смуга стоїть на місці */
 .band{box-sizing:border-box;display:flex;align-items:center;gap:var(--s-4);width:var(--box-w);height:var(--header-h);
-  margin:env(safe-area-inset-top) 0 0 calc(var(--box-x) - var(--box-w) / 2);padding:0 calc(var(--box-w) * .055);border-top:1.5px solid var(--ink);
+  margin:env(safe-area-inset-top) 0 0 calc(var(--box-x) - var(--box-w) / 2);padding:0 calc(var(--box-w) * .055);
   background:var(--paper);color:var(--ink);border-radius:0 0 14px 14px;box-shadow:0 3px 0 var(--board-core),var(--sh-rest);view-transition-name:lid-band}
 /* Padding з від’ємним margin дає кільцю фокусу місце навколо кришки знака, яка виходить за svg, і не зсуває макет.
    Ціль тапу ≥ 44 px добирає ::after: кільце з таким padding не влізло б у смугу 52 px. */
@@ -57,10 +57,6 @@ html{-webkit-tap-highlight-color:transparent}
 .lockup::after{content:"";position:absolute;inset:-5px 0}
 .lockup svg{position:relative;top:.031em;width:1.25em;height:1em;overflow:visible} /* низ основи (y=62 з 64) на базовій лінії */
 @media (max-width:640px),(max-height:500px) and (orientation:landscape) and (min-width:600px){.lockup{font-size:22px}} /* телефонний хедер 52 px, і в ландшафті */
-
-/* Інфо-смужка: Yanone 600 капсом */
-.strip{font:600 var(--t-label-s)/1.2 var(--font-label);letter-spacing:var(--track-label);text-transform:uppercase}
-@media (max-width:640px){.strip{font-size:13px}}
 
 .icon{width:24px;height:24px;flex:none}
 
@@ -82,7 +78,7 @@ html{-webkit-tap-highlight-color:transparent}
 .chit--primary .chit__face{background:var(--g-action);color:var(--g-on-action)}
 .chit--s{--chit-h:var(--tap)}
 /* Паперова фішка на папері (смуга хедера, квиток): статичний край вирубки, інакше видно лише торець під гранню */
-:is(.band,.lid__band,.ticket) .chit--s .chit__face{box-shadow:0 0 0 1px var(--board-core)}
+:is(.band,.ticket) .chit--s .chit__face{box-shadow:0 0 0 1px var(--board-core)}
 /* Третинна: звичайний текст; на столі при hover або фокусі під ним жовтий хайлайтер */
 .chit--tertiary{background:none;min-height:var(--tap)}
 .chit--tertiary .chit__face{min-height:var(--tap);padding:0 var(--s-1);background:none;color:inherit;transform:none;
@@ -101,14 +97,3 @@ html{-webkit-tap-highlight-color:transparent}
   border-radius:var(--r-tile);background:var(--paper);color:var(--ink);box-shadow:0 2px 0 var(--board-core);touch-action:manipulation}
 .tile__word{font:700 var(--t-tile)/1.15 var(--font-label);letter-spacing:var(--track-tile);text-transform:uppercase;
   white-space:nowrap;hyphens:none;word-break:keep-all;overflow-wrap:normal}
-
-/* Квиток: виїмки робить маска на папері, тож торець і тінь лежать на обгортці (маска обрізала б box-shadow) */
-.ticket{display:inline-flex;filter:drop-shadow(0 2px 0 var(--board-core)) drop-shadow(0 8px 10px rgba(0,0,0,.45))}
-/* --hole: третій шар маски, пробита дірка в корінці (квиток коду після 200) */
-.ticket__paper{--hole:linear-gradient(#000 0 0);display:flex;align-items:stretch;background:var(--paper);color:var(--ink);border-radius:var(--r-ticket);
-  -webkit-mask:radial-gradient(circle 9px at 44px 0,#0000 98%,#000),radial-gradient(circle 9px at 44px 100%,#0000 98%,#000),var(--hole);
-  -webkit-mask-composite:source-in;
-  mask:radial-gradient(circle 9px at 44px 0,#0000 98%,#000),radial-gradient(circle 9px at 44px 100%,#0000 98%,#000),var(--hole);
-  mask-composite:intersect}
-.ticket__stub{flex:0 0 44px;box-sizing:border-box;display:grid;place-items:center;border-right:2px dotted var(--board-core);
-  border-radius:var(--r-ticket) 0 0 var(--r-ticket);font:400 24px/1 var(--font-display)}
