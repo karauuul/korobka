@@ -1,15 +1,16 @@
 // Профіль (spec v2 2.5; 01-entry-invite, 04-profile, 04-profile-m): конструктор аватара, нік з кубиком,
 // перший вхід за посиланням (крок профілю перед сокетом) і панель профілю з чіпа (живі зміни, debounce 400 мс).
-import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import type { Profile, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
+import { useSure } from '../shared/sure.ts';
 import { cleanText } from '../shared/text.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
-import { Art, Av, PHONE, Who, cls, lightDismiss, useMedia } from './ui.tsx';
+import { Art, Av, PHONE, Ring, Who, cls, lightDismiss, useMedia } from './ui.tsx';
 
 /** POST /api/profile (В17): один шлях для створення і зміни. */
 async function save(p: ProfileUpdate): Promise<Profile> {
@@ -66,9 +67,6 @@ function NameBar({ id, name, setName, dice, onEnter }: { id: string; name: strin
 }
 
 // ---------- перший вхід за посиланням (01-entry-invite): профіль, далі сокет ----------
-const SEATS = [0, 2, 3, 5, 1, 4, 6, 8];
-const k = (n: number) => ({ '--k': n }) as CSSProperties;
-
 /** «Увійти» прилипає над клавіатурою телефона (spec v2 3.2): висота клавіатури з visualViewport у --kb. */
 function useKeyboardInset() {
   useEffect(() => {
@@ -108,20 +106,12 @@ export function ProfileStep() {
       {name ? S.enter : S.needNick}
     </button>
   );
-  const others = present.slice(0, SEATS.length);
   return (
     <div className="app app--invite">
       <header className="bar"><span className="logo"><i className="spark" aria-hidden="true" />коробка</span></header>
       <main className="entry entry--invite">
         <section className="door door--room" aria-labelledby="door-t" data-c={p.avatar.c}>
-          <div className="door__art" aria-hidden="true">
-            <div className="ring">
-              <i className="ring__floor" /><i className="ring__pool" />
-              {Array.from({ length: 12 }, (_, n) => <i key={n} className={cls('ring__seat', n === 7 && 'ring__seat--lit')} style={k(n)} />)}
-              {others.map((m, i) => <Fragment key={i}><i className="ring__sh" style={k(SEATS[i])} /><Av a={m.avatar} className="ring__av" style={k(SEATS[i])} /></Fragment>)}
-              <i className="ring__sh" style={k(7)} /><Av a={p.avatar} className="ring__av" style={k(7)} />
-            </div>
-          </div>
+          <Ring me={p.avatar} others={present.map((m) => m.avatar)} />
           <span className="t-label">{S.room}</span>
           <h1 className="door__code num" id="door-t">{code}</h1>
           <div className="door__party" role="group" aria-label={S.inRoom(present.length)}>
@@ -163,7 +153,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { me, room } = useStore();
   const [name, setNameState] = useState(me!.name);
-  const [err, setErr] = useState(''), [sure, setSure] = useState(false), [sound, setSound] = useState(!isMuted());
+  const [err, setErr] = useState(''), [sure, tapLeave] = useSure(), [sound, setSound] = useState(!isMuted());
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined), queued = useRef<ProfileUpdate | null>(null), n = useRef(0);
   const stat = room?.members.find((m) => m.id === me!.id) ?? { wins: 0, plays: 0 };
   const avatar = me!.avatar;
@@ -195,13 +185,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
     ref.current?.showModal();
     return flush;   // закрили раніше за 400 мс: зміна однаково йде на сервер
   }, []);
-  useEffect(() => {
-    if (!sure) return;
-    const t = setTimeout(() => setSure(false), 4000);
-    return () => clearTimeout(t);
-  }, [sure]);
-
-  const leave = () => { if (!sure) return setSure(true); void send({ t: 'room.leave' }); };   // далі сервер закриває 4003, net веде на /
+  const leave = () => tapLeave(() => void send({ t: 'room.leave' }));   // далі сервер закриває 4003, net веде на /
 
   return (
     <dialog className="pf glass" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="pf-t">

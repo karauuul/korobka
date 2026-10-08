@@ -1,10 +1,14 @@
 // Дрібні спільні шматки кімнати: аватар, корона, арт ігор, медіазапит, «Запросити».
-import { useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
+import { Fragment, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { Avatar } from '../shared/avatar.ts';
+import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
+
+/** Меню гравця (в того, хто керує) не на собі; на власнику лише в самого власника: заступник його не прибирає (spec 2.8). */
+export const menuable = (room: RoomView, me: UserId, id: UserId) => id !== me && (room.ownerId === me || id !== room.ownerId);
 
 /** Аватар з system.md «Аватар»: суцільний візерунок = без data-pat. */
 export function Av({ a, me, className, style }: { a: Avatar; me?: boolean; className?: string; style?: CSSProperties }) {
@@ -27,6 +31,22 @@ export function Art({ game, className }: { game: GameId; className?: string }) {
   return game === 'codenames'
     ? <div className={cls(className, 'art-cn')} aria-hidden="true"><div className="board">{TILES.map((t, i) => <i key={i} className={t || undefined} />)}</div></div>
     : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;
+}
+
+const SEATS = [0, 2, 3, 5, 1, 4, 6, 8, 9, 10, 11];
+const seat = (n: number) => ({ '--k': n }) as CSSProperties;
+/** Коло з 12 місць (door.css, 01-entry-invite): світле місце 7 моє, хто ще тут, на інших. Крок профілю і блок коду кімнати. */
+export function Ring({ me, others }: { me: Avatar; others: Avatar[] }) {
+  return (
+    <div className="door__art" aria-hidden="true">
+      <div className="ring">
+        <i className="ring__floor" /><i className="ring__pool" />
+        {Array.from({ length: 12 }, (_, n) => <i key={n} className={cls('ring__seat', n === 7 && 'ring__seat--lit')} style={seat(n)} />)}
+        {others.slice(0, SEATS.length).map((a, i) => <Fragment key={i}><i className="ring__sh" style={seat(SEATS[i])} /><Av a={a} className="ring__av" style={seat(SEATS[i])} /></Fragment>)}
+        <i className="ring__sh" style={seat(7)} /><Av a={me} className="ring__av" style={seat(7)} />
+      </div>
+    </div>
+  );
 }
 
 /** Тап поза модальним dialog (по ::backdrop) закриває його. */

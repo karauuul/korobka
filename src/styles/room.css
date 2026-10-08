@@ -14,6 +14,8 @@
 .mbar .conn::before{display:inline-block;margin-right:6px;vertical-align:middle}
 .mbar .conn:not(:empty)+.me-btn{margin-left:4px}
 .mbar:has(.conn:not(:empty)) .code-inline+.btn{display:none}   /* без зв’язку посилання однаково не відкриється, місце рядку */
+@media (max-width:359px){.mbar:has(.conn:not(:empty)) .logo--mark{display:none}}   /* у грі місце посилання бере «←»: на 320 рядку бракувало 29 px */
+[tabindex="-1"]:focus{outline:none}   /* заголовок нового екрана бере фокус програмно (кімната ↔ гра), обвідка там зайва */
 .member{min-width:0}
 .member__n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .member__more{margin:0 6px 18px}
@@ -47,7 +49,7 @@
 .fit .seats{--seat:22px;gap:5px}
 .fit__n{white-space:nowrap;font:500 18px/1 var(--font-display);letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--t2)}
 .fit__n b{color:var(--t1);font-weight:500}
-.fit__need{white-space:nowrap;font:500 18px/1 var(--font-display);letter-spacing:-.01em;color:var(--acc)}
+.fit__need{white-space:nowrap;font:500 18px/1 var(--font-display);letter-spacing:-.01em;color:color-mix(in oklab,var(--acc),#fff 15%)}   /* 4.5:1 і над найсвітлішим місцем сцени */
 .hero__cta .btn--icon .i{--s:22px}
 .hold{min-width:0}
 .hold__t{min-width:0;overflow:hidden;text-overflow:ellipsis}   /* «Обирає Олександра-Марія» у доці телефона на 360 */
@@ -68,8 +70,11 @@
 /* під рядками, що не влізли, низ списку тане; на кінці прокрутки й без прокрутки маски немає (таймлайн неактивний) */
 @supports (animation-timeline:scroll()){.lb__list{animation:lb-more linear both;animation-timeline:scroll(self)}}
 @keyframes lb-more{from,99%{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}to{-webkit-mask-image:none;mask-image:none}}
-.lb__row{display:flex;align-items:center;gap:14px;height:64px;flex:none;border-top:1px solid var(--line)}
-.lb__row:first-child{border-top:0}
+.lb__list>li{flex:none;border-top:1px solid var(--line)}
+.lb__list>li:first-child{border-top:0}
+.lb__row{display:flex;align-items:center;gap:14px;width:100%;height:64px;text-align:left}
+button.lb__row{border-radius:12px;transition:background-color var(--d-fast) var(--ease-out)}
+button.lb__row:hover{background:rgb(255 255 255/.04)}
 .lb__r{width:14px;flex:none;text-align:center;font:500 15px/1 var(--font-display);color:var(--t3);font-variant-numeric:tabular-nums}
 .lb__row .av{--size:40px}
 .lb__row .host{width:20px;height:20px;border-radius:7px;right:-6px;top:-6px;box-shadow:0 0 0 3px #15151a}
@@ -86,10 +91,14 @@
 .side .last__art.art-dc{--u:4.6px;--fy:72%}
 .side .last__art.art-cn{--u:6.4px;--bx:56%}
 
-/* код кімнати замість «Остання гра», поки людей менше за 4 або гри ще не було */
-.roomcode{display:flex;flex-direction:column;gap:16px}
-.side .roomcode{flex:1;min-height:176px}   /* .block має overflow:hidden, тож без межі 12 рядків «Перемог» стиснули б його до голови */
-.side .roomcode .code{margin:auto 0}   /* клавіші посередині вільної висоти, як арт в «Остання гра» */
+/* код кімнати замість «Остання гра», поки людей менше за 4 або гри ще не було: та сама будова, коло з тими, хто тут, на вільну висоту,
+   підпис і клавіші знизу. Коли 12 рядків «Перемог» забирають висоту, арт стискається до нуля, а код лишається (.block має overflow:hidden) */
+.roomcode{padding:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.side .roomcode{flex:1;min-height:176px}
+.roomcode__art{position:relative;isolation:isolate;overflow:hidden;container-type:size;border-bottom:1px solid var(--line)}
+.roomcode__art .door__art{--rx:50%;--ry:62%;--u:min(9px,calc(100cqh / 25),calc(100cqw / 38))}
+.roomcode__art .door__art::after{background:linear-gradient(0deg,rgb(11 12 18/.75) 0%,transparent 34%)}
+.roomcode__b{padding:18px 20px 20px;display:flex;flex-direction:column;gap:16px}
 
 /* планшет: шапка вже стиснута в base.css; плитки ігор діляться навпіл */
 @media (max-width:1279px){
@@ -125,7 +134,7 @@
   .room .player .av{--size:48px}
   .room .player__n{margin-top:10px;font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .room .player .host{box-shadow:0 0 0 3px #16161b}
-  .room .player .delta{height:22px;min-width:0;margin-top:6px;padding:0 6px;font-size:12px;border-radius:7px}
+  .room .player__w .delta{height:20px;min-width:0;padding:0 5px;font-size:12px;border-radius:6px}
   .room .last{height:auto;min-height:150px}
 }
 @media (max-width:374px){
@@ -169,6 +178,7 @@ button.member,button.player{cursor:pointer;border-radius:12px}
 .pf__grab{display:none}
 .pf__head{grid-column:1/-1;display:flex;align-items:center;gap:12px;min-height:36px}
 .pf__head .t-label{margin-right:auto}
+.pf .t-label{color:var(--t2)}   /* --t3 на світлішому склі панелі 4.3:1, нижче 4.5 (spec 4.10) */
 .pf__msg{font:500 13px/1 var(--font-body);color:var(--t2)}
 
 /* картка: як тебе бачать інші */

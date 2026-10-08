@@ -194,14 +194,26 @@ button.who:hover{background:rgb(255 255 255/.08)}
 
 .clue{display:flex;align-items:center;gap:16px;min-height:60px;min-width:0}
 .clue>.chip{flex:none}
-.clue__from{display:flex;align-items:center;gap:10px;min-width:0;font:600 15px/1.2 var(--font-body)}
-.clue__from .av{--size:32px}
-.clue__from>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* overflow: стиснутий блок ріже свій вміст, а не кладе аватар на «Спроби»; «Підказує» (56 px) лишається цілим, нік стискається першим */
+.clue__from{display:flex;align-items:center;gap:10px;min-width:0;overflow:hidden;font:600 15px/1.2 var(--font-body)}
+.clue__from .av{--size:32px;flex:none}
+.clue__from>span:not(.av){min-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .clue__from small{display:block;font:500 13px/1.2 var(--font-body);color:var(--t2)}
 .clue__from .spark{--s:24px;margin-right:4px}
 .clue__sep{width:1px;height:40px;background:var(--line-2);margin:0 4px;flex:none}
 /* довга підказка тоншає, але лишається одним рядком */
 .clue__word{font:600 clamp(24px,calc(352px / var(--len,4)),44px)/1 var(--font-display);letter-spacing:-.02em;text-transform:uppercase;white-space:nowrap}
+/* від 1440 кегль від ширини смуги: решта рядка (чип, число, «Підказує» з ніком, «Спроби») ~530 px, слово бере, що лишилось, а не витискає нік.
+   ponytail: середня літера Unbounded 600 великими .87 em, чип «Хід помаранчевих» ширший за «Хід синіх», тоді довгий нік стискається */
+@media (min-width:1440px){
+  .clue{container-type:inline-size}
+  .clue__word{font-size:clamp(24px,calc((100cqi - 530px) / var(--len,4) / .87),44px)}
+}
+/* 1280–1439: усього в один рядок не влазить (смуга 578 px), тож «Підказує» і «Спроби» переходять рядком нижче, коли довге слово чи нік */
+@media (min-width:1280px) and (max-width:1439px){
+  .clue{flex-wrap:wrap;row-gap:10px}
+  .clue__sep{display:none}
+}
 .clue__n{width:52px;height:52px;flex:none;border-radius:14px;display:grid;place-items:center;font:600 28px/1 var(--font-display);
   background:var(--tc);color:var(--on-tc);box-shadow:inset 0 1px 0 rgb(255 255 255/.35),0 3px 0 var(--tc-deep),0 12px 28px -10px color-mix(in srgb,var(--tc) 60%,transparent)}
 .clue__n.is-empty{background:none;box-shadow:none;border:1.5px dashed var(--tc-rim)}
@@ -272,15 +284,30 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .foot__log b{color:var(--t1);font-weight:600;letter-spacing:.04em}
 .foot__log .av{--size:20px}
 .log__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* той, хто керує: тиха дія завершити партію, другий тап підтверджує (як «Вийти з кімнати») */
-.cn-end{height:44px;padding:0 6px;border-radius:10px;display:inline-flex;align-items:center;gap:8px;flex:none;
-  font:600 14px/1 var(--font-body);color:var(--t2);transition:color var(--d-fast) var(--ease-out)}
-.cn-end .i{--s:16px}
-.foot .cn-end .i{display:none}   /* у рядку під дошкою поруч лог і дві кнопки: місце віддаємо ніку в лозі */
+/* той, хто керує: тиха дія завершити партію іконкою 44 px (назва в aria-label), другий тап підтверджує текстом (як «Вийти з кімнати»).
+   Десктоп: зліва в рядку під дошкою, місце віддаємо логу. Телефон: праворуч у смузі підказки, бо під доком її не видно */
+.cn-end{height:44px;min-width:44px;padding:0 12px 0 10px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;
+  border:1px solid var(--line);background:rgb(255 255 255/.03);font:600 14px/1 var(--font-body);color:var(--t2);white-space:nowrap;
+  transition:color var(--d-fast) var(--ease-out),border-color var(--d-fast) var(--ease-out)}
+.cn-end:not(.is-sure){width:44px;padding:0}
+.cn-end .i{--s:18px}
 .cn-end:hover,.cn-end.is-sure{color:var(--danger)}
-.m-end{display:flex;justify-content:center}
+.cn-end.is-sure{border-color:color-mix(in srgb,var(--danger) 40%,transparent)}
+/* нікому відгадувати: замість «Спроби», акцентом, як бракуюче місце */
+.cn-lack{margin-left:auto;flex:none;font:600 15px/1.2 var(--font-body);color:var(--acc);white-space:nowrap}
+.cands+.cn-lack,.cn-lack+.cands{margin-left:0}
 /* хто підказуватиме замість того, кого немає: ті, хто відгадує, тією самою пігулкою з оком, що в лобі */
 .cands{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+/* телефон: пігулки одним рядком, що гортається, як попередні підказки; смуга не росте на рядок за кожного */
+.m-clue .cands{flex:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.m-clue .cands::-webkit-scrollbar{display:none}
+.m-clue .cands .capt-btn{max-width:none}
+.m-clue .cn-lack{margin:0}
+.m-clue>.cands{grid-column:1/-1}   /* фаза відгадування: пігулки своїм рядком під словом */
+.m-clue .cn-lack+.cands{margin-left:0;padding-left:0}
+/* дотиковий екран від 768: повідомлення композера під полем, а не під дошкою за клавіатурою */
+.clue:has(.m-clue__msg){flex-wrap:wrap;row-gap:10px}
+.clue .m-clue__msg{flex-basis:100%;margin-top:-4px}
 .cands .capt-btn{margin:0;padding-right:14px;max-width:220px}
 .cands__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px/1 var(--font-body);color:var(--t1)}
 .clue:has(.cands){flex-wrap:wrap;row-gap:10px}
@@ -292,7 +319,8 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .cn .team--a{grid-column:1;grid-row:1}
   .cn .team--b{grid-column:2;grid-row:1}
   .table{grid-column:1/-1;grid-row:2}
-  .cn .team{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px 16px;padding:16px 20px}
+  /* назва команди тримає свою ширину; склад праворуч ховає тих, хто не влазить, рядком нижче (капітан першим, тож його видно) */
+  .cn .team{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px 16px;padding:16px 20px}
   .cn .team__head{grid-area:1/1;min-height:0}
   .score{display:contents}
   .score__n{grid-area:1/3;font-size:48px;gap:0;white-space:nowrap}
@@ -300,7 +328,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .cn .pips{grid-area:2/1/3/4;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
   .cn .pips i{height:10px;border-radius:3px;box-shadow:inset 0 1px 0 rgb(255 255 255/.35)}
   .cn .pips i.off{transform:none;box-shadow:inset 0 0 0 1.5px var(--line-2)}
-  .roster{grid-area:1/2;display:flex;gap:6px;padding-top:0;border-top:0}
+  .roster{grid-area:1/2;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0;height:48px;margin:-6px;padding:6px;overflow:hidden;border-top:0}
   .roster li{font-size:0}
   .roster .av-wrap{margin-bottom:0}
   .roster .av{--size:36px}
@@ -319,6 +347,11 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .cn-board{flex:none;grid-template-rows:repeat(5,84px)}
   .marks .av{--size:18px}
 }
+/* 768–1023 (планшет, ландшафт телефона): поруч з назвою й рахунком місця на 1–2 аватари, тож склад окремим рядком, видно всіх */
+@media (min-width:768px) and (max-width:1023px){
+  .roster{grid-area:2/1/3/4;justify-content:flex-start;height:auto;margin:-6px -6px 0;overflow:visible}
+  .cn .pips{grid-area:3/1/4/4}
+}
 /* ландшафт телефона бере розкладку від 768: рядки дошки за висотою екрана, доки немає бічної колонки v1 4.8 */
 @media (min-width:768px) and (max-height:500px){
   .cn-board{grid-template-rows:repeat(5,clamp(60px,calc((100svh - 140px) / 5),84px))}
@@ -335,6 +368,10 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .m-clue__top{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
 .m-clue__top>.chip{flex:none}
 .m-clue .clue__from{flex:1 1 0;min-width:0;justify-content:flex-end;text-align:right;font-size:15px;gap:8px}
+/* «Підказує · не на зв’язку» лише пояснює, чому хід стоїть: не ріжемо, а, коли поруч з чипом не влазить, ставимо окремим рядком праворуч */
+.m-clue .clue__from.is-away{flex-basis:100%;order:3}
+/* «Завершити партію» праворуч у верхньому рядку; 44 px під палець, але рядок не вищий за «Підказує» (смуга та сама, що в інших) */
+.m-clue__top .cn-end{margin:-5px 0 -5px auto}
 .m-clue .cmp__num{margin-left:auto}
 /* повідомлення композера під полем: з відкритою клавіатурою його видно, лог під дошкою ні */
 .m-clue__msg{grid-column:1/-1;margin-top:-6px;font:500 14px/1.25 var(--font-body);color:var(--t2)}
@@ -344,7 +381,10 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .m-clue .tries{gap:9px}
 .m-clue .tries__p i{width:min(18px,calc(90px / var(--n,3)))}
 .m-clue__main{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;container-type:inline-size}
-.m-clue__main:not(:has(+.tries)){grid-column:1/-1}
+.m-clue__main:not(:has(+.tries,+.cn-lack)){grid-column:1/-1}
+/* нікому відгадувати стоїть там, де «Спроби»: праворуч від слова, двома рядками, якщо треба */
+.m-clue>.cn-lack{justify-self:end;max-width:8em;text-align:right;white-space:normal}
+.m-clue.is-long>.cn-lack{grid-column:1/-1;justify-self:start;max-width:none;text-align:left}
 /* слово ділить рядок з числом (44 + 12) і не лізе під «Спроби»: кегль від ширини колонки; довше за 7 літер бере весь рядок,
    «Спроби» переходять під нього. ponytail: середня літера Unbounded 600 великими .92 em, понад 22 літери на 360 три крапки */
 .m-clue .clue__word{font-size:clamp(12px,calc((100cqi - 56px) / var(--len,4) / .92),34px);min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -380,7 +420,8 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .m-team .score__n{grid-area:1/3/3/4;font-size:40px;gap:5px;white-space:nowrap}
 .m-team .score__n small{font-size:14px}
 .m-team.is-turn{background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--tc) 16%,transparent),transparent 72%),var(--block-bg)}
-.dock.cn-dock{display:flex;gap:8px;padding-top:20px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.dock.cn-dock{display:flex;gap:8px;padding-top:20px;padding-bottom:calc(14px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgb(10 10 13/0),var(--bg) 20px)}   /* суцільне тло там, де починаються кнопки (system.md «Док») */
 /* 320: три аватари й «Помаранчеві» поруч не влазять, тож аватари менші, а проміжки вужчі */
 @media (max-width:359px){
   .m-team{column-gap:8px}
@@ -428,6 +469,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .res:focus{outline:none}
 .res.glass{background:linear-gradient(180deg,rgb(27 28 36/.84),rgb(14 15 20/.9)) padding-box,var(--glass-rim) border-box}
 .res__top{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px}
+.res .t-label{color:var(--t2)}   /* --t3 на склі підсумків 4.37:1, нижче 4.5 (spec 4.10) */
 .res__t{font:600 var(--fs-d1)/1 var(--font-display);letter-spacing:var(--ls-display)}
 .res__t.is-a,.res__t.is-b{color:var(--tc)}
 .res__s{font:500 var(--fs-body-l)/1.3 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
@@ -441,6 +483,8 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .res__n{margin-top:18px;max-width:100%;font:600 17px/1.2 var(--font-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .res__w{margin-top:10px;display:flex;align-items:center;gap:8px;font:500 20px/1 var(--font-display);font-variant-numeric:tabular-nums}
 .res__w .i{--s:16px;color:var(--t3)}
+.res__cup{display:inline-flex;align-items:center;gap:inherit;white-space:nowrap}   /* кубок і число разом, на свій рядок іде лише «+1» */
+.res__s .nw{white-space:nowrap}
 .res__rest{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 20px;padding-top:22px;border-top:1px solid var(--line);
   font:500 15px/1 var(--font-body);color:var(--t2)}
 .res__rest .who{height:auto;padding:0;border:0;background:none;max-width:none;font-weight:500}
@@ -451,7 +495,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .res__cta{display:flex;justify-content:center;gap:var(--sp-3)}
 /* телефон і низький екран: дії завжди видно, вони прилипають до низу картки, коли переможців багато */
 @media (max-height:760px){
-  .res__cta{position:sticky;bottom:-32px;margin:0 -40px -32px;padding:12px 40px 32px;background:linear-gradient(transparent,rgb(14 15 20/.96) 24%)}
+  .res__cta{position:sticky;bottom:-32px;margin:0 -40px -32px;padding:12px 40px 32px;background:linear-gradient(transparent,rgb(14 15 20/.97) 12px)}
 }
 .res__cta .btn--primary{min-width:220px}
 @media (max-width:767px){
@@ -462,7 +506,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .res__win .av{--size:48px}
   .res__n{margin-top:12px;font-size:15px}
   .res__w{font-size:17px;gap:6px}
-  .res__cta{flex-direction:column-reverse;position:sticky;bottom:-20px;margin:0 -20px -20px;padding:12px 20px 20px;background:linear-gradient(transparent,rgb(14 15 20/.96) 24%)}
+  .res__cta{flex-direction:column-reverse;position:sticky;bottom:-20px;margin:0 -20px -20px;padding:12px 20px 20px;background:linear-gradient(transparent,rgb(14 15 20/.97) 12px)}
   .res__cta .btn{width:100%}
   .res__w{flex-wrap:wrap;justify-content:center;row-gap:6px}   /* «+1» на свій рядок, коли кубків двоцифрово у вузькій картці */
 }

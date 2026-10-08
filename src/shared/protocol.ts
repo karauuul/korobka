@@ -56,4 +56,5 @@ export const CLOSE = {
   BAD_MSG: 4400,
   FULL: 4409,
   FLOOD: 4429,
+  LIMIT: 4430,   // ліміт кодів (v2 4.7) до welcome: клієнт пробує знову за хвилину
 } as const;

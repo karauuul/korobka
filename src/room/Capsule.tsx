@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { View as CnView } from '../games/codenames/types.ts';
 import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
+import { useSure } from '../shared/sure.ts';
 import { send } from './net.ts';
-import { Av, Invite, Who, cls, lightDismiss, useMedia } from './ui.tsx';
+import { Av, Invite, Who, cls, lightDismiss, menuable, useMedia } from './ui.tsx';
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. */
 type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; back: () => void; openProfile: () => void;
@@ -37,7 +38,7 @@ export function Bar({ room, me, online, inGame, offline, back, openProfile, pick
         </>}
         {shown.map((m) => {
           const inner = <><Who a={m.id === me.id ? me.avatar : m.avatar} host={m.id === room.hostId} name={m.name} /><span className="member__n">{m.name}</span></>;
-          return pick && m.id !== me.id
+          return pick && menuable(room, me.id, m.id)
             ? <button className="member" type="button" key={m.id} aria-haspopup="dialog" onClick={() => pick(m.id)}>{inner}</button>
             : <span className={cls('member', m.id === me.id && 'is-me')} key={m.id}>{inner}</span>;
         })}
@@ -68,10 +69,10 @@ export function MBar({ room, me, inGame, offline, back, openProfile }: Props) {
   );
 }
 
-/** Меню гравця (v1 4.4, v2 3.1) для того, хто керує: передати керування, прибрати з кімнати з підтвердженням тут само. */
-export function PlayerMenu({ m, onClose }: { m: MemberView; onClose: () => void }) {
+/** Меню гравця (v1 4.4, v2 3.1) для того, хто керує: передати керування (лише власник), прибрати з кімнати з підтвердженням тут само. */
+export function PlayerMenu({ m, crown, onClose }: { m: MemberView; crown: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [sure, setSure] = useState(false), [err, setErr] = useState('');
+  const [sure, tapKick] = useSure(), [err, setErr] = useState('');
   useEffect(() => {
     ref.current?.showModal();
     return onClose;   // зникло без події close (корону передали, людина пішла): меню не відкриється саме, коли вона повернеться
@@ -88,8 +89,8 @@ export function PlayerMenu({ m, onClose }: { m: MemberView; onClose: () => void 
         <b className="pm__n" id="pm-t">{m.name}</b>
         <span className="pm__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
       </header>
-      <button className="pm__act" type="button" onClick={() => act('room.crown')}><i className="i i-crown" />{S.crown}</button>
-      <button className={cls('pm__act', sure && 'is-sure')} type="button" onClick={() => (sure ? act('room.kick') : setSure(true))}>
+      {crown && <button className="pm__act" type="button" onClick={() => act('room.crown')}><i className="i i-crown" />{S.crown}</button>}
+      <button className={cls('pm__act', sure && 'is-sure')} type="button" onClick={() => tapKick(() => void act('room.kick'))}>
         <i className="i i-leave" />{sure ? S.kickSure : S.kick}
       </button>
       <p className="pm__msg" role="status">{err}</p>

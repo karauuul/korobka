@@ -129,7 +129,9 @@ if (room) {
   $('door-back').hidden = false;
   $('back-code').textContent = room.code;
   if (room.game) $('back-label').textContent = `${S.roomLabel} · ${S.title(room.game)}`;
-  $<HTMLAnchorElement>('back-go').href = `/r/${room.code}`;
+  const go = $<HTMLAnchorElement>('back-go'), online = room.members.filter((m) => m.online).length;
+  go.href = `/r/${room.code}`;
+  go.setAttribute('aria-label', room.game ? S.backAria(room.code, room.game, online) : S.roomAria(room.code));   // spec 2.9: куди веде
 
   // Інші учасники: онлайн першими й яскраві; моє місце на колі (світле) лишається порожнім
   const mine = (m: { name: string; avatar: Avatar }) =>
@@ -138,7 +140,7 @@ if (room) {
   const people = room.members.filter((m) => !mine(m)).sort((a, b) => Number(b.online) - Number(a.online)).slice(0, 8);
   const party = $('party'), ring = $('ring');
   party.setAttribute('role', 'group');
-  party.setAttribute('aria-label', S.inRoom(people.filter((m) => m.online).length));
+  party.setAttribute('aria-label', S.inRoom(people.length));   // стільки, скільки в переліку, разом з офлайн
   for (const n of ring.querySelectorAll('[data-mine]')) n.remove();
   const SEATS = [0, 2, 3, 5, 1, 4, 6, 8];
   people.forEach((m, i) => {

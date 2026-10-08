@@ -124,17 +124,25 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string
 }
 
 /** Сервер на port (0 = будь-який вільний) з БД у dataDir. close() шле bye і 1012 сокетам і закриває БД (SIGTERM, тести). */
-export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS } = {}) {
+export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS, hostGrace = undefined as number | undefined } = {}) {
   const db = openDb(dataDir);
-  const hub = createHub(db, games, log, BUILD);
+  const hub = createHub(db, games, log, BUILD, hostGrace);
 
   // Ліміти: фіксоване вікно в хвилину на IP і маршрут (spec 3.10). Живуть у процесі сервера, тож рестарт їх скидає
   const hits = new Map<string, { n: number; reset: number }>();
-  function limited(req: IncomingMessage, route: string, max: number) {
+  const over = (req: IncomingMessage, route: string, max: number) => {
+    const h = hits.get(`${route} ${clientIp(req)}`);
+    return !!h && h.reset > Date.now() && h.n >= max;
+  };
+  function charge(req: IncomingMessage, route: string) {
     const key = `${route} ${clientIp(req)}`, now = Date.now(), h = hits.get(key);
-    if (!h || h.reset <= now) { hits.set(key, { n: 1, reset: now + 60_000 }); return false; }
-    return ++h.n > max;
+    if (!h || h.reset <= now) hits.set(key, { n: 1, reset: now + 60_000 });
+    else h.n++;
   }
+  const limited = (req: IncomingMessage, route: string, max: number) => over(req, route, max) || (charge(req, route), false);
+  // Перебір кодів (v2 4.7): один кошик на HTTP і сокет, 30 промахів за хвилину (9000 кодів за 300 хв). Влучання нічого не коштує:
+  // 16 людей за одним NAT заходять в існуючу кімнату вільно. Вичерпаний кошик дає 429 і на влучання, тож не каже, яка кімната є
+  const CODES = 30;
 
   const indexBoot = (me: ReturnType<typeof hub.profile>, gone?: string): IndexBoot => ({
     me,
@@ -193,8 +201,9 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     if (get && p === '/api/boot') {
       const me = hub.profile(identify(req, res)), code = u.searchParams.get('room');
       if (code === null) return json(res, 200, indexBoot(me, u.searchParams.get('gone') ?? undefined));
-      if (limited(req, 'room', 30)) return json(res, 429, { error: 'rate' });
+      if (over(req, 'room', CODES)) return json(res, 429, { error: 'rate' });
       const boot = /^\d{4}$/.test(code) ? roomBoot(me, code) : null;
+      if (!boot) charge(req, 'room');
       return boot ? json(res, 200, boot) : json(res, 404, { error: 'not_found' });
     }
     if (get && p === '/api/me') {
@@ -204,15 +213,19 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     if (req.method === 'POST' && p === '/api/profile') return postProfile(req, res);
     if (req.method === 'POST' && p === '/api/rooms') return createRoom(req, res);
     if (get && (m = p.match(/^\/api\/rooms\/(\d{4})$/))) {
-      if (limited(req, 'room', 30)) return json(res, 429, { error: 'rate' });
+      if (over(req, 'room', CODES)) return json(res, 429, { error: 'rate' });
       const r = hub.peek(m[1]);
+      if (!r) charge(req, 'room');
       return r ? json(res, 200, { count: r.members.filter((x) => x.online).length }) : json(res, 404, { error: 'not_found' });
     }
     if (get && (m = p.match(/^\/r\/(\d{4})$/))) {
       // Той самий кошик, що й GET /api/rooms/:code: /r/ відповідає на те саме питання «чи є кімната»
-      if (limited(req, 'room', 30)) return send(res, 429, S.codeTooMany);
+      if (over(req, 'room', CODES)) return send(res, 429, S.codeTooMany);
       const boot = roomBoot(hub.profile(identify(req, res)), m[1]);
-      if (!boot) return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: `/?gone=${m[1]}` });
+      if (!boot) {
+        charge(req, 'room');
+        return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: `/?gone=${m[1]}` });
+      }
       const page = read('room.html');
       // og:image та сама картинка зі знаком, що й на головній (v2 4.3)
       const image = read('index.html')?.match(/property="og:image" content="([^"]+)"/)?.[1];
@@ -242,8 +255,8 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       // Кадр понад maxPayload чи кривий UTF-8: ws сам закриває сокет (1009/1007), а без слухача 'error' падав би весь процес
       ws.on('error', (e) => log('ws_error', { msg: e.message }));
       if (!/^\d{4}$/.test(code)) return ws.close(CLOSE.NO_ROOM);
-      // Вхід новенького рахується в той самий ліміт 30/хв, що /r/:code (v2 4.7), але окремим кошиком: клас за одним NAT уже витратив /r/
-      try { hub.connect(ws, readSid(req.headers.cookie), code, () => limited(req, 'join', 30)); } catch (e) {
+      // Вхід того, хто ще не учасник, іде в той самий кошик кодів, що /r/:code (v2 4.7)
+      try { hub.connect(ws, readSid(req.headers.cookie), code, { over: () => over(req, 'room', CODES), miss: () => charge(req, 'room') }); } catch (e) {
         log('error', { ev: 'connect', room: code, msg: (e as Error).message, stack: (e as Error).stack });
         ws.close(1011);
       }

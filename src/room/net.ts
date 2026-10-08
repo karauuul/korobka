@@ -16,6 +16,7 @@ const WATCHDOG = 60_000;      // без жодного повідомлення:
 const STALE = 30_000;         // повернення у вкладку з таким мовчанням перепідключає одразу
 const OFFLINE_AFTER = 1500;   // рядок зв’язку
 const ACK_TIMEOUT = 5000;
+const LIMIT_RETRY = 60_000;   // 4430: вікно ліміту кодів сервера
 const FINAL: number[] = [CLOSE.NO_PROFILE, CLOSE.KICKED, CLOSE.NO_ROOM, CLOSE.BAD_MSG, CLOSE.FULL, CLOSE.FLOOD];
 
 let ws: WebSocket | null = null;
@@ -69,7 +70,7 @@ function onMessage(m: ServerMsg) {
   switch (m.t) {
     case 'welcome':
       stale = m.build !== __BUILD__;
-      set({ me: m.me });
+      set({ me: m.me, limited: false });
       break;
     case 'room.state': {
       backOnline();
@@ -100,6 +101,14 @@ function onMessage(m: ServerMsg) {
 function onClose(code: number) {
   ws = null;
   drop();
+  if (code === CLOSE.LIMIT) {   // ліміт кодів до welcome: не ламаний клієнт, а чужий перебір з тієї самої IP
+    backOnline();
+    set({ limited: true });
+    clearTimeout(retry);
+    clearTimeout(dog);   // інакше watchdog (теж 60 с) відкрив би другий сокет поруч зі спробою
+    retry = setTimeout(connect, LIMIT_RETRY);
+    return;
+  }
   if (FINAL.includes(code)) {
     stopped = true;
     clearTimeout(dog);
@@ -112,6 +121,8 @@ function onClose(code: number) {
   }
   soonOffline();
   clearTimeout(retry);
+  // без мережі спроби лише сиплють помилками в консоль: повертає слухач online (і watchdog, якщо події не буде)
+  if (navigator.onLine === false) return;
   retry = setTimeout(connect, code === 1012 ? RESTART : (BACKOFF[tries++] ?? 5000 + Math.random() * 1000));
 }
 
@@ -145,6 +156,17 @@ function track(prev: RoomView | null, next: RoomView): Partial<State> {
   }
   if (s || !was) return {};
   const out: Partial<State> = { peek: null };
+  // Кодові імена: game.end іде з over чи setup, тож останній знімок сесії ще тримає кінець партії. З нього, а не з різниці
+  // перемог: вкладка, перезавантажена на підсумках, не має base, а «Остання гра» й +1 мусять бути ті самі, що в усіх
+  const v = was.game === 'codenames' ? (was.view as unknown as CnView) : null;
+  if (v?.phase === 'over' && v.over) {
+    const o = v.over, players = o.players ?? Object.keys(v.seats).filter((p) => v.seats[p]);   // players немає в старих сесіях
+    const winners = o.winner ? players.filter((p) => v.seats[p]?.team === o.winner) : [];
+    const last: Last = { game: was.game, winners, players: players.length, ...(o.winner ? { team: o.winner, found: v.found, total: v.total } : {}) };
+    try { localStorage.setItem(LAST(), JSON.stringify(last)); } catch { /* лише в пам’яті */ }
+    base = null;
+    return { ...out, last, delta: Object.fromEntries(winners.map((id) => [id, 1])) };
+  }
   if (base) {
     const delta: Record<UserId, number> = {};
     let played = 0;
@@ -155,12 +177,6 @@ function track(prev: RoomView | null, next: RoomView): Partial<State> {
     }
     if (played) {
       const last: Last = { game: was.game, winners: Object.keys(delta), players: played };
-      // Кодові імена: game.end іде з over чи setup, тож останній знімок сесії ще тримає кінець партії
-      const v = was.game === 'codenames' ? (was.view as unknown as CnView) : null;
-      if (v?.phase === 'over' && v.over?.winner) {
-        const team = v.over.winner;
-        Object.assign(last, { team, found: v.found, total: v.total, winners: last.winners.filter((id) => v.seats[id]?.team === team) });
-      }
       try { localStorage.setItem(LAST(), JSON.stringify(last)); } catch { /* лише в пам’яті */ }
       Object.assign(out, { last, delta });
     }
@@ -176,7 +192,8 @@ function maybeReload() {
 }
 
 function wake() {
-  if (stopped) return;
+  // телефон, що прокинувся, шле visibilitychange, online і pageshow разом: сокет, що вже з’єднується, не рвемо
+  if (stopped || ws?.readyState === WebSocket.CONNECTING) return;
   if (ws?.readyState !== WebSocket.OPEN || Date.now() - heard > STALE) connect();
 }
 addEventListener('online', wake);

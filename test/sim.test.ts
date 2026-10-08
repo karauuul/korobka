@@ -365,18 +365,61 @@ test('ws: перебір кодів упирається в ліміт, учас
     assert.equal(await K.closeCode(), 4003);
     assert.equal(await K.open().closeCode(), 4003);
     assert.deepEqual((await H.until((x) => x.members.length === 1)).members.map((m) => m.id), [H.me]);
-    // H, K і повернення K уже 3 нові входи з цієї IP; ще 27 до стелі 30 за хвилину, далі 4429 і жодного рядка members
+    // входи H і K в існуючу кімнату нічого не коштували: 30 промахів за хвилину, далі 4430 і на існуючу кімнату, без рядка members
     const missing = code === '1000' ? '1001' : '1000';
-    for (let i = 0; i < 27; i++) assert.equal(await P.open(missing).closeCode(), 4004);
-    assert.equal(await P.open().closeCode(), 4429);
+    for (let i = 0; i < 30; i++) assert.equal(await P.open(missing).closeCode(), 4004);
+    assert.equal(await P.open().closeCode(), 4430);
+    assert.equal(await P.open(missing).closeCode(), 4430);
     await new Promise((r) => setTimeout(r, 50));
     assert.deepEqual(H.room!.members.map((m) => m.id), [H.me]);
+    // HTTP той самий кошик: 16 людей за одним NAT входять (по два запити на людину) вільно; 30 промахів, далі 429 і на влучання
+    const get = (path: string) => fetch(base() + path, { headers: { 'x-real-ip': '10.9.0.1' }, redirect: 'manual' }).then((r) => r.status);
+    for (let i = 0; i < 16; i++) assert.deepEqual([await get(`/api/rooms/${code}`), await get(`/r/${code}`)], [200, 200]);
+    for (let i = 0; i < 30; i++) assert.equal(await get(`/api/rooms/${missing}`), 404);
+    assert.deepEqual([await get(`/api/rooms/${code}`), await get(`/r/${code}`), await get(`/api/boot?room=${code}`)], [429, 429, 429]);
     // учасник перепідключається вільно
     H.ws!.terminate();
     await H.connect();
     assert.equal(H.member(H).online, true);
   } finally {
     [H, K, P].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Регресії r2: запас власника скорочено до 400 мс, щоб не чекати 30 с.
+test('корона: після рестарту в того, хто керував, а не у власника, що пішов; заступник не забирає кімнату', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const opts = { port: 0, dataDir, games: { codenames: fake }, hostGrace: 400 };
+  let srv = await start(opts);
+  port = srv.port;
+  const [O, S, G] = ['Власник', 'Заступник', 'Гість'].map((n) => new Bot(n));
+  try {
+    for (const b of [O, S, G]) await b.profile();
+    code = (await O.http('POST', '/api/rooms')).body.code;
+    for (const b of [O, S, G]) await b.connect();
+    await G.until((x) => x.members.filter((m) => m.online).length === 3 && x.hostId === O.me);
+    // власника немає довше за запас: керує наступний за joinedAt
+    O.ws!.close();
+    await G.until((x) => x.hostId === S.me, 'корона в заступника');
+    ok(await S.send({ t: 'room.pick', game: 'detective' }));
+    // заступник не передає керування і не прибирає власника (інакше власник отримував би 4003 до нового вечора)
+    fail(await S.send({ t: 'room.crown', user: S.me }), 'NOT_HOST');
+    fail(await S.send({ t: 'room.crown', user: G.me }), 'NOT_HOST');
+    fail(await S.send({ t: 'room.kick', user: O.me }), 'BAD_ACTION');
+    // жорсткий рестарт: перший, хто перепідключився, бачить корону в заступника, хоч той ще без сокета, а не у власника
+    await srv.close();
+    srv = await start({ ...opts, port });
+    await G.connect();
+    assert.equal(G.room!.hostId, S.me);
+    await S.connect();
+    ok(await S.send({ t: 'room.pick', game: 'codenames' }));
+    // повернувся власник: корона його (spec 2.8)
+    await O.connect();
+    await G.until((x) => x.hostId === O.me && x.ownerId === O.me, 'корона у власника');
+  } finally {
+    [O, S, G].forEach((b) => b.ws?.close());
     await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }

@@ -14,7 +14,7 @@ const boot: RoomBoot | null = tag ? JSON.parse(tag.textContent ?? 'null')
 
 if (!boot) location.replace(`/?gone=${code}`);
 else {
-  init({ code: boot.code, me: boot.me, present: boot.present, room: null, offline: false, full: false, peek: null, last: storedLast(boot.code), delta: {} });
+  init({ code: boot.code, me: boot.me, present: boot.present, room: null, offline: false, full: false, limited: false, peek: null, last: storedLast(boot.code), delta: {} });
   if (boot.me) connect();   // без профілю сокет відкриває крок профілю після POST /api/profile
   addEventListener('pointerdown', () => void unlock(), { once: true });   // Safari дає AudioContext лише з жесту
   addEventListener('vite:preloadError', () => location.reload());          // чанк гри старої збірки зник після деплою

@@ -1,6 +1,6 @@
 // Оболонка кімнати (spec v2 1.5, 2.6–2.9, 3.1): шапка з капсулою завжди, під нею кімната або гра поточної сесії.
 // Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії.
-import { Component, Suspense, lazy, useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
@@ -59,6 +59,18 @@ export function App() {
   useEffect(() => {
     if (room) document.title = inGame ? S.gameTitle(session!.game) : S.roomTitle(room.code);
   }, [room?.code, inGame, session?.game]);
+  // Кімната ↔ гра: кнопка, що мала фокус, зникла разом з екраном, тож фокус іде на заголовок нового (spec 4.10), а не на body.
+  // Підсумки, що відкрились модально, тримають свій фокус; перший лінивий чанк гри може не встигнути, тоді фокус лишається, як був
+  const shown = useRef(false);
+  useEffect(() => {
+    if (!room) return;
+    if (!shown.current) return void (shown.current = true);
+    const t = requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (!a || a === document.body) document.querySelector<HTMLElement>('main.room h1, .play h1')?.focus();
+    });
+    return () => cancelAnimationFrame(t);
+  }, [inGame, !room]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (keyAction(e) === 'sound') setMuted(!isMuted()); };
     addEventListener('keydown', key);
@@ -74,7 +86,8 @@ export function App() {
     );
   }
   if (!me) return <ProfileStep />;
-  if (!room) return <div className="app"><header className="bar"><Logo /></header><Wait /></div>;
+  // 4430 до першого знімка: шапки з рядком зв’язку ще немає, тож причина тут, а net пробує знову за хвилину
+  if (!room) return <div className="app"><header className="bar"><Logo />{s.limited && <p className="conn" role="status">{S.codeTooMany}</p>}</header>{!s.limited && <Wait />}</div>;
 
   const online = room.members.filter((m) => m.online);
   const pick = room.hostId === me.id ? setMenu : undefined;   // меню гравця лише в того, хто керує
@@ -99,14 +112,14 @@ export function App() {
                 ? <><Players {...side} />{s.last && <LastGame last={s.last} room={room} />}</>
                 : <div className="side">
                     <Wins {...side} />
-                    {s.last && online.length >= 4 ? <LastGame last={s.last} room={room} /> : <CodeBlock code={room.code} />}
+                    {s.last && online.length >= 4 ? <LastGame last={s.last} room={room} /> : <CodeBlock code={room.code} me={me} online={online} />}
                   </div>}
               {/* док fixed, але в main: головна дія лишається в орієнтирі сторінки */}
-              {phone && <div className="dock"><div className="dock__in glass"><Cta {...stage} /><Rules game={session?.game ?? room.pick} /></div></div>}
+              {phone && <div className="dock"><div className="dock__in glass"><Cta {...stage} dock /><Rules game={session?.game ?? room.pick} /></div></div>}
             </main>}
       </div>
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
-      {picked && pick && <PlayerMenu key={picked.id} m={picked} onClose={() => setMenu(null)} />}
+      {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id} onClose={() => setMenu(null)} />}
     </>
   );
 }

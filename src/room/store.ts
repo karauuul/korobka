@@ -14,6 +14,7 @@ export type State = {
   room: RoomView | null;            // останній room.state
   offline: boolean;                 // понад 1.5 с без сокета
   full: boolean;                    // закриття 4409
+  limited: boolean;                 // закриття 4430 до welcome: ліміт кодів, наступна спроба за хвилину
   peek: string | null;              // id сесії, поверх якої людина дивиться на кімнату
   last: Last | null;
   delta: Record<UserId, number>;    // +N перемог за останню сесію, до наступного запуску

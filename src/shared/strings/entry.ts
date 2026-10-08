@@ -9,7 +9,7 @@ export const entry = {
   games: 'Ігри',
   roomLabel: 'Кімната',
   roomAria: (code: string) => `Кімната ${code}`,
-  inRoom: (n: number) => `У кімнаті ${n}`,
+  inRoom: (n: number) => `У кімнаті ${players(n)}`,
   rooms: 'Кімнати',
   roomsTooMany: 'Забагато нових кімнат',
   roomsFull: 'Зараз забагато кімнат',

@@ -1,5 +1,5 @@
 // Сцена обраної гри (02-room, 03-room-m): назва, гравці й хвилини, місця, «Грати» або «Обирає Іван», правила, перемикач ігор.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
@@ -18,15 +18,20 @@ function Fit({ game, online }: { game: GameId; online: MemberView[] }) {
         {online.slice(0, max).map((m) => <Av key={m.id} a={m.avatar} />)}
         {Array.from({ length: Math.max(0, max - n) }, (_, i) => <i key={i} className={cls('seat', i < need && 'seat--need')} />)}
       </span>
-      <span className="fit__n"><b>{Math.min(n, max)}</b> / {max}{n > max && ` · ${S.watching(n - max)}`}</span>
+      <span className="fit__n" role="img" aria-label={`${S.outOf(Math.min(n, max), max)}${n > max ? `, ${S.watching(n - max)}` : ''}`}>
+        <b>{Math.min(n, max)}</b> / {max}{n > max && ` · ${S.watching(n - max)}`}
+      </span>
       {need > 0 && <span className="fit__need">{S.seatsNeed(need)}</span>}
     </div>
   );
 }
 
-/** Головна дія: «Грати» для того, хто керує, стан того, хто керує, для решти, «Повернутися» поверх живої сесії. */
-export function Cta({ room, me, online, offline }: Ctx) {
+/** Головна дія: «Грати» для того, хто керує, стан того, хто керує, для решти, «Повернутися» поверх живої сесії.
+ *  dock: у доці телефона кнопка стоїть там само, де «У кімнату» підсумків і «Почати» лобі, тож тап у перші 500 мс після появи
+ *  вважаємо другим тапом попереднього жесту (подвійний тап інакше запускав гру одразу після кінця партії). */
+export function Cta({ room, me, online, offline, dock }: Ctx & { dock?: boolean }) {
   const [busy, setBusy] = useState(false), [fail, setFail] = useState('');
+  const born = useRef(performance.now());
   const host = room.members.find((m) => m.id === room.hostId);
   if (room.session) return <button className="btn btn--primary btn--lg" type="button" onClick={() => set({ peek: null })}>{S.goBack}</button>;
   if (room.hostId !== me) {
@@ -39,7 +44,7 @@ export function Cta({ room, me, online, offline }: Ctx) {
   const need = GAMES[room.pick].min - online.length;
   const label = offline ? S.offline : need > 0 ? S.needPlayers(need) : '';
   const launch = async () => {
-    if (busy) return;
+    if (busy || (dock && performance.now() - born.current < 500)) return;
     setBusy(true);
     setFail('');
     const a = await send({ t: 'game.launch' });
@@ -80,7 +85,7 @@ export function Stage(p: Ctx & { phone: boolean }) {
   return (
     <section className="hero" aria-label={S.chosenGame}>
       <div className="hero__art"><Art game={game} /></div>
-      <h1 className="hero__title">{S.title(game).split(' ').flatMap((w, i) => (i ? [<br key={i} />, w] : [w]))}</h1>
+      <h1 className="hero__title" tabIndex={-1}>{S.title(game).split(' ').flatMap((w, i) => (i ? [<br key={i} />, w] : [w]))}</h1>
       <div className="meta">
         <span><i className="i i-users" />{S.gamePlayers(game)}</span>
         <span><i className="i i-clock" />{S.minutes(game)}</span>

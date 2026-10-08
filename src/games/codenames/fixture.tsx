@@ -1,5 +1,6 @@
 // Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
-// ?f=lobby-host | lobby-guest | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | guess | guess-captain | wide | end | end-guest
+// ?f=lobby-host | lobby-guest | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | clue-promote | guess | guess-captain
+//    | guess-long | guess-noguesser | clue-noguesser | captain-noguesser | wide | end | end-guest | end-none
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { wordEm } from '../../shared/fit.ts';
@@ -29,6 +30,8 @@ type Seats = Record<UserId, Seat | null>;
 const seat = (team: Team, role: Seat['role'] = 'guesser'): Seat => ({ team, role });
 const SEATS5: Seats = { ivan: seat('b'), olia: seat('b', 'captain'), marko: seat('a', 'captain'), denys: seat('a'), katia: seat('b') };
 const NO_OLIA: Seats = Object.fromEntries(Object.entries(SEATS5).filter(([id]) => id !== 'olia'));
+// сині без тих, хто відгадує на зв’язку: Іван дивиться (той, хто керує), Катя не на зв’язку; у помаранчевих двоє відгадують
+const NO_B: Seats = { ivan: null, olia: seat('b', 'captain'), katia: seat('b'), marko: seat('a', 'captain'), denys: seat('a'), mx: seat('a') };
 const SEATS12: Seats = {
   ...SEATS5, nv: seat('b'), hk: seat('b'), sh: seat('b'), mx: seat('a'), an: seat('a'), sv: seat('a'), mr: seat('a'), vo: null, ya: null,
 };
@@ -99,6 +102,20 @@ const FIXTURES: Record<string, () => { view: View; room: RoomView; me: UserId }>
   wide: () => ({ me: 'ivan', room: room(ALL), view: play('ivan', SEATS12, { ...GUESS, words: WIDE, marks: { katia: 8, ivan: 12, nv: 12, hk: 12, sh: 12 } }) }),
   end: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5) } }) }),
   'end-guest': () => ({ me: 'denys', room: room(FIVE), view: play('denys', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5) } }) }),
+  'end-none': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 6, reveals: 9, keys: true, over: { winner: null, reason: 'ended', players: Object.keys(SEATS5) } }) }),
+  // r2: довгий нік того, хто підказує, і підказка на 7 літер (смуга 1280); нікому відгадувати в синіх; 5 тих, хто може підказувати
+  'guess-long': () => {
+    const view = play('ivan', SEATS5, GUESS);
+    view.clues[view.clues.length - 1].word = 'бандура';
+    return { me: 'ivan', room: room(FIVE.map((m) => (m.id === 'olia' ? { ...m, name: 'Олександра-Марія' } : m))), view };
+  },
+  'guess-noguesser': () => ({ me: 'ivan', room: room([...FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m)), MORE[3]]), view: play('ivan', NO_B, { ...GUESS, marks: {} }) }),
+  'clue-noguesser': () => ({ me: 'ivan', room: room([...FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m)), MORE[3]]), view: play('ivan', NO_B, { phase: 'clue', clues: 6, reveals: 9 }) }),
+  // той, хто керує, сам підказує, а відгадувати в його команді нікому: пігулки під полем
+  'captain-noguesser': () => ({ me: 'olia', room: room([...FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m)), MORE[3]], 'olia'),
+    view: play('olia', NO_B, { phase: 'clue', clues: 6, reveals: 9, keys: true }) }),
+  'clue-promote': () => ({ me: 'ivan', room: room([...FIVE.map((m) => (m.id === 'olia' ? { ...m, online: false } : m)), ...MORE.slice(0, 3)]),
+    view: play('ivan', { ...SEATS5, nv: seat('b'), hk: seat('b'), sh: seat('b') }, { phase: 'clue', clues: 6, reveals: 9 }) }),
 };
 
 /* шапка як у 05/06: її в кімнаті малює оболонка, тут лише для порівняння з макетами */

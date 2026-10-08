@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import WebSocket from 'ws';
+import { start } from '../../src/server/main.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -96,5 +100,31 @@ test('шапка на 1280 з 10 онлайн: без горизонтально
     expect(await edge()).toEqual(room);
   } finally {
     socks.forEach((s) => s.close());
+  }
+});
+
+// Регресія r2: ліміт кодів (v2 4.7) з цієї IP вичерпав хтось інший, поки людина була на кроці профілю. Сокет закривається 4430
+// до першого знімка; раніше сторінка лишалась зі знаком очікування назавжди. Власний сервер: кошик не зачіпає інші тести.
+test('вхід після вичерпаного ліміту кодів: «Забагато спроб» замість нескінченного очікування', async ({ browser }) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-limit-'));
+  const srv = await start({ port: 0, dataDir });
+  const base = `http://127.0.0.1:${srv.port}`;
+  try {
+    const host = await (await browser.newContext()).newPage();
+    await host.goto(base + '/');
+    await host.fill('#nick', 'Іван');
+    await host.getByRole('button', { name: 'Створити' }).click();
+    await host.waitForURL(/\/r\/\d{4}$/);
+    const code = host.url().slice(-4), missing = code === '1000' ? '1001' : '1000';
+    const guest = await (await browser.newContext()).newPage();
+    await guest.goto(host.url());
+    await guest.fill('#nick', 'Оля');
+    for (let i = 0; i < 30; i++) expect((await fetch(`${base}/api/rooms/${missing}`)).status).toBe(404);
+    await guest.getByRole('button', { name: 'Увійти' }).click();
+    await expect(guest.locator('.conn')).toHaveText('Забагато спроб');
+    await expect(guest.locator('.wait')).toHaveCount(0);
+  } finally {
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
   }
 });
