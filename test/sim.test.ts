@@ -1,0 +1,310 @@
+// Мультиклієнтна симуляція (spec v1 3.12 п. 3, v2 етап 2): 6 ботів по справжньому ws до справжнього сервера з тимчасовою БД.
+// Запуск: node --test test/sim.test.ts
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import WebSocket from 'ws';
+import { z } from 'zod';
+import { GameError, type GameDef } from '../src/games/types.ts';
+import type { Avatar } from '../src/shared/avatar.ts';
+import type { RoomView, ServerMsg } from '../src/shared/protocol.ts';
+import { start } from '../src/server/main.ts';
+
+// Фейкова гра замість правил Кодових імен (вони живуть в іншій гілці): у кожного за столом таємне число, 3 очки дають перемогу.
+type St = { phase: 'setup' | 'play' | 'over'; seats: string[]; score: Record<string, number>; secret: Record<string, string>; log: { n: number; by: string }[] };
+type Act = { type: 'start' | 'point' | 'rematch' | 'boom' };
+type View = { phase: St['phase']; seats: string[]; score: Record<string, number>; mine: string | null; log: St['log'] };
+const secret = (rng: () => number) => `s${Math.floor(rng() * 1e12)}`;
+const fake: GameDef<St, Act, View> = {
+  id: 'codenames',
+  action: z.object({ type: z.enum(['start', 'point', 'rematch', 'boom']) }),
+  init: (members, ctx) => ({ phase: 'setup', seats: members.slice(0, 6), score: {}, secret: Object.fromEntries(members.map((id) => [id, secret(ctx.rng)])), log: [] }),
+  act(s, by, a, ctx) {
+    if (a.type === 'boom') throw new Error('баг у правилах');
+    if (a.type === 'start' || a.type === 'rematch') {
+      if (by !== ctx.hostId) throw new GameError('NOT_HOST');
+      if (s.phase !== (a.type === 'start' ? 'setup' : 'over')) throw new GameError('PHASE');
+      s.phase = 'play';
+      s.score = {};
+      return;
+    }
+    if (s.phase !== 'play') throw new GameError('PHASE');
+    if (!s.seats.includes(by)) throw new GameError('NOT_SEATED');
+    s.score[by] = (s.score[by] ?? 0) + 1;
+    s.log.push({ n: s.log.length + 1, by });
+    if (s.score[by] >= 3) s.phase = 'over';
+  },
+  view: (s, viewer) => ({ phase: s.phase, seats: s.seats, score: s.score, mine: (viewer && s.secret[viewer]) || null, log: s.log }),
+  join(s, p, ctx) {
+    if (s.seats.includes(p) || s.seats.length >= 6) return;
+    s.seats.push(p);
+    s.secret[p] = secret(ctx.rng);
+  },
+  leave(s, p) { s.seats = s.seats.filter((x) => x !== p); },
+  result: (s) => (s.phase === 'over' ? { players: [...s.seats], winners: s.seats.filter((p) => (s.score[p] ?? 0) >= 3) } : null),
+};
+
+let port = 0, code = '';
+const base = () => `http://127.0.0.1:${port}`;
+const AV: Avatar = { c: 1, s: 'leaf', p: 'solid' };
+type Ack = Extract<ServerMsg, { t: 'ack' }>;
+
+class Bot {
+  name: string;
+  cookie = '';
+  ws: WebSocket | null = null;
+  room: RoomView | null = null;
+  me = '';
+  bye = false;
+  closed: number | null = null;
+  acks = new Map<string, Ack>();
+  waiters = new Set<() => void>();
+  n = 0;
+  constructor(name: string) { this.name = name; }
+
+  async http(method: string, path: string, body?: unknown, origin = base()) {
+    const res = await fetch(base() + path, { method, headers: { origin, cookie: this.cookie, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = res.headers.get('set-cookie');
+    if (set) this.cookie = set.split(';')[0];
+    return { status: res.status, body: await res.json().catch(() => null) };
+  }
+  profile(avatar: Avatar = AV, name = this.name) { return this.http('POST', '/api/profile', { name, avatar }); }
+
+  /** Відкриває сокет; повертає сам бот, без очікування. */
+  open(room = code, origin = base()) {
+    this.room = null;
+    this.closed = null;
+    this.bye = false;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?room=${room}`, { headers: { cookie: this.cookie }, origin });
+    this.ws = ws;
+    ws.on('message', (d) => {
+      const m = JSON.parse(String(d)) as ServerMsg;
+      if (m.t === 'room.state') this.room = m.room;
+      if (m.t === 'welcome') this.me = m.me.id;
+      if (m.t === 'ack') this.acks.set(m.id, m);
+      if (m.t === 'bye') this.bye = true;
+      if (m.t === 'hb') ws.send(JSON.stringify({ t: 'hb' }));
+      this.notify();
+    });
+    ws.on('close', (c) => { if (this.ws === ws) { this.closed = c; this.notify(); } });
+    ws.on('error', () => {});
+    return this;
+  }
+  connect() { return this.open().until(() => true, 'перший room.state'); }
+  notify() { for (const w of [...this.waiters]) w(); }
+
+  waitFor<T>(check: () => T | undefined, what: string, ms = 5000): Promise<T> {
+    const now = check();
+    if (now !== undefined) return Promise.resolve(now);
+    return new Promise((ok, fail) => {
+      const t = setTimeout(() => { this.waiters.delete(w); fail(new Error(`${this.name}: не дочекався ${what}`)); }, ms);
+      const w = () => { const v = check(); if (v !== undefined) { clearTimeout(t); this.waiters.delete(w); ok(v); } };
+      this.waiters.add(w);
+    });
+  }
+  until(pred: (r: RoomView) => boolean, what = 'room.state') { return this.waitFor(() => (this.room && pred(this.room) ? this.room : undefined), what); }
+  closeCode() { return this.waitFor(() => this.closed ?? undefined, 'закриття'); }
+
+  /** Повідомлення з id і очікування ack. */
+  send(msg: Record<string, unknown>) {
+    const id = `${this.name}-${++this.n}`;
+    this.ws!.send(JSON.stringify({ ...msg, id }));
+    return this.waitFor(() => this.acks.get(id), `ack ${String(msg.t)}`);
+  }
+  act(type: Act['type']) { return this.send({ t: 'game.action', a: { type } }); }
+  view() { return this.room!.session!.view as unknown as View; }
+  member(bot: Bot) { return this.room!.members.find((m) => m.id === bot.me)!; }
+}
+
+const ok = (a: Ack) => { assert.equal(a.ok, true, a.ok ? '' : a.code); return a as Extract<Ack, { ok: true }>; };
+const fail = (a: Ack, code: string) => assert.deepEqual(a.ok ? 'ok' : a.code, code);
+
+test('6 ботів: кімната, профілі, гра, обрив, рестарт, перемоги', async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  let srv = await start({ port: 0, dataDir, games: { codenames: fake } });
+  port = srv.port;
+  const restart = async () => {
+    await srv.close();
+    srv = await start({ port, dataDir, games: { codenames: fake } });
+  };
+  const [A, B, C, D, E, F] = ['Іван', 'Оля', 'Іван', 'Макс', 'Таня', 'Петро'].map((n) => new Bot(n));
+  const bots = [A, B, C, D, E, F];
+  const seated = () => [A, B, C, D, E, F].filter((b) => A.view().seats.includes(b.me));
+
+  try {
+    await t.test('профіль і створення кімнати', async () => {
+      for (const b of bots) assert.equal((await b.profile()).status, 200);
+      assert.ok(A.cookie.startsWith('sid='));
+      assert.equal((await A.profile(AV, '')).status, 400);
+      assert.equal((await A.profile(AV, 'а'.repeat(17))).status, 400);
+      assert.equal((await A.profile({ ...AV, c: 9 } as unknown as Avatar)).status, 400);
+      assert.equal((await A.http('POST', '/api/profile', { name: 'Іван', avatar: AV }, 'http://evil.test')).status, 403);
+      const made = await A.http('POST', '/api/rooms');
+      assert.equal(made.status, 201);
+      code = made.body.code;
+      assert.match(code, /^\d{4}$/);
+      assert.deepEqual((await A.http('GET', `/api/rooms/${code}`)).body, { count: 0 });
+      assert.equal((await A.http('GET', `/api/rooms/${code === '1000' ? '1001' : '1000'}`)).status, 404);
+    });
+
+    await t.test('вхід, однакові ніки, хто керує, відмови платформи', async () => {
+      for (const b of [A, B, C]) await b.connect();
+      const r = await A.until((x) => x.members.length === 3);
+      assert.deepEqual(r.members.map((m) => m.name), ['Іван', 'Оля', 'Іван 2']);
+      assert.equal(r.hostId, A.me);
+      assert.equal(r.ownerId, A.me);
+      fail(await B.send({ t: 'room.pick', game: 'detective' }), 'NOT_HOST');
+      fail(await A.send({ t: 'game.launch' }), 'NEED_PLAYERS');
+      fail(await A.send({ t: 'game.end' }), 'NO_SESSION');
+      fail(await A.act('point'), 'NO_SESSION');
+      for (const b of [D, E]) await b.connect();
+      await A.until((x) => x.members.filter((m) => m.online).length === 5);
+    });
+
+    await t.test('зміна профілю видна всім наживо', async () => {
+      assert.equal((await B.profile({ c: 5, s: 'drop', p: 'dots' })).status, 200);
+      const r = await A.until((x) => A.member(B).avatar.c === 5);
+      assert.deepEqual(r.members.find((m) => m.id === B.me)!.avatar, { c: 5, s: 'drop', p: 'dots' });
+    });
+
+    await t.test('запуск, проєкції без чужих секретів, дії', async () => {
+      const launched = ok(await A.send({ t: 'game.launch' }));
+      for (const b of [A, B, C, D, E]) await b.until((x) => x.rev >= launched.rev && x.session !== null);
+      assert.deepEqual(A.view().seats, [A, B, C, D, E].map((b) => b.me));
+      for (const b of [A, B, C, D, E]) {
+        assert.ok(b.view().mine);
+        for (const o of [A, B, C, D, E]) if (o !== b) assert.ok(!JSON.stringify(o.room).includes(b.view().mine!), `${o.name} бачить секрет ${b.name}`);
+      }
+      fail(await B.act('start'), 'NOT_HOST');
+      fail(await B.send({ t: 'game.action', a: { type: 'nope' } }), 'BAD_ACTION');
+      fail(await B.send({ t: 'room.pick', game: 'codenames' }), 'NOT_HOST');
+      fail(await A.send({ t: 'room.pick', game: 'codenames' }), 'IN_SESSION');
+      fail(await A.send({ t: 'game.launch' }), 'IN_SESSION');
+      const rev = A.room!.rev;
+      fail(await A.act('boom'), 'INTERNAL');
+      assert.equal(A.room!.rev, rev);
+      ok(await A.act('start'));
+      await B.until((x) => (x.session?.view as unknown as View).phase === 'play');
+    });
+
+    await t.test('той, хто прийшов посеред сесії, сідає через def.join', async () => {
+      await F.connect();
+      for (const b of bots) await b.until((x) => (x.session?.view as unknown as View).seats.includes(F.me));
+      assert.ok(F.view().mine);
+      assert.equal(seated().length, 6);
+      ok(await B.act('point'));
+      ok(await B.act('point'));
+      const last = ok(await C.act('point'));
+      await A.until((x) => x.rev >= last.rev);
+      assert.deepEqual(A.view().score, { [B.me]: 2, [C.me]: 1 });
+    });
+
+    await t.test('обрив і повернення за тим самим sid', async () => {
+      const before = C.view();
+      C.ws!.terminate();
+      await C.connect();
+      assert.equal(C.view().mine, before.mine);
+      assert.deepEqual(C.view().score, before.score);
+      assert.equal(C.room!.members.length, 6);
+      assert.equal(C.member(C).online, true);
+    });
+
+    await t.test('рестарт посеред сесії: учасники і стан гри з SQLite', async () => {
+      const { rev, session } = A.room!;
+      const mine = C.view().mine;
+      await restart();
+      for (const b of bots) {
+        assert.equal(await b.closeCode(), 1012);
+        assert.equal(b.bye, true);
+      }
+      for (const b of bots) await b.connect();
+      const r = await A.until((x) => x.members.filter((m) => m.online).length === 6);
+      assert.equal(r.rev, rev);
+      assert.equal(r.session!.id, session!.id);
+      assert.equal(r.hostId, A.me);
+      assert.equal(C.view().mine, mine);
+      assert.deepEqual(A.view().score, { [B.me]: 2, [C.me]: 1 });
+      const win = ok(await B.act('point'));
+      const end = await A.until((x) => x.rev >= win.rev);
+      assert.equal((end.session!.view as unknown as View).phase, 'over');
+      for (const b of seated()) assert.deepEqual([A.member(b).wins, A.member(b).plays], [b === B ? 1 : 0, 1], b.name);
+      fail(await B.act('point'), 'PHASE');
+      assert.equal(A.member(B).plays, 1);
+    });
+
+    await t.test('ще раз: друга партія пишеться окремо', async () => {
+      fail(await B.act('rematch'), 'NOT_HOST');
+      ok(await A.act('rematch'));
+      ok(await D.act('point'));
+      ok(await D.act('point'));
+      const win = ok(await D.act('point'));
+      await A.until((x) => x.rev >= win.rev);
+      assert.deepEqual([A.member(D).wins, A.member(D).plays, A.member(B).wins, A.member(B).plays], [1, 2, 1, 2]);
+    });
+
+    await t.test('game.end повертає всіх у кімнату, перемоги переживають рестарт', async () => {
+      fail(await E.send({ t: 'game.end' }), 'NOT_HOST');
+      const end = ok(await A.send({ t: 'game.end' }));
+      for (const b of bots) await b.until((x) => x.rev >= end.rev && x.session === null);
+      await restart();
+      for (const b of bots) await b.closeCode();
+      for (const b of bots) await b.connect();
+      const r = await A.until((x) => x.members.filter((m) => m.online).length === 6);
+      assert.equal(r.session, null);
+      assert.deepEqual([A.member(D).wins, A.member(D).plays, A.member(B).wins, A.member(B).plays, A.member(A).plays], [1, 2, 1, 2, 2]);
+    });
+
+    await t.test('передати керування, прибрати, вийти', async () => {
+      ok(await A.send({ t: 'room.crown', user: B.me }));
+      await A.until((x) => x.ownerId === B.me && x.hostId === B.me);
+      fail(await A.send({ t: 'room.kick', user: E.me }), 'NOT_HOST');
+      ok(await B.send({ t: 'room.kick', user: E.me }));
+      assert.equal(await E.closeCode(), 4003);
+      ok(await F.send({ t: 'room.leave' }));
+      assert.equal(await F.closeCode(), 4003);
+      const r = await A.until((x) => x.members.length === 4);
+      assert.deepEqual(r.members.map((m) => m.id), [A, B, C, D].map((b) => b.me));
+      const boot = (await A.http('GET', '/api/boot')).body;
+      assert.equal(boot.me.id, A.me);
+      assert.deepEqual(boot.rooms.map((x: { code: string }) => x.code), [code]);
+      assert.equal((await F.http('GET', '/api/boot')).body.rooms.length, 0);
+      const roomBoot = (await A.http('GET', `/api/boot?room=${code}`)).body;
+      assert.deepEqual(roomBoot.present.map((p: { name: string }) => p.name), ['Іван', 'Оля', 'Іван 2', 'Макс']);
+      assert.equal((await A.http('GET', '/api/me')).body.name, 'Іван');
+      assert.equal((await new Bot('гість').http('GET', '/api/me')).status, 401);
+    });
+
+    await t.test('межі: Origin, без профілю, немає кімнати, кривий JSON, флуд, 16 KB, повна кімната', async () => {
+      const x = new Bot('x');
+      await x.profile();
+      x.open(code, 'http://evil.test');
+      assert.equal(await x.closeCode(), 1006);
+      const guest = new Bot('гість');
+      await guest.http('GET', '/api/boot');
+      assert.equal(await guest.open().closeCode(), 4001);
+      assert.equal(await x.open(code === '1000' ? '1001' : '1000').closeCode(), 4004);
+      await x.connect();
+      x.ws!.send('{');
+      assert.equal(await x.closeCode(), 4400);
+      await x.connect();
+      for (let i = 0; i < 30; i++) x.ws!.send('{"t":"hb"}');
+      assert.equal(await x.closeCode(), 4429);
+      await x.connect();
+      x.ws!.send(JSON.stringify({ t: 'hb', pad: 'я'.repeat(9000) }));
+      assert.equal(await x.closeCode(), 1009);
+      // 4 боти + x = 5 учасників, ще 19 до стелі 24, 25-й отримує 4409
+      const extra = Array.from({ length: 20 }, (_, i) => new Bot(`b${i}`));
+      for (const b of extra) await b.profile();
+      for (const b of extra.slice(0, 19)) await b.connect();
+      assert.equal(await extra[19].open().closeCode(), 4409);
+      extra.forEach((b) => b.ws?.close());
+      x.ws?.close();
+    });
+  } finally {
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,89 @@
+// SQLite (spec v2 4.4, v1 3.9): схема, міграції через user_version, весь SQL тут. Бекап і очищення 90 днів (v2 1.8).
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Profile, UserId } from '../shared/protocol.ts';
+
+const MIGRATIONS = [`
+CREATE TABLE users(
+  id TEXT PRIMARY KEY, discord_id TEXT UNIQUE, name TEXT NOT NULL,
+  avatar TEXT NOT NULL,
+  created_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL);
+CREATE TABLE rooms(
+  code TEXT PRIMARY KEY, owner TEXT, pick TEXT NOT NULL,
+  session TEXT,
+  memory TEXT NOT NULL,
+  rev INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE members(
+  room TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+  user TEXT NOT NULL, joined_at INTEGER NOT NULL,
+  PRIMARY KEY(room, user));
+CREATE INDEX members_user ON members(user);
+CREATE TABLE matches(
+  id INTEGER PRIMARY KEY,
+  room TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+  game TEXT NOT NULL,
+  players TEXT NOT NULL,
+  result TEXT NOT NULL,
+  started_at INTEGER NOT NULL, finished_at INTEGER NOT NULL);
+CREATE INDEX matches_room ON matches(room);
+`];
+
+export type RoomRow = { code: string; owner: string | null; pick: string; session: string | null; memory: string; rev: number; updated_at: number };
+export type Db = ReturnType<typeof openDb>;
+
+export function openDb(dir: string) {
+  mkdirSync(dir, { recursive: true });
+  const db = new DatabaseSync(join(dir, 'app.db'));
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;');
+  const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+  for (let v = version; v < MIGRATIONS.length; v++) tx(() => db.exec(`${MIGRATIONS[v]}; PRAGMA user_version = ${v + 1};`));
+
+  function tx(fn: () => void) {
+    db.exec('BEGIN');
+    try { fn(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+  const one = <T>(sql: string) => { const st = db.prepare(sql); return (...p: SQLInputValue[]) => st.get(...p) as T | undefined; };
+  const all = <T>(sql: string) => { const st = db.prepare(sql); return (...p: SQLInputValue[]) => st.all(...p) as T[]; };
+  const run = (sql: string) => { const st = db.prepare(sql); return (...p: SQLInputValue[]) => st.run(...p).changes; };
+
+  const user = one<{ id: string; name: string; avatar: string }>('SELECT id, name, avatar FROM users WHERE id = ?');
+  const putUser = run(`INSERT INTO users(id, name, avatar, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar, last_seen_at = excluded.last_seen_at`);
+  const backupInto = db.prepare('VACUUM INTO ?');
+
+  return {
+    tx,
+    getUser(id: UserId): Profile | null {
+      const u = user(id);
+      return u ? { id: u.id, name: u.name, avatar: JSON.parse(u.avatar) } : null;
+    },
+    putUser: (p: Profile, now: number) => putUser(p.id, p.name, JSON.stringify(p.avatar), now, now),
+    seen: run('UPDATE users SET last_seen_at = ? WHERE id = ?'),
+    /** INSERT OR IGNORE: 1, якщо код вільний і кімнату створено. */
+    createRoom: run(`INSERT OR IGNORE INTO rooms(code, owner, pick, session, memory, rev, created_at, updated_at)
+      VALUES (?, ?, ?, NULL, '{"usedWords":[],"seenCards":[]}', 0, ?, ?)`),
+    room: one<RoomRow>('SELECT code, owner, pick, session, memory, rev, updated_at FROM rooms WHERE code = ?'),
+    saveRoom: run('UPDATE rooms SET owner = ?, pick = ?, session = ?, memory = ?, rev = ?, updated_at = ? WHERE code = ?'),
+    touchRoom: run('UPDATE rooms SET updated_at = ? WHERE code = ?'),
+    members: all<{ user: string; joined_at: number }>('SELECT user, joined_at FROM members WHERE room = ? ORDER BY joined_at'),
+    addMember: run('INSERT OR IGNORE INTO members(room, user, joined_at) VALUES (?, ?, ?)'),
+    removeMember: run('DELETE FROM members WHERE room = ? AND user = ?'),
+    userRooms: all<{ code: string }>('SELECT r.code FROM members m JOIN rooms r ON r.code = m.room WHERE m.user = ? ORDER BY r.updated_at DESC'),
+    addMatch: run('INSERT INTO matches(room, game, players, result, started_at, finished_at) VALUES (?, ?, ?, ?, ?, ?)'),
+    /** Перемоги кімнати одним запитом (v2 В7). */
+    stats: all<{ user: string; wins: number; plays: number }>(`SELECT p.value->>'id' AS user, SUM(p.value->>'won') AS wins, COUNT(*) AS plays
+      FROM matches, json_each(matches.players) p WHERE matches.room = ? GROUP BY 1`),
+
+    /** Щоденне завдання: VACUUM INTO backup/app-YYYY-MM-DD.db, 7 файлів; кімнати без входу 90 днів, крім permanent. */
+    daily(now: number, permanent: string[]) {
+      const backups = join(dir, 'backup'), file = join(backups, `app-${new Date(now).toISOString().slice(0, 10)}.db`);
+      mkdirSync(backups, { recursive: true });
+      if (!existsSync(file)) backupInto.run(file);
+      for (const old of readdirSync(backups).filter((n) => /^app-[\d-]+\.db$/.test(n)).sort().slice(0, -7)) rmSync(join(backups, old));
+      return db.prepare('DELETE FROM rooms WHERE updated_at < ? AND code NOT IN (SELECT value FROM json_each(?))')
+        .run(now - 90 * 86_400_000, JSON.stringify(permanent)).changes;
+    },
+    close: () => db.close(),
+  };
+}
