@@ -4,8 +4,8 @@ import { randomInt, randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
 import { GAMES, type GameId } from '../games/meta.ts';
-import { GameError, type Ctx, type GameDef, type Memory } from '../games/types.ts';
-import { CLOSE, type ClientMsg, type MemberView, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
+import { GameError, type Ctx, type GameDef, type Memory, type Outcome } from '../games/types.ts';
+import { CLOSE, type ClientMsg, type MemberView, type Played, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
 import type { Db } from './db.ts';
 
 export type Defs = Partial<Record<GameId, GameDef<unknown, unknown, unknown>>>;
@@ -20,6 +20,7 @@ const EVENING = 6 * 3600_000;     // новий вечір (В18)
 const UNLOAD = 2 * 3600_000;      // вивантаження з пам’яті (v2 1.8)
 const IDLE = 60_000, HB = 25_000; // heartbeat (v1 3.4)
 const FLOOD = 20;                 // повідомлень за секунду
+const TOUCH = 10 * 60_000;        // кімната з людьми без дій: updated_at рухається не рідше, ніж раз на 10 хв
 
 type Session = { id: string; game: GameId; state: unknown; startedAt: number; matchStartedAt: number };
 type Client = { ws: WebSocket; user: UserId; seen: number; burst: number; burstAt: number; sent: string };
@@ -28,6 +29,7 @@ type Room = {
   host: UserId | null;                                       // hostId останнього знімка, у SQLite: корона після рестарту
   members: Map<UserId, number>;                              // joinedAt
   stats: Map<UserId, { wins: number; plays: number }>;
+  eveningAt: number; evening: Played[];                      // початок вечора (В18) і його партії з matches
   clients: Set<Client>;
   away: Map<UserId, number>;                                 // коли закрився останній сокет
   resumed: Set<UserId>;                                      // були онлайн у мить зупинки попереднього процесу: онлайн до bootAt + resume
@@ -55,8 +57,9 @@ export const project = <V>(def: GameDef<unknown, unknown, V>, state: unknown, vi
 const send = (ws: WebSocket, msg: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); };
 const rng = () => randomInt(2 ** 47) / 2 ** 47;
 
-/** hostGrace: запас власника (v1 р. 17), resume: запас тихого рестарту; тести дають коротші, щоб не чекати. */
-export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace = HOST_GRACE, resume = RESUME) {
+/** hostGrace: запас власника (v1 р. 17), resume: запас тихого рестарту, touchEvery: запис updated_at кімнати з людьми без дій;
+ *  тести дають коротші, щоб не чекати. */
+export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace = HOST_GRACE, resume = RESUME, touchEvery = TOUCH) {
   const live = new Map<string, Room>();
   const profiles = new Map<UserId, Profile>();
   let stopped = false;
@@ -119,6 +122,20 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     r.memory.captained = [];
     r.session = null;
     r.kicked.clear();
+    r.eveningAt = now;
+    r.evening = [];
+    db.setEvening(now, r.code);
+  }
+
+  /** Рядок matches у партію вечора: старі рядки без команди й рахунку дають лише гравців і переможців. */
+  function played(row: { game: string; result: string; started_at: number; finished_at: number }): Played {
+    const { log: _, ...o } = JSON.parse(row.result) as Outcome & { log?: unknown };
+    return { ...o, game: row.game as GameId, startedAt: row.started_at, finishedAt: row.finished_at };
+  }
+
+  function touch(r: Room, now: number) {
+    r.updatedAt = now;
+    db.touchRoom(now, r.code);
   }
 
   function load(code: string): Room | null {
@@ -132,6 +149,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
       session: session && defs[session.game] ? session : null,     // гру прибрали з реєстру: сесія не відкривається
       members: new Map(db.members(code).map((m) => [m.user, m.joined_at])),
       stats: new Map(db.stats(code).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
+      eveningAt: row.evening_at, evening: db.played(code, row.evening_at).map(played),
       clients: new Set(), away: new Map(), resumed: resumedOf(code), kicked: new Set(), ring: [], emptyAt: Date.now(),
     };
     evening(r, Date.now());
@@ -145,7 +163,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     return { now, rng, memory, hostId: hostOf(r, now), members: ids.map((id) => ({ id, name: nm.get(id)?.name ?? '', online: online(r, id, now), wins: r.stats.get(id)?.wins ?? 0 })) };
   }
 
-  type Match = { players: UserId[]; winners: UserId[]; game: GameId; startedAt: number; log: unknown };
+  type Match = Outcome & { game: GameId; startedAt: number; log: unknown };
   function commit(r: Room, match?: Match) {
     const now = Date.now();
     r.rev++;
@@ -153,10 +171,15 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     db.tx(() => {
       db.saveRoom(r.ownerId, r.pick, r.session && JSON.stringify(r.session), JSON.stringify(r.memory), r.rev, now, r.code);
       if (match) {
+        const { game, startedAt, ...result } = match;
         const players = match.players.map((id) => ({ id, won: match.winners.includes(id) ? 1 : 0 }));
-        db.addMatch(r.code, match.game, JSON.stringify(players), JSON.stringify({ players: match.players, winners: match.winners, log: match.log }), match.startedAt, now);
+        db.addMatch(r.code, game, JSON.stringify(players), JSON.stringify(result), startedAt, now);
       }
     });
+    if (match) {
+      const { log: _, ...m } = match;
+      r.evening.push({ ...m, finishedAt: now });
+    }
     if (match) for (const id of match.players) {
       const s = r.stats.get(id) ?? { wins: 0, plays: 0 };
       s.plays++;
@@ -211,7 +234,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
       return p ? [{ ...p, online: shown(r, id, now), wins: st?.wins ?? 0, plays: st?.plays ?? 0 }] : [];
     });
     const ready = ids.filter((u) => online(r, u, now)).length;
-    const base = { code: r.code, rev: r.rev, now: 0, hostId, ownerId: r.ownerId, pick: r.pick, members, ready };
+    const base = { code: r.code, rev: r.rev, now: 0, hostId, ownerId: r.ownerId, pick: r.pick, members, ready, evening: r.evening };
     const s = r.session, def = s && defs[s.game];
     for (const c of r.clients) {
       let session: RoomView['session'] = null;
@@ -428,6 +451,12 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
       const now = Date.now();
       for (const [code, r] of live) if (!r.clients.size && now - r.emptyAt > UNLOAD) live.delete(code);
     }, 60_000),
+    // хтось на зв’язку, але 6 год без жодної дії (heartbeat updated_at не рухає): без цього падіння процесу без stop()
+    // після рестарту почало б новий вечір (В18) і стерло історію
+    setInterval(() => {
+      const now = Date.now();
+      for (const r of live.values()) if (r.clients.size && now - r.updatedAt >= touchEvery) touch(r, now);
+    }, Math.min(touchEvery, 60_000)),
   ];
   // hostId міняє лише broadcast: коли запас після рестарту мине, корона переходить без чекання на наступну подію
   setTimeout(() => live.forEach(broadcast), hostGrace + 50).unref();
@@ -439,7 +468,14 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
   function stop() {
     if (stopped) return;
     const now = Date.now();
-    db.tx(() => { for (const r of live.values()) db.setOnline(JSON.stringify({ at: now, ids: byJoined(r).filter((u) => shown(r, u, now)) }), r.code); });
+    // присутність для тихого рестарту і updated_at кімнат з людьми однією транзакцією: close-обробник після stopped уже нічого
+    // не пише, а кімната, де були люди, мусить пережити рестарт тим самим вечором (В18)
+    db.tx(() => {
+      for (const r of live.values()) {
+        db.setOnline(JSON.stringify({ at: now, ids: byJoined(r).filter((u) => shown(r, u, now)) }), r.code);
+        if (r.clients.size) touch(r, now);
+      }
+    });
     stopped = true;
     timers.forEach(clearInterval);
     for (const r of live.values()) for (const c of r.clients) {

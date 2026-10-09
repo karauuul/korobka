@@ -53,6 +53,7 @@ html{-webkit-tap-highlight-color:transparent}
 .i-eye{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z'/><circle cx='12' cy='12' r='3'/></svg>")}
 .i-dice{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='4' y='4' width='16' height='16' rx='4' fill='none' stroke='black' stroke-width='2'/><circle cx='9' cy='9' r='1.5'/><circle cx='15' cy='15' r='1.5'/><circle cx='15' cy='9' r='1.5'/><circle cx='9' cy='15' r='1.5'/></svg>")}
 .i-swap{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4'/></svg>")}
+.i-flame{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M6 0c1 3 4 4 4 7.5A4 4 0 0 1 2 7.5C2 5.6 3.4 4.6 4 3c.6 1.2 1.2 1.6 1.6 1.6C5.6 3 5.4 1.6 6 0z'/></svg>")}
 .i-plus{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><path d='M12 5v14M5 12h14'/></svg>")}
 
 /* ---------- знак ---------- */
@@ -297,6 +298,12 @@ html{-webkit-tap-highlight-color:transparent}
 .delta{height:26px;min-width:38px;padding:0 8px;border-radius:9px;display:inline-grid;place-items:center;flex:none;
   font:600 14px/1 var(--font-display);font-variant-numeric:tabular-nums;background:rgb(111 216 174/.12);color:var(--av-6);border:1px solid rgb(111 216 174/.26)}
 
+/* ---------- серія перемог поспіль: вогник з числом (від 2) ---------- */
+.streak{height:22px;padding:0 7px 0 5px;border-radius:999px;display:inline-flex;align-items:center;gap:2px;flex:none;
+  font:600 12px/1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--on-acc);background:linear-gradient(180deg,#ff8a5f,#d9481c);
+  box-shadow:0 6px 16px -6px rgb(255 107 61/.8)}
+.streak .i{--s:12px}
+
 /* ---------- остання гра: картка кімнати після гри ---------- */
 .last{padding:0;display:grid;grid-template-columns:128px minmax(0,1fr);min-height:0}
 .last__art{position:relative;border-right:1px solid var(--line)}
@@ -311,6 +318,18 @@ html{-webkit-tap-highlight-color:transparent}
 .last__w .avs{display:flex;gap:4px}
 .last__s{font:500 13px/1.2 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
 .last__w .chip{height:28px}
+/* вечір: «5 партій · 1 год 40 хв» і стрічка партій кольором переможця, остання з обводкою; нові плитки з’являються по черзі */
+.last__m{font:500 12px/1.2 var(--font-body);color:var(--t2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.eve{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.eve__p{flex:1 0 40px;max-width:72px;height:28px;border-radius:9px;display:grid;place-items:center;border:1px solid var(--line-2);
+  font:600 11px/1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--t2);background:rgb(255 255 255/.04);
+  animation:eve-in var(--d-slow) var(--ease-out) both;animation-delay:calc(var(--i) * 50ms)}
+.eve__p.is-a,.eve__p.is-b{color:var(--tc);background:var(--tc-soft);border-color:var(--tc-rim)}
+.eve__p.is-x{background:var(--cn-black);border-color:rgb(243 241 236/.35);color:var(--t1)}
+.eve__p.is-w{color:var(--acc);background:rgb(255 107 61/.08);border-color:rgb(255 107 61/.3)}
+.eve__p.is-now{box-shadow:0 0 0 2px var(--s1),0 0 0 3.5px var(--tc,var(--t2))}
+.eve__p.is-x.is-now{box-shadow:0 0 0 2px var(--s1),0 0 0 3.5px rgb(243 241 236/.6)}
+@keyframes eve-in{from{opacity:0;transform:translateY(6px)}}
 .last--b{border-color:rgb(91 130 255/.3);background:radial-gradient(120% 140% at 100% 0%,rgb(91 130 255/.16),transparent 60%),var(--block-bg)}
 .last--a{border-color:rgb(255 107 61/.3);background:radial-gradient(120% 140% at 100% 0%,rgb(255 107 61/.14),transparent 60%),var(--block-bg)}
 
@@ -429,4 +448,5 @@ html{-webkit-tap-highlight-color:transparent}
 /* ---------- рух ---------- */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
+  .eve__p{animation:none}   /* затримка по черзі лишилась би й без руху */
 }

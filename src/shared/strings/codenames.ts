@@ -86,6 +86,7 @@ export const codenames = {
   cnOver: 'Кінець',
   cnNoWinner: 'Без переможця',
   cnReason: { black: 'Чорна картка', gift: 'Останнє слово відкрили суперники' },
+  cnClueAria: (name: string, word: string, n: string) => `Підказка ${name}: ${word} ${n}`,
   cnToRoom: 'У кімнату',
   cnAgain: 'Ще раз',
 } as const;

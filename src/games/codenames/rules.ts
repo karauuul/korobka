@@ -322,6 +322,11 @@ export const codenames: GameDef<State, Action, View> = {
     if (s.phase !== 'over' || !s.over) return null;
     // ponytail: ?? для сесій, що стояли в over до появи players у SQLite; прибрати, коли таких не лишиться
     const players = s.over.players ?? Object.keys(s.seats).filter((p) => s.seats[p] !== null);
-    return { players, winners: players.filter((p) => (s.over?.teams?.[p] ?? s.seats[p]?.team) === s.over?.winner) };
+    const { winner, reason } = s.over;
+    // команда, причина й рахунок для стрічки вечора: після over ключ відкритий усім, тож нічого прихованого
+    return {
+      players, winners: players.filter((p) => (s.over?.teams?.[p] ?? s.seats[p]?.team) === winner),
+      team: winner, reason, found: { a: found(s, 'a'), b: found(s, 'b') }, total: { a: total(s, 'a'), b: total(s, 'b') },
+    };
   },
 };

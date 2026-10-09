@@ -4,7 +4,7 @@ import type { RoomView } from '../shared/protocol.ts';
 import { arrivals, hopTile } from './presence.ts';
 
 const room = (on: Record<string, boolean>): RoomView => ({
-  code: '4821', rev: 1, now: 0, ready: 0, hostId: 'a', ownerId: 'a', pick: 'codenames', session: null,
+  code: '4821', rev: 1, now: 0, ready: 0, hostId: 'a', ownerId: 'a', pick: 'codenames', session: null, evening: [],
   members: Object.entries(on).map(([id, online]) => ({ id, name: id, avatar: { c: 1, s: 'ring', p: 'solid' }, online, wins: 0, plays: 0 })),
 });
 

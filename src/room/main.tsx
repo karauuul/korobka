@@ -2,7 +2,7 @@
 import { createRoot } from 'react-dom/client';
 import { unlock, unlocked } from '../shared/audio.ts';
 import type { RoomBoot } from '../shared/protocol.ts';
-import { connect, storedLast } from './net.ts';
+import { connect } from './net.ts';
 import { App } from './Room.tsx';
 import { init } from './store.ts';
 
@@ -16,7 +16,8 @@ if (!boot) location.replace(`/?gone=${code}`);
 else {
   // startedAt у годиннику сервера: різниця з boot.now не залежить від того, наскільки годинник телефона відстає
   const game = boot.game && boot.startedAt !== null ? { id: boot.game, since: Date.now() - (boot.now - boot.startedAt) } : null;
-  init({ code: boot.code, me: boot.me, present: boot.present, game, landing: false, room: null, offline: false, restarting: false, full: false, limited: false, peek: null, last: storedLast(boot.code), delta: {}, arrived: [] });
+  init({ code: boot.code, me: boot.me, present: boot.present, game, landing: false, room: null, offline: false, restarting: false, full: false, limited: false, peek: null, arrived: [] });
+  try { localStorage.removeItem(`kb_last_${boot.code}`); } catch { /* «Остання гра» тепер з сервера: прибираємо старий запис */ }
   if (boot.me) connect();   // без профілю сокет відкриває крок профілю після POST /api/profile
   // Safari дає AudioContext лише з жесту. Гість може ввійти самою клавіатурою (автофокус ніка, Enter), тож і keydown;
   // capture і синхронно, ще до await POST профілю. Слухаємо, доки контекст не запрацює: перший жест міг не розблокувати

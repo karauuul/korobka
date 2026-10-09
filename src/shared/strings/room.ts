@@ -6,6 +6,11 @@ import { players, range } from './common.ts';
 /** Форма іменника за числом: one, few, many (spec v2 В14: 1 перемога, 2–4 перемоги, 5 перемог). */
 const form = (n: number, one: string, few: string, many: string) => ({ one, few, many } as Record<string, string>)[pluralUk.select(n)] ?? few;
 
+/** «1 партія, 2 партії, 5 партій». */
+const matchesN = (n: number) => `${n} ${form(n, 'партія', 'партії', 'партій')}`;
+/** «40 хв», «2 год», «1 год 40 хв». */
+const duration = (min: number) => (min < 60 ? `${min} хв` : min % 60 ? `${Math.floor(min / 60)} год ${min % 60} хв` : `${min / 60} год`);
+
 export const room = {
   room: 'Кімната',
   roomTitle: (code: string) => `коробка ${code}`,   // v2 4.3: <title> і og:title
@@ -35,7 +40,15 @@ export const room = {
   playersLabel: 'Гравці',
   /** «+2» у капсулі: ті, хто не влізли. */
   morePlayersAria: (n: number) => `Гравці, ще ${n}`,
-  lastGame: 'Остання гра',
+  // історія вечора (ідея 07): «5 партій · 1 год 40 хв», +N за вечір, серія перемог поспіль
+  evening: 'Вечір',
+  matchesN,
+  duration,
+  eveningMeta: (n: number, min: number) => `${matchesN(n)} · ${duration(min)}`,
+  eveningGain: (n: number) => `+${n} за вечір`,
+  streakN: (n: number) => `${n} поспіль`,
+  pipNone: 'Без переможця',
+  pipBlack: 'Чорна картка',
   winsWord: (n: number) => form(n, 'перемога', 'перемоги', 'перемог'),
   playsWord: (n: number) => form(n, 'гра', 'гри', 'ігор'),
   winsN: (n: number) => `${n} ${form(n, 'перемога', 'перемоги', 'перемог')}`,

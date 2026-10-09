@@ -1,10 +1,9 @@
 // Сокет кімнати (spec v2 2.9, 4.2; v1 3.4, 3.5): /ws?room=CODE, welcome, room.state, ack, hb, bye,
 // send() з id і обіцянкою ack, перепідключення з backoff, watchdog, visibilitychange, online, pageshow, перевірка build.
-import type { View as CnView } from '../games/codenames/types.ts';
 import { rebase } from '../shared/attention.ts';
-import { CLOSE, type ClientMsg, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
+import { CLOSE, type ClientMsg, type RoomView, type ServerMsg } from '../shared/protocol.ts';
 import { arrivals } from './presence.ts';
-import { get, set, type Last, type State } from './store.ts';
+import { get, set, type State } from './store.ts';
 
 declare const __BUILD__: string;
 
@@ -167,52 +166,10 @@ export function send(m: NoId<Out>): Promise<Ack> {
   });
 }
 
-// ---------- остання гра і +N перемог (02-room-after) ----------
-const LAST = () => `kb_last_${get().code}`;
-let base: Map<UserId, { wins: number; plays: number }> | null = null;   // перемоги на старті сесії
-
-export function storedLast(code: string): Last | null {
-  try { return JSON.parse(localStorage.getItem(`kb_last_${code}`) ?? 'null') as Last | null; } catch { return null; }
-}
-
-/** Різниця між знімками: нова сесія запам’ятовує перемоги, кінець сесії дає «Остання гра» і +N. */
+// ---------- поверх сесії ----------
+/** Нова сесія чи кінець сесії скидають «дивлюсь на кімнату». «Остання гра», +N і серії тепер з RoomView.evening (сервер). */
 function track(prev: RoomView | null, next: RoomView): Partial<State> {
-  const s = next.session, was = prev?.session;
-  const snap = () => new Map(next.members.map((m) => [m.id, { wins: m.wins, plays: m.plays }]));
-  if (s && s.id !== was?.id) {
-    const fresh = !!prev && !was;   // запуск на очах: попередні +N більше не потрібні
-    base = snap();
-    return fresh ? { delta: {}, peek: null } : { peek: null };
-  }
-  if (s || !was) return {};
-  const out: Partial<State> = { peek: null };
-  // Кодові імена: game.end іде з over чи setup, тож останній знімок сесії ще тримає кінець партії. З нього, а не з різниці
-  // перемог: вкладка, перезавантажена на підсумках, не має base, а «Остання гра» й +1 мусять бути ті самі, що в усіх
-  const v = was.game === 'codenames' ? (was.view as unknown as CnView) : null;
-  if (v?.phase === 'over' && v.over) {
-    const o = v.over, players = o.players ?? Object.keys(v.seats).filter((p) => v.seats[p]);   // players немає в старих сесіях
-    const winners = o.winner ? players.filter((p) => (o.teams?.[p] ?? v.seats[p]?.team) === o.winner) : [];   // teams немає в старих сесіях
-    const last: Last = { game: was.game, winners, players: players.length, ...(o.winner ? { team: o.winner, found: v.found, total: v.total } : {}) };
-    try { localStorage.setItem(LAST(), JSON.stringify(last)); } catch { /* лише в пам’яті */ }
-    base = null;
-    return { ...out, last, delta: Object.fromEntries(winners.map((id) => [id, 1])) };
-  }
-  if (base) {
-    const delta: Record<UserId, number> = {};
-    let played = 0;
-    for (const m of next.members) {
-      const b = base.get(m.id) ?? { wins: 0, plays: 0 };
-      if (m.plays > b.plays) played++;
-      if (m.wins > b.wins) delta[m.id] = m.wins - b.wins;
-    }
-    if (played) {
-      const last: Last = { game: was.game, winners: Object.keys(delta), players: played };
-      try { localStorage.setItem(LAST(), JSON.stringify(last)); } catch { /* лише в пам’яті */ }
-      Object.assign(out, { last, delta });
-    }
-  }
-  base = null;
-  return out;
+  return next.session?.id !== prev?.session?.id ? { peek: null } : {};
 }
 
 // ---------- версія і повернення у вкладку ----------

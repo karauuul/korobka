@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Ctx } from '../types.ts';
 import { codenames } from './rules.ts';
 import type { Action, State, Team, View } from './types.ts';
-import { agreedOn, blockerTeam, callClass, flipOn, clueNumber, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
+import { agreedOn, blockerTeam, callClass, flipOn, clueNumber, decisive, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
 import { waitingOnMe } from './signal.ts';
 
 // справжні правила: p0 капітан помаранчевих, p1 і p4 відгадують; p2 капітан синіх, p3 відгадує
@@ -123,6 +123,20 @@ test('стрілки по сітці 5×5 без переходу через к�
   assert.equal(gridStep(2, 'ArrowUp'), null);
   assert.equal(gridStep(24, 'ArrowDown'), null);
   assert.equal(gridStep(12, 'Enter'), null);
+});
+
+test('вирішальний хід: останнє відкриття, хто відкрив, підказка; без переможця його немає', () => {
+  const t = s.team, opp: Team = t === 'a' ? 'b' : 'a';
+  const [cap, guesser] = t === 'a' ? ['p0', 'p1'] : ['p2', 'p3'];
+  assert.equal(decisive(view(guesser)), null, 'до кінця партії нічого');
+  const black = s.board.findIndex((x) => x.key === 'x');
+  act(guesser, { type: 'reveal', card: black, turn: s.turn });
+  const v = view('p4');
+  assert.equal(v.over?.reason, 'black');
+  const d = decisive(v)!;
+  assert.deepEqual([d.card, d.by, d.clue?.word, d.clue?.by, v.board[d.card].key, v.over?.winner], [black, guesser, 'безмежжя', cap, 'x', opp]);
+  // та сама дошка, завершена без переможця
+  assert.equal(decisive({ ...v, over: { ...v.over!, winner: null, reason: 'ended' } }), null);
 });
 
 test('число підказки: крок 0…9 і ∞, авто з задуманих', () => {

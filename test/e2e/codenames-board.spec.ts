@@ -191,3 +191,29 @@ test.describe('лобі: переліт', () => {
     await ctx.close();
   });
 });
+
+// Рев’ю PR #7: найдовша підказка у вирішальному ході не розпирає підсумки й не обрізається: усе всередині картки
+for (const width of [320, 375]) {
+  test(`end-long ${width}: вирішальний хід усередині підсумків`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height: 640 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=end-long`);
+    await page.waitForSelector('.res__move');
+    await page.evaluate(() => document.fonts.ready);
+    const r = await page.evaluate(() => {
+      const res = document.querySelector<HTMLElement>('.res')!, box = res.getBoundingClientRect(), cs = getComputedStyle(res);
+      const [l, rt] = [box.left + parseFloat(cs.paddingLeft), box.right - parseFloat(cs.paddingRight)];
+      const parts = [...document.querySelectorAll<HTMLElement>('.res__clue, .res__clue > *, .res__card, .res__by')].map((e) => e.getBoundingClientRect());
+      const cw = document.querySelector<HTMLElement>('.res__cw')!;
+      return {
+        page: document.documentElement.scrollWidth - innerWidth, res: res.scrollWidth - res.clientWidth,
+        out: parts.filter((p) => p.left < l - 0.5 || p.right > rt + 0.5).length,
+        clipped: cw.scrollWidth - cw.clientWidth, size: parseFloat(getComputedStyle(cw).fontSize),
+      };
+    });
+    expect(r).toMatchObject({ page: 0, res: 0, out: 0 });
+    expect(r.clipped).toBeLessThanOrEqual(0);
+    expect(r.size).toBeGreaterThanOrEqual(10);
+    await ctx.close();
+  });
+}
