@@ -378,7 +378,7 @@ test('спірна підказка: сервер пише схоже слово
 
 test('слова компанії: перевірка як у lint-words, лише той, хто керує, лише в лобі, живуть у пам’яті кімнати', () => {
   assert.deepEqual(ownWord(' Борщик ', []), { word: 'борщик' });
-  assert.deepEqual(ownWord("сім'я", []), { word: 'сім’я' });
+  assert.deepEqual(ownWord('сім\x27я', []), { word: 'сім’я' });
   for (const w of ['два слова', 'нью-йорк', 'borsch', 'борщ1', '', 'мі\u{301}ст']) assert.deepEqual(ownWord(w, []), { code: 'WORD_FORMAT' }, w);
   assert.deepEqual(ownWord('вишиванка', []), { code: 'WORD_WIDE' });
   assert.deepEqual(ownWord('Ліс', []), { code: 'WORD_DUP' });           // є в словнику
