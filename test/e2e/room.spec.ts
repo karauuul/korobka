@@ -300,3 +300,27 @@ test('чанк гри вантажиться до «Грати», після т�
     socks.forEach((s) => s.close());
   }
 });
+
+// Рев’ю PR #15: невдалий прогрів не перезавантажує кімнату (vite:preloadError), а «Грати» потім вантажить чанк знову
+test('невдалий прогрів чанка: без перезавантаження, гра однаково запускається', async ({ browser, baseURL }) => {
+  const { page, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 } });
+  let failed = 0;
+  const chunk = /\/assets\/Game-[^/]+\.js$/;
+  await page.route(chunk, (route) => { failed++; return route.abort(); });
+  await page.evaluate(() => { (window as { kept?: boolean }).kept = true; });
+  const socks: WebSocket[] = [];
+  try {
+    for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(baseURL!, code, name))());
+    const cta = page.locator('.hero__cta .btn--primary');
+    await expect(cta).toHaveText('Грати');
+    await expect.poll(() => failed).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as { kept?: boolean }).kept)).toBe(true);
+    await page.unroute(chunk);
+    await cta.click();
+    await expect(page.locator('main.launch')).toBeVisible();
+    expect(await page.evaluate(() => (window as { kept?: boolean }).kept)).toBe(true);
+  } finally {
+    socks.forEach((s) => s.close());
+  }
+});

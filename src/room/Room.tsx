@@ -29,6 +29,11 @@ function backToRoom() {
 }
 
 const Wait = ({ now }: { now?: boolean }) => <div className={cls('wait', now && 'wait--now')}><i className="spark spark--load" aria-hidden="true" /></div>;
+/** Чанк гри: після тапу «Грати» знак одразу; рішення фіксується при появі, тож повторний рендер не ховає знак знову на 300 мс. */
+function Loading() {
+  const [now] = useState(() => sinceTap() < 5000);
+  return <Wait now={now} />;
+}
 
 /** Помилка в коді гри не валить шапку: лишається «← Кімната». */
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -103,7 +108,7 @@ export function App() {
         data-game={session?.game ?? room.pick}>
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         {inGame
-          ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Wait now={sinceTap() < 5000} />}>
+          ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Loading />}>
               <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} />
             </Suspense></Guard> : <Wait />}</div>
           : <main className="room">

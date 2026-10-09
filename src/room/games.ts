@@ -9,9 +9,12 @@ type GameView = ComponentType<GameProps<any, any>>;
 const MODULES = import.meta.glob<{ default: GameView }>('../games/*/Game.tsx');
 const LAZY = new Map<GameId, GameView>(), LOADS = new Map<GameId, Promise<{ default: GameView }>>();
 
+const NEED = new Set<GameId>();
+
+// Vite після скасованого vite:preloadError віддає undefined замість модуля: це теж невдача. Невдача не лишається в LOADS
 function load(id: GameId) {
   const f = MODULES[`../games/${id}/Game.tsx`]!;
-  if (!LOADS.has(id)) LOADS.set(id, f().catch((e) => { LOADS.delete(id); throw e; }));   // невдача не кешується
+  if (!LOADS.has(id)) LOADS.set(id, f().then((m) => m ?? Promise.reject(new Error(id))).catch((e) => { LOADS.delete(id); throw e; }));
   return LOADS.get(id)!;
 }
 
@@ -20,9 +23,12 @@ export function preloadGame(id: GameId) {
   if (`../games/${id}/Game.tsx` in MODULES) load(id).catch(() => {});
 }
 
+/** Чанк потрібен екрану, а не лише прогріву: тоді невдача завантаження перезавантажує сторінку (main.tsx). */
+export const chunkNeeded = () => NEED.size > 0;
+
 export function gameView(id: GameId): GameView | null {
   if (!(`../games/${id}/Game.tsx` in MODULES)) return null;
-  if (!LAZY.has(id)) LAZY.set(id, lazy(() => load(id)));
+  if (!LAZY.has(id)) LAZY.set(id, lazy(() => { NEED.add(id); return load(id).finally(() => NEED.delete(id)); }));
   return LAZY.get(id)!;
 }
 
