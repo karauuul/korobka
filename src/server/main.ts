@@ -124,9 +124,9 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string
 }
 
 /** Сервер на port (0 = будь-який вільний) з БД у dataDir. close() шле bye і 1012 сокетам і закриває БД (SIGTERM, тести). */
-export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS, hostGrace = undefined as number | undefined, resume = undefined as number | undefined } = {}) {
+export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS, hostGrace = undefined as number | undefined, resume = undefined as number | undefined, touchEvery = undefined as number | undefined } = {}) {
   const db = openDb(dataDir);
-  const hub = createHub(db, games, log, BUILD, hostGrace, resume);
+  const hub = createHub(db, games, log, BUILD, hostGrace, resume, touchEvery);
 
   // Ліміти: фіксоване вікно в хвилину на IP і маршрут (spec 3.10). Живуть у процесі сервера, тож рестарт їх скидає
   const hits = new Map<string, { n: number; reset: number }>();

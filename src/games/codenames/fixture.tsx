@@ -1,10 +1,11 @@
 // Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
 // ?f=lobby-host | lobby-guest | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | clue-promote | guess | guess-captain
-//    | guess-long | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | end | end-guest | end-none
+//    | guess-long | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | end | end-guest | end-none | end-black
+//    | end-long
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { wordEm } from '../../shared/fit.ts';
-import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
+import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol.ts';
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import Game from './Game.tsx';
@@ -23,8 +24,17 @@ const MORE = [
 ];
 const ALL = [...FIVE, ...MORE];
 
-const room = (members: MemberView[], hostId = 'ivan'): RoomView =>
-  ({ code: '4821', rev: 1, now: 0, hostId, ownerId: hostId, pick: 'codenames', members, ready: members.filter((m) => m.online).length, session: null });
+const room = (members: MemberView[], hostId = 'ivan', evening: Played[] = []): RoomView =>
+  ({ code: '4821', rev: 1, now: 0, hostId, ownerId: hostId, pick: 'codenames', members, ready: members.filter((m) => m.online).length, session: null, evening });
+// вечір підсумків: сині виграють утретє поспіль (Іван і Катя), Оля сиділа в помаранчевих у першій
+const P = (team: 'a' | 'b' | null, b: string[], a: string[], at: number, reason = 'all'): Played => ({
+  game: 'codenames', players: [...a, ...b], winners: team === 'b' ? b : team === 'a' ? a : [], team, reason,
+  found: team === 'a' ? { a: 9, b: 5 } : { a: 4, b: 8 }, total: { a: 9, b: 8 }, startedAt: at, finishedAt: at + 15 * 60_000,
+});
+const EVENING = [
+  P('a', ['ivan', 'katia'], ['olia', 'marko', 'denys'], 0), P('b', ['ivan', 'katia'], ['olia', 'marko', 'denys'], 20 * 60_000, 'black'),
+  P('b', ['ivan', 'katia'], ['olia', 'marko', 'denys'], 40 * 60_000), P('b', ['ivan', 'olia', 'katia'], ['marko', 'denys'], 60 * 60_000),
+];
 
 type Seats = Record<UserId, Seat | null>;
 const seat = (team: Team, role: Seat['role'] = 'guesser'): Seat => ({ team, role });
@@ -104,8 +114,21 @@ const FIXTURES: Record<string, () => Fixture> = {
   // згода: обидва, хто відгадує в синіх, на одній плитці (кільце і стос на «Відкрити»)
   'guess-all': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { ...GUESS, marks: { katia: 12, ivan: 12 } }) }),
   wide: () => ({ me: 'ivan', room: room(ALL), view: play('ivan', SEATS12, { ...GUESS, words: WIDE, marks: { katia: 8, ivan: 12, nv: 12, hk: 12, sh: 12 } }) }),
-  end: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
-  'end-guest': () => ({ me: 'denys', room: room(FIVE), view: play('denys', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
+  end: () => ({ me: 'ivan', room: room(FIVE, 'ivan', EVENING), view: play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
+  'end-guest': () => ({ me: 'denys', room: room(FIVE, 'ivan', EVENING), view: play('denys', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
+  // програш через чорну картку: Іван відкрив «клітку», вирішальна плитка чорна
+  'end-black': () => {
+    const view = play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 14, keys: true, over: { winner: 'a', reason: 'black', players: Object.keys(SEATS5), teams: TEAMS5 } });
+    view.board[6] = { ...view.board[6], by: 'ivan', clue: 7 };
+    view.log.push({ n: view.log.length + 1, kind: 'reveal', card: 6, by: 'ivan' });
+    return { me: 'ivan', room: room(FIVE, 'ivan', [...EVENING, P('a', ['ivan', 'olia', 'katia'], ['marko', 'denys'], 80 * 60_000, 'black')]), view };
+  },
+  // рев’ю 2: найдовша підказка (24 літери, межа поля) у вирішальному ході на 320
+  'end-long': () => {
+    const view = play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } });
+    view.clues[7] = { ...view.clues[7], word: 'електроенцефалографічний', number: 'inf' };
+    return { me: 'ivan', room: room(FIVE.map((m) => (m.id === 'olia' ? { ...m, name: 'Олександра-Марія' } : m)), 'ivan', EVENING), view };
+  },
   'end-none': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 6, reveals: 9, keys: true, over: { winner: null, reason: 'ended', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
   // r2: довгий нік того, хто підказує, і підказка на 7 літер (смуга 1280); нікому відгадувати в синіх; 5 тих, хто може підказувати
   'guess-long': () => {

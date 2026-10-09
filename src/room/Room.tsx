@@ -91,10 +91,10 @@ export function App() {
   const fresh = s.arrived;
   const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, back: backToRoom, openProfile: () => setProfile(true), pick, fresh };
   const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh };
-  const side = { room, me, online, delta: s.delta, pick, fresh };
-  // права колонка за станом (01-room): поки ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги» й «Остання гра»,
-  // а без «Останньої гри» (цей пристрій її не бачив) стіл лишається під «Перемогами»
-  const won = online.some((m) => m.wins > 0);
+  const side = { room, me, online, pick, fresh };
+  // права колонка за станом (01-room): поки вечір порожній і ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги»
+  // й «Вечір». Новий вечір у тих, хто вже вигравав: «Перемоги» і стіл під ними, доки не скінчиться перша партія
+  const played = room.evening.length > 0, won = played || online.some((m) => m.wins > 0);
   const G = inGame ? gameView(session!.game) : null;
 
   return (
@@ -109,10 +109,10 @@ export function App() {
           : <main className="room">
               <Stage {...stage} phone={phone} />
               {phone
-                ? <><Players {...side} />{s.last && <LastGame last={s.last} room={room} />}</>
+                ? <><Players {...side} />{room.evening.length > 0 && <LastGame room={room} />}</>
                 : <div className="side">
                     {won && <Wins {...side} />}
-                    {won && s.last ? <LastGame last={s.last} room={room} /> : <Table me={me} online={online} fresh={fresh} />}
+                    {won && played ? <LastGame room={room} /> : <Table me={me} online={online} fresh={fresh} />}
                   </div>}
               {/* док fixed, але в main: головна дія лишається в орієнтирі сторінки */}
               {phone && <div className="dock"><div className="dock__in glass"><Cta {...stage} dock /><Rules game={session?.game ?? room.pick} /></div></div>}

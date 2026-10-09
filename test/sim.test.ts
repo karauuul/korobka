@@ -14,7 +14,9 @@ import type { Avatar } from '../src/shared/avatar.ts';
 import type { RoomView, ServerMsg } from '../src/shared/protocol.ts';
 import type { View as CnView } from '../src/games/codenames/types.ts';
 import { start } from '../src/server/main.ts';
-import { openDb } from '../src/server/db.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { MIGRATIONS, openDb } from '../src/server/db.ts';
+import { gains, streaks } from '../src/shared/evening.ts';
 
 // Фейкова гра для крайніх випадків платформи (справжні правила в останньому тесті): у кожного за столом таємне число, 3 очки дають перемогу.
 type St = { phase: 'setup' | 'play' | 'over'; seats: string[]; score: Record<string, number>; secret: Record<string, string>; log: { n: number; by: string }[] };
@@ -357,6 +359,13 @@ test('справжні Кодові імена через рушій: запус
     ok(await guesser.send({ t: 'game.action', a: { type: 'reveal', card: black, turn: cn(guesser).turn } }));
     await all((v) => v.phase === 'over' && v.over?.reason === 'black');
     const winners = bots.filter((b) => seat(b)?.team !== team).map((b) => b.me);
+    // історія вечора: партія в RoomView разом зі знімком over, з командою, причиною й рахунком
+    const ev = bots[0].room!.evening;
+    assert.equal(ev.length, 1);
+    assert.deepEqual([ev[0].game, ev[0].team, ev[0].reason, ev[0].found, [...ev[0].winners].sort()],
+      ['codenames', team === 'a' ? 'b' : 'a', 'black', cn(bots[0]).found, [...winners].sort()]);
+    assert.deepEqual(ev[0].total, cn(bots[0]).total);
+    assert.ok(!('log' in ev[0]), 'лог партії лишається в matches');
     ok(await bots[0].send({ t: 'game.end' }));
     const r = await bots[0].until((x) => x.session === null);
     for (const m of r.members) assert.deepEqual([m.wins, m.plays], [winners.includes(m.id) ? 1 : 0, 1], m.name);
@@ -418,6 +427,156 @@ test('стара сесія Кодових імен в over без captained: «
     db.close();
     assert.deepEqual(JSON.parse(row.memory).captained, caps);
   } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('історія вечора: партії, +N, серії, рестарт, новий вечір після 6 год', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  let srv = await start({ port: 0, dataDir, games: { codenames: fake } });
+  port = srv.port;
+  const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
+  const [A, B, C, D] = bots;
+  /** Партія фейкової гри: win набирає 3 очки; повертає знімок A після over. */
+  const match = async (win: Bot) => {
+    ok(await A.act(A.view().phase === 'setup' ? 'start' : 'rematch'));
+    for (let i = 0; i < 2; i++) ok(await win.act('point'));
+    const r = ok(await win.act('point'));
+    return A.until((x) => x.rev >= r.rev);
+  };
+  try {
+    for (const b of bots) await b.profile();
+    code = (await A.http('POST', '/api/rooms')).body.code;
+    for (const b of bots) await b.connect();
+    await A.until((x) => x.members.filter((m) => m.online).length === 4);
+    assert.equal(A.room!.evening.length, 0);
+    ok(await A.send({ t: 'game.launch' }));
+    await A.until((x) => x.session !== null);
+    // секрети гри не йдуть ні в історію, ні до тих, кому не належать
+    await match(B);
+    const r1 = await match(B);
+    assert.deepEqual(streaks(r1.evening)[B.me], 2);
+    const r = await match(C);
+    assert.deepEqual(r.evening.map((p) => p.winners), [[B.me], [B.me], [C.me]]);
+    assert.ok(r.evening.every((p) => p.game === 'codenames' && p.players.length === 4 && p.finishedAt >= p.startedAt));
+    assert.deepEqual([gains(r.evening)[B.me], gains(r.evening)[C.me], gains(r.evening)[D.me]], [2, 1, undefined]);
+    assert.deepEqual([streaks(r.evening)[B.me], streaks(r.evening)[C.me]], [undefined, 1], 'програш рве серію');
+    for (const b of bots) assert.ok(!JSON.stringify(A.room!.evening).includes(b.view().mine!), 'секрет в історії');
+    ok(await A.send({ t: 'game.end' }));
+    await A.until((x) => x.session === null);
+
+    // рестарт: вечір з matches від evening_at. Регресія рев’ю (Codex P2): люди на зв’язку, але 7 год без дій, тож updated_at
+    // давній; close-обробник після stop() нічого не пише, і без запису в stop() рестарт почав би новий вечір
+    const stale = openDb(dataDir);
+    stale.touchRoom(Date.now() - 7 * 3600_000, code);
+    stale.close();
+    await srv.close();
+    for (const b of bots) await b.closeCode();
+    srv = await start({ port, dataDir, games: { codenames: fake } });
+    await A.connect();
+    assert.deepEqual(A.room!.evening.map((p) => p.winners), [[B.me], [B.me], [C.me]]);
+
+    // усі офлайн понад 6 год (В18): новий вечір без партій, перемоги лишаються
+    A.ws!.close();
+    await A.closeCode();
+    await srv.close();
+    const db = openDb(dataDir);
+    db.touchRoom(Date.now() - 7 * 3600_000, code);
+    db.close();
+    srv = await start({ port, dataDir, games: { codenames: fake } });
+    await A.connect();
+    assert.equal(A.room!.evening.length, 0);
+    assert.deepEqual([A.member(B).wins, A.member(C).wins], [2, 1]);
+    // і вже з новим evening_at після ще одного рестарту
+    A.ws!.close();
+    await A.closeCode();
+    await srv.close();
+    srv = await start({ port, dataDir, games: { codenames: fake } });
+    await A.connect();
+    assert.equal(A.room!.evening.length, 0);
+  } finally {
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Регресія рев’ю (раунд 2): stop() рятує лише чисту зупинку. Простій з людьми на зв’язку тримає updated_at періодичний запис
+// (запас скорочено до 300 мс), тож і падіння процесу без stop() після 6 год без дій не починає новий вечір
+test('простій з людьми на зв’язку: updated_at рухається без дій, падіння без stop() лишає вечір', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const crashDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, touchEvery: 300 });
+  let after: Awaited<ReturnType<typeof start>> | null = null;
+  port = srv.port;
+  const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
+  const [A, B] = bots;
+  const updated = () => { const db = openDb(dataDir); try { return db.room(code)!.updated_at; } finally { db.close(); } };
+  try {
+    for (const b of bots) await b.profile();
+    code = (await A.http('POST', '/api/rooms')).body.code;
+    for (const b of bots) await b.connect();
+    await A.until((x) => x.members.filter((m) => m.online).length === 4);
+    ok(await A.send({ t: 'game.launch' }));
+    ok(await A.act('start'));
+    for (let i = 0; i < 2; i++) ok(await B.act('point'));
+    const win = ok(await B.act('point'));
+    await A.until((x) => x.rev >= win.rev && x.evening.length === 1);
+    // ніхто нічого не робить, лише heartbeat; у БД останній запис 7 год тому
+    const db = openDb(dataDir);
+    db.touchRoom(Date.now() - 7 * 3600_000, code);
+    db.close();
+    const t0 = Date.now();
+    for (let i = 0; updated() < t0 - 1000; i++) {
+      assert.ok(i < 30, 'updated_at не рухається без дій');
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    // падіння: знімок БД у цю мить, без stop(), і новий процес на ньому
+    const snap = new DatabaseSync(join(dataDir, 'app.db'));
+    snap.prepare('VACUUM INTO ?').run(join(crashDir, 'app.db'));
+    snap.close();
+    after = await start({ port: 0, dataDir: crashDir, games: { codenames: fake } });
+    port = after.port;
+    const X = new Bot('Аня');
+    X.cookie = A.cookie;
+    await X.connect();
+    assert.equal(X.room!.evening.length, 1, 'вечір після падіння');
+    X.ws?.close();
+  } finally {
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
+    await after?.close();
+    rmSync(dataDir, { recursive: true, force: true });
+    rmSync(crashDir, { recursive: true, force: true });
+  }
+});
+
+// stop() пише в одній транзакції і присутність для тихого рестарту (online), і updated_at кімнати з людьми (вечір В18)
+test('stop() зберігає і online, і updated_at кімнати з людьми', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake } });
+  port = srv.port;
+  const bots = ['Аня', 'Богдан'].map((n) => new Bot(n));
+  let closed = false;
+  try {
+    for (const b of bots) await b.profile();
+    code = (await bots[0].http('POST', '/api/rooms')).body.code;
+    for (const b of bots) await b.connect();
+    await bots[0].until((x) => x.members.filter((m) => m.online).length === 2);
+    const db = openDb(dataDir);
+    db.touchRoom(Date.now() - 7 * 3600_000, code);
+    db.close();
+    const t0 = Date.now();
+    await srv.close();
+    closed = true;
+    const raw = new DatabaseSync(join(dataDir, 'app.db'));
+    const row = raw.prepare('SELECT online, updated_at FROM rooms WHERE code = ?').get(code) as { online: string; updated_at: number };
+    raw.close();
+    assert.ok(row.updated_at >= t0, 'updated_at записано в stop()');
+    assert.deepEqual((JSON.parse(row.online) as { ids: string[] }).ids, bots.map((b) => b.me));
+  } finally {
+    bots.forEach((b) => b.ws?.close());
+    if (!closed) await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
@@ -615,6 +774,36 @@ test('порядок учасників з однаковим joined_at той �
     db.close();
     db = openDb(dataDir);
     assert.deepEqual(db.members('1111').map((m) => m.user), ['z', 'm', 'a', 'b']);
+  } finally {
+    db.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Регресія рев’ю (P2): компанія грає без перерви понад 6 год; початок вечора наявних кімнат іде ланцюжком партій, а не вікном 6 год
+// Версія 3 це БД з тихим рестартом (стовпець online, PR #6): міграція вечора йде четвертою й не пропускається
+for (const from of [2, 3]) test(`міграція 4 з версії ${from}: початок вечора наявних кімнат ланцюжком партій і відкритої сесії`, () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const H = 3600_000, now = Date.now();
+  const old = new DatabaseSync(join(dataDir, 'app.db'));
+  for (const m of MIGRATIONS.slice(0, from)) old.exec(m as string);
+  old.exec(`PRAGMA user_version = ${from}`);
+  const room = old.prepare(`INSERT INTO rooms(code, owner, pick, session, memory, rev, created_at, updated_at) VALUES (?, NULL, 'codenames', ?, '{}', 0, 0, ?)`);
+  const match = old.prepare(`INSERT INTO matches(room, game, players, result, started_at, finished_at) VALUES (?, 'codenames', '[]', '{"players":[],"winners":[]}', ?, ?)`);
+  room.run('1111', null, now);                  // довгий вечір: партії 8, 5 і 1 год тому
+  for (const h of [8, 5, 1]) match.run('1111', now - h * H, now - h * H + H / 4);
+  room.run('2222', null, now);                  // вчорашня партія за межею 6 год не входить
+  for (const h of [20, 1]) match.run('2222', now - h * H, now - h * H + H / 4);
+  room.run('3333', JSON.stringify({ startedAt: now - 9 * H }), now);   // сесія відкрита 9 год тому, перша партія 8.5 год тому
+  match.run('3333', now - 17 * H, now - 16 * H);
+  match.run('3333', now - 8.5 * H, now - 8 * H);
+  room.run('4444', null, 5000);                 // без партій: остання активність
+  old.close();
+  const db = openDb(dataDir);
+  try {
+    assert.deepEqual(['1111', '2222', '3333', '4444'].map((c) => db.room(c)!.evening_at), [now - 8 * H, now - H, now - 9 * H, 5000]);
+    assert.equal(db.played('1111', db.room('1111')!.evening_at).length, 3);
+    db.setEvening(1, '1111');   // стовпець є: запис не падає з «no column named evening_at»
   } finally {
     db.close();
     rmSync(dataDir, { recursive: true, force: true });

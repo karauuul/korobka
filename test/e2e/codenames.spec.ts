@@ -338,6 +338,14 @@ test('Кодові імена: повна партія на 4, обрив, ре�
         await expect(row.locator('.delta')).toHaveText('+1');
         await expect(row.locator('.res__w')).toContainText('1');
       }
+      // вирішальний хід: підказка того, хто підказує, плитка останнього відкриття й той, хто її відкрив
+      const move = p.page.locator('.res__move');
+      await expect(move.locator('.res__clue')).toContainText('ВЕЛОСИПЕДИСТ8');
+      await expect(move.locator('.res__key')).toHaveClass(new RegExp(`\\bis-${second}\\b`));
+      await expect(move.locator('.res__by')).toContainText(g2.name);
+      // для скрінрідера вирішальний хід лише в описі діалогу (підказка, слово, ключ, хто відкрив), сам рядок прихований
+      await expect(move).toHaveAttribute('aria-hidden', 'true');
+      await expect(p.page.locator('dialog.res')).toHaveAccessibleDescription(new RegExp(`^Підказка ${cap2.name}: велосипедист 8\\. .+: ${second === 'a' ? 'помаранчеві' : 'сині'}\\. ${g2.name}$`));
     }
     await expect(host.page.getByRole('button', { name: 'Ще раз' })).toBeVisible();
     // кінець у прихованій вкладці: мітка без стуку
@@ -359,7 +367,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     srv = await start({ port, dataDir });
     for (const p of all) await expect(p.page.locator('dialog.res')).not.toHaveAttribute('inert');
 
-    // регресія r2: вкладка, перезавантажена на підсумках, бачить ту саму «Остання гра» і ті самі +1, що всі
+    // регресія r2: вкладка, перезавантажена на підсумках, бачить той самий «Вечір» і ті самі +1, що всі (тепер із сервера)
     await olia.page.reload();
     await expect(olia.page.locator('.res')).toBeVisible();
 
@@ -379,8 +387,14 @@ test('Кодові імена: повна партія на 4, обрив, ре�
       }
     }
     await expect(marko.page.getByRole('button', { name: 'Повернутися' })).toHaveCount(0);
-    await expect(host.page.locator('.last')).toContainText('Кодові імена');
-    await expect(olia.page.locator('.last')).toContainText('Кодові імена');
+    // «Вечір»: остання партія і стрічка з однією плиткою кольору переможців
+    for (const p of [host, olia]) {
+      await expect(p.page.locator('.last')).toContainText('Кодові імена');
+      await expect(p.page.locator('.last__m')).toHaveText(/^1 партія · \d+ хв$/);
+      await expect(p.page.locator('.eve__p')).toHaveCount(1);
+      await expect(p.page.locator('.eve__p')).toHaveClass(new RegExp(`\\bis-${second}\\b.*\\bis-now\\b`));
+      await expect(p.page.locator('.eve__p')).toContainText('8:');
+    }
     await expect(host.page.locator('.hero__cta .btn--primary')).toHaveText('Грати');
     await shot(host, '11-room-after-host');
     await shot(olia, '11-room-after-guest');

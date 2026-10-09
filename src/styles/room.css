@@ -84,7 +84,11 @@ button.lb__row:hover{background:rgb(255 255 255/.04)}
 .lb__row .host{width:20px;height:20px;border-radius:7px;right:-6px;top:-6px;box-shadow:0 0 0 3px #15151a}
 .lb__row .host .i{--s:12px}
 .lb__b{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
-.lb__n{font:600 16px/1.1 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb__nm{display:flex;align-items:center;gap:6px;min-width:0}
+.lb__n{min-width:0;font:600 16px/1.1 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* серія в рядку рейтингу: вогник з числом кольором акценту, без пігулки */
+.lb__nm .streak{height:auto;padding:0;background:none;box-shadow:none;color:var(--acc);font-size:13px}
+.lb__nm .streak .i{--s:13px}
 .lb__bar{display:block;height:6px;border-radius:3px;
   background:linear-gradient(90deg,color-mix(in srgb,var(--av) 50%,transparent) var(--w),rgb(255 255 255/.05) var(--w))}
 .lb__w{min-width:36px;text-align:right;font:500 24px/1 var(--font-display);letter-spacing:-.02em}
@@ -136,6 +140,8 @@ button.lb__row:hover{background:rgb(255 255 255/.04)}
   .room .player__n{margin-top:10px;font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .room .player .host{box-shadow:0 0 0 3px #16161b}
   .room .player__w .delta{height:20px;min-width:0;padding:0 5px;font-size:12px;border-radius:6px}
+  .room .player{position:relative}
+  .room .player .streak{position:absolute;z-index:1;top:34px;left:calc(50% - 36px);height:20px;font-size:11px;box-shadow:0 0 0 3px #16161b}   /* нижній лівий кут аватара: верхній правий тримає корона */
   .room .last{height:auto;min-height:150px}
 }
 @media (max-width:374px){

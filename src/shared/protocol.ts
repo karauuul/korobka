@@ -1,6 +1,7 @@
 // Протокол кімнати (spec v2 4.2, 4.3; конверт, ack, heartbeat і версія з v1 3.4).
 // Сокет: wss://korobka.katr.net/ws?room=4821. Відкриття сокета і є room.join, reconnect це той самий URL.
 import type { GameId } from '../games/meta.ts';
+import type { Outcome } from '../games/types.ts';
 import type { Avatar } from './avatar.ts';
 
 export type UserId = string;
@@ -12,6 +13,9 @@ export type ProfileUpdate = { name: string; avatar: Avatar };
 /** Проєкція стану гри. Створює лише project() у server/rooms.ts через def.view(), тож сирий стан у room.state не проходить typecheck. */
 export type Projected<V> = V & { readonly __projected: true };
 
+/** Партія поточного вечора (рядок matches, В18): записується в мить over, тож у ній немає нічого прихованого. */
+export type Played = Outcome & { game: GameId; startedAt: number; finishedAt: number };
+
 export type MemberView = { id: UserId; name: string; avatar: Avatar; online: boolean; wins: number; plays: number };
 export type RoomView = {
   code: string; rev: number; now: number;
@@ -19,6 +23,7 @@ export type RoomView = {
   members: MemberView[];                            // усі учасники, клієнт фільтрує за online; name уже з суфіксом «2»
   ready: number;                                    // скільки сяде за стіл при запуску: після рестарту online показує й тих, хто ще перепідключається
   session: { id: string; game: GameId; view: Projected<unknown> } | null;
+  evening: Played[];                                // партії вечора від найдавнішої: «Вечір», «Остання гра», +N і серії
 };
 
 /** Boot JSON сторінок (4.3). */

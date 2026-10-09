@@ -2,6 +2,7 @@
 // Телефон і десктоп мають різне дерево (06-codenames-m), тож вибір робить matchMedia, а не CSS.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as KeyEv, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
+import { streaks } from '../../shared/evening.ts';
 import { calm, cssVar, flipFrom, flyBy, motion, pagePos } from '../../shared/flip.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
@@ -12,8 +13,8 @@ import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import type { Action, Team, View } from './types.ts';
 import {
-  MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, blockerTeam, callClass, captainOf, clueNumber, currentClue, flipOn, gridStep, history, lastReveal, marksOn, needs, news,
-  other, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
+  MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, blockerTeam, callClass, captainOf, clueNumber, currentClue, decisive, flipOn, gridStep, history, lastReveal, marksOn,
+  needs, news, other, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
 } from './ui.ts';
 import './codenames.css';
 
@@ -788,10 +789,15 @@ function Results({ v, room, me, act, who, sealed, backToRoom }: Ctx & { backToRo
   // рахунок команди не рветься між рядками на 320: «Сині 0 з» і «9» окремо
   const seg = (t: Team) => <span className="nw">{S.cnTeam[t]} {score(t)}</span>;
   const reason = o.reason === 'black' || o.reason === 'gift' ? `${S.cnReason[o.reason]} · ` : '';
-  // відкриття, що закінчило партію, приходить тим самим знімком, що й over: гра вже inert, тож слово, ключ і хто відкрив живуть тут
+  // відкриття, що закінчило партію, приходить тим самим знімком, що й over: гра вже inert, тож слово, ключ і хто відкрив живуть тут.
+  // Вирішальний хід над переможцями показує те саме з підказкою; для скрінрідера все це один опис діалогу, а сам рядок прихований
   const fin = o.reason === 'ended' ? null : lastReveal(v);
   const finTile = fin === null ? null : v.board[fin];
-  const finSay = finTile && S.cnSay(tileWord(finTile.word), S.cnKey[finTile.key ?? 'n'], whom(finTile.by ?? '')?.name);
+  const move = decisive(v), clue = move?.clue;
+  const finSay = finTile && [clue && S.cnClueAria(whom(clue.by)?.name ?? '', clue.word, num(clue.number)),
+    S.cnSay(tileWord(finTile.word), S.cnKey[finTile.key ?? 'n'], whom(finTile.by ?? '')?.name)].filter(Boolean).join('. ');
+  // серія з історії вечора: партія, що щойно скінчилась, у ній уже є (сервер пише її в мить over)
+  const streak = streaks(room.evening);
   return (
     <>
       <div className={`scrim scrim--${w ?? 'n'}`} />
@@ -804,12 +810,14 @@ function Results({ v, room, me, act, who, sealed, backToRoom }: Ctx & { backToRo
             ? <>{reason}<b className="nw">{score(w)}</b> · {seg(other(w))}</>
             : <>{seg('a')} · {seg('b')}</>}</p>
         </div>
+        {move && <Decisive move={move} v={v} whom={whom} />}
         {w && winners.length > 0 && (
           <ul className={`res__win is-${w}`} aria-label={S.cnTeam[w]}>
             {winners.map((p) => {
               const m = whom(p);
               return m && (
                 <li key={p}>
+                  {(streak[p] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[p])}><i className="i i-flame" />{streak[p]}</span>}
                   <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} />
                   <span className="res__n">{m.name}</span>
                   <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" />{m.wins}</span></span>
@@ -832,5 +840,28 @@ function Results({ v, room, me, act, who, sealed, backToRoom }: Ctx & { backToRo
         </div>
       </dialog>
     </>
+  );
+}
+
+/** Вирішальний хід над переможцями: підказка з аватаром того, хто її дав, плитка останнього відкриття, що перевертається
+ *  в колір ключа (чорна, якщо програш через чорну картку), і хто відкрив. Лише картинка: скрінрідер чує це в описі діалогу (finSay). */
+function Decisive({ move, v, whom }: { move: NonNullable<ReturnType<typeof decisive>>; v: View; whom: (p: UserId) => MemberView | undefined }) {
+  const tile = v.board[move.card], key = tile.key ?? 'n', c = move.clue, capt = c && whom(c.by), by = whom(move.by);
+  return (
+    <div className="res__move" aria-hidden="true">
+      {c && (
+        <span className={`res__clue is-${c.team}`}>
+          {capt && <Av m={capt} />}<span className="res__cw" style={{ '--len': [...c.word].length } as CSSProperties}>{upper(c.word)}</span><b>{num(c.number)}</b>
+        </span>
+      )}
+      {c && <i className="i i-back res__arr" />}
+      <span className="res__card">
+        <span className="res__flip">
+          <span className="res__face">{upper(tile.word)}</span>
+          <span className={`res__face res__key is-${key}`}>{upper(tile.word)}</span>
+        </span>
+      </span>
+      {by && <span className="res__by"><Av m={by} /><span className="res__byn">{by.name}</span></span>}
+    </div>
   );
 }
