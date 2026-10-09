@@ -118,7 +118,8 @@ function useSeatFlight(root: RefObject<HTMLElement | null>, v: View) {
     for (const x of items) for (const a of x.getAnimations()) a.cancel();
     return { items, at: new Map(items.map((x) => [x.dataset.fly!, pagePos(x)])) };
   };
-  // ширина вікна чи шрифти зсувають картки без зміни розсадки: старий знімок дав би переліт з чужого місця
+  // ширина вікна чи шрифти зсувають картки без зміни розсадки: старий знімок дав би переліт з чужого місця;
+  // посеред перельоту не міряємо, це зробить його кінець
   useEffect(() => {
     const again = () => {
       const el = root.current;
@@ -154,7 +155,12 @@ function useSeatFlight(root: RefObject<HTMLElement | null>, v: View) {
     const id = ++flight.current;
     // .block ріже все, що за краєм, а картка летить в іншу команду
     el.classList.toggle('is-flying', flights.length > 0);
-    Promise.all(flights.map((a) => a.finished)).catch(() => {}).finally(() => { if (flight.current === id) el.classList.remove('is-flying'); });
+    // сіли: знімок наново, бо вікно чи шрифти могли змінитись посеред перельоту, а тоді перемір відкладено
+    Promise.all(flights.map((a) => a.finished)).catch(() => {}).finally(() => {
+      if (flight.current !== id) return;
+      el.classList.remove('is-flying');
+      if (last.current && el.isConnected) last.current.at = measure(el).at;
+    });
     const pop = (x: Element | null | undefined, k: Keyframe[], ms: number, pseudoElement?: string) =>
       x?.animate(k, { duration: ms, delay: land, easing: 'ease-out', pseudoElement });
     TEAMS.forEach((t, i) => {

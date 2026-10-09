@@ -91,15 +91,15 @@ function seatAll(s: State, ids: PlayerId[], ctx: Ctx) {
   const fresh = table.filter((p) => !captained(memory).includes(p));
   const wins = new Map(ctx.members.map((m) => [m.id, m.wins]));
   const odd: Team = rng() < 0.5 ? 'a' : 'b';   // команда, якій дістанеться непарний гравець
-  let best: PlayerId[] = [], gap = Infinity;
   const gapOf = (seq: PlayerId[]) => Math.abs(seq.reduce((sum, p, j) => sum + (j % 2 === 0 ? 1 : -1) * (wins.get(p) ?? 0), 0));
-  for (let i = 0; i < TRIES && gap > 0; i++) {
+  let best = [...table], gap = Infinity;   // за столом менше двох: рівняти нічого, капітан один або нікого
+  for (let i = 0; i < TRIES && gap > 0 && table.length >= 2; i++) {
     // перші двоє стають капітанами: спершу свіжі, одного свіжого доповнює будь-хто
     const caps = shuffled(fresh, rng).slice(0, 2);
-    const rest = shuffled(table.filter((p) => !caps.includes(p)), rng);
-    const [c0, c1, ...others] = [...caps, ...rest];
-    // обидва боки для пари капітанів: інакше перший (єдиний свіжий) завжди йшов би в більшу команду
-    for (const seq of [[c0, c1, ...others], [c1, c0, ...others]]) {
+    const [c0, c1, ...rest] = [...caps, ...shuffled(table.filter((p) => !caps.includes(p)), rng)];
+    // обидва боки для пари капітанів, перший навмання: інакше єдиний свіжий завжди йшов би в більшу команду, зокрема при рівних сумах
+    const both = [[c0, c1, ...rest], [c1, c0, ...rest]];
+    for (const seq of rng() < 0.5 ? both : both.reverse()) {
       const diff = gapOf(seq);
       if (diff < gap) [best, gap] = [seq, diff];
     }
@@ -148,8 +148,6 @@ function rotateCaptains(s: State) {
 }
 
 function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
-  // сесія з часів до captained: хто вже бачив ключ у поточній партії, той і підказував, поки toSetup не стер exCaptains
-  ctx.memory.captained ??= [...s.exCaptains];
   const host = () => need(by === ctx.hostId, 'NOT_HOST');
   const phase = (...ps: State['phase'][]) => need(ps.includes(s.phase), 'PHASE');
   const guesser = () => {
@@ -315,6 +313,10 @@ export const codenames: GameDef<State, Action, View> = {
     delete s.seats[p];
     delete s.marks[p];
     s.order = s.order.filter((x) => x !== p);
+  },
+  /** Сесія з часів до captained: хто бачив ключ у поточній партії, той уже підказував. До будь-якого шляху, що стирає exCaptains (toSetup, game.end). */
+  restore(s, memory) {
+    memory.captained ??= [...s.exCaptains];
   },
   result(s) {
     if (s.phase !== 'over' || !s.over) return null;

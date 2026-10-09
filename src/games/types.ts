@@ -20,5 +20,6 @@ export interface GameDef<S, A, V> {
   view(s: S, viewer: PlayerId | null): V;           // ЄДИНИЙ шлях від стану до мережі; null і чужі id = глядач
   join?(s: S, p: PlayerId, ctx: Ctx): void;         // новий учасник кімнати під час сесії
   leave?(s: S, p: PlayerId, ctx: Ctx): void;        // room.leave або room.kick
-  result?(s: S): { players: PlayerId[]; winners: PlayerId[] } | null;   // не null лише в 'over'; rematch знову дає null
+  result?(s: S): { players: PlayerId[]; winners: PlayerId[] } | null;
+  restore?(s: S, memory: Memory): void;           // сесія піднялась з БД: дотягнути пам’ять вечора зі станом старішого формату   // не null лише в 'over'; rematch знову дає null
 }

@@ -151,15 +151,12 @@ test.describe('лобі: переліт', () => {
     await ctx.close();
   });
 
-  test('після зміни ширини вікна картка летить зі свого місця', async ({ browser }) => {
-    const { ctx, page } = await open(browser, 1440);
-    await page.setViewportSize({ width: 1100, height: 900 });
-    await page.waitForTimeout(200);
-    const before: Record<string, number[]> = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.places [data-fly]')]
-      .map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.fly!, [r.left + scrollX, r.top + scrollY]]; })));
+  const places = (page: Page): Promise<Record<string, number[]>> => page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.places [data-fly]')]
+    .map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.fly!, [r.left + scrollX, r.top + scrollY]]; })));
+  /** Перемішати й порівняти кадр 0 кожного перельоту з місцями до кліку. */
+  async function fliesFrom(page: Page, before: Record<string, number[]>) {
     await page.getByRole('button', { name: 'Перемішати' }).click();
     await expect.poll(() => flying(page)).toBe(true);
-    // кадр 0 кожного перельоту: картка ще там, де була до перемішування
     const start: Record<string, number[]> = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.places [data-fly]')].flatMap((e) => {
       const a = e.getAnimations()[0];
       if (!a) return [];
@@ -173,6 +170,24 @@ test.describe('лобі: переліт', () => {
       expect(Math.abs(x - before[id][0]), id).toBeLessThan(1);
       expect(Math.abs(y - before[id][1]), id).toBeLessThan(1);
     }
+  }
+
+  test('зміна ширини посеред перельоту: наступний переліт теж зі справжніх місць', async ({ browser }) => {
+    const { ctx, page } = await open(browser, 1440);
+    await page.getByRole('button', { name: 'Перемішати' }).click();
+    await expect.poll(() => flying(page)).toBe(true);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect.poll(() => flying(page)).toBe(false);
+    await page.waitForTimeout(100);
+    await fliesFrom(page, await places(page));
+    await ctx.close();
+  });
+
+  test('після зміни ширини вікна картка летить зі свого місця', async ({ browser }) => {
+    const { ctx, page } = await open(browser, 1440);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(200);
+    await fliesFrom(page, await places(page));
     await ctx.close();
   });
 });

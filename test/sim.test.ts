@@ -379,6 +379,49 @@ test('справжні Кодові імена через рушій: запус
   }
 });
 
+test('стара сесія Кодових імен в over без captained: «До кімнати» після рестарту не губить, хто підказував', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  let srv = await start({ port: 0, dataDir });
+  port = srv.port;
+  const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
+  let caps: string[] = [];
+  try {
+    for (const b of bots) assert.equal((await b.profile()).status, 200);
+    code = (await bots[0].http('POST', '/api/rooms')).body.code;
+    for (const b of bots) await b.connect();
+    await bots[0].until((x) => x.members.filter((m) => m.online).length === 4);
+    ok(await bots[0].send({ t: 'game.launch' }));
+    await bots[0].until((x) => (x.session?.view as unknown as CnView | undefined)?.startBlockers.length === 0);
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'start' } }));
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'endGame' } }));
+    await bots[0].until((x) => (x.session?.view as unknown as CnView).phase === 'over');
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
+    // так виглядає кімната, збережена до появи Memory.captained
+    const db = openDb(dataDir);
+    const row = db.room(code)!;
+    caps = (JSON.parse(row.session!).state as { exCaptains: string[] }).exCaptains;
+    assert.equal(caps.length, 2);
+    db.saveRoom(row.owner, row.pick, row.session, JSON.stringify({ usedWords: [], seenCards: [] }), row.rev, row.updated_at, code);
+    db.close();
+    srv = await start({ port, dataDir });
+    await bots[0].connect();
+    ok(await bots[0].send({ t: 'game.end' }));
+    await bots[0].until((x) => x.session === null);
+  } finally {
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
+  }
+  try {
+    const db = openDb(dataDir);
+    const row = db.room(code)!;
+    db.close();
+    assert.deepEqual(JSON.parse(row.memory).captained, caps);
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('ws: перебір кодів упирається в ліміт, учасники без ліміту, прибраний не повертається до нового вечора', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
   const srv = await start({ port: 0, dataDir, games: { codenames: fake } });

@@ -135,6 +135,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
       clients: new Set(), away: new Map(), resumed: resumedOf(code), kicked: new Set(), ring: [], emptyAt: Date.now(),
     };
     evening(r, Date.now());
+    if (r.session) defs[r.session.game]?.restore?.(r.session.state, r.memory);
     live.set(code, r);
     return r;
   }

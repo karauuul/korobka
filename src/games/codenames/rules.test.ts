@@ -164,10 +164,38 @@ test('перемішування: єдиний свіжий капітан мо�
   assert.ok(even >= 80, `рівно лише в ${even} зі 100`);
 });
 
+test('перемішування: при рівних сумах єдиний свіжий капітан сідає в будь-яку команду', () => {
+  const five = ['p0', 'p1', 'p2', 'p3', 'p4'];
+  let small = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const g = launch(five, seed, { usedWords: [], seenCards: [], captained: ['p1', 'p2', 'p3', 'p4'] }, { p0: 5, p1: 5, p2: 5, p3: 5, p4: 5 });
+    const t = g.s.seats.p0!.team;
+    assert.equal(g.s.seats.p0!.role, 'captain');
+    if (Object.values(g.s.seats).filter((x) => x?.team === t).length === 2) small++;
+  }
+  assert.ok(small >= 25 && small <= 75, `у меншій команді ${small} зі 100`);
+});
+
+test('перемішування, коли за столом один: жодних місць-привидів, троє нових без капітанів не починають', () => {
+  const g = launch(['p0']);
+  assert.deepEqual(Object.keys(g.s.seats), ['p0']);
+  assert.equal(g.s.seats.p0?.role, 'captain');
+  g.members.push('p1', 'p2', 'p3');
+  ok(g, 'p0', { type: 'setRole', player: 'p0', team: null });
+  for (const p of ['p1', 'p2', 'p3']) join(g.s, p, ctxOf(g));
+  ok(g, 'p1', { type: 'seat', team: 'a', role: 'guesser' });
+  ok(g, 'p2', { type: 'seat', team: 'b', role: 'guesser' });
+  ok(g, 'p3', { type: 'seat', team: 'a', role: 'captain' });
+  ok(g, 'p0', { type: 'seat', team: 'b', role: 'guesser' });
+  assert.deepEqual(codenames.view(g.s, null).startBlockers, ['NEED_CAPTAIN_B']);
+  no(g, 'p0', { type: 'start' }, 'NEED_CAPTAIN_B');
+});
+
 test('відновлена сесія без captained: ті, хто вже бачив ключ, після toSetup не «свіжі»', () => {
   const g = started(7, ['p4', 'p5']);
   const was = capsOf(g.s);
   delete g.memory.captained;                         // так виглядає сесія, збережена до появи поля
+  codenames.restore!(g.s, g.memory);                 // рушій кличе це, коли піднімає кімнату з БД
   ok(g, 'p0', { type: 'endGame' });
   ok(g, 'p0', { type: 'toSetup' });
   assert.deepEqual([...g.memory.captained!].sort(), [...was].sort());
