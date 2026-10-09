@@ -125,7 +125,7 @@ export function Stage(p: Ctx & { phone: boolean }) {
   const hop = who && { id: who.id, k: hopTile(who.id), c: who.avatar.c };
   return (
     <section className="hero" aria-label={S.chosenGame}>
-      <div className="hero__art"><Art game={game} hop={hop} /></div>
+      <div className="hero__art"><Art game={game} hop={hop} live /></div>
       <h1 className="hero__title" tabIndex={-1}>{S.title(game).split(' ').flatMap((w, i) => (i ? [<br key={i} />, w] : [w]))}</h1>
       <div className="meta">
         <span><i className="i i-users" />{S.gamePlayers(game)}</span>

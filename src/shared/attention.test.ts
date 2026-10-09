@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cue, holdScreen, keep, type Now, type Seen } from './attention.ts';
+import { cue, holdScreen, keep, watchHidden, type Now, type Seen } from './attention.ts';
 
 /** Прогін знімків через cue: на кожен знімок [стук, кінець]. */
 function run(steps: Now[], from: Seen | null = null) {
@@ -109,4 +109,22 @@ test('wake lock: відмова під час повтору просить ще
   assert.equal(wl.asked[1].lock.released, true, 'запізнілий sentinel не тече');
   h.ask();
   assert.equal(wl.asked.length, 2, 'після stop() запитів немає');
+});
+
+test('html.is-hidden за схованою вкладкою: одразу й на кожен visibilitychange', () => {
+  const on = new Set<string>();
+  let fire = () => {};
+  const d = {
+    hidden: true,
+    documentElement: { classList: { toggle: (c: string, v: boolean) => (v ? on.add(c) : on.delete(c)) } },
+    addEventListener: (t: 'visibilitychange', f: () => void) => { assert.equal(t, 'visibilitychange'); fire = f; },
+  };
+  watchHidden(d);
+  assert.ok(on.has('is-hidden'));
+  d.hidden = false;
+  fire();
+  assert.ok(!on.has('is-hidden'));
+  d.hidden = true;
+  fire();
+  assert.ok(on.has('is-hidden'));
 });

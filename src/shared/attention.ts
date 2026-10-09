@@ -99,6 +99,16 @@ export function useGlow(): number {
   return lit ? n : 0;
 }
 
+// ---------- тло в прихованій вкладці ----------
+type Doc = { hidden: boolean; documentElement: { classList: { toggle(c: string, on: boolean): unknown } }; addEventListener(t: 'visibilitychange', f: () => void): void };
+
+/** html.is-hidden, поки вкладка схована: тло (`.ambient`, room.css) стоїть на паузі. Ставиться одразу й на кожен visibilitychange. */
+export function watchHidden(d: Doc = document) {
+  const set = () => void d.documentElement.classList.toggle('is-hidden', d.hidden);
+  set();
+  d.addEventListener('visibilitychange', set);
+}
+
 // ---------- Wake Lock ----------
 type Sentinel = { released: boolean; release(): Promise<void> };
 type Locks = { request(type: 'screen'): Promise<Sentinel> };
