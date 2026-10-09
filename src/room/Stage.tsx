@@ -30,10 +30,10 @@ function Fit({ game, online }: { game: GameId; online: MemberView[] }) {
 /** Головна дія: «Грати» для того, хто керує, стан того, хто керує, для решти, «Повернутися» поверх живої сесії.
  *  dock: у доці телефона кнопка стоїть там само, де «У кімнату» підсумків і «Почати» лобі, тож тап у перші 500 мс після появи
  *  вважаємо другим тапом попереднього жесту (подвійний тап інакше запускав гру одразу після кінця партії). */
-export function Cta({ room, me, online, offline, restarting, dock }: Ctx & { dock?: boolean }) {
+export function Cta({ room, me, offline, restarting, dock }: Ctx & { dock?: boolean }) {
   const [busy, setBusy] = useState(false), [fail, setFail] = useState('');
   const born = useRef(performance.now());
-  useEffect(() => setFail(''), [room.pick]);   // відмова стосувалась попередньої гри
+  useEffect(() => setFail(''), [room.pick, room.ready]);   // відмова стосувалась попередньої гри чи іншого складу
   const host = room.members.find((m) => m.id === room.hostId);
   if (room.session) return <button className="btn btn--primary btn--lg" type="button" onClick={() => set({ peek: null })}>{S.goBack}</button>;
   if (room.hostId !== me) {
@@ -43,7 +43,8 @@ export function Cta({ room, me, online, offline, restarting, dock }: Ctx & { doc
       </div>
     );
   }
-  const need = GAMES[room.pick].min - online.length;
+  // з ready, а не з показаних онлайн: після рестарту ті, хто ще перепідключається, за стіл не сядуть
+  const need = GAMES[room.pick].min - room.ready;
   const label = offline ? S.offline : need > 0 ? S.needPlayers(need) : '';
   const launch = async () => {
     if (busy || (dock && performance.now() - born.current < 500)) return;

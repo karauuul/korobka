@@ -24,7 +24,7 @@ const MORE = [
 const ALL = [...FIVE, ...MORE];
 
 const room = (members: MemberView[], hostId = 'ivan'): RoomView =>
-  ({ code: '4821', rev: 1, now: 0, hostId, ownerId: hostId, pick: 'codenames', members, session: null });
+  ({ code: '4821', rev: 1, now: 0, hostId, ownerId: hostId, pick: 'codenames', members, ready: members.filter((m) => m.online).length, session: null });
 
 type Seats = Record<UserId, Seat | null>;
 const seat = (team: Team, role: Seat['role'] = 'guesser'): Seat => ({ team, role });

@@ -373,6 +373,48 @@ test('рестарт: bye без close-фрейму не чекає watchdog', a
   }
 });
 
+// Після рестарту повернувся лише той, хто керує: показані всі четверо, але «Грати» рахує тих, хто реально сяде за стіл.
+test('рестарт: кнопка запуску рахує тих, хто повернувся, а не показаних', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-cn-'));
+  let srv = await start({ port: 0, dataDir });
+  const port = srv.port;
+  const all: P[] = [];
+  try {
+    const host = await player(browser, 'Іван', false);
+    all.push(host);
+    await host.page.goto(`http://localhost:${port}/`);
+    await host.page.fill('#nick', 'Іван');
+    await host.page.getByRole('button', { name: 'Створити' }).click();
+    await host.page.waitForURL(/\/r\/\d{4}$/);
+    for (const name of ['Оля', 'Марко', 'Денис']) {
+      const g = await player(browser, name, false);
+      all.push(g);
+      await g.page.goto(host.page.url());
+      await g.page.fill('#nick', name);
+      await g.page.getByRole('button', { name: 'Увійти' }).click();
+      await expect(g.page.locator('main.room')).toBeVisible();
+    }
+    const play = host.page.locator('.hero__cta .btn--primary');
+    await expect(play).toHaveText('Грати');
+    const guests = all.slice(1);
+    for (const g of guests) await g.ctx.setOffline(true);
+    await srv.close();
+    srv = await start({ port, dataDir });
+    await expect(host.page.locator('.conn')).toBeEmpty();
+    await expect(host.page.locator('.capsule .member')).toHaveCount(4);
+    await expect(play).toHaveText('Ще 3 гравці');
+    await expect(play).toBeDisabled();
+    for (const g of guests) await g.ctx.setOffline(false);
+    await expect(play).toHaveText('Грати', { timeout: 10_000 });
+    await expect(play).toBeEnabled();
+  } finally {
+    for (const p of all) await p.ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 // Регресії r1 і r2 на 6 гравцях (по троє в команді): той, хто підказує активній команді, закрив вкладку, і той, хто керує,
 // садить підказувати одного з двох, хто відгадує (останнього не пропонує: інакше нікому відгадувати). Далі пішов і останній,
 // хто відгадує: смуга каже «Нікому відгадувати» всім, а той, хто керує, садить відгадувати когось із суперників.

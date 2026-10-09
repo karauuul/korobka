@@ -208,7 +208,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
       const p = nm.get(id), st = r.stats.get(id);
       return p ? [{ ...p, online: shown(r, id, now), wins: st?.wins ?? 0, plays: st?.plays ?? 0 }] : [];
     });
-    const base = { code: r.code, rev: r.rev, now: 0, hostId, ownerId: r.ownerId, pick: r.pick, members };
+    const ready = ids.filter((u) => online(r, u, now)).length;
+    const base = { code: r.code, rev: r.rev, now: 0, hostId, ownerId: r.ownerId, pick: r.pick, members, ready };
     const s = r.session, def = s && defs[s.game];
     for (const c of r.clients) {
       let session: RoomView['session'] = null;
@@ -397,12 +398,15 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     const session: Session | null = r ? r.session : row!.session && JSON.parse(row!.session);
     const cur = r || now - row!.updated_at < EVENING ? session : null;
     const was = r ? null : resumedOf(code);
+    // невантажена кімната в межах запасу після рестарту: корона там, де її бачитиме перший, хто зайде (hostOf, kept)
+    const kept = row?.host ?? row?.owner;
+    const crown = r ? hostOf(r, now) : now - bootAt < hostGrace && kept && ids.includes(kept) ? kept : row!.owner;
     return {
       code,
       game: cur?.game ?? null,
       startedAt: cur?.startedAt ?? null,
       members: [...names(ids).entries()].map(([id, p]) => ({
-        name: p.name, avatar: p.avatar, online: r ? shown(r, id, now) : was!.has(id), host: r ? hostOf(r, now) === id : row!.owner === id,
+        name: p.name, avatar: p.avatar, online: r ? shown(r, id, now) : was!.has(id), host: crown === id,
       })),
     };
   }

@@ -17,6 +17,7 @@ export type RoomView = {
   code: string; rev: number; now: number;
   hostId: UserId; ownerId: UserId | null; pick: GameId;
   members: MemberView[];                            // усі учасники, клієнт фільтрує за online; name уже з суфіксом «2»
+  ready: number;                                    // скільки сяде за стіл при запуску: після рестарту online показує й тих, хто ще перепідключається
   session: { id: string; game: GameId; view: Projected<unknown> } | null;
 };
 

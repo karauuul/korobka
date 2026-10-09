@@ -425,6 +425,9 @@ test('корона: після рестарту в того, хто керува
     // жорсткий рестарт: перший, хто перепідключився, бачить корону в заступника, хоч той ще без сокета, а не у власника
     await srv.close();
     srv = await start({ ...opts, port });
+    // boot кімнати, ще не завантаженої в пам’ять (крок профілю): та сама корона, що побачить перший, хто зайде
+    const pre = (await G.http('GET', `/api/boot?room=${code}`)).body as { present: { name: string; host: boolean }[] };
+    assert.deepEqual(pre.present.filter((m) => m.host).map((m) => m.name), ['Заступник']);
     await G.connect();
     assert.equal(G.room!.hostId, S.me);
     await S.connect();
@@ -493,7 +496,8 @@ test('тихий рестарт: ті, хто не повернувся, не с
     srv = await start({ ...opts, port });
     await O.connect();
     assert.deepEqual(on(O), [O.me, S.me, G.me, X.me].sort());
-    // троє ще не повернулись: показані онлайн, але за стіл їх не садять
+    // троє ще не повернулись: показані онлайн, але за стіл їх не садять, і ready це каже клієнту
+    assert.equal(O.room!.ready, 1);
     fail(await O.send({ t: 'game.launch' }), 'NEED_PLAYERS');
     // G повернувся й знову пішов: звичайні 5 с grace, а не решта 9 с запасу
     await G.connect();
