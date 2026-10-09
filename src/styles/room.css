@@ -27,8 +27,10 @@
 .me-chip__t b,.me-chip__t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .me-chip__t b{line-height:1.1;margin:-2px 0}
 
-/* очікування першого знімка чи чанка гри: знак лише після 300 мс (spec v1 4.7 п. 9) */
+/* очікування першого знімка чи чанка гри: знак лише після 300 мс (spec v1 4.7 п. 9); після тапу «Грати» одразу */
 .wait{flex:1;min-height:240px;display:grid;place-items:center;animation:wait-in 0s 300ms both}
+.wait--now{animation:none}
+.wait--retry{align-content:center;gap:16px}
 .wait .spark{--s:44px}
 @keyframes wait-in{from{opacity:0}}
 .full{flex:1;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center}

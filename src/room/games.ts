@@ -7,14 +7,62 @@ import type { GameProps } from './game-props.ts';
 
 type GameView = ComponentType<GameProps<any, any>>;
 const MODULES = import.meta.glob<{ default: GameView }>('../games/*/Game.tsx');
-const LAZY = new Map<GameId, GameView>();
+const LAZY = new Map<GameId, GameView>(), LOADS = new Map<GameId, Promise<{ default: GameView }>>();
+
+declare const __BUILD__: string;
+
+const NEED = new Set<GameId>();
+// прогрів упав (CSS чи JS): Vite ці файли вже не просить знову, тож гра без стилів; потрібний екрану чанк лише після перезавантаження
+let spoiled = false;
+
+// Vite після скасованого vite:preloadError віддає undefined замість модуля: це теж невдача. Невдача не лишається в LOADS
+function load(id: GameId) {
+  const f = MODULES[`../games/${id}/Game.tsx`]!;
+  if (!LOADS.has(id)) LOADS.set(id, f().then((m) => m ?? Promise.reject(new Error(id))).catch((e) => { LOADS.delete(id); throw e; }));
+  return LOADS.get(id)!;
+}
+
+/** Прогрів чанка: коли «Грати» вже можна натиснути чи сесія вже йде, гра після тапу не чекає мережі. */
+export function preloadGame(id: GameId) {
+  if (`../games/${id}/Game.tsx` in MODULES) load(id).catch(() => {});
+}
+
+/** Перезавантаження раз на збірку: чанк, що не вантажиться й після нього, сторінку не зациклює. */
+let reloading = false;
+function reloadOnce() {
+  try {
+    if (sessionStorage.getItem('kb_reload') === __BUILD__) return false;
+    sessionStorage.setItem('kb_reload', __BUILD__);
+  } catch { return false; }
+  location.reload();
+  return (reloading = true);
+}
+const never = () => new Promise<never>(() => {});
+
+/** vite:preloadError (чанк старої збірки зник після деплою, обрив): невдалий прогрів мовчить, а коли чанк потрібен екрану, перезавантаження. */
+export function onPreloadError(e: Event) {
+  if (NEED.size) return void reloadOnce();
+  spoiled = true;
+  e.preventDefault();
+}
 
 export function gameView(id: GameId): GameView | null {
-  const load = MODULES[`../games/${id}/Game.tsx`];
-  if (!load) return null;
-  if (!LAZY.has(id)) LAZY.set(id, lazy(load));
+  if (!(`../games/${id}/Game.tsx` in MODULES)) return null;
+  if (!LAZY.has(id)) {
+    LAZY.set(id, lazy(() => {
+      // без автоматичного перезавантаження невдача доходить до Guard (Room.tsx): знак і повтор, а не гра без стилів чи вічне очікування
+      if (spoiled) return reloadOnce() ? never() : Promise.reject(new Error(id));
+      NEED.add(id);
+      return load(id).finally(() => NEED.delete(id)).catch((e) => (reloading ? never() : Promise.reject(e)));
+    }));
+  }
   return LAZY.get(id)!;
 }
+
+// Тап «Грати»: очікування вже почалось, тож знак чанка гри з’являється без затримки 300 мс
+let tap = -Infinity;
+export const tapPlay = () => { tap = performance.now(); };
+export const sinceTap = () => performance.now() - tap;
 
 /** Ігри, які можна обрати й запустити: є екран. Сервер так само відмовляє в room.pick грі без правил у реєстрі. */
 export const PLAYABLE = (Object.keys(GAMES) as GameId[]).filter((id) => `../games/${id}/Game.tsx` in MODULES);

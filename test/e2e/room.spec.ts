@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContextOptions } from '@playwright/test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
@@ -273,5 +273,105 @@ test('перепідключення: перший знімок уже з чет
     await expect(page.locator('.is-new')).toHaveCount(0);
   } finally {
     socks.forEach((s) => s.close());
+  }
+});
+
+// Свій сервер на тест: спільний e2e-сервер дає 10 нових кімнат за хвилину на IP, і одним воркером (CI) інші тести вичерпують кошик
+test.describe('прогрів чанка гри', () => {
+  let srv: Awaited<ReturnType<typeof start>>, dataDir = '', base = '';
+  test.beforeEach(async () => {
+    dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-chunk-'));
+    srv = await start({ port: 0, dataDir });
+    base = `http://127.0.0.1:${srv.port}`;
+  });
+  test.afterEach(async () => {
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  // Прогрів чанка гри: «Грати» з’явилась, і Game-*.js уже вантажиться до тапу. Якщо мережа однаково не встигла,
+  // знак очікування після тапу видно одразу, без затримки 300 мс першого знімка
+  test('чанк гри вантажиться до «Грати», після тапу знак без затримки', async ({ browser }) => {
+    const { page, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base });
+    let release!: () => void, asked = false;
+    const held = new Promise<void>((r) => { release = r; });
+    await page.route(/\/assets\/Game-[^/]+\.js$/, async (route) => { asked = true; await held; await route.continue(); });
+    const socks: WebSocket[] = [];
+    try {
+      for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
+      const cta = page.locator('.hero__cta .btn--primary');
+      await expect(cta).toHaveText('Грати');
+      await expect.poll(() => asked).toBe(true);
+      await cta.click();
+      const wait = page.locator('.play .wait');
+      await expect(wait).toBeVisible();
+      expect(await wait.evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
+      release();
+      await expect(page.locator('main.launch')).toBeVisible();
+    } finally {
+      release();
+      socks.forEach((s) => s.close());
+    }
+  });
+
+  // Рев’ю PR #15: невдалий прогрів (JS чи CSS чанка) не перезавантажує кімнату; «Грати» потім відкриває гру зі стилями,
+  // щонайбільше після одного перезавантаження (Vite вдруге не просить CSS, що впав)
+  for (const kind of ['js', 'css'] as const) {
+    test(`невдалий прогрів ${kind}: без перезавантаження до «Грати», гра потім зі стилями`, async ({ browser }) => {
+      const { page, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base });
+      const chunk = new RegExp(`/assets/Game-[^/]+\\.${kind}$`);
+      await page.route(chunk, (route) => route.abort());
+      type W = { kept?: boolean; errs?: number };
+      await page.evaluate(() => {
+        (window as W).kept = true;
+        (window as W).errs = 0;
+        addEventListener('vite:preloadError', () => { (window as W).errs!++; });
+      });
+      const socks: WebSocket[] = [];
+      try {
+        for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
+        const cta = page.locator('.hero__cta .btn--primary');
+        await expect(cta).toHaveText('Грати');
+        await expect.poll(() => page.evaluate(() => (window as W).errs)).toBeGreaterThan(0);
+        // перезавантаження пише позначку синхронно до location.reload(), тож її немає, і сторінка та сама
+        expect(await page.evaluate(() => [(window as W).kept, sessionStorage.getItem('kb_reload')])).toEqual([true, null]);
+        await page.unroute(chunk);
+        let loads = 0;
+        page.on('load', () => loads++);
+        await cta.click();
+        await expect(page.locator('main.launch')).toBeVisible();
+        await expect(page.locator('main.launch')).toHaveCSS('display', 'grid');
+        expect(loads).toBeLessThanOrEqual(1);
+      } finally {
+        socks.forEach((s) => s.close());
+      }
+    });
+  }
+
+  // Рев’ю PR #15 r3: автоматичне перезавантаження вже було (чи його не дає сховище), а чанк однаково не вантажиться:
+  // замість вічного очікування чи гри без стилів знак і повтор, що перезавантажує жестом людини
+  for (const kind of ['js', 'css'] as const) {
+    test(`чанк ${kind} не вантажиться й після перезавантаження: повтор, далі гра зі стилями`, async ({ browser }) => {
+      const { page, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base });
+      const chunk = new RegExp(`/assets/Game-[^/]+\\.${kind}$`);
+      await page.route(chunk, (route) => route.abort());
+      // CSS: автоматичне перезавантаження цієї збірки вже витрачене; JS: його витрачає тап «Грати», і після нього чанк знову падає
+      if (kind === 'css') await page.evaluate((b) => sessionStorage.setItem('kb_reload', b), readFileSync('dist/build.txt', 'utf8').trim());
+      const socks: WebSocket[] = [];
+      try {
+        for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
+        const cta = page.locator('.hero__cta .btn--primary');
+        await expect(cta).toHaveText('Грати');
+        await cta.click();
+        const retry = page.getByRole('button', { name: 'Спробувати ще раз' });
+        await expect(retry).toBeVisible();
+        await expect(page.locator('main.launch')).toHaveCount(0);
+        await page.unroute(chunk);
+        await retry.click();
+        await expect(page.locator('main.launch')).toHaveCSS('display', 'grid');
+      } finally {
+        socks.forEach((s) => s.close());
+      }
+    });
   }
 });

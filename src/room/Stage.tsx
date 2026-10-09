@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
-import { PLAYABLE } from './games.ts';
+import { PLAYABLE, preloadGame, tapPlay } from './games.ts';
 import { send } from './net.ts';
 import { hopTile } from './presence.ts';
 import { set } from './store.ts';
@@ -44,6 +44,9 @@ export function Cta({ room, me, offline, restarting, fresh, dock }: Ctx & { dock
   // з ready, а не з показаних онлайн: після рестарту ті, хто ще перепідключається, за стіл не сядуть
   const need = GAMES[room.pick].min - room.ready;
   const was = useRef(need);
+  const game = room.session?.game ?? room.pick, warm = () => preloadGame(game);
+  // чанк гри вантажиться, щойно «Грати» можна натиснути (у кожного, не лише в того, хто керує) чи сесія вже йде
+  useEffect(() => { if (need <= 0 || room.session) warm(); }, [game, need <= 0, !room.session]);
   useEffect(() => setFail(''), [room.pick, room.ready]);   // відмова стосувалась попередньої гри чи іншого складу
   // «Ще N» стала «Грати» через того, хто щойно прийшов: ready вмикає pop і відблиск. Перший знімок після (пере)підключення
   // приходить без arrived, тож лише оновлює was; людей знову бракує, і ready гасне одразу
@@ -81,13 +84,15 @@ export function Cta({ room, me, offline, restarting, fresh, dock }: Ctx & { dock
     if (busy || early()) return;
     setBusy(true);
     setFail('');
+    tapPlay();
     const a = await send({ t: 'game.launch' });
     setBusy(false);
     if (!a.ok) setFail(a.code === 'NEED_PLAYERS' ? S.needPlayers(Math.max(1, need)) : a.code === 'OFFLINE' ? S.offline : S.tryAgain);
   };
   // Відмова стає підписом кнопки, доки її не натиснуть знову: ні тосту, ні рядка, що зсуває сцену
   return (
-    <button className={cls('btn btn--primary btn--lg', ready && 'is-ready')} type="button" disabled={restarting} aria-busy={busy || undefined} onClick={launch}>
+    <button className={cls('btn btn--primary btn--lg', ready && 'is-ready')} type="button" disabled={restarting} aria-busy={busy || undefined}
+      onPointerEnter={warm} onPointerDown={warm} onClick={launch}>
       {fail || <><i className="i i-play" />{S.play}</>}
     </button>
   );

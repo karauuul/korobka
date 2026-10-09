@@ -7,7 +7,7 @@ import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
 import { Bar, MBar, PlayerMenu } from './Capsule.tsx';
-import { gameView, turnOf } from './games.ts';
+import { gameView, sinceTap, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { LastGame, Players, Table, Wins } from './Side.tsx';
@@ -28,13 +28,25 @@ function backToRoom() {
   else set({ peek: s.id });
 }
 
-const Wait = () => <div className="wait"><i className="spark spark--load" aria-hidden="true" /></div>;
+const Wait = ({ now }: { now?: boolean }) => <div className={cls('wait', now && 'wait--now')}><i className="spark spark--load" aria-hidden="true" /></div>;
+/** Чанк гри не завантажився і автоматичне перезавантаження вже було (чи сховище його не дає): повтор лише жестом людини. */
+const Retry = () => (
+  <div className="wait wait--now wait--retry">
+    <i className="spark spark--load" aria-hidden="true" />
+    <button className="btn btn--secondary btn--lg btn--icon" type="button" aria-label={S.retry} onClick={() => location.reload()}><i className="i i-retry" /></button>
+  </div>
+);
+/** Чанк гри: після тапу «Грати» знак одразу; рішення фіксується при появі, тож повторний рендер не ховає знак знову на 300 мс. */
+function Loading() {
+  const [now] = useState(() => sinceTap() < 5000);
+  return <Wait now={now} />;
+}
 
-/** Помилка в коді гри не валить шапку: лишається «← Кімната». */
+/** Помилка в коді гри чи чанк, що не завантажився, не валить шапку: лишається «← Кімната» і повтор. */
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? <Wait /> : this.props.children; }
+  render() { return this.state.failed ? <Retry /> : this.props.children; }
 }
 
 const Logo = () => <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>;
@@ -103,7 +115,7 @@ export function App() {
         data-game={session?.game ?? room.pick}>
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         {inGame
-          ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Wait />}>
+          ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Loading />}>
               <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} />
             </Suspense></Guard> : <Wait />}</div>
           : <main className="room">
