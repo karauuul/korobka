@@ -4,6 +4,7 @@ import { players } from './common.ts';
 
 const WORDS = { one: 'слово', few: 'слова', many: 'слів', other: 'слова' } as Record<string, string>;
 const word = (n: number) => WORDS[pluralUk.select(n)];
+const OWN = { one: 'своє слово', few: 'свої слова', many: 'своїх слів', other: 'свого слова' } as Record<string, string>;
 
 export const codenames = {
   cnTeam: { a: 'Помаранчеві', b: 'Сині' },
@@ -28,6 +29,13 @@ export const codenames = {
   cnRole: { captain: 'Підказуєш', guesser: 'Відгадуєш', none: 'Дивишся' },
   cnNeedCaptain: 'Нікому підказувати',
   cnNeedGuesser: 'Нікому відгадувати',
+  // слова компанії
+  /** «1 своє слово, 3 свої слова, 12 своїх слів». */
+  cnOwnN: (n: number) => `${n} ${OWN[pluralUk.select(n)]}`,
+  cnOwn: 'Свої слова',
+  cnOwnWord: 'Слово',
+  cnOwnAdd: 'Додати',
+  cnOwnDrop: (w: string) => `Прибрати ${w}`,
   cnMoveAria: (name: string, to: string) => `${name}: перенести ${to}`,
   cnCaptAria: (name: string) => `Підказує ${name}`,
   cnCaptNext: (name: string) => `Підказує ${name}, змінити`,
@@ -78,6 +86,10 @@ export const codenames = {
     TABLE_FULL: 'За столом 12',
     SAW_KEY: 'Ти вже бачиш ключ',
     NEED_FIRST_GUESS: 'Спершу хоча б одне слово',
+    WORD_FORMAT: 'Одне слово, лише літери',
+    WORD_WIDE: 'Задовге для плитки',
+    WORD_DUP: 'Таке слово вже є',
+    WORDS_FULL: 'Більше не влізе',
   } as Record<string, string>,
   cnFail: 'Не вийшло',
 

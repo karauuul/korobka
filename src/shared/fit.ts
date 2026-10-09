@@ -13,3 +13,12 @@ export function wordEm(word: string, m: Metrics = onest600): number {
   chars.forEach((ch, i) => (em += ((m.adv[ch] ?? widest) + (m.kern[ch + (chars[i + 1] ?? '')] ?? 0)) / m.upm));
   return em;
 }
+
+// Найменший кегль плитки (clamp у codenames.css). Chromium під Linux округлює ширину кожного гліфа до цілого пікселя,
+// тож слово може бути ширшим за оцінку до 0.5 px на літеру; у кеглі 11 px це 0.5 / 11 em.
+const MIN_TILE_PX = 11;
+/** Ширина слова компанії з запасом на округлення гліфів: словник перевірено очима, а свої слова можуть бути будь-якими
+ *  (16 «і» поспіль). Цей запас іде і в перевірку, і в maxEm поля, тож кегль на дошку лишається один. */
+export function ownEm(word: string): number {
+  return wordEm(word) + [...word].length * 0.5 / MIN_TILE_PX;
+}

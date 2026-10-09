@@ -1,13 +1,15 @@
 // Кодові імена: стан, дії, view (spec v1 5.3, v2 4.6). Клієнт імпортує звідси лише типи.
 import { z } from 'zod';
 import type { PlayerId } from '../types.ts';
+import { ADD_CHARS } from './own.ts';
 
 export type Team = 'a' | 'b';                       // a = Помаранчеві, b = Сині
 export type Key = Team | 'n' | 'x';                 // n нейтральна, x чорна
 export type Role = 'captain' | 'guesser';
 export type Seat = { team: Team; role: Role };
 export type Tile = { word: string; key: Key; by: PlayerId | null; clue: number | null };   // by != null: відкрита
-export type Clue = { team: Team; word: string; number: number | 'inf'; targets: number[]; by: PlayerId };
+// similar: невідкрите слово поля, схоже на підказку в мить її появи (similarOnBoard), або null; позначка для всіх, без штрафу
+export type Clue = { team: Team; word: string; number: number | 'inf'; targets: number[]; by: PlayerId; similar: string | null };
 // ended: endGame, без переможця; players: хто сидів за столом у мить кінця (той, хто прийшов на підсумки, не грав);
 // teams: їхні команди в ту мить, тож вихід із кімнати після кінця не міняє переможців
 export type Over = { winner: Team | null; reason: 'all' | 'black' | 'gift' | 'ended'; players: PlayerId[]; teams: Record<PlayerId, Team> };
@@ -30,6 +32,7 @@ export type State = {
   marks: Record<PlayerId, number>;                   // чип гравця на плитці
   over: Over | null;
   log: LogEntry[]; logN: number;                     // лог поточної партії, n монотонний на всю сесію
+  words: string[];                                   // слова компанії: копія Memory.words, бо view пам’яті не бачить
 };
 
 /** Причини, чому не можна почати, у порядку рядка лотка (spec 5.4). */
@@ -37,7 +40,8 @@ export type Blocker = 'NEED_PLAYERS' | 'NEED_CAPTAIN_A' | 'NEED_CAPTAIN_B' | 'NE
 /** Усі коди GameError цієї гри. */
 export type Code = Blocker
   | 'NOT_HOST' | 'PHASE' | 'NOT_YOUR_TURN' | 'STALE' | 'NO_PLAYER' | 'SEAT_TAKEN' | 'TABLE_FULL' | 'SAW_KEY'
-  | 'CLUE_FORMAT' | 'CLUE_ON_BOARD' | 'BAD_TARGETS' | 'REVEALED' | 'NEED_FIRST_GUESS';
+  | 'CLUE_FORMAT' | 'CLUE_ON_BOARD' | 'BAD_TARGETS' | 'REVEALED' | 'NEED_FIRST_GUESS'
+  | 'WORD_FORMAT' | 'WORD_WIDE' | 'WORD_DUP' | 'WORDS_FULL';
 
 export type View = {
   phase: State['phase'];
@@ -53,6 +57,7 @@ export type View = {
   startBlockers: Blocker[];
   over: Over | null;
   log: LogEntry[];
+  words: string[];                                                   // слова компанії; список бачить кожен, панель лише той, хто керує
 };
 
 const team = z.enum(['a', 'b']);
@@ -75,5 +80,9 @@ export const action = z.union([
   z.object({ type: z.literal('endGame') }),
   z.object({ type: z.literal('rematch') }),
   z.object({ type: z.literal('toSetup') }),
+  // пакетом: вставлений список однією дією, бо дія на слово впиралась у ліміт частоти сокета. Разом до 400 знаків, як поле
+  // панелі: навіть зі знаками, які JSON пише \uXXXX (6 байтів), пакет менший за 16 KB
+  z.object({ type: z.literal('addWords'), words: z.array(z.string().max(32)).min(1).max(200).refine((ws) => ws.join('').length <= ADD_CHARS) }),
+  z.object({ type: z.literal('dropWord'), word: z.string().max(40) }),
 ]);
 export type Action = z.infer<typeof action>;

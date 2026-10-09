@@ -1,15 +1,14 @@
 // Кодові імена: правила, стани, проєкція (spec v1 5.2–5.7, 5.10; v2 1.5, 4.6). Лише сервер.
 // Коди відмов: тип Code у types.ts. Хост-дії перевіряються через ctx.hostId.
-import { readFileSync } from 'node:fs';
 import { GameError, type Ctx, type GameDef, type Memory, type PlayerId } from '../types.ts';
 import { GAMES } from '../meta.ts';
-import { wordEm } from '../../shared/fit.ts';
+import { ownEm, wordEm } from '../../shared/fit.ts';
 import { cleanText } from '../../shared/text.ts';
-import { clueError } from './clue.ts';
+import { clueError, similarOnBoard } from './clue.ts';
+import { WORDS, ownWord } from './words.ts';
 import { action, type Action, type Blocker, type Code, type Key, type LogEvent, type Over, type Seat, type State, type Team, type View } from './types.ts';
 
-export const WORDS = readFileSync(new URL('./words.uk.txt', import.meta.url), 'utf8')
-  .split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+export { WORDS };
 
 const MAX = GAMES.codenames.max;
 const TEAMS: Team[] = ['a', 'b'];
@@ -29,19 +28,28 @@ function shuffled<T>(xs: readonly T[], rng: () => number): T[] {
   return a;
 }
 
-/** 25 слів без повторів за вечір і без спільних перших 4 літер. Забракло: пам’ять вечора очищується. */
-export function pickWords(words: readonly string[], memory: Memory, rng: () => number): string[] {
+/** Скільки слів компанії найбільше на одному полі: третина. */
+export const OWN_SHARE = 8;
+
+/**
+ * 25 слів без повторів за вечір і без спільних перших 4 літер. Забракло: пам’ять вечора очищується.
+ * `own`: слова компанії, спершу до OWN_SHARE з них, решту дає словник; тоді поле перемішується, щоб свої не стояли першими.
+ */
+export function pickWords(words: readonly string[], memory: Memory, rng: () => number, own: readonly string[] = []): string[] {
+  const mine = new Set(own);
   for (let attempt = 0; attempt < 2; attempt++) {
     const used = new Set(memory.usedWords);
     const picked: string[] = [];
     const prefixes = new Set<string>();
-    for (const w of shuffled(words.filter((x) => !used.has(x)), rng)) {
-      if (prefixes.has(w.slice(0, 4))) continue;
+    let taken = 0;
+    for (const w of [...shuffled(own.filter((x) => !used.has(x)), rng), ...shuffled(words.filter((x) => !used.has(x) && !mine.has(x)), rng)]) {
+      if (prefixes.has(w.slice(0, 4)) || (mine.has(w) && taken >= OWN_SHARE)) continue;
       prefixes.add(w.slice(0, 4));
       picked.push(w);
+      if (mine.has(w)) taken++;
       if (picked.length === 25) {
         memory.usedWords.push(...picked);
-        return picked;
+        return taken ? shuffled(picked, rng) : picked;
       }
     }
     memory.usedWords = [];
@@ -115,12 +123,13 @@ const toSetup = (s: State) =>
   set(s, { phase: 'setup', board: [], maxEm: 0, clues: [], marks: {}, over: null, exCaptains: [], log: [], guessesLeft: null, guessesMade: 0 });
 
 function newMatch(s: State, ctx: Ctx) {
-  const words = pickWords(WORDS, ctx.memory, ctx.rng);
+  const words = pickWords(WORDS, ctx.memory, ctx.rng, ctx.memory.words);
   const keys = shuffled<Key>([...Array<Key>(9).fill(s.first), ...Array<Key>(8).fill(other(s.first)), ...Array<Key>(7).fill('n'), 'x'], ctx.rng);
   set(s, {
     phase: 'clue', team: s.first, turn: s.turn + 1, guessesLeft: null, guessesMade: 0, clues: [], marks: {}, over: null, log: [],
     board: words.map((word, i) => ({ word, key: keys[i], by: null, clue: null })),
-    maxEm: Math.ceil(Math.max(...words.map((w) => wordEm(w))) * 1000) / 1000,
+    // слова компанії з запасом на округлення гліфів (ownEm), один кегль на все поле
+    maxEm: Math.ceil(Math.max(...words.map((w) => (ctx.memory.words?.includes(w) ? ownEm(w) : wordEm(w)))) * 1000) / 1000,
     exCaptains: TEAMS.map((t) => captainOf(s, t)).filter((p) => p !== undefined),
   });
   for (const p of s.exCaptains) noteCaptain(ctx.memory, p);
@@ -209,7 +218,8 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       if (code) throw new GameError(code);
       need(new Set(a.targets).size === a.targets.length && a.targets.every((i) => s.board[i].by === null), 'BAD_TARGETS');
       const word = cleanText(a.word);
-      s.clues.push({ team: s.team, word, number: a.number, targets: a.targets, by });
+      const similar = similarOnBoard(word, s.board.filter((x) => x.by === null).map((x) => x.word));
+      s.clues.push({ team: s.team, word, number: a.number, targets: a.targets, by, similar });
       set(s, { phase: 'guess', guessesLeft: a.number === 0 || a.number === 'inf' ? null : a.number + 1, guessesMade: 0, marks: {} });
       log(s, { kind: 'clue', team: s.team, word, number: a.number });
       return;
@@ -263,6 +273,23 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       s.first = other(s.first);
       toSetup(s);
       return;
+    // слова компанії правляться в лобі; живуть у пам’яті кімнати, стан тримає копію для view
+    // пакет: кожне слово окремо, годяться додаються, решта мовчки ні. Клієнт сам знає, що надіслав:
+    // відхилене те, чого після знімка з rev цієї дії немає в списку (формат і ширину він перевіряє заздалегідь тим самим own.ts)
+    case 'addWords': {
+      host(); phase('setup');
+      const own = [...(ctx.memory.words ?? [])];
+      for (const w of a.words) {
+        const r = ownWord(w, own);
+        if ('word' in r) own.push(r.word);
+      }
+      s.words = ctx.memory.words = own;
+      return;
+    }
+    case 'dropWord':
+      host(); phase('setup');
+      s.words = ctx.memory.words = (ctx.memory.words ?? []).filter((w) => w !== a.word);
+      return;
   }
 }
 
@@ -277,12 +304,13 @@ function view(s: State, viewer: PlayerId | null): View {
     maxEm: s.maxEm,
     first: s.first, team: s.team, turn: s.turn,
     guessesLeft: s.guessesLeft, guessesMade: s.guessesMade,
-    clues: s.clues.map((c) => ({ team: c.team, word: c.word, number: c.number, by: c.by, targets: over || c.by === viewer ? [...c.targets] : null })),
+    clues: s.clues.map((c) => ({ team: c.team, word: c.word, number: c.number, by: c.by, similar: c.similar ?? null, targets: over || c.by === viewer ? [...c.targets] : null })),
     marks: { ...s.marks },
     found: { a: found(s, 'a'), b: found(s, 'b') }, total: { a: total(s, 'a'), b: total(s, 'b') },
     startBlockers: blockers(s.seats),
     over: s.over && structuredClone(s.over),
     log: structuredClone(s.log),
+    words: [...(s.words ?? [])],
   };
 }
 
@@ -293,7 +321,7 @@ export const codenames: GameDef<State, Action, View> = {
     const s: State = {
       phase: 'setup', seats: {}, order: [], exCaptains: [], board: [], maxEm: 0,
       first: ctx.rng() < 0.5 ? 'a' : 'b', team: 'a', turn: 0, guessesLeft: null, guessesMade: 0,
-      clues: [], marks: {}, over: null, log: [], logN: 0,
+      clues: [], marks: {}, over: null, log: [], logN: 0, words: [...(ctx.memory.words ?? [])],
     };
     seatAll(s, members, ctx);
     return s;
@@ -317,6 +345,7 @@ export const codenames: GameDef<State, Action, View> = {
   /** Сесія з часів до captained: хто бачив ключ у поточній партії, той уже підказував. До будь-якого шляху, що стирає exCaptains (toSetup, game.end). */
   restore(s, memory) {
     memory.captained ??= [...s.exCaptains];
+    s.words ??= [...(memory.words ?? [])];   // сесія з часів до слів компанії
   },
   result(s) {
     if (s.phase !== 'over' || !s.over) return null;

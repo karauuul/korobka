@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GameError, type Ctx, type Memory } from '../types.ts';
 import { wordEm } from '../../shared/fit.ts';
-import { blockers, codenames, pickWords, WORDS } from './rules.ts';
+import { blockers, codenames, OWN_SHARE, pickWords, WORDS } from './rules.ts';
+import { ALPHABET, MAX_EM, OWN_MAX, ownWord } from './words.ts';
+import { ownCheck } from './own.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import type { Key, State, Team, View } from './types.ts';
 
@@ -353,6 +355,124 @@ test('підказка: формат, збіг з невідкритим сло�
   assert.equal(g.s.clues[0].word, 'Міст');
 });
 
+test('спірна підказка: сервер пише схоже слово поля в підказку, view показує його всім', () => {
+  const g = started();
+  const t = g.s.team;
+  const i = idx(g, 'n');
+  g.s.board[i].word = 'міст';
+  ok(g, CAP[t], { type: 'clue', word: 'Мостовий', number: 1, targets: [] });
+  assert.equal(g.s.clues[0].similar, 'міст');
+  for (const p of ['p0', 'p1', 'p2', 'p3', null]) assert.equal(codenames.view(g.s, p).clues[0].similar, 'міст');
+  reveal(g, 'n');                                         // нейтральна: хід переходить
+  ok(g, CAP[other(t)], { type: 'clue', word: 'абв', number: 1, targets: [] });
+  assert.equal(g.s.clues[1].similar, null);
+  // відкрите слово поля спірним не робить
+  g.s.phase = 'clue';
+  g.s.team = t;
+  g.s.board[i].by = 'p1';
+  ok(g, CAP[t], { type: 'clue', word: 'мостовий', number: 1, targets: [] });
+  assert.equal(g.s.clues[2].similar, null);
+  // підказка зі стану до появи поля
+  delete (g.s.clues[0] as { similar?: string | null }).similar;
+  assert.equal(codenames.view(g.s, 'p1').clues[0].similar, null);
+});
+
+test('слова компанії: перевірка як у lint-words, лише той, хто керує, лише в лобі, живуть у пам’яті кімнати', () => {
+  assert.deepEqual(ownWord(' Борщик ', []), { word: 'борщик' });
+  // будь-який апостроф (ASCII, ′ U+2032, ＇ U+FF07) той самий cleanText зводить до ’
+  for (const w of ['сім\x27я', 'сім\u{2032}я', 'сім\u{FF07}я', 'сім’я']) assert.deepEqual(ownWord(w, []), { word: 'сім’я' }, w);
+  // апостроф лише одиночний між літерами: інакше «ліс’» обходив би дубль зі словниковим «ліс»
+  for (const w of ['два слова', 'нью-йорк', 'borsch', 'борщ1', '', 'мі\u{301}ст', '’', '’’', 'ліс’', '’ліс', 'лі’’с', 'сім’’я'])
+    assert.deepEqual(ownWord(w, []), { code: 'WORD_FORMAT' }, w);
+  assert.deepEqual(ownWord('вишиванка', []), { code: 'WORD_WIDE' });
+  // запас на округлення гліфів (ownEm): 16 «і» і 18 «ї» за wordEm влазили, на плитці 320 px ні; словник міряється без запасу
+  for (const w of ['і'.repeat(16), 'ї'.repeat(18), 'і'.repeat(15)]) {
+    assert.ok(wordEm(w) <= MAX_EM, w);
+    assert.deepEqual(ownWord(w, []), { code: 'WORD_WIDE' }, w);
+  }
+  assert.deepEqual(ownWord('і'.repeat(14), []), { word: 'і'.repeat(14) });
+  assert.ok(WORDS.every((w) => ALPHABET.test(w)));
+  // клієнт перевіряє тим самим own.ts, лише без словника: для слів поза словником відповідь та сама, що в сервера
+  for (const w of ['ліс’', 'вишиванка', 'Борщик', 'і'.repeat(16), 'сім\u{2032}я', 'два слова'])
+    assert.deepEqual(ownCheck(w, ['борщик']), ownWord(w, ['борщик']), w);
+  assert.deepEqual(ownCheck('ліс', []), { word: 'ліс' });
+  assert.deepEqual(ownWord('Ліс', []), { code: 'WORD_DUP' });           // є в словнику
+  assert.deepEqual(ownWord('борщик', ['борщик']), { code: 'WORD_DUP' });
+  assert.deepEqual(ownWord('дача', Array.from({ length: OWN_MAX }, (_, i) => `x${i}`)), { code: 'WORDS_FULL' });
+
+  const g = launch(['p0', 'p1', 'p2', 'p3']);
+  // пакет однією дією: годяться додаються, решта мовчки ні (клієнт бачить різницю в списку), дубль усередині пакета теж ловиться
+  ok(g, 'p0', { type: 'addWords', words: ['Борщик', 'ліс', 'дача', 'вишиванка', 'борщик'] });
+  assert.deepEqual(g.memory.words, ['борщик', 'дача']);
+  for (const p of ['p0', 'p1', null]) assert.deepEqual(codenames.view(g.s, p).words, ['борщик', 'дача']);
+  // відхилений текст того, хто керує, не лишається ні в стані, ні в чиємусь view
+  const leak = 'невдалийсекрет ' + 'а'.repeat(30);
+  ok(g, 'p0', { type: 'addWords', words: leak.split(' ') });
+  assert.ok(!JSON.stringify(g.s).includes('невдалийсекрет'));
+  for (const p of ['p0', 'p1', null]) assert.ok(!JSON.stringify(codenames.view(g.s, p)).includes('невдалийсекрет'), String(p));
+  // 35 коротких слів однією дією (раніше 35 дій поспіль і FLOOD сокета)
+  const many = Array.from({ length: 35 }, (_, i) => `кіт${'абвгдежзиклмнопрстуфхцчшщюяєїґійьо'[i]}`);
+  ok(g, 'p0', { type: 'addWords', words: many });
+  assert.equal(g.memory.words!.length, 2 + new Set(many.filter((w) => 'word' in ownWord(w, []))).size);
+  ok(g, 'p0', { type: 'dropWord', word: 'дача' });
+  for (const w of many) ok(g, 'p0', { type: 'dropWord', word: w });
+  ok(g, 'p0', { type: 'addWords', words: ['дача'] });
+  no(g, 'p1', { type: 'addWords', words: ['гамак'] }, 'NOT_HOST');
+  no(g, 'p0', { type: 'addWords', words: [] }, 'BAD_ACTION');
+  no(g, 'p0', { type: 'addWords', words: ['а'.repeat(33)] }, 'BAD_ACTION');
+  no(g, 'p0', { type: 'addWords', words: Array(201).fill('д') }, 'BAD_ACTION');
+  no(g, 'p0', { type: 'addWords', words: Array(13).fill('а'.repeat(32)) }, 'BAD_ACTION');   // разом понад 400 знаків
+  // найбільший пакет, який бере zod, менший за 16 KB навіть зі знаками, що JSON пише як \uXXXX
+  const worst = Array.from({ length: 200 }, (_, i) => '\u0001'.repeat(i < 200 ? 2 : 0));
+  assert.equal(run(g, 'p0', { type: 'addWords', words: worst }), null);
+  assert.ok(Buffer.byteLength(JSON.stringify({ t: 'game.action', id: 'x'.repeat(36), a: { type: 'addWords', words: worst } })) < 16_384);
+  no(g, 'p1', { type: 'dropWord', word: 'дача' }, 'NOT_HOST');
+  ok(g, 'p0', { type: 'dropWord', word: 'дача' });
+  assert.deepEqual([g.memory.words, g.s.words], [['борщик'], ['борщик']]);
+  // нова сесія бере слова з пам’яті; у грі правити не можна
+  const h = launch(['p0', 'p1', 'p2', 'p3'], 2, g.memory);
+  assert.deepEqual(h.s.words, ['борщик']);
+  for (const t of ['a', 'b'] as Team[]) {
+    ok(h, 'p0', { type: 'setRole', player: CAP[t], team: t, role: 'captain' });
+    ok(h, 'p0', { type: 'setRole', player: GUESS[t], team: t, role: 'guesser' });
+  }
+  ok(h, 'p0', { type: 'start' });
+  assert.ok(h.s.board.some((t) => t.word === 'борщик'), 'одне своє слово завжди на полі');
+  no(h, 'p0', { type: 'addWords', words: ['гамак'] }, 'PHASE');
+  // сесія зі SQLite до появи поля
+  const old = structuredClone(h.s) as Partial<State>;
+  delete old.words;
+  codenames.restore!(old as State, { usedWords: [], seenCards: [], words: ['дача'] });
+  assert.deepEqual(old.words, ['дача']);
+});
+
+test('поле зі словами компанії: до третини своїх, ті самі правила, решта словник', () => {
+  const own = ['борщик', 'карпати', 'дача', 'гамак', 'шашлик', 'ліхтарик', 'мангал', 'намет', 'бабуся', 'кузя', 'сім’я', 'кобзар', 'борщиця'];
+  for (let seed = 1; seed <= 20; seed++) {
+    const mem: Memory = { usedWords: [], seenCards: [] };
+    const words = pickWords(WORDS, mem, mulberry32(seed), own);
+    const mine = words.filter((w) => own.includes(w));
+    assert.equal(words.length, 25);
+    assert.equal(mine.length, OWN_SHARE, `seed ${seed}`);
+    assert.equal(new Set(words.map((w) => w.slice(0, 4))).size, 25, 'спільні перші 4 літери');
+    assert.deepEqual(mem.usedWords.toSorted(), words.toSorted());
+  }
+  // за вечір без повторів: свої закінчуються, далі лише словник
+  const mem: Memory = { usedWords: [], seenCards: [] };
+  const seen = new Set<string>();
+  for (let n = 0; n < 3; n++) {
+    const words = pickWords(WORDS, mem, mulberry32(n + 1), own);
+    for (const w of words) assert.ok(!seen.has(w), w);
+    for (const w of words) seen.add(w);
+  }
+  assert.ok(own.every((w) => seen.has(w)), 'за три поля всі свої слова');
+  // свої слова на різних місцях поля, не лише першими
+  const firsts = new Set(Array.from({ length: 10 }, (_, s) => pickWords(WORDS, { usedWords: [], seenCards: [] }, mulberry32(s), own).findIndex((w) => own.includes(w))));
+  assert.ok(firsts.size > 1);
+  // без своїх слів поле те саме, що й раніше
+  assert.deepEqual(pickWords(WORDS, { usedWords: [], seenCards: [] }, mulberry32(5), []), pickWords(WORDS, { usedWords: [], seenCards: [] }, mulberry32(5)));
+});
+
 function assertHidden(v: View, viewer: string | null) {
   for (const t of v.board) if (t.by === null) assert.equal(t.key, null, `${viewer}: ключ невідкритої плитки`);
   for (const c of v.clues) if (c.by !== viewer) assert.equal(c.targets, null, `${viewer}: чужі targets`);
@@ -534,6 +654,7 @@ test('fuzz: 5 seeds, випадкові дії, інваріанти, ключ �
           { type: 'mark', card: pick([0, 12, 24, null, -1]) },
           { type: 'reveal', card: pick([0, 12, 24, 25]), turn: s.turn - pick([0, 1]) },
           { type: 'endTurn', turn: s.turn - pick([0, 1]) },
+          { type: 'addWords', words: [pick(['борщик', 'ліс', 'два слова']), pick(['дача', 'ліс’'])] }, { type: 'dropWord', word: pick(['борщик', 'x']) },
           { type: 'junk' }, null, 'reveal',
         ]);
       } else if (s.phase === 'setup') {

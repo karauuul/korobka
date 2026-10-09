@@ -18,7 +18,7 @@ test.afterAll(async () => {
 });
 
 const SIZES: [number, number][] = [[320, 640], [360, 780], [375, 553], [390, 844], [768, 1024], [1440, 900]];
-for (const f of ['wide', 'guess', 'guess-captain', 'guess-tight', 'guess-all', 'clue-captain']) {
+for (const f of ['wide', 'own-wide', 'guess', 'guess-captain', 'guess-tight', 'guess-all', 'clue-captain']) {
   for (const [width, height] of SIZES) {
     test(`${f} ${width}x${height}`, async ({ browser }) => {
       const phone = width < 768;
@@ -103,7 +103,7 @@ test('клавіатура: модифікатори й E за модальни�
 });
 
 // spec v2 3.2: горизонтального скролу немає ніде, зокрема в лобі з 12 гравцями й довгими ніками і в підсумках
-for (const f of ['lobby-full', 'lobby-one', 'lobby-guest', 'end']) {
+for (const f of ['lobby-full', 'lobby-one', 'lobby-host', 'lobby-guest', 'end']) {
   test(`${f} 320x640 без горизонтального скролу`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
@@ -111,9 +111,55 @@ for (const f of ['lobby-full', 'lobby-one', 'lobby-guest', 'end']) {
     await page.waitForSelector('.app main');
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    // док фіксований, тож його переповнення скролу не дає: кнопки в межах дока, напис «Почати» цілий
+    expect(await page.evaluate(() => {
+      const dock = document.querySelector('.dock__in');
+      if (!dock) return 0;
+      const r = dock.getBoundingClientRect();
+      const out = [...dock.children].map((b) => b.getBoundingClientRect()).some((b) => b.left < r.left - 0.5 || b.right > r.right + 0.5);
+      const cut = [...dock.querySelectorAll('.btn')].some((b) => b.scrollWidth > b.clientWidth + 1);
+      return Number(out) + Number(cut);
+    })).toBe(0);
     await ctx.close();
   });
 }
+
+// Спірна підказка на телефоні: позначка «≈ КОРОНА» не лягає на піпи спроб за будь-якого числа, з коротким і довгим словом
+for (const f of ['guess-similar', 'guess-similar-short']) {
+  for (const width of [320, 390]) {
+    test(`${f} ${width}: позначка спірної підказки не на «Спробах» для чисел 3–9`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport: { width, height: 700 }, isMobile: true, hasTouch: true });
+      const page = await ctx.newPage();
+      for (let n = 3; n <= 9; n++) {
+        await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}&n=${n}`);
+        await page.waitForSelector('.m-clue .cn-sim');
+        await page.evaluate(() => document.fonts.ready);
+        const r = await page.evaluate(() => {
+          const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+          const [sim, tries, strip] = [box('.m-clue .cn-sim'), box('.m-clue .tries'), box('.m-clue')];
+          const hit = sim.left < tries.right && tries.left < sim.right && sim.top < tries.bottom && tries.top < sim.bottom;
+          return { hit, out: sim.left < strip.left || sim.right > strip.right, scroll: document.documentElement.scrollWidth - innerWidth };
+        });
+        expect(r, `n=${n}`).toEqual({ hit: false, out: false, scroll: 0 });
+      }
+      await ctx.close();
+    });
+  }
+}
+
+// Панель слів компанії: showModal виводить діалог з-під inert гри, тож запечатана гра (офлайн, рестарт) запечатує й панель
+test('панель слів компанії запечатується разом із грою', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=lobby-host`);
+  await page.getByRole('button', { name: 'Свої слова' }).click();
+  const panel = page.locator('dialog.cn-words');
+  await expect(panel).toBeVisible();
+  await expect(panel).not.toHaveAttribute('inert');
+  await page.evaluate(() => (window as unknown as { seal: () => void }).seal());
+  await expect(panel).toHaveAttribute('inert', '');
+  await ctx.close();
+});
 
 // Лобі: переліт карток після «Перемішати» (стенд пересаджує по колу). Без замірів між animate() одного пакета,
 // і після зміни ширини вікна кожна картка стартує зі свого справжнього старого місця.

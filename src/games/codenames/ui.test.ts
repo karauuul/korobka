@@ -70,7 +70,7 @@ test('гра: спроби, чипи, класи плиток, остання в
 
   act(guesser, { type: 'endTurn', turn: s.turn });
   v = view('p4');
-  assert.deepEqual(history(v), [{ team: t, word: 'ромашка', number: 2, cards: [mine[0]] }]);
+  assert.deepEqual(history(v), [{ team: t, word: 'ромашка', number: 2, similar: null, cards: [mine[0]] }]);
   assert.equal(tries(v), null);
 
   const t2 = s.team;

@@ -146,8 +146,32 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .launch .hold{min-width:0;padding-right:18px}
   .launch .hold__t{overflow:hidden;text-overflow:ellipsis}
 }
+/* слова компанії: панель на поверхні меню гравця (.pm у room.css), слова плитками */
+.cn-words__head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.cn-words__add{display:flex;gap:8px}
+.cn-words__add .field{flex:1;min-width:0}
+.cn-words__l{display:flex;flex-wrap:wrap;gap:6px;max-height:min(40vh,320px);overflow-y:auto;margin:2px 0 8px;scrollbar-width:thin}
+.cn-words__l li{display:inline-flex;align-items:center;height:36px;padding:0 0 0 12px;border-radius:10px;background:rgb(255 255 255/.06);border:1px solid var(--line);
+  font:700 13px/1 var(--font-body);letter-spacing:.05em;text-transform:uppercase}
+.cn-words__l button{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;color:var(--t2)}
+.cn-words__l button .i{--s:14px}
+.cn-words__l button:hover{background:rgb(255 255 255/.08);color:var(--t1)}
+/* спірна підказка: слово поля, на яке вона схожа; смуга, стрічка й історія */
+.cn-sim{flex:none;display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:8px;border:1px dashed var(--line-2);
+  font:600 12px/1 var(--font-body);letter-spacing:.04em;text-transform:uppercase;color:var(--t2);white-space:nowrap}
+.history__c{flex-wrap:wrap}
+.history__c .cn-sim{height:20px;padding:0 6px;font:600 11px/1 var(--font-body);letter-spacing:.04em;align-self:center}
+/* телефон: позначка завжди своїм рядком під словом і «Спробами»: поруч із ними на 320 (9 спроб і на 390) вона лягала на піпи */
+.m-clue>.cn-sim{grid-column:1/-1;justify-self:start;margin-top:-6px}
+.m-hist .cn-sim{height:auto;padding:0;border:0;font-size:11px;color:var(--t2)}
 @media (min-width:1024px) and (max-width:1279px){.team__cups{display:none}}   /* дві колонки: голова команди не влазить */
-@media (max-width:359px){.places{grid-template-columns:repeat(3,minmax(0,1fr))}}   /* 4 по 57 px різали «Перейти» й ніки до 4 літер */
+@media (max-width:359px){.places{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* док того, хто керує, з чотирма кнопками («Свої слова» четверта): на 320 іконки й «Почати» тісніші, щоб влізти в 272 px */
+@media (max-width:359px){
+  .launch .dock__in{gap:6px}
+  .launch .dock .btn--icon{--h:44px}
+  .launch .dock .btn--primary{padding:0 10px;font-size:16px;gap:8px}
+}   /* 4 по 57 px різали «Перейти» й ніки до 4 літер */
 
 /* ================= 06 гра ================= */
 .app:has(.cn){height:100dvh;min-height:800px}
@@ -226,6 +250,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 @media (min-width:1440px){
   .clue{container-type:inline-size}
   .clue__word{font-size:clamp(24px,calc((100cqi - 530px) / var(--len,4) / .87),44px)}
+  .clue:has(.cn-sim) .clue__word{font-size:clamp(24px,calc((100cqi - 640px) / var(--len,4) / .87),44px)}   /* позначка спірної ~110 px */
 }
 /* 1280–1439: усього в один рядок не влазить (смуга 578 px), тож «Підказує» і «Спроби» переходять рядком нижче, коли довге слово чи нік */
 @media (min-width:1280px) and (max-width:1439px){

@@ -1,14 +1,15 @@
 // Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
-// ?f=lobby-host | lobby-guest | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | clue-promote | guess | guess-captain
-//    | guess-long | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | end | end-guest | end-none | end-black
+// ?f=lobby-host | lobby-guest | lobby-words | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | clue-promote | guess | guess-captain
+//    | guess-long | guess-similar | guess-similar-short | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | own-wide | end | end-guest | end-none | end-black
 //    | end-long
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
-import { wordEm } from '../../shared/fit.ts';
+import { ownEm, wordEm } from '../../shared/fit.ts';
 import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol.ts';
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import Game from './Game.tsx';
+import { MAX_EM } from './own.ts';
 import type { Action, Blocker, Key, LogEntry, Seat, Team, View } from './types.ts';
 
 const M = (id: string, name: string, c: AvatarColor, s: AvatarShape, p: AvatarPattern, wins: number): MemberView =>
@@ -51,7 +52,7 @@ function base(viewer: UserId, seats: Seats, o: Partial<View> = {}): View {
   return {
     phase: 'setup', me: seats[viewer] ?? null, seats, order: Object.keys(seats), exCaptains: [],
     board: [], maxEm: 0, first: 'b', team: 'b', turn: 0, guessesLeft: null, guessesMade: 0, clues: [], marks: {},
-    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], ...o,
+    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], words: [], ...o,
   };
 }
 
@@ -85,7 +86,7 @@ function play(viewer: UserId, seats: Seats, { clues, reveals, keys, words = BOAR
   const log: LogEntry[] = shown.map(([card, by], i) => ({ n: i + 1, kind: 'reveal', card, by }));
   return base(viewer, seats, {
     board, maxEm: maxEm(words), turn: 9, log,
-    clues: CLUES.slice(0, clues).map(([team, word, number, by]) => ({ team, word, number, by, targets: null })),
+    clues: CLUES.slice(0, clues).map(([team, word, number, by]) => ({ team, word, number, by, similar: null, targets: null })),
     found: { a: found('a'), b: found('b') }, total: { a: 8, b: 9 }, ...rest,
   });
 }
@@ -94,13 +95,22 @@ function play(viewer: UserId, seats: Seats, { clues, reveals, keys, words = BOAR
 const DICT = dict.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 const WIDE = [...DICT].sort((x, y) => wordEm(y) - wordEm(x)).slice(0, 25);
 
+const OWN = ['борщик', 'карпати', 'дача', 'гамак', 'шашлик', 'ліхтарик', 'мангал', 'намет', 'бабуся', 'кузя', 'сім’я', 'кобзар'];
+// найгірші допустимі слова компанії: кожна з 25 найвужчих літер стільки разів поспіль, скільки пропускає ownEm (words.ts)
+const OWN_WIDE = [...'їігґвєзктхчьяабдеийлнопрс'].map((c) => {
+  let n = 1;
+  while (ownEm(c.repeat(n + 1)) <= MAX_EM) n++;
+  return c.repeat(n);
+});
 const GUESS = { phase: 'guess', clues: 7, reveals: 10, guessesLeft: 2, guessesMade: 1, marks: { katia: 8, ivan: 12 } } as const;
 const LOBBY_BLOCK: Blocker[] = ['NEED_PLAYERS', 'NEED_CAPTAIN_A', 'NEED_GUESSER_A', 'NEED_GUESSER_B'];
 
 type Fixture = { view: View; room: RoomView; me: UserId };
 const FIXTURES: Record<string, () => Fixture> = {
   'lobby-host': () => ({ me: 'ivan', room: room(FIVE), view: base('ivan', SEATS5) }),
-  'lobby-guest': () => ({ me: 'olia', room: room(FIVE), view: base('olia', SEATS5) }),
+  'lobby-guest': () => ({ me: 'olia', room: room(FIVE), view: base('olia', SEATS5, { words: OWN }) }),
+  // слова компанії в того, хто керує (панель за кнопкою в смузі)
+  'lobby-words': () => ({ me: 'ivan', room: room(FIVE), view: base('ivan', SEATS5, { words: OWN }) }),
   'lobby-one': () => ({ me: 'ivan', room: room(FIVE.slice(0, 1)), view: base('ivan', { ivan: seat('b', 'captain') }, { startBlockers: LOBBY_BLOCK }) }),
   'lobby-need': () => ({ me: 'ivan', room: room(FIVE.slice(0, 4)), view: base('ivan', { ivan: seat('b', 'captain'), olia: seat('b'), marko: seat('a', 'captain'), denys: seat('b') }, { startBlockers: ['NEED_GUESSER_A'] }) }),
   'lobby-full': () => ({ me: 'ivan', room: room(ALL), view: base('ivan', SEATS12) }),
@@ -112,7 +122,23 @@ const FIXTURES: Record<string, () => Fixture> = {
   guess: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, GUESS) }),
   'guess-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { ...GUESS, keys: true }) }),
   // згода: обидва, хто відгадує в синіх, на одній плитці (кільце і стос на «Відкрити»)
+  // спірна підказка: поточна схожа на слово поля, одна з попередніх теж
+  // ?n=0..9: число підказки (спроби n + 1), щоб перевірити позначку поруч із піпами
+  'guess-similar': () => {
+    const n = Number(new URLSearchParams(location.search).get('n') ?? 2);
+    const view = play('ivan', SEATS5, { ...GUESS, guessesLeft: n + 1, guessesMade: 0 });
+    view.clues[6] = { ...view.clues[6], word: 'коронація', number: n, similar: 'корона' };
+    view.clues[3] = { ...view.clues[3], similar: 'палац' };
+    return { me: 'ivan', room: room(FIVE), view };
+  },
+  'guess-similar-short': () => {
+    const n = Number(new URLSearchParams(location.search).get('n') ?? 2);
+    const view = play('ivan', SEATS5, { ...GUESS, guessesLeft: n + 1, guessesMade: 0 });
+    view.clues[6] = { ...view.clues[6], word: 'корок', number: n, similar: 'корона' };
+    return { me: 'ivan', room: room(FIVE), view };
+  },
   'guess-all': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { ...GUESS, marks: { katia: 12, ivan: 12 } }) }),
+  'own-wide': () => ({ me: 'ivan', room: room(ALL), view: play('ivan', SEATS12, { ...GUESS, words: OWN_WIDE, maxEm: Math.ceil(Math.max(...OWN_WIDE.map(ownEm)) * 1000) / 1000 }) }),
   wide: () => ({ me: 'ivan', room: room(ALL), view: play('ivan', SEATS12, { ...GUESS, words: WIDE, marks: { katia: 8, ivan: 12, nv: 12, hk: 12, sh: 12 } }) }),
   end: () => ({ me: 'ivan', room: room(FIVE, 'ivan', EVENING), view: play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
   'end-guest': () => ({ me: 'denys', room: room(FIVE, 'ivan', EVENING), view: play('denys', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
@@ -195,10 +221,13 @@ function Bar({ room: r, me, view }: { room: RoomView; me: UserId; view: View }) 
 const name = new URLSearchParams(location.search).get('f') ?? '';
 const f = FIXTURES[name]?.();
 const root = createRoot(document.getElementById('root')!);
+// window.seal(): оболонка запечатує гру (офлайн чи рестарт сервера), як Room.tsx через проп sealed
+let sealed = false;
+(window as unknown as { seal: () => void }).seal = () => { sealed = true; draw(); };
 // мітка й відкриття змінюють знімок прямо тут, щоб на стенді було видно переліт чипа, згоду й переворот плитки (ключ береться з BOARD)
 function draw() {
   root.render(f
-    ? <div className="app"><Bar {...f} /><Game {...f} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></div>
+    ? <div className="app"><Bar {...f} /><Game {...f} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></div>
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 function apply(a: Action) {
@@ -207,6 +236,15 @@ function apply(a: Action) {
     const v = f.view, ids = v.order.filter((p) => v.seats[p]), seats = { ...v.seats };
     ids.forEach((p, i) => { seats[p] = v.seats[ids[(i + 1) % ids.length]]; });
     f.view = { ...v, seats, me: seats[f.me] ?? null };
+    return draw();
+  }
+  if (f && a.type === 'addWords') {
+    const add = a.words.map((w) => w.toLocaleLowerCase('uk')).filter((w) => !f.view.words.includes(w));
+    f.view = { ...f.view, words: [...f.view.words, ...add] };
+    return draw();
+  }
+  if (f && a.type === 'dropWord') {
+    f.view = { ...f.view, words: f.view.words.filter((x) => x !== a.word) };
     return draw();
   }
   if (!f || (a.type !== 'mark' && a.type !== 'reveal')) return;
