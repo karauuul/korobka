@@ -230,12 +230,32 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await tile(g2, t2[3]).click();   // мітка до рестарту живе в стані сесії
     await expect(tile(cap2, t2[3]).locator('.marks .av')).toHaveCount(1);
 
+    // тихий рестарт (bye): ні «Немає зв’язку», ні тьмяної кімнати, ні «не на зв’язку», склад капсули не скорочується;
+    // лише іскра в рядку зв’язку і запечатана гра, поки сокет повертається
+    for (const p of all) await p.page.evaluate(() => {
+      const n = () => document.querySelectorAll('.capsule .member').length;
+      const seen = { offline: false, dim: false, away: 0, members: n() };
+      (window as unknown as { seen: typeof seen }).seen = seen;
+      new MutationObserver(() => {
+        if (document.querySelector('.conn')?.textContent) seen.offline = true;
+        if (document.querySelector('.is-offline')) seen.dim = true;
+        seen.away = Math.max(seen.away, document.querySelectorAll('.is-away').length);
+        seen.members = Math.min(seen.members, n());
+      }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    });
+    const before = await Promise.all(all.map((p) => p.page.evaluate(() => (window as unknown as { seen: object }).seen)));
     await srv.close();
-    for (const p of all) await expect(p.page.locator('.conn')).toHaveText(OFFLINE);
-    await shot(cap2, '09-restart');
-    srv = await start({ port, dataDir });
     for (const p of all) {
-      await expect(p.page.locator('.conn')).toHaveText('');
+      await expect(p.page.locator('.conn--wait .spark')).toBeVisible();
+      await expect(p.page.locator('.play')).toHaveAttribute('inert', '');
+    }
+    await shot(cap2, '09-restart');
+    await host.page.waitForTimeout(2500);   // заміна контейнера на проді: 2–3 с, довше за поріг звичайного обриву
+    srv = await start({ port, dataDir });
+    for (const [i, p] of all.entries()) {
+      await expect(p.page.locator('.conn')).toBeEmpty();
+      await expect(p.page.locator('.play')).not.toHaveAttribute('inert', '');
+      expect(await p.page.evaluate(() => (window as unknown as { seen: object }).seen), p.name).toEqual(before[i]);
       expect(await opened(p)).toBe(5);   // 2 у першому ході, 3 у другому
     }
     await expect(tile(cap2, t2[3]).locator('.marks .av')).toHaveCount(1);
@@ -273,6 +293,12 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(guest.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
     await shot(guest, '10-results-guest');
 
+    // рестарт на підсумках: модальний dialog виходить з-під inert предка, тож «Ще раз» і «У кімнату» запечатує він сам
+    await srv.close();
+    for (const p of all) await expect(p.page.locator('dialog.res')).toHaveAttribute('inert', '');
+    srv = await start({ port, dataDir });
+    for (const p of all) await expect(p.page.locator('dialog.res')).not.toHaveAttribute('inert');
+
     // регресія r2: вкладка, перезавантажена на підсумках, бачить ту саму «Остання гра» і ті самі +1, що всі
     await olia.page.reload();
     await expect(olia.page.locator('.res')).toBeVisible();
@@ -298,6 +324,90 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(host.page.locator('.hero__cta .btn--primary')).toHaveText('Грати');
     await shot(host, '11-room-after-host');
     await shot(olia, '11-room-after-guest');
+
+    // сервер не повернувся за 10 с: звичайне «Немає зв’язку» і тьмяна кімната
+    await srv.close();
+    await expect(host.page.locator('.conn--wait .spark')).toBeVisible();
+    await expect(host.page.locator('.hero__cta .btn--primary')).toBeDisabled();
+    await host.page.waitForTimeout(8000);
+    await expect(host.page.locator('.conn')).toBeEmpty();
+    await expect(host.page.locator('.conn')).toHaveText(OFFLINE, { timeout: 4000 });
+    await expect(host.page.locator('.app')).toHaveClass(/\bis-offline\b/);
+    srv = await start({ port, dataDir });
+    await expect(host.page.locator('.conn')).toBeEmpty({ timeout: 10_000 });
+  } finally {
+    for (const p of all) await p.ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// bye дійшов, а close-фрейм ні (напіввідкрите з’єднання): дедлайн 10 с і перепідключення йдуть від bye, а не від watchdog за 60 с.
+test('рестарт: bye без close-фрейму не чекає watchdog', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-cn-'));
+  let srv = await start({ port: 0, dataDir });
+  const port = srv.port;
+  const p = await player(browser, 'Іван', false);
+  try {
+    let first = true;
+    await p.page.routeWebSocket(/\/ws/, (ws) => {
+      const server = ws.connectToServer();
+      if (first) server.onClose(() => {});   // close сервера не доходить до сторінки
+      first = false;
+    });
+    await p.page.goto(`http://localhost:${port}/`);
+    await p.page.fill('#nick', 'Іван');
+    await p.page.getByRole('button', { name: 'Створити' }).click();
+    await expect(p.page.locator('main.room')).toBeVisible();
+    await srv.close();
+    await expect(p.page.locator('.conn--wait .spark')).toBeVisible();
+    await expect(p.page.locator('.conn')).toHaveText(OFFLINE, { timeout: 12_000 });
+    srv = await start({ port, dataDir });
+    await expect(p.page.locator('.conn')).toBeEmpty({ timeout: 10_000 });
+    await expect(p.page.locator('.capsule .member')).toHaveCount(1);
+  } finally {
+    await p.ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Після рестарту повернувся лише той, хто керує: показані всі четверо, але «Грати» рахує тих, хто реально сяде за стіл.
+test('рестарт: кнопка запуску рахує тих, хто повернувся, а не показаних', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-cn-'));
+  let srv = await start({ port: 0, dataDir });
+  const port = srv.port;
+  const all: P[] = [];
+  try {
+    const host = await player(browser, 'Іван', false);
+    all.push(host);
+    await host.page.goto(`http://localhost:${port}/`);
+    await host.page.fill('#nick', 'Іван');
+    await host.page.getByRole('button', { name: 'Створити' }).click();
+    await host.page.waitForURL(/\/r\/\d{4}$/);
+    for (const name of ['Оля', 'Марко', 'Денис']) {
+      const g = await player(browser, name, false);
+      all.push(g);
+      await g.page.goto(host.page.url());
+      await g.page.fill('#nick', name);
+      await g.page.getByRole('button', { name: 'Увійти' }).click();
+      await expect(g.page.locator('main.room')).toBeVisible();
+    }
+    const play = host.page.locator('.hero__cta .btn--primary');
+    await expect(play).toHaveText('Грати');
+    const guests = all.slice(1);
+    for (const g of guests) await g.ctx.setOffline(true);
+    await srv.close();
+    srv = await start({ port, dataDir });
+    await expect(host.page.locator('.conn')).toBeEmpty();
+    await expect(host.page.locator('.capsule .member')).toHaveCount(4);
+    await expect(play).toHaveText('Ще 3 гравці');
+    await expect(play).toBeDisabled();
+    for (const g of guests) await g.ctx.setOffline(false);
+    await expect(play).toHaveText('Грати', { timeout: 10_000 });
+    await expect(play).toBeEnabled();
   } finally {
     for (const p of all) await p.ctx.close();
     await srv.close();

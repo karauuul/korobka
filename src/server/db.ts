@@ -29,7 +29,9 @@ CREATE TABLE matches(
 CREATE INDEX matches_room ON matches(room);
 `,
 // хто керував у останньому знімку: після рестарту корона лишається в нього, доки не мине запас (rooms.ts hostOf)
-`ALTER TABLE rooms ADD COLUMN host TEXT`];
+`ALTER TABLE rooms ADD COLUMN host TEXT`,
+// хто був онлайн у мить зупинки, JSON {at, ids}: після рестарту вони лишаються онлайн, доки перепідключаються (rooms.ts load)
+`ALTER TABLE rooms ADD COLUMN online TEXT`];
 
 export type RoomRow = { code: string; owner: string | null; host: string | null; pick: string; session: string | null; memory: string; rev: number; updated_at: number };
 export type Db = ReturnType<typeof openDb>;
@@ -69,6 +71,16 @@ export function openDb(dir: string) {
     saveRoom: run('UPDATE rooms SET owner = ?, pick = ?, session = ?, memory = ?, rev = ?, updated_at = ? WHERE code = ?'),
     touchRoom: run('UPDATE rooms SET updated_at = ? WHERE code = ?'),
     setHost: run('UPDATE rooms SET host = ? WHERE code = ?'),
+    setOnline: run('UPDATE rooms SET online = ? WHERE code = ?'),
+    /** Списки присутності, які записав stop() попереднього процесу; читаються й стираються разом, тож другий бут їх не побачить. */
+    takeOnline() {
+      let rows: { code: string; online: string }[] = [];
+      tx(() => {
+        rows = db.prepare('SELECT code, online FROM rooms WHERE online IS NOT NULL').all() as typeof rows;
+        db.exec('UPDATE rooms SET online = NULL WHERE online IS NOT NULL');
+      });
+      return rows;
+    },
     members: all<{ user: string; joined_at: number }>('SELECT user, joined_at FROM members WHERE room = ? ORDER BY joined_at, rowid'),
     addMember: run('INSERT OR IGNORE INTO members(room, user, joined_at) VALUES (?, ?, ?)'),
     removeMember: run('DELETE FROM members WHERE room = ? AND user = ?'),

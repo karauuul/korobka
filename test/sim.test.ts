@@ -425,6 +425,9 @@ test('корона: після рестарту в того, хто керува
     // жорсткий рестарт: перший, хто перепідключився, бачить корону в заступника, хоч той ще без сокета, а не у власника
     await srv.close();
     srv = await start({ ...opts, port });
+    // boot кімнати, ще не завантаженої в пам’ять (крок профілю): та сама корона, що побачить перший, хто зайде
+    const pre = (await G.http('GET', `/api/boot?room=${code}`)).body as { present: { name: string; host: boolean }[] };
+    assert.deepEqual(pre.present.filter((m) => m.host).map((m) => m.name), ['Заступник']);
     await G.connect();
     assert.equal(G.room!.hostId, S.me);
     await S.connect();
@@ -434,6 +437,83 @@ test('корона: після рестарту в того, хто керува
     await G.until((x) => x.hostId === O.me && x.ownerId === O.me, 'корона у власника');
   } finally {
     [O, S, G].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Тихий рестарт: запас resume скорочено до 800 мс, запас власника до 400 мс.
+test('тихий рестарт: перший перепідключений бачить усіх онлайн, хто не повернувся, зникає після запасу', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const opts = { port: 0, dataDir, games: { codenames: fake }, hostGrace: 400, resume: 800 };
+  let srv = await start(opts);
+  port = srv.port;
+  const [O, S, G, X] = ['Власник', 'Сестра', 'Гість', 'Четвертий'].map((n) => new Bot(n));
+  try {
+    for (const b of [O, S, G, X]) await b.profile();
+    code = (await O.http('POST', '/api/rooms')).body.code;
+    for (const b of [O, S, G, X]) await b.connect();
+    await G.until((x) => x.members.filter((m) => m.online).length === 4);
+    ok(await O.send({ t: 'game.launch' }));
+    await srv.close();
+    for (const b of [O, S, G, X]) assert.equal(await b.closeCode(), 1012);
+    srv = await start({ ...opts, port });
+    const t0 = Date.now();
+    // головна сторінка і boot бачать їх онлайн ще до того, як кімната повернулась у пам’ять
+    assert.deepEqual((await G.http('GET', `/api/rooms/${code}`)).body, { count: 4 });
+    await G.connect();
+    const on = (r: RoomView) => r.members.filter((m) => m.online).map((m) => m.id).sort();
+    assert.deepEqual(on(G.room!), [O.me, S.me, G.me, X.me].sort());
+    assert.equal(G.room!.hostId, O.me);
+    await S.connect();
+    await X.connect();
+    // O так і не повернувся: після запасу зникає без жодної нової події, корона в наступного за joinedAt
+    const r = await G.until((x) => !x.members.find((m) => m.id === O.me)!.online, 'O офлайн після запасу');
+    assert.ok(Date.now() - t0 >= 600, `O зник через ${Date.now() - t0} мс`);
+    assert.deepEqual(on(r), [S.me, G.me, X.me].sort());
+    assert.equal(r.hostId, S.me);
+  } finally {
+    [O, S, G, X].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Межі тихого рестарту: запас 9 с, довший за grace 5 с.
+test('тихий рестарт: ті, хто не повернувся, не сідають за стіл; повернений підлягає grace; список не переходить через бут', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const opts = { port: 0, dataDir, games: { codenames: fake }, resume: 9000 };
+  let srv = await start(opts);
+  port = srv.port;
+  const [O, S, G, X] = ['Власник', 'Сестра', 'Гість', 'Четвертий'].map((n) => new Bot(n));
+  const on = (b: Bot) => b.room!.members.filter((m) => m.online).map((m) => m.id).sort();
+  try {
+    for (const b of [O, S, G, X]) await b.profile();
+    code = (await O.http('POST', '/api/rooms')).body.code;
+    for (const b of [O, S, G, X]) await b.connect();
+    await O.until((x) => x.members.filter((m) => m.online).length === 4);
+    await srv.close();
+    srv = await start({ ...opts, port });
+    await O.connect();
+    assert.deepEqual(on(O), [O.me, S.me, G.me, X.me].sort());
+    // троє ще не повернулись: показані онлайн, але за стіл їх не садять, і ready це каже клієнту
+    assert.equal(O.room!.ready, 1);
+    fail(await O.send({ t: 'game.launch' }), 'NEED_PLAYERS');
+    // G повернувся й знову пішов: звичайні 5 с grace, а не решта 9 с запасу
+    await G.connect();
+    G.ws!.close();
+    const t0 = Date.now();
+    await O.waitFor(() => (O.room && !O.member(G).online ? true : undefined), 'G офлайн після grace', 7000);
+    assert.ok(Date.now() - t0 < 6500, `G зник через ${Date.now() - t0} мс`);
+    // бут, що зупинився, не завантаживши кімнату, не передає старий список: наступний бачить лише тих, хто має сокет
+    await srv.close();
+    srv = await start({ ...opts, port });
+    await srv.close();
+    srv = await start({ ...opts, port });
+    await O.connect();
+    assert.deepEqual(on(O), [O.me]);
+  } finally {
+    [O, S, G, X].forEach((b) => b.ws?.close());
     await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }

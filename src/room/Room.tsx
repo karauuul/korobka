@@ -89,8 +89,8 @@ export function App() {
   const online = room.members.filter((m) => m.online);
   const pick = room.hostId === me.id ? setMenu : undefined;   // меню гравця лише в того, хто керує
   const picked = menu ? online.find((m) => m.id === menu) : undefined;
-  const bar = { room, me, online, inGame, offline: s.offline, back: backToRoom, openProfile: () => setProfile(true), pick };
-  const stage = { room, me: me.id, online, offline: s.offline };
+  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, back: backToRoom, openProfile: () => setProfile(true), pick };
+  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting };
   const side = { room, me, online, delta: s.delta, pick };
   const G = inGame ? gameView(session!.game) : null;
 
@@ -100,8 +100,8 @@ export function App() {
         data-game={session?.game ?? room.pick}>
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         {inGame
-          ? <div className="play" inert={s.offline}>{G ? <Guard key={session!.id}><Suspense fallback={<Wait />}>
-              <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} />
+          ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Wait />}>
+              <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} />
             </Suspense></Guard> : <Wait />}</div>
           : <main className="room">
               <Stage {...stage} phone={phone} />
