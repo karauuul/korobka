@@ -4,6 +4,7 @@ import { GameError, type Ctx, type Memory } from '../types.ts';
 import { wordEm } from '../../shared/fit.ts';
 import { blockers, codenames, OWN_SHARE, pickWords, WORDS } from './rules.ts';
 import { ALPHABET, MAX_EM, OWN_MAX, ownWord } from './words.ts';
+import { ownCheck } from './own.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import type { Key, State, Team, View } from './types.ts';
 
@@ -391,30 +392,40 @@ test('слова компанії: перевірка як у lint-words, лиш
   }
   assert.deepEqual(ownWord('і'.repeat(14), []), { word: 'і'.repeat(14) });
   assert.ok(WORDS.every((w) => ALPHABET.test(w)));
+  // клієнт перевіряє тим самим own.ts, лише без словника: для слів поза словником відповідь та сама, що в сервера
+  for (const w of ['ліс’', 'вишиванка', 'Борщик', 'і'.repeat(16), 'сім\u{2032}я', 'два слова'])
+    assert.deepEqual(ownCheck(w, ['борщик']), ownWord(w, ['борщик']), w);
+  assert.deepEqual(ownCheck('ліс', []), { word: 'ліс' });
   assert.deepEqual(ownWord('Ліс', []), { code: 'WORD_DUP' });           // є в словнику
   assert.deepEqual(ownWord('борщик', ['борщик']), { code: 'WORD_DUP' });
   assert.deepEqual(ownWord('дача', Array.from({ length: OWN_MAX }, (_, i) => `x${i}`)), { code: 'WORDS_FULL' });
 
   const g = launch(['p0', 'p1', 'p2', 'p3']);
-  // пакет однією дією: годяться додаються, решта з кодом у відповіді, дубль усередині пакета теж ловиться
+  // пакет однією дією: годяться додаються, решта мовчки ні (клієнт бачить різницю в списку), дубль усередині пакета теж ловиться
   ok(g, 'p0', { type: 'addWords', words: ['Борщик', 'ліс', 'дача', 'вишиванка', 'борщик'] });
   assert.deepEqual(g.memory.words, ['борщик', 'дача']);
-  assert.deepEqual(g.s.wordsBad, { n: 1, bad: [{ word: 'ліс', code: 'WORD_DUP' }, { word: 'вишиванка', code: 'WORD_WIDE' }, { word: 'борщик', code: 'WORD_DUP' }] });
   for (const p of ['p0', 'p1', null]) assert.deepEqual(codenames.view(g.s, p).words, ['борщик', 'дача']);
-  // той самий пакет удруге: нічого не додано, але відповідь нова (n), тож клієнт її бачить
-  ok(g, 'p0', { type: 'addWords', words: ['дача'] });
-  assert.deepEqual(codenames.view(g.s, 'p0').wordsBad, { n: 2, bad: [{ word: 'дача', code: 'WORD_DUP' }] });
+  // відхилений текст того, хто керує, не лишається ні в стані, ні в чиємусь view
+  const leak = 'невдалийсекрет ' + 'а'.repeat(30);
+  ok(g, 'p0', { type: 'addWords', words: leak.split(' ') });
+  assert.ok(!JSON.stringify(g.s).includes('невдалийсекрет'));
+  for (const p of ['p0', 'p1', null]) assert.ok(!JSON.stringify(codenames.view(g.s, p)).includes('невдалийсекрет'), String(p));
   // 35 коротких слів однією дією (раніше 35 дій поспіль і FLOOD сокета)
   const many = Array.from({ length: 35 }, (_, i) => `кіт${'абвгдежзиклмнопрстуфхцчшщюяєїґійьо'[i]}`);
   ok(g, 'p0', { type: 'addWords', words: many });
-  assert.equal(g.memory.words!.length, 2 + 35 - g.s.wordsBad!.bad.length);
+  assert.equal(g.memory.words!.length, 2 + new Set(many.filter((w) => 'word' in ownWord(w, []))).size);
   ok(g, 'p0', { type: 'dropWord', word: 'дача' });
   for (const w of many) ok(g, 'p0', { type: 'dropWord', word: w });
   ok(g, 'p0', { type: 'addWords', words: ['дача'] });
   no(g, 'p1', { type: 'addWords', words: ['гамак'] }, 'NOT_HOST');
   no(g, 'p0', { type: 'addWords', words: [] }, 'BAD_ACTION');
-  no(g, 'p0', { type: 'addWords', words: ['а'.repeat(65)] }, 'BAD_ACTION');
-  no(g, 'p0', { type: 'addWords', words: Array(201).fill('дача') }, 'BAD_ACTION');
+  no(g, 'p0', { type: 'addWords', words: ['а'.repeat(33)] }, 'BAD_ACTION');
+  no(g, 'p0', { type: 'addWords', words: Array(201).fill('д') }, 'BAD_ACTION');
+  no(g, 'p0', { type: 'addWords', words: Array(13).fill('а'.repeat(32)) }, 'BAD_ACTION');   // разом понад 400 знаків
+  // найбільший пакет, який бере zod, менший за 16 KB навіть зі знаками, що JSON пише як \uXXXX
+  const worst = Array.from({ length: 200 }, (_, i) => '\u0001'.repeat(i < 200 ? 2 : 0));
+  assert.equal(run(g, 'p0', { type: 'addWords', words: worst }), null);
+  assert.ok(Buffer.byteLength(JSON.stringify({ t: 'game.action', id: 'x'.repeat(36), a: { type: 'addWords', words: worst } })) < 16_384);
   no(g, 'p1', { type: 'dropWord', word: 'дача' }, 'NOT_HOST');
   ok(g, 'p0', { type: 'dropWord', word: 'дача' });
   assert.deepEqual([g.memory.words, g.s.words], [['борщик'], ['борщик']]);

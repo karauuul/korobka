@@ -6,7 +6,7 @@ import { ownEm, wordEm } from '../../shared/fit.ts';
 import { cleanText } from '../../shared/text.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { WORDS, ownWord } from './words.ts';
-import { action, type Action, type Blocker, type Code, type Key, type LogEvent, type Over, type Seat, type State, type Team, type View, type WordsBad } from './types.ts';
+import { action, type Action, type Blocker, type Code, type Key, type LogEvent, type Over, type Seat, type State, type Team, type View } from './types.ts';
 
 export { WORDS };
 
@@ -274,18 +274,16 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       toSetup(s);
       return;
     // слова компанії правляться в лобі; живуть у пам’яті кімнати, стан тримає копію для view
-    // пакет: кожне слово окремо, годяться додаються, решта з кодом у wordsBad (відповідь приходить знімком)
+    // пакет: кожне слово окремо, годяться додаються, решта мовчки ні. Клієнт сам знає, що надіслав:
+    // відхилене те, чого після знімка з rev цієї дії немає в списку (формат і ширину він перевіряє заздалегідь тим самим own.ts)
     case 'addWords': {
       host(); phase('setup');
       const own = [...(ctx.memory.words ?? [])];
-      const bad: WordsBad['bad'] = [];
       for (const w of a.words) {
         const r = ownWord(w, own);
-        if ('code' in r) bad.push({ word: w, code: r.code });
-        else own.push(r.word);
+        if ('word' in r) own.push(r.word);
       }
       s.words = ctx.memory.words = own;
-      s.wordsBad = { n: (s.wordsBad?.n ?? 0) + 1, bad };
       return;
     }
     case 'dropWord':
@@ -313,7 +311,6 @@ function view(s: State, viewer: PlayerId | null): View {
     over: s.over && structuredClone(s.over),
     log: structuredClone(s.log),
     words: [...(s.words ?? [])],
-    wordsBad: s.wordsBad ? structuredClone(s.wordsBad) : null,
   };
 }
 

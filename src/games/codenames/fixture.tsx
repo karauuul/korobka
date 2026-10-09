@@ -9,6 +9,7 @@ import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import Game from './Game.tsx';
+import { MAX_EM } from './own.ts';
 import type { Action, Blocker, Key, LogEntry, Seat, Team, View } from './types.ts';
 
 const M = (id: string, name: string, c: AvatarColor, s: AvatarShape, p: AvatarPattern, wins: number): MemberView =>
@@ -51,7 +52,7 @@ function base(viewer: UserId, seats: Seats, o: Partial<View> = {}): View {
   return {
     phase: 'setup', me: seats[viewer] ?? null, seats, order: Object.keys(seats), exCaptains: [],
     board: [], maxEm: 0, first: 'b', team: 'b', turn: 0, guessesLeft: null, guessesMade: 0, clues: [], marks: {},
-    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], words: [], wordsBad: null, ...o,
+    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], words: [], ...o,
   };
 }
 
@@ -93,14 +94,12 @@ function play(viewer: UserId, seats: Seats, { clues, reveals, keys, words = BOAR
 // найширші 25 слів словника: підгонка на 320 і 360 (test/e2e/codenames-board.spec.ts)
 const DICT = dict.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 const WIDE = [...DICT].sort((x, y) => wordEm(y) - wordEm(x)).slice(0, 25);
-// межа lint-words і words.ts (плитка 360 px, 13 px): ((360 - 2 * 8 - 4 * 5) / 5 - 2 * (1 + 3)) / 13
-const OWN_MAX_EM = ((360 - 2 * 8 - 4 * 5) / 5 - 2 * (1 + 3)) / 13;
 
 const OWN = ['борщик', 'карпати', 'дача', 'гамак', 'шашлик', 'ліхтарик', 'мангал', 'намет', 'бабуся', 'кузя', 'сім’я', 'кобзар'];
 // найгірші допустимі слова компанії: кожна з 25 найвужчих літер стільки разів поспіль, скільки пропускає ownEm (words.ts)
 const OWN_WIDE = [...'їігґвєзктхчьяабдеийлнопрс'].map((c) => {
   let n = 1;
-  while (ownEm(c.repeat(n + 1)) <= OWN_MAX_EM) n++;
+  while (ownEm(c.repeat(n + 1)) <= MAX_EM) n++;
   return c.repeat(n);
 });
 const GUESS = { phase: 'guess', clues: 7, reveals: 10, guessesLeft: 2, guessesMade: 1, marks: { katia: 8, ivan: 12 } } as const;
@@ -241,7 +240,7 @@ function apply(a: Action) {
   }
   if (f && a.type === 'addWords') {
     const add = a.words.map((w) => w.toLocaleLowerCase('uk')).filter((w) => !f.view.words.includes(w));
-    f.view = { ...f.view, words: [...f.view.words, ...add], wordsBad: { n: (f.view.wordsBad?.n ?? 0) + 1, bad: [] } };
+    f.view = { ...f.view, words: [...f.view.words, ...add] };
     return draw();
   }
   if (f && a.type === 'dropWord') {

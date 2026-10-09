@@ -76,6 +76,23 @@ test('Кодові імена: слова компанії в лобі, рест
     await panel.getByRole('button', { name: 'Прибрати дача' }).click();
     await panel.getByRole('button', { name: 'Прибрати гамак' }).click();
     await expect(panel.locator('.cn-words__l li')).toHaveText(['борщик']);
+    // та сама людина в другій вкладці додає слово: список оновлюється, а ненадісланий чорновик першої вкладки лишається
+    await field.fill('чернетка');
+    const tab = await host.ctx.newPage();
+    await tab.goto(url);
+    await expect(tab.locator('main.launch')).toBeVisible();
+    await tab.getByRole('button', { name: 'Свої слова' }).click();
+    const tabField = tab.locator('dialog.cn-words').getByRole('textbox', { name: 'Слово' });
+    await tabField.fill('гамак');
+    await tabField.press('Enter');
+    await expect(panel.locator('.cn-words__l li')).toHaveText(['гамак', 'борщик']);
+    await expect(field).toHaveValue('чернетка');
+    await tab.locator('dialog.cn-words').getByRole('button', { name: 'Прибрати гамак' }).click();
+    await expect(panel.locator('.cn-words__l li')).toHaveText(['борщик']);
+    await tab.close();
+    await expect(field).toHaveValue('чернетка');
+    await field.fill('');
+
     // 35 коротких слів однією вставкою: одна дія addWords, сокет не впирається в ліміт частоти (раніше дія на слово й FLOOD)
     const many = [...'абвгдежзиклмнопрстуфхцчшщюяєїґ'].flatMap((x) => [...'абвгд'].map((y) => `мур${x}${y}`))
       .filter((w) => 'word' in ownWord(w, [])).slice(0, 35);

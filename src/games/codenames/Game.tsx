@@ -12,6 +12,7 @@ import { S } from '../../shared/strings/index.ts';
 import { useSure } from '../../shared/sure.ts';
 import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
+import { ADD_CHARS, ownCheck } from './own.ts';
 import type { Action, Team, View } from './types.ts';
 import {
   MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, blockerTeam, callClass, captainOf, clueNumber, currentClue, decisive, flipOn, gridStep, history, lastReveal, marksOn,
@@ -258,39 +259,58 @@ function Lobby(c: Ctx) {
           <Rules />
         </div></div>
       )}
-      {panel && isHost && <OwnWords words={own} bad={v.wordsBad ?? null} act={act} sealed={c.sealed} onClose={() => setPanel(false)} />}
+      {panel && isHost && <OwnWords words={own} act={act} sealed={c.sealed} onClose={() => setPanel(false)} />}
     </main>
   );
 }
 
-/** Слова компанії (spec 5.8 v2): той, хто керує, додає й прибирає; перевіряє сервер (words.ts), відмова рядком під полем.
- *  Вставлений список іде однією дією addWords; що не пройшло, сервер повертає знімком (wordsBad), і воно лишається в полі.
- *  Поки пакет у дорозі, повторно не шлемо. sealed: showModal виводить діалог з-під inert гри, тож inert ставимо й тут, як у підсумках */
-function OwnWords({ words, bad, act, sealed, onClose }: { words: string[]; bad: View['wordsBad']; act: Act; sealed: boolean; onClose: () => void }) {
+/** Слова компанії (spec 5.8 v2): той, хто керує, додає й прибирає. Вставлений список іде однією дією addWords.
+ *  Формат, ширину й дублі зі своїми клієнт перевіряє заздалегідь (own.ts, та сама логіка, що на сервері); що з надісланого
+ *  не з’явилось у списку знімка з rev дії (send чекає на нього), те збіглось зі словником. Відхилене лишається в полі.
+ *  Поки пакет у дорозі, поле лише для читання, тож відповідь не затре нового тексту; чужі зміни списку поля не чіпають.
+ *  sealed: showModal виводить діалог з-під inert гри, тож inert ставимо й тут, як у підсумках */
+function OwnWords({ words, act, sealed, onClose }: { words: string[]; act: Act; sealed: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const seen = useRef(bad?.n ?? 0);   // відповідь на мій пакет: n більший за той, що був при відкритті чи попередньому пакеті
+  const latest = useRef(words);
+  latest.current = words;
+  // надіслане чекає рендеру зі знімком своєї дії: тоді latest уже новий список
+  type Tok = { raw: string; word: string | null; code: string | null };
+  const [settle, setSettle] = useState<Tok[] | null>(null);
   useEffect(() => {
     ref.current?.showModal();
     return onClose;
   }, []);
+  const finish = (toks: Tok[]) => {
+    const bad = toks.filter((t) => t.code !== null);
+    setText(bad.map((t) => t.raw).join(' '));
+    setMsg(bad.length ? S.cnErr[bad[0].code!] ?? S.cnFail : '');
+    setBusy(false);
+  };
   useEffect(() => {
-    if (!bad || bad.n === seen.current) return;
-    seen.current = bad.n;
-    setText(bad.bad.map((b) => b.word).join(' '));
-    setMsg(bad.bad.length ? S.cnErr[bad.bad[0].code] ?? S.cnFail : '');
-    setBusy(false);
-  }, [bad?.n]);
+    if (!settle) return;
+    setSettle(null);
+    finish(settle.map((t) => (t.word !== null && !latest.current.includes(t.word) ? { ...t, code: 'WORD_DUP' } : t)));
+  }, [settle]);
   const add = async () => {
-    const list = text.split(/[\s,;]+/u).filter(Boolean).slice(0, 200).map((w) => w.slice(0, 64));
-    if (busy || !list.length) return;
+    if (busy) return;
+    const own = [...words];
+    const toks: Tok[] = text.split(/[\s,;]+/u).filter(Boolean).map((raw) => {
+      const r = ownCheck(raw, own);
+      if ('code' in r) return { raw, word: null, code: r.code };
+      own.push(r.word);
+      return { raw, word: r.word, code: null };
+    });
+    const send = toks.flatMap((t) => (t.word === null ? [] : [t.word]));
+    if (!send.length) return finish(toks);
     setBusy(true);
-    const code = await act({ type: 'addWords', words: list }, true);
-    if (!code) return;   // відповідь прийде знімком
-    setBusy(false);
-    setMsg(S.cnErr[code] ?? S.cnFail);
+    const code = await act({ type: 'addWords', words: send }, true);
+    if (code) {
+      setBusy(false);
+      setMsg(S.cnErr[code] ?? S.cnFail);
+    } else setSettle(toks);
   };
   return (
     <dialog className="pm glass cn-words" ref={ref} inert={sealed} onClose={onClose} onClick={lightDismiss} aria-labelledby="cn-words-t">
@@ -299,7 +319,7 @@ function OwnWords({ words, bad, act, sealed, onClose }: { words: string[]; bad: 
         <span className="pm__w num">{words.length}</span>
       </header>
       <form className="cn-words__add" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <input className="field" value={text} placeholder={S.cnOwnWord} aria-label={S.cnOwnWord} maxLength={400} autoComplete="off" spellCheck={false}
+        <input className="field" value={text} placeholder={S.cnOwnWord} aria-label={S.cnOwnWord} maxLength={ADD_CHARS} readOnly={busy} autoComplete="off" spellCheck={false}
           enterKeyHint="done" onChange={(e) => { setText(e.target.value); setMsg(''); }} />
         <button className="btn btn--secondary btn--icon" type="submit" aria-label={S.cnOwnAdd} disabled={!text.trim() || busy}><i className="i i-plus" /></button>
       </form>
