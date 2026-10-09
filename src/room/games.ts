@@ -9,7 +9,11 @@ type GameView = ComponentType<GameProps<any, any>>;
 const MODULES = import.meta.glob<{ default: GameView }>('../games/*/Game.tsx');
 const LAZY = new Map<GameId, GameView>(), LOADS = new Map<GameId, Promise<{ default: GameView }>>();
 
+declare const __BUILD__: string;
+
 const NEED = new Set<GameId>();
+// прогрів упав (CSS чи JS): Vite ці файли вже не просить знову, тож гра без стилів; потрібний екрану чанк лише після перезавантаження
+let spoiled = false;
 
 // Vite після скасованого vite:preloadError віддає undefined замість модуля: це теж невдача. Невдача не лишається в LOADS
 function load(id: GameId) {
@@ -23,12 +27,32 @@ export function preloadGame(id: GameId) {
   if (`../games/${id}/Game.tsx` in MODULES) load(id).catch(() => {});
 }
 
-/** Чанк потрібен екрану, а не лише прогріву: тоді невдача завантаження перезавантажує сторінку (main.tsx). */
-export const chunkNeeded = () => NEED.size > 0;
+/** Перезавантаження раз на збірку: чанк, що не вантажиться й після нього, сторінку не зациклює. */
+function reloadOnce() {
+  try {
+    if (sessionStorage.getItem('kb_reload') === __BUILD__) return false;
+    sessionStorage.setItem('kb_reload', __BUILD__);
+  } catch { return false; }
+  location.reload();
+  return true;
+}
+
+/** vite:preloadError (чанк старої збірки зник після деплою, обрив): невдалий прогрів мовчить, а коли чанк потрібен екрану, перезавантаження. */
+export function onPreloadError(e: Event) {
+  if (NEED.size) return void reloadOnce();
+  spoiled = true;
+  e.preventDefault();
+}
 
 export function gameView(id: GameId): GameView | null {
   if (!(`../games/${id}/Game.tsx` in MODULES)) return null;
-  if (!LAZY.has(id)) LAZY.set(id, lazy(() => { NEED.add(id); return load(id).finally(() => NEED.delete(id)); }));
+  if (!LAZY.has(id)) {
+    LAZY.set(id, lazy(() => {
+      if (spoiled && reloadOnce()) return new Promise<never>(() => {});
+      NEED.add(id);
+      return load(id).finally(() => NEED.delete(id));
+    }));
+  }
   return LAZY.get(id)!;
 }
 

@@ -2,12 +2,10 @@
 import { createRoot } from 'react-dom/client';
 import { unlock, unlocked } from '../shared/audio.ts';
 import type { RoomBoot } from '../shared/protocol.ts';
-import { chunkNeeded, preloadGame } from './games.ts';
+import { onPreloadError, preloadGame } from './games.ts';
 import { connect } from './net.ts';
 import { App } from './Room.tsx';
 import { init } from './store.ts';
-
-declare const __BUILD__: string;
 
 const code = location.pathname.match(/^\/r\/(\d{4})$/)?.[1] ?? '';
 const tag = document.getElementById('boot');
@@ -29,15 +27,6 @@ else {
     if (e.isTrusted) void unlock().then(() => { if (unlocked()) for (const t of ['pointerdown', 'keydown']) removeEventListener(t, wake, true); });
   };
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, wake, true);
-  // чанк гри старої збірки зник після деплою: перезавантаження, але лише коли чанк потрібен екрану і раз на збірку;
-  // невдалий прогрів мовчить, і чанк вантажиться знову, коли знадобиться
-  addEventListener('vite:preloadError', (e) => {
-    if (!chunkNeeded()) return e.preventDefault();
-    try {
-      if (sessionStorage.getItem('kb_reload') === __BUILD__) return;
-      sessionStorage.setItem('kb_reload', __BUILD__);
-    } catch { return; }
-    location.reload();
-  });
+  addEventListener('vite:preloadError', onPreloadError);
   createRoot(document.getElementById('root')!).render(<App />);
 }
