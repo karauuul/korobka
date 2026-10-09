@@ -403,8 +403,7 @@ test('рестарт: кнопка запуску рахує тих, хто по
     srv = await start({ port, dataDir });
     await expect(host.page.locator('.conn')).toBeEmpty();
     await expect(host.page.locator('.capsule .member')).toHaveCount(4);
-    await expect(play).toHaveText('Ще 3 гравці');
-    await expect(play).toBeDisabled();
+    await expect(play).toHaveText('Запросити');   // поки за стіл можуть сісти менше за мінімум, головна дія кличе людей, а не запускає
     for (const g of guests) await g.ctx.setOffline(false);
     await expect(play).toHaveText('Грати', { timeout: 10_000 });
     await expect(play).toBeEnabled();
