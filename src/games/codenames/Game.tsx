@@ -2,11 +2,10 @@
 // Телефон і десктоп мають різне дерево (06-codenames-m), тож вибір робить matchMedia, а не CSS.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as KeyEv, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
-import { cssVar, flipFrom, motion } from '../../shared/flip.ts';
+import { calm, cssVar, flipFrom, flyBy, motion, pagePos } from '../../shared/flip.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useGlow } from '../../shared/attention.ts';
-import { calm, flyFrom, pagePos } from '../../shared/flip.ts';
 import { S } from '../../shared/strings/index.ts';
 import { useSure } from '../../shared/sure.ts';
 import { GAMES } from '../meta.ts';
@@ -113,27 +112,46 @@ function useSeatFlight(root: RefObject<HTMLElement | null>, v: View) {
   const sig = v.order.map((p) => `${p}${v.seats[p] ? v.seats[p].team + v.seats[p].role[0] : ''}`).join();
   const last = useRef<Snap | null>(null);
   const flight = useRef(0);
+  // місця без перельоту: інакше рахувати від них наступний переліт; посеред перельоту знімок уже має кінцеві місця
+  const measure = (el: HTMLElement) => {
+    const items = [...el.querySelectorAll<HTMLElement>('[data-fly]')];
+    for (const x of items) for (const a of x.getAnimations()) a.cancel();
+    return { items, at: new Map(items.map((x) => [x.dataset.fly!, pagePos(x)])) };
+  };
+  // ширина вікна чи шрифти зсувають картки без зміни розсадки: старий знімок дав би переліт з чужого місця
+  useEffect(() => {
+    const again = () => {
+      const el = root.current;
+      if (el && last.current && !el.classList.contains('is-flying')) last.current.at = measure(el).at;
+    };
+    addEventListener('resize', again);
+    document.fonts?.addEventListener('loadingdone', again);
+    document.fonts?.ready.then(again);
+    return () => {
+      removeEventListener('resize', again);
+      document.fonts?.removeEventListener('loadingdone', again);
+    };
+  }, []);
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    // інший рендер посеред перельоту (хтось вийшов на зв’язок): знімок уже має кінцеві місця, переліт не чіпаємо
+    // інший рендер посеред перельоту (хтось вийшов на зв’язок): переліт не чіпаємо
     if (last.current?.sig === sig && el.classList.contains('is-flying')) return;
-    const items = [...el.querySelectorAll<HTMLElement>('[data-fly]')];
-    for (const x of items) for (const a of x.getAnimations()) a.cancel();
-    const now: Snap = { sig, at: new Map(items.map((x) => [x.dataset.fly!, pagePos(x)])), caps: TEAMS.map((t) => captainOf(v, t)), mine: JSON.stringify(v.me) };
+    const { items, at } = measure(el);
+    const now: Snap = { sig, at, caps: TEAMS.map((t) => captainOf(v, t)), mine: JSON.stringify(v.me) };
     const was = last.current;
     last.current = now;
     if (!was || was.sig === sig || calm()) return;
+    // спершу всі зсуви з двох знімків, потім анімації: між animate() жодного заміру
+    const moves = items.flatMap((x) => {
+      const from = was.at.get(x.dataset.fly!), to = at.get(x.dataset.fly!)!;
+      const d: [number, number] = from ? [from[0] - to[0], from[1] - to[1]] : [0, 0];
+      return Math.abs(d[0]) < 1 && Math.abs(d[1]) < 1 ? [] : [{ x, d }];
+    });
+    const ease = cssVar('--ease-in-out');
+    const flights = moves.map(({ x, d }, i) => flyBy(x, d, { ms: FLY, delay: i * STAGGER, lift: x.dataset.fly!.startsWith('free:') ? 0 : 18, ease }));
+    const land = flights.length ? FLY + (flights.length - 1) * STAGGER : 0;   // коли сяде остання картка
     const id = ++flight.current;
-    const flights: Animation[] = [];
-    let land = 0;   // коли сяде остання картка
-    for (const x of items) {
-      const from = was.at.get(x.dataset.fly!);
-      const a = from && flyFrom(x, from, { ms: FLY, delay: flights.length * STAGGER, lift: x.dataset.fly!.startsWith('free:') ? 0 : 18 });
-      if (!a) continue;
-      flights.push(a);
-      land = FLY + (flights.length - 1) * STAGGER;
-    }
     // .block ріже все, що за краєм, а картка летить в іншу команду
     el.classList.toggle('is-flying', flights.length > 0);
     Promise.all(flights.map((a) => a.finished)).catch(() => {}).finally(() => { if (flight.current === id) el.classList.remove('is-flying'); });
@@ -142,9 +160,9 @@ function useSeatFlight(root: RefObject<HTMLElement | null>, v: View) {
     TEAMS.forEach((t, i) => {
       if (now.caps[i] && now.caps[i] !== was.caps[i]) pop(el.querySelector(`.capt-btn[data-team="${t}"]`), [{ scale: '1' }, { scale: '1.18' }, { scale: '1' }], 420);
     });
-    const meMoved = flights.some((a) => (a.effect as KeyframeEffect | null)?.target === el.querySelector('[data-me]'));
-    if (meMoved || now.mine !== was.mine) {
-      pop(el.querySelector('[data-me] .place'), [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '1.08' }], 900, '::after');
+    const meEl = el.querySelector('[data-me]');
+    if (moves.some((m) => m.x === meEl) || now.mine !== was.mine) {
+      pop(meEl?.querySelector('.place'), [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '1.08' }], 900, '::after');
       pop(el.querySelector('.band .role'), [{ scale: '1' }, { scale: '1.05' }, { scale: '1' }], 420);
     }
   });

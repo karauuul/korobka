@@ -21,16 +21,17 @@ export const pagePos = (el: Element): [number, number] => {
   return [r.left + scrollX, r.top + scrollY];
 };
 
-/** FLIP для елемента, якого React міг перестворити: стара точка з попереднього знімка, переліт дугою вгору. */
-export function flyFrom(el: Element, from: [number, number], o: { ms?: number; delay?: number; lift?: number; ease?: string } = {}) {
-  const [x, y] = pagePos(el), dx = from[0] - x, dy = from[1] - y;
-  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return null;
-  const lift = o.lift ?? 0, tilt = lift ? (dx > 0 ? -2 : 2) : 0;
+/**
+ * FLIP для елемента, якого React міг перестворити: зсув [dx, dy] від нового місця до старого рахує той, хто кличе,
+ * для всього пакета наперед, бо замір між animate() змушує браузер рахувати розкладку щоразу. Переліт дугою вгору.
+ */
+export function flyBy(el: Element, [dx, dy]: [number, number], o: { ms: number; delay: number; lift: number; ease: string }) {
+  const tilt = o.lift ? (dx > 0 ? -2 : 2) : 0;
   return el.animate([
     { translate: `${dx}px ${dy}px`, scale: '1', rotate: '0deg', zIndex: 2 },
-    { translate: `${dx / 2}px ${dy / 2 - lift}px`, scale: lift ? '1.06' : '1', rotate: `${tilt}deg`, zIndex: 2, offset: 0.5 },
+    { translate: `${dx / 2}px ${dy / 2 - o.lift}px`, scale: o.lift ? '1.06' : '1', rotate: `${tilt}deg`, zIndex: 2, offset: 0.5 },
     { translate: '0 0', scale: '1', rotate: '0deg', zIndex: 2 },
-  ], { duration: o.ms ?? 650, delay: o.delay ?? 0, easing: o.ease ?? cssVar('--ease-in-out'), fill: 'backwards' });
+  ], { duration: o.ms, delay: o.delay, easing: o.ease, fill: 'backwards' });
 }
 
 // Перехід між сторінками (@view-transition) браузер пропускає, коли вкладка прихована або клік швидкий,

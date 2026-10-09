@@ -151,6 +151,32 @@ test('перемішування: суми перемог команд яком�
   }
 });
 
+test('перемішування: єдиний свіжий капітан може сісти й у меншу команду, якщо так рівніше', () => {
+  // свіжий лише p0 зі 100 перемогами; найрівніше: p0 з p4 (100) проти трьох по 30 (90)
+  const wins = { p0: 100, p1: 30, p2: 30, p3: 30, p4: 0 };
+  const five = ['p0', 'p1', 'p2', 'p3', 'p4'];
+  let even = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const g = launch(five, seed, { usedWords: [], seenCards: [], captained: ['p1', 'p2', 'p3', 'p4'] }, wins);
+    assert.ok(capsOf(g.s).includes('p0'), `seed ${seed}`);
+    if (Math.abs(winsOf(g.s, wins, 'a') - winsOf(g.s, wins, 'b')) === 10) even++;
+  }
+  assert.ok(even >= 80, `рівно лише в ${even} зі 100`);
+});
+
+test('відновлена сесія без captained: ті, хто вже бачив ключ, після toSetup не «свіжі»', () => {
+  const g = started(7, ['p4', 'p5']);
+  const was = capsOf(g.s);
+  delete g.memory.captained;                         // так виглядає сесія, збережена до появи поля
+  ok(g, 'p0', { type: 'endGame' });
+  ok(g, 'p0', { type: 'toSetup' });
+  assert.deepEqual([...g.memory.captained!].sort(), [...was].sort());
+  for (let i = 0; i < 10; i++) {
+    ok(g, 'p0', { type: 'shuffle' });
+    for (const p of capsOf(g.s)) assert.ok(!was.includes(p), p);
+  }
+});
+
 test('старт: причини в порядку лотка, сервер повторно валідує', () => {
   const g = launch(['p0', 'p1', 'p2', 'p3']);
   for (const p of g.members) ok(g, 'p0', { type: 'setRole', player: p, team: 'a', role: 'guesser' });

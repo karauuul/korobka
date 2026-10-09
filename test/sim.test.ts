@@ -335,6 +335,7 @@ test('справжні Кодові імена через рушій: запус
   const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
   const cn = (b: Bot) => b.room!.session!.view as unknown as CnView;
   const all = (pred: (v: CnView) => boolean) => Promise.all(bots.map((b) => b.until((x) => x.session !== null && pred(x.session.view as unknown as CnView))));
+  const caps: Bot[] = [];
   try {
     for (const b of bots) assert.equal((await b.profile()).status, 200);
     code = (await bots[0].http('POST', '/api/rooms')).body.code;
@@ -348,6 +349,7 @@ test('справжні Кодові імена через рушій: запус
     const seat = (b: Bot) => cn(b).me;
     const cap = bots.find((b) => seat(b)?.team === team && seat(b)?.role === 'captain')!;
     const guesser = bots.find((b) => seat(b)?.team === team && seat(b)?.role === 'guesser')!;
+    caps.push(...bots.filter((b) => seat(b)?.role === 'captain'));
     for (const b of bots) assert.equal(cn(b).board.every((t) => t.key !== null), seat(b)?.role === 'captain', `${b.name}: ключ лише капітанам`);
     const black = cn(cap).board.findIndex((t) => t.key === 'x');
     ok(await cap.send({ t: 'game.action', a: { type: 'clue', word: 'тирлимбом', number: 1, targets: [] } }));
@@ -358,9 +360,21 @@ test('справжні Кодові імена через рушій: запус
     ok(await bots[0].send({ t: 'game.end' }));
     const r = await bots[0].until((x) => x.session === null);
     for (const m of r.members) assert.deepEqual([m.wins, m.plays], [winners.includes(m.id) ? 1 : 0, 1], m.name);
+    // капітани вечора: той, хто вийшов з кімнати, з історії геть; той, хто лише від’єднався, лишається
+    assert.equal(caps.length, 2);
+    ok(await caps[0].send({ t: 'room.leave' }));
+    caps[1].ws?.close();
+    await bots.find((b) => !caps.includes(b))!.until((x) => x.members.length === 3);
   } finally {
     bots.forEach((b) => b.ws?.close());
     await srv.close();
+  }
+  try {
+    const db = openDb(dataDir);
+    const captained = JSON.parse(db.room(code)!.memory).captained;
+    db.close();
+    assert.deepEqual(captained, [caps[1].me]);
+  } finally {
     rmSync(dataDir, { recursive: true, force: true });
   }
 });

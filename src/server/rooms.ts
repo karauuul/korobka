@@ -235,6 +235,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     r.members.delete(u);
     r.away.delete(u);
     r.resumed.delete(u);
+    // пішов насовсім: з історії капітанів вечора геть, інакше вона росте з кожним гостем (офлайн лишаються)
+    if (r.memory.captained) r.memory.captained = r.memory.captained.filter((p) => p !== u);
     db.removeMember(r.code, u);
     if (r.ownerId === u) {
       r.ownerId = byJoined(r)[0] ?? null;

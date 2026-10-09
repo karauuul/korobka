@@ -1,6 +1,6 @@
 // Підгонка слів на дошці Кодових імен (spec 4.6, 5.10 п. 8): стенд фікстур на Vite dev, бо в прод-збірку він не входить.
 // Кожна плитка: один кегль на дошку, ≥ 13 px від 360, слово в один рядок і всередині плитки, чипи й знак ключа не лягають на слово.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
@@ -114,3 +114,65 @@ for (const f of ['lobby-full', 'lobby-one', 'lobby-guest', 'end']) {
     await ctx.close();
   });
 }
+
+// Лобі: переліт карток після «Перемішати» (стенд пересаджує по колу). Без замірів між animate() одного пакета,
+// і після зміни ширини вікна кожна картка стартує зі свого справжнього старого місця.
+test.describe('лобі: переліт', () => {
+  const open = async (browser: Browser, width: number) => {
+    const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=lobby-host`);
+    await page.waitForSelector('.places [data-fly]');
+    await page.evaluate(() => document.fonts.ready);
+    return { ctx, page };
+  };
+  const flying = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.places [data-fly]')].some((e) => e.getAnimations().length > 0));
+
+  test('зсуви пораховано до першого animate()', async ({ browser }) => {
+    const { ctx, page } = await open(browser, 1440);
+    await page.evaluate(() => {
+      const w = window as unknown as { batch: boolean; late: number };
+      w.batch = false;
+      w.late = 0;
+      const rect = Element.prototype.getBoundingClientRect, animate = Element.prototype.animate;
+      Element.prototype.getBoundingClientRect = function () {
+        if (w.batch) w.late++;
+        return rect.call(this);
+      };
+      Element.prototype.animate = function (...a: Parameters<Element['animate']>) {
+        if (!w.batch) queueMicrotask(() => { w.batch = false; });   // пакет: усе до кінця поточного завдання
+        w.batch = true;
+        return animate.apply(this, a);
+      };
+    });
+    await page.getByRole('button', { name: 'Перемішати' }).click();
+    await expect.poll(() => flying(page)).toBe(true);
+    expect(await page.evaluate(() => (window as unknown as { late: number }).late)).toBe(0);
+    await ctx.close();
+  });
+
+  test('після зміни ширини вікна картка летить зі свого місця', async ({ browser }) => {
+    const { ctx, page } = await open(browser, 1440);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.waitForTimeout(200);
+    const before: Record<string, number[]> = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.places [data-fly]')]
+      .map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.fly!, [r.left + scrollX, r.top + scrollY]]; })));
+    await page.getByRole('button', { name: 'Перемішати' }).click();
+    await expect.poll(() => flying(page)).toBe(true);
+    // кадр 0 кожного перельоту: картка ще там, де була до перемішування
+    const start: Record<string, number[]> = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>('.places [data-fly]')].flatMap((e) => {
+      const a = e.getAnimations()[0];
+      if (!a) return [];
+      a.pause();
+      a.currentTime = 0;
+      const r = e.getBoundingClientRect();
+      return [[e.dataset.fly!, [r.left + scrollX, r.top + scrollY]]];
+    })));
+    expect(Object.keys(start).length).toBeGreaterThan(0);
+    for (const [id, [x, y]] of Object.entries(start)) {
+      expect(Math.abs(x - before[id][0]), id).toBeLessThan(1);
+      expect(Math.abs(y - before[id][1]), id).toBeLessThan(1);
+    }
+    await ctx.close();
+  });
+});
