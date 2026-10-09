@@ -1,6 +1,6 @@
 // Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
 // ?f=lobby-host | lobby-guest | lobby-words | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | clue-promote | guess | guess-captain
-//    | guess-long | guess-similar | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | end | end-guest | end-none | end-black
+//    | guess-long | guess-similar | guess-similar-short | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | end | end-guest | end-none | end-black
 //    | end-long
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
@@ -120,6 +120,11 @@ const FIXTURES: Record<string, () => Fixture> = {
     const view = play('ivan', SEATS5, GUESS);
     view.clues[6] = { ...view.clues[6], word: 'коронація', similar: 'корона' };
     view.clues[3] = { ...view.clues[3], similar: 'палац' };
+    return { me: 'ivan', room: room(FIVE), view };
+  },
+  'guess-similar-short': () => {
+    const view = play('ivan', SEATS5, GUESS);
+    view.clues[6] = { ...view.clues[6], word: 'корок', similar: 'корона' };
     return { me: 'ivan', room: room(FIVE), view };
   },
   'guess-all': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { ...GUESS, marks: { katia: 12, ivan: 12 } }) }),

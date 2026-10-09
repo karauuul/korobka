@@ -161,6 +161,10 @@ button.who:hover{background:rgb(255 255 255/.08)}
   font:600 12px/1 var(--font-body);letter-spacing:.04em;text-transform:uppercase;color:var(--t2);white-space:nowrap}
 .history__c{flex-wrap:wrap}
 .history__c .cn-sim{height:20px;padding:0 6px;font:600 11px/1 var(--font-body);letter-spacing:.04em;align-self:center}
+/* телефон: позначка своїм рядком під словом; довге слово й так кладе «Спроби» рядком нижче, тоді позначка праворуч від них */
+.m-clue>.cn-sim{grid-column:1/-1;justify-self:start;margin-top:-6px}
+.m-clue.is-long:has(>.cn-sim) .tries{grid-column:1}
+.m-clue.is-long>.tries+.cn-sim{grid-column:2;justify-self:end;margin-top:0}
 .m-hist .cn-sim{height:auto;padding:0;border:0;font-size:11px;color:var(--t2)}
 @media (min-width:1024px) and (max-width:1279px){.team__cups{display:none}}   /* дві колонки: голова команди не влазить */
 @media (max-width:359px){.places{grid-template-columns:repeat(3,minmax(0,1fr))}}   /* 4 по 57 px різали «Перейти» й ніки до 4 літер */

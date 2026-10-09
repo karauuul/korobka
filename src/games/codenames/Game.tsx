@@ -731,9 +731,9 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
         <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
           <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
-            <div className="m-clue__top">{chip}{composing ? stepper : <>{sim}{from(false)}{endGame}</>}</div>
+            <div className="m-clue__top">{chip}{composing ? stepper : <>{from(false)}{endGame}</>}</div>
             {composing ? <span className="m-clue__main">{wordInput}{endGame}</span>
-              : clue ? <><span className="m-clue__main">{clueWord}{clueN}</span>{lack || triesEl}{fill}</>
+              : clue ? <><span className="m-clue__main">{clueWord}{clueN}</span>{lack || triesEl}{sim}{fill}</>
               : <span className="m-clue__main">{lack || promote || fill ? <>{lack}{promote}{fill}</> : !over && !capAway && <i className="spark spark--load" aria-hidden="true" />}</span>}
             {composing && <>{msg}{fill}</>}
           </section>
