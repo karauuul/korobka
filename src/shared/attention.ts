@@ -84,8 +84,9 @@ export function useTurnSignal(sid: string | null, t: Turn | null) {
   }, [sid, t?.turn, t?.mine, t?.over, e]);
 }
 
-/** Для екрана гри: true на 1.5 с після стуку (світіння смуги). Стук до монтування екрана не світить. */
-export function useGlow(): boolean {
+/** Для екрана гри: номер імпульсу на 1.5 с після стуку (світіння смуги), інакше 0. Номер новий на кожен стук,
+ *  тож екран може перезапустити анімацію, не перемонтовуючи смугу. Стук до монтування екрана не світить. */
+export function useGlow(): number {
   const n = useSyncExternalStore(subscribe, () => glowN);
   const first = useRef(n);
   const [lit, setLit] = useState(false);
@@ -95,7 +96,7 @@ export function useGlow(): boolean {
     const id = setTimeout(() => setLit(false), 1500);
     return () => clearTimeout(id);
   }, [n]);
-  return lit;
+  return lit ? n : 0;
 }
 
 // ---------- Wake Lock ----------

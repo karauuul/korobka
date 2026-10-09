@@ -200,7 +200,9 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .clue::after{inset:-8px -12px;border-radius:var(--r-3)}
 .m-clue::after{inset:-1px;border-radius:inherit}
 .is-call::after{animation:cn-call 1.5s var(--ease-out) both}
+.is-call2::after{animation-name:cn-call2}   /* наступний стук за 1.5 с: нове ім’я, анімація з початку (callClass) */
 @keyframes cn-call{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+@keyframes cn-call2{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
 .clue>.chip{flex:none}
 /* overflow: стиснутий блок ріже свій вміст, а не кладе аватар на «Спроби»; «Підказує» (56 px) лишається цілим, нік стискається першим */
 .clue__from{display:flex;align-items:center;gap:10px;min-width:0;overflow:hidden;font:600 15px/1.2 var(--font-body)}

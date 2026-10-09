@@ -1,10 +1,19 @@
-import { expect, test, type Browser } from '@playwright/test';
+import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
 import WebSocket from 'ws';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 
 // Вхід за посиланням (ідея 03): нік, Enter, і ти за столом. Справжній сервер і сокети.
+/** Аудіо «твій хід» з цієї сторінки: скільки AudioContext створено і чи він грає (play() мовчить без running). */
+const AUDIO = () => {
+  const W = window as unknown as { acs: AudioContext[] };
+  W.acs = [];
+  const Base = window.AudioContext;
+  window.AudioContext = class extends Base { constructor(o?: AudioContextOptions) { super(o); W.acs.push(this); } };
+};
+const audio = (p: Page) => p.evaluate(() => (window as unknown as { acs: AudioContext[] }).acs.map((c) => c.state));
+
 async function room(browser: Browser) {
   const host = await (await browser.newContext()).newPage();
   await host.goto('/');
@@ -24,6 +33,7 @@ test('десктоп: каретка вже в «Нік», Enter саджає з
   await expect(phone.locator('#nick')).not.toBeFocused();
 
   const guest = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await guest.addInitScript(AUDIO);
   await guest.goto(url);
   await expect(guest.locator('#nick')).toBeFocused();
   await expect(guest.locator('.door__live')).toHaveCount(0);   // гри ще немає
@@ -34,21 +44,26 @@ test('десктоп: каретка вже в «Нік», Enter саджає з
   await expect(guest.locator('.door__party .player--me')).toContainText('Оля');
   await expect(guest.locator('.capsule')).toContainText('Іван');
   await expect(host.locator('.capsule')).toContainText('Оля');
+  // увійшла лише клавіатурою, без жодного pointer: стук «твій хід» однаково має чим звучати
+  expect(await audio(guest)).toEqual(['running']);
 });
+
+/** Гравець без браузера: профіль через POST, сокет з його cookie, відповідає на hb. */
+async function bot(baseURL: string, code: string, name: string) {
+  const r = await fetch(`${baseURL}/api/profile`, {
+    method: 'POST', headers: { origin: baseURL, 'content-type': 'application/json' }, body: JSON.stringify({ name, avatar: { c: 2, s: 'ring', p: 'dots' } }),
+  });
+  const ws = new WebSocket(`${baseURL.replace('http', 'ws')}/ws?room=${code}`, { headers: { cookie: r.headers.get('set-cookie')!.split(';')[0] }, origin: baseURL });
+  ws.on('message', (d) => { if (JSON.parse(String(d)).t === 'hb') ws.send('{"t":"hb"}'); });
+  return ws;
+}
 
 test('посеред партії: під кодом гра й хвилини', async ({ browser, baseURL }) => {
   const host = await room(browser);
   const code = host.url().slice(-4);
   const socks: WebSocket[] = [];
   try {
-    for (const name of ['Оля', 'Марко', 'Денис']) {
-      const r = await fetch(`${baseURL}/api/profile`, {
-        method: 'POST', headers: { origin: baseURL!, 'content-type': 'application/json' }, body: JSON.stringify({ name, avatar: { c: 2, s: 'ring', p: 'dots' } }),
-      });
-      const ws = new WebSocket(`${baseURL!.replace('http', 'ws')}/ws?room=${code}`, { headers: { cookie: r.headers.get('set-cookie')!.split(';')[0] }, origin: baseURL });
-      ws.on('message', (d) => { if (JSON.parse(String(d)).t === 'hb') ws.send('{"t":"hb"}'); });
-      socks.push(ws);
-    }
+    for (const name of ['Оля', 'Марко', 'Денис']) socks.push(await bot(baseURL!, code, name));
     await expect(host.locator('.capsule .member')).toHaveCount(4);
     await host.getByRole('button', { name: 'Грати' }).click();
     await expect(host.locator('main.launch')).toBeVisible();
@@ -70,14 +85,41 @@ test('посеред партії: під кодом гра й хвилини', 
 
 // Рев’ю PR #4: POST пройшов, але сокет закрився 4001 до кінця посадки (cookie sid не збереглась). Крок профілю
 // мусить прийняти наступний Enter і надіслати новий POST, а не застигнути з busy.
-test('4001 посеред посадки: повторний Enter шле новий POST і заводить у кімнату', async ({ browser }) => {
+// Рев’ю PR #5: 4001 після живого знімка сесії (профіль загубився на перепідключенні). Крок профілю не тримає ні мітки
+// «твій хід» схованої вкладки, ні Wake Lock, і на повернення у вкладку нового не просить.
+test('4001 посеред посадки: повторний Enter шле новий POST і заводить у кімнату; 4001 посеред партії знімає увагу', async ({ browser, baseURL }) => {
   const host = await room(browser);
   const guest = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  // фальшивий navigator.wakeLock: скільки запитів і скільки з них звільнено
+  await guest.addInitScript(() => {
+    const W = window as unknown as { locks: { released: boolean }[] };
+    W.locks = [];
+    Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => ({
+      request: async () => {
+        const l = { released: false, release: async () => { l.released = true; } };
+        W.locks.push(l);
+        return l;
+      },
+    }) });
+  });
+  const locks = () => guest.evaluate(() => (window as unknown as { locks: { released: boolean }[] }).locks.map((l) => l.released));
+  const hide = (h: boolean) => guest.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, h);
   let posts = 0, refuse = true;
+  let page: WebSocketRoute | null = null, last = '';
   guest.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/profile')) posts++; });
   await guest.routeWebSocket(/\/ws\?room=/, (ws) => {
     if (refuse) return void ws.close({ code: 4001 });
-    ws.connectToServer();
+    page = ws;
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => {
+      if (JSON.parse(String(m)).t === 'room.state') last = String(m);
+      ws.send(m);
+    });
   });
   await guest.goto(host.url());
   await guest.locator('#nick').fill('Оля');
@@ -89,4 +131,36 @@ test('4001 посеред посадки: повторний Enter шле нов
   await guest.locator('#nick').press('Enter');
   await expect.poll(() => posts).toBe(2);
   await expect(guest.locator('.capsule')).toContainText('Іван');
+
+  // ---------- 4001 посеред партії ----------
+  const code = host.url().slice(-4);
+  const socks: WebSocket[] = [];
+  try {
+    for (const name of ['Марко', 'Денис']) socks.push(await bot(baseURL!, code, name));
+    await expect(host.locator('.capsule .member')).toHaveCount(4);
+    await host.getByRole('button', { name: 'Грати' }).click();
+    await expect(guest.locator('main.launch')).toBeVisible();
+    expect(await locks()).toEqual([false]);
+    // знімок, де чекають на Олю: сторінка мусить почути перехід, тож шлемо його поверх справжнього
+    await hide(true);
+    const st = JSON.parse(last);
+    const v = st.room.session.view;
+    Object.assign(v, { phase: 'clue', turn: v.turn + 1, me: { team: v.team, role: 'captain' } });
+    st.room.rev += 1;
+    page!.send(JSON.stringify(st));
+    await expect(guest).toHaveTitle('● Твій хід · коробка');
+
+    page!.close({ code: 4001 });
+    await expect(guest.locator('#nick')).toBeVisible();
+    await expect(guest).toHaveTitle('коробка');
+    expect(await guest.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute('href')).toBe('/favicon.svg');
+    expect(await locks()).toEqual([true]);
+    await hide(false);
+    await hide(true);
+    await hide(false);
+    await expect(guest).toHaveTitle('коробка');
+    expect(await locks(), 'крок профілю нового Wake Lock не просить').toEqual([true]);
+  } finally {
+    socks.forEach((s) => s.close());
+  }
 });

@@ -143,7 +143,8 @@ function onClose(code: number) {
     backOnline();
     if (code === CLOSE.KICKED) return void location.assign('/');
     if (code === CLOSE.NO_ROOM) return void location.replace(`/?gone=${get().code}`);
-    if (code === CLOSE.NO_PROFILE) return set({ me: null, landing: false, offline: false });   // посадку теж скасовує
+    // посадку теж скасовує; кешована кімната йде разом із профілем, інакше крок профілю тримав би увагу сесії й Wake Lock
+    if (code === CLOSE.NO_PROFILE) return set({ me: null, room: null, peek: null, arrived: [], landing: false, offline: false });
     if (code === CLOSE.FULL) return set({ full: true });
     return set({ offline: true });   // 4400, 4429: клієнт зламаний, не перепідключаємось (v1 3.4)
   }

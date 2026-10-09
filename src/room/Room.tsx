@@ -42,18 +42,17 @@ const Logo = () => <span className="logo"><i className="spark" aria-hidden="true
 export function App() {
   const s = useStore(), phone = useMedia(PHONE);
   const [profile, setProfile] = useState(false), [menu, setMenu] = useState<string | null>(null);
-  const { room, me } = s, session = room?.session ?? null;
+  const { room, me } = s, session = (me && room?.session) || null;   // сесія лише з профілем: 4001 вимикає увагу й Wake Lock
   const inGame = !!session && s.peek !== session.id;
 
   // заголовок і favicon пише лише цей ефект: мітку «твій хід» чи «кінець» прихованої вкладки ставить гра через attention.ts
   const tab = useTab();
   useEffect(() => {
-    if (!room) return;
-    document.title = tab === 'turn' ? S.turnTitle : tab === 'over' ? S.overTitle : inGame ? S.gameTitle(session!.game) : S.roomTitle(room.code);
+    document.title = !room || !me ? S.baseTitle : tab === 'turn' ? S.turnTitle : tab === 'over' ? S.overTitle : inGame ? S.gameTitle(session!.game) : S.roomTitle(room.code);
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"][type="image/svg+xml"]');
     const href = tab === 'turn' ? '/favicon-turn.svg' : '/favicon.svg';
     if (icon && icon.getAttribute('href') !== href) icon.setAttribute('href', href);
-  }, [room?.code, inGame, session?.game, tab]);
+  }, [room?.code, !me, inGame, session?.game, tab]);
   useWakeLock(!!session);
   useTurnSignal(session?.id ?? null, session ? turnOf(session.game, session.view) : null);
   // Кімната ↔ гра: кнопка, що мала фокус, зникла разом з екраном, тож фокус іде на заголовок нового (spec 4.10), а не на body.
