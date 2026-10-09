@@ -10,6 +10,9 @@ test('cleanText', () => {
   assert.equal(cleanText(`  м${APOS}яч\u{200B}  і\u{AD}гра \u{202E}ok `), 'м’яч ігра ok');
   assert.equal(cleanText('пам\x60ять \u{2BC} \u{2018}'), 'пам’ять ’ ’');
   assert.equal(cleanText('e\u{301}'), '\u{E9}');
+  // прайм і повноширинний апостроф: «сім′я» в підказці збігається зі «сім’я» на полі
+  assert.equal(cleanText('сім\u{2032}я сім\u{FF07}я'), 'сім’я сім’я');
+  assert.equal(normalizeWord('СІМ\u{2032}Я'), normalizeWord('сім’я'));
   // zalgo: понад 2 знаки, що комбінуються, відкидаються; наголос на ї лишається
   assert.equal(cleanText('м' + '\u{301}\u{308}\u{30A}'.repeat(30) + 'ох'), 'м\u{301}\u{308}ох');
   assert.equal(cleanText('ї\u{301}жак'), 'ї\u{301}жак');

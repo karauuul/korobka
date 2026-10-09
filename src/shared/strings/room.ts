@@ -13,7 +13,11 @@ const duration = (min: number) => (min < 60 ? `${min} хв` : min % 60 ? `${Math
 
 export const room = {
   room: 'Кімната',
-  roomTitle: (code: string) => `коробка ${code}`,   // v2 4.3: <title> і og:title
+  roomTitle: (code: string) => `коробка ${code}`,   // v2 4.3: <title>
+  // розгортка посилання в Discord/Telegram: «Кімната 4821 · Кодові імена», «Грають · 12 хв · 5 онлайн · Іван, Оля»
+  ogTitle: (code: string, game: GameId | null) => (game ? `Кімната ${code} · ${GAMES[game].title}` : `Кімната ${code}`),
+  ogPlaying: (min: number) => `Грають · ${duration(min)}`,
+  ogOnline: (n: number) => `${n} онлайн`,
   gameTitle: (id: GameId) => `коробка · ${GAMES[id].title}`,
   baseTitle: 'коробка',                 // <title> room.html: крок профілю й до першого знімка
   turnTitle: '● Твій хід · коробка',    // прихована вкладка, spec v1 4.8

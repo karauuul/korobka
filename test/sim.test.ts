@@ -618,6 +618,40 @@ test('ws: перебір кодів упирається в ліміт, учас
   }
 });
 
+test('розгортка /r/:code: назва з грою, онлайн і ніки з екрануванням, хвилини гри; головна з абсолютною картинкою', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake } });
+  port = srv.port;
+  const [A, B, C, D] = [new Bot('"><b>Оля</b>'), new Bot('Ів&ан'), new Bot('В'), new Bot('Г')];
+  const page = (path: string) => fetch(base() + path).then((r) => r.text());
+  const meta = (html: string, prop: string) => html.match(new RegExp(`<meta property="${prop}" content="([^"]*)">`))?.[1];
+  try {
+    for (const b of [A, B, C, D]) assert.equal((await b.profile()).status, 200);
+    code = (await A.http('POST', '/api/rooms')).body.code;
+    let html = await page(`/r/${code}`);
+    assert.equal(meta(html, 'og:title'), `Кімната ${code}`);
+    assert.equal(meta(html, 'og:description'), undefined);
+    assert.equal(meta(html, 'og:image'), `${base()}/og.v3.jpg`);
+    await A.connect();
+    await B.connect();
+    html = await page(`/r/${code}`);
+    assert.equal(meta(html, 'og:description'), '2 онлайн · &#34;&#62;&#60;b&#62;Оля&#60;/b&#62;, Ів&#38;ан');
+    assert.ok(!html.includes('<b>Оля'));
+    for (const b of [C, D]) await b.connect();
+    ok(await A.send({ t: 'game.launch' }));
+    html = await page(`/r/${code}`);
+    assert.equal(meta(html, 'og:title'), `Кімната ${code} · Кодові імена`);
+    assert.match(meta(html, 'og:description')!, /^Грають · 1 хв · 4 онлайн · .*, Ів&#38;ан, В, Г$/);
+    const home = await page('/');
+    assert.equal(meta(home, 'og:title'), 'коробка');
+    assert.equal(meta(home, 'og:image'), `${base()}/og.v3.jpg`);
+  } finally {
+    [A, B, C, D].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 // Регресії r2: запас власника скорочено до 400 мс, щоб не чекати 30 с.
 test('корона: після рестарту в того, хто керував, а не у власника, що пішов; заступник не забирає кімнату', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
