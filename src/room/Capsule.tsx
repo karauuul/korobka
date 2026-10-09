@@ -1,5 +1,5 @@
 // Шапка кімнати (system.md «Сітка», «Ідея»): десктоп = локап · капсула (учасники, код, «Запросити») · чіп профілю;
-// телефон = [←] знак · код · посилання · мій аватар. У грі першим «← Кімната». Під шапкою смуга зв’язку.
+// телефон = [←] знак · код · посилання · мій аватар. У грі першим «← Кімната». Смуга зв’язку поверх знака.
 import { useEffect, useRef, useState } from 'react';
 import type { View as CnView } from '../games/codenames/types.ts';
 import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
@@ -12,7 +12,7 @@ import { Av, Invite, Who, cls, lightDismiss, menuable, useMedia } from './ui.tsx
 type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; restarting: boolean; regained: boolean; back: () => void; openProfile: () => void;
   pick?: (id: UserId) => void; fresh: readonly UserId[] };
 
-/** Смуга зв’язку під шапкою (absolute, місця не займає): без зв’язку храповик і «Немає зв’язку»; сервер перезапускається: лише знак,
+/** Смуга зв’язку в шапці поверх знака (на телефоні без зв’язку ще й коду з посиланням; absolute, місця не займає): без зв’язку храповик і «Немає зв’язку»; сервер перезапускається: лише знак,
  *  без тривоги; зв’язок повернувся: 1.2 с м’ятна з галочкою. Елемент живе завжди: ховається translate й opacity, рядок статусу не зникає. */
 function Conn({ offline, restarting, back }: { offline: boolean; restarting: boolean; back: boolean }) {
   const now = offline ? 'off' : restarting ? 'wait' : back ? 'back' : null;
@@ -25,7 +25,7 @@ function Conn({ offline, restarting, back }: { offline: boolean; restarting: boo
     <p className={cls('conn', now && 'is-on', k && `conn--${k}`)} role="status">
       {k === 'off' || k === 'wait' ? <i className="spark spark--load" aria-hidden="true" /> : null}
       {k === 'back' && <i className="i i-check" role="img" aria-label={S.online} />}
-      {k === 'off' && S.offline}
+      {k === 'off' && <span className="conn__t">{S.offline}</span>}
     </p>
   );
 }
@@ -80,11 +80,14 @@ export function MBar({ room, me, inGame, offline, restarting, regained, back, op
   return (
     <header className="bar mbar">
       {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /></button>}
-      <span className="logo logo--mark" role="img" aria-label="коробка"><i className="spark" aria-hidden="true" /></span>
-      <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
-      <Invite code={room.code} icon />
+      {/* знак · код · посилання: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
+      <span className="mbar__id">
+        <span className="logo logo--mark" role="img" aria-label="коробка"><i className="spark" aria-hidden="true" /></span>
+        <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
+        <Invite code={room.code} icon />
+        <Conn offline={offline} restarting={restarting} back={regained} />
+      </span>
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>
-      <Conn offline={offline} restarting={restarting} back={regained} />
     </header>
   );
 }

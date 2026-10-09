@@ -87,6 +87,25 @@ export function App() {
     });
     return () => cancelAnimationFrame(t);
   }, [inGame, !room]);
+  // Без зв’язку (і під час рестарту для гри) екран під inert, і браузер скидає фокус на body. Коли печатка знята, фокус
+  // повертається туди, де був, а якщо того елемента вже немає чи він досі запечатаний, на заголовок екрана
+  const last = useRef<HTMLElement | null>(null), sealed = s.offline || s.restarting, wasSealed = useRef(false);
+  useEffect(() => {
+    const f = (e: FocusEvent) => { if (e.target instanceof HTMLElement) last.current = e.target; };
+    addEventListener('focusin', f);
+    return () => removeEventListener('focusin', f);
+  }, []);
+  useEffect(() => {
+    if (sealed) return void (wasSealed.current = true);
+    if (!wasSealed.current) return;
+    wasSealed.current = false;
+    const t = requestAnimationFrame(() => {
+      const a = document.activeElement, l = last.current;
+      if (a && a !== document.body) return;
+      (l?.isConnected && !l.closest('[inert]') && !(l as HTMLButtonElement).disabled ? l : document.querySelector<HTMLElement>('main.room h1, .play h1'))?.focus();
+    });
+    return () => cancelAnimationFrame(t);
+  }, [sealed]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (keyAction(e) === 'sound') setMuted(!isMuted()); };
     addEventListener('keydown', key);

@@ -5,20 +5,31 @@
    Компоненти в base.css; тут лише розкладка екранів і стани, яких макети не показують (1 і 12 людей, довгі ніки, без зв’язку). */
 
 /* ---------- шапка: смуга зв’язку, довгі ніки, «+N» ---------- */
-/* смуга зв’язку: шар під шапкою (absolute, місця не займає й «←» не накриває), з’являється й ховається лише opacity і translate.
+/* смуга зв’язку: шар у шапці (absolute, місця не займає), з’являється й ховається лише opacity і translate. Лягає поверх знака
+   (на десктопі локапу, на телефоні знака, а без зв’язку ще й коду з посиланням, що ховаються), тож не накриває ні «←», ні гру.
    Без зв’язку храповик і «Немає зв’язку»; рестарт сервера (bye): лише храповик; зв’язок повернувся: 1.2 с м’ятна з галочкою */
 .bar{position:relative}
-.conn{position:absolute;z-index:20;top:calc(100% + 6px);left:0;right:0;width:fit-content;max-width:100%;height:36px;margin:0 auto;padding:0 14px;
+.conn{position:absolute;z-index:20;left:0;top:50%;width:max-content;height:36px;padding:0 14px 0 9px;
   display:flex;align-items:center;gap:8px;border-radius:999px;background:var(--s2);border:1px solid var(--line-2);box-shadow:var(--sh-2);
   font:500 13px/1 var(--font-body);color:var(--t1);white-space:nowrap;pointer-events:none;
-  opacity:0;translate:0 -8px;visibility:hidden;
+  opacity:0;translate:0 calc(-50% - 6px);visibility:hidden;
   transition:opacity var(--d-base) var(--ease-out),translate var(--d-base) var(--ease-out),visibility 0s linear var(--d-base)}
-.conn.is-on{opacity:1;translate:none;visibility:visible;transition-delay:0s}
+.conn.is-on{opacity:1;translate:0 -50%;visibility:visible;transition-delay:0s}
 .conn .spark{--s:18px}
-.conn:not(.is-on) .spark{animation:none}   /* схована смуга не крутить храповик */
-.conn--wait{padding:0 9px}
-.conn--back{padding:0 9px;color:var(--av-6);background:color-mix(in oklab,var(--av-6) 14%,var(--s2));border-color:rgb(111 216 174/.32)}
+.conn:not(.is-on) .spark{animation-play-state:paused}   /* схована смуга не крутить храповик, а на виході не стрибає до 0° */
+.conn--wait,.conn--back{padding:0 8px}
+.conn--back{color:var(--av-6);background:color-mix(in oklab,var(--av-6) 14%,var(--s2));border-color:rgb(111 216 174/.32)}
 .conn--back .i{--s:18px}
+.mbar .conn--wait,.mbar .conn--back{height:32px;padding:0 6px}   /* не ширша за знак, що під нею: код поруч лишається відкритим */
+/* 768–1023: знак без слова, а капсула з шістьма займає всю ширину, тож без зв’язку смуга лише знаком і червоною крапкою (текст для скрінрідера) */
+@media (min-width:768px) and (max-width:1023px){
+  .conn--off{padding:0 8px;gap:6px}
+  .conn--off::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--danger)}
+  .conn__t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+/* те, що смуга накриває, ховається під нею (opacity), а сховане посилання не ловить тап крізь смугу */
+.bar>.logo,.mbar__id>:not(.conn){transition:opacity var(--d-base) var(--ease-out),visibility 0s}
+.bar:has(>.conn.is-on)>.logo,.mbar__id:has(>.conn.is-on)>.logo,.mbar__id:has(>.conn--off.is-on)>:not(.conn){opacity:0;visibility:hidden;transition-delay:0s,var(--d-base)}
 [tabindex="-1"]:focus{outline:none}   /* заголовок нового екрана бере фокус програмно (кімната ↔ гра), обвідка там зайва */
 .member{min-width:0}
 .member__n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

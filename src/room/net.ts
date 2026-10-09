@@ -35,6 +35,7 @@ export function connect() {
   stopped = false;
   clearTimeout(retry);
   drop();
+  if (get().back) set(noBack());   // зв’язок знову рветься посеред м’ятної смуги: вона ховається одразу
   first = true;   // перший знімок нового сокета без руху: хто прийшов, поки зв’язку не було, просто вже сидить
   const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${get().code}`);
   ws = s;
@@ -141,6 +142,7 @@ function onMessage(m: ServerMsg) {
 function onClose(code: number) {
   ws = null;
   drop();
+  if (get().back) set(noBack());
   if (code === CLOSE.LIMIT) {   // ліміт кодів до welcome: не ламаний клієнт, а чужий перебір з тієї самої IP
     backOnline();
     set({ limited: true });
