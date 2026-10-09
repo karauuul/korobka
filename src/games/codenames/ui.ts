@@ -68,6 +68,9 @@ export function agreedOn(v: View, guessers: readonly UserId[], marks: Record<Use
   return guessers.every((p) => marks[p] === card) ? card : null;
 }
 
+/** Плитка, що перевертається, лише поки вона відкрита: реванш до кінця перевороту дає нову закриту плитку з тим самим індексом. */
+export const flipOn = (v: View, card: number | null): number | null => (card !== null && v.board[card]?.by != null ? card : null);
+
 /** Стрілка по сітці 5×5: сусідня плитка або null на краю. */
 export function gridStep(i: number, key: string): number | null {
   const [r, c] = [Math.floor(i / 5), i % 5];

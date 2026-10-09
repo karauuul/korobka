@@ -12,7 +12,7 @@ import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import type { Action, Team, View } from './types.ts';
 import {
-  MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, blockerTeam, captainOf, clueNumber, currentClue, gridStep, history, lastReveal, marksOn, needs, news,
+  MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, blockerTeam, captainOf, clueNumber, currentClue, flipOn, gridStep, history, lastReveal, marksOn, needs, news,
   other, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
 } from './ui.ts';
 import './codenames.css';
@@ -275,7 +275,12 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
   const endKey = useRef(doEnd);
   endKey.current = () => guessing && doEnd();
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (!e.repeat && keyAction(e) === 'endTurn') endKey.current(); };
+    // не за модальним діалогом (профіль, підсумки) і не в грі під inert: слухач на window inert не зупиняє
+    const k = (e: KeyboardEvent) => {
+      if (e.repeat || e.defaultPrevented || keyAction(e) !== 'endTurn') return;
+      if (document.querySelector('dialog:modal') || mainRef.current?.closest('[inert]')) return;
+      endKey.current();
+    };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, []);
@@ -415,6 +420,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
   useLayoutEffect(() => {
     const was = seen.current;
     seen.current = reveals;
+    if (reveals < was) setFlipping(null);   // реванш до кінця перевороту: лог скинуто
     if (reveals <= was || last === null) return;
     setFlipping(last);
     const key = v.board[last].key, tileEl = tileAt(last);
@@ -454,9 +460,15 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
   const [cur, setCur] = useState<number | null>(null);
   const firstShut = v.board.findIndex((t) => t.by === null);
   const stop = cur ?? mine ?? (firstShut < 0 ? 0 : firstShut);
+  const flip = flipOn(v, flipping);
   const onBoardKey = (e: KeyEv<HTMLDivElement>) => {
     const i = Number((e.target as HTMLElement).dataset.i);
-    if (Number.isNaN(i)) return;
+    if (Number.isNaN(i) || e.nativeEvent.isComposing) return;
+    // з модифікаторами дошка не ходить і не відкриває (Alt+← це «Назад» браузера); Enter з ними й рідного кліку не робить
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) {
+      if (e.key === 'Enter') e.preventDefault();
+      return;
+    }
     if (e.key.startsWith('Arrow')) {
       e.preventDefault();
       const n = gridStep(i, e.key);
@@ -477,10 +489,10 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
         const state = t.by !== null ? `${S.cnOpen}, ${S.cnKey[t.key ?? 'n']}` : t.key ? `${S.cnClosed}, ${S.cnKey[t.key]}` : S.cnClosed;
         return (
           // aria-disabled, а не disabled: вимкнена кнопка випадає з фокуса, і стрілки спотикались би об відкриті плитки
-          <button key={i} type="button" className={`${tileClass(v, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flipping ? ' is-flip' : ''}`}
+          <button key={i} type="button" className={`${tileClass(v, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}`}
             aria-disabled={t.by !== null || !(composing || guessing) || undefined} onClick={() => onTile(i)}
             data-i={i} tabIndex={i === stop ? 0 : -1} onFocus={() => setCur(i)}
-            data-w={i === flipping ? tileWord(t.word) : undefined} onAnimationEnd={(e) => e.animationName === 'cn-flip' && setFlipping(null)}
+            data-w={i === flip ? tileWord(t.word) : undefined} onAnimationEnd={(e) => e.animationName === 'cn-flip' && setFlipping(null)}
             aria-pressed={composing ? targets.includes(i) : guessing ? mine === i : undefined}
             aria-label={`${tileWord(t.word)}, ${state}${marks.length ? `, ${S.cnPropose}: ${marks.map((m) => m.name).join(', ')}` : ''}`}>
             <span className="tile__w">{tileWord(t.word)}</span>
@@ -496,19 +508,24 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
   );
 
   const lastBy = last !== null ? who(v.board[last].by ?? undefined) : undefined;
-  // скрінрідер чує не видимий лог, а чия плитка і чий тепер хід (spec 4.10: команди не лише кольором)
+  // скрінрідер (spec 4.10: команди не лише кольором): події (чия плитка, чий тепер хід) окремою live-ділянкою cn-say,
+  // а останнє відкриття лишається читабельним рядком логу з ключем, хоч би що потім казала смуга
   const nw = news(v);
   const nwBy = nw.card !== null ? who(v.board[nw.card].by ?? undefined) : undefined;
   const say = over ? '' : [
     nw.card !== null && S.cnSay(tileWord(v.board[nw.card].word), S.cnKey[v.board[nw.card].key ?? 'n'], nwBy?.name),
     nw.turn && S.cnTurn[nw.turn],
   ].filter(Boolean).join('. ');
-  const log = <>
-    {last !== null && <span className="log" aria-hidden="true">{S.cnRevealed} <b>{upper(v.board[last].word)}</b> · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>}
-    <span className="sr-only">{say}</span>
+  const sayEl = <p className="sr-only cn-say" role="status">{say}</p>;
+  // на телефоні й дотиковому екрані повідомлення композера живе під полем підказки, над клавіатурою; тут лише лог і відмови.
+  // Відмови й композер оголошує свій role=status; лог стоїть поза ним, тож не перечитується з кожним знімком
+  const text = composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null;
+  const line: ReactNode = <>
+    {text === null && last !== null && (
+      <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b><span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span> · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>
+    )}
+    <span className="log__live" role="status">{text}</span>
   </>;
-  // на телефоні й дотиковому екрані повідомлення композера живе під полем підказки, над клавіатурою; тут лише лог і відмови
-  const line: ReactNode = composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? log;
   const msg = <p className={`m-clue__msg${cmpBad ? ' is-bad' : ''}`} role="status">{cmpMsg}</p>;
 
   const endTurn = (
@@ -590,7 +607,8 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
             </ol>
           )}
           {board}
-          <p className="m-log" role="status">{line}</p>
+          <p className="m-log">{line}</p>
+          {sayEl}
           <div className="m-teams">
             {TEAMS.map((t) => {
               // до 3 місць: той, хто підказує, я, далі «+N», як у капсулі; склад цілком на десктопі й у підсумках
@@ -620,6 +638,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
     <>
       <main className="cn" {...root} inert={over} ref={mainRef}>
         <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
+        {sayEl}
         <Panel t="a" {...c} />
         <section className="table">
           <div className={`clue is-${team}${c.glow ? ' is-call' : ''}`} aria-live="polite">
@@ -631,7 +650,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
           {board}
           <div className="foot">
             {endGame}
-            <span className={`foot__log${composing && !coarse && cmpBad ? ' is-bad' : ''}`} role="status">{line}</span>
+            <span className={`foot__log${composing && !coarse && cmpBad ? ' is-bad' : ''}`}>{line}</span>
             {composing ? sendBtn : guessing && <>{endTurn}{reveal}</>}
           </div>
         </section>
@@ -693,13 +712,18 @@ function Results({ v, room, me, act, who, sealed, backToRoom }: Ctx & { backToRo
   // рахунок команди не рветься між рядками на 320: «Сині 0 з» і «9» окремо
   const seg = (t: Team) => <span className="nw">{S.cnTeam[t]} {score(t)}</span>;
   const reason = o.reason === 'black' || o.reason === 'gift' ? `${S.cnReason[o.reason]} · ` : '';
+  // відкриття, що закінчило партію, приходить тим самим знімком, що й over: гра вже inert, тож слово, ключ і хто відкрив живуть тут
+  const fin = o.reason === 'ended' ? null : lastReveal(v);
+  const finTile = fin === null ? null : v.board[fin];
+  const finSay = finTile && S.cnSay(tileWord(finTile.word), S.cnKey[finTile.key ?? 'n'], whom(finTile.by ?? '')?.name);
   return (
     <>
       <div className={`scrim scrim--${w ?? 'n'}`} />
-      <dialog className="res glass" ref={ref} inert={sealed} aria-labelledby="cn-res" onCancel={(e) => e.preventDefault()} onClose={(e) => e.currentTarget.showModal()}>
+      <dialog className="res glass" ref={ref} inert={sealed} aria-labelledby="cn-res" aria-describedby={finSay ? 'cn-res-fin' : undefined} onCancel={(e) => e.preventDefault()} onClose={(e) => e.currentTarget.showModal()}>
         <div className="res__top">
           <span className="t-label">{w ? S.cnWin : S.cnOver}</span>
           <h1 className={`res__t${w ? ` is-${w}` : ''}`} id="cn-res">{w ? S.cnTeam[w] : S.cnNoWinner}</h1>
+          {finSay && <p className="sr-only" id="cn-res-fin">{finSay}</p>}
           <p className="res__s">{w
             ? <>{reason}<b className="nw">{score(w)}</b> · {seg(other(w))}</>
             : <>{seg('a')} · {seg('b')}</>}</p>

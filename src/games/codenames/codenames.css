@@ -337,6 +337,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .foot__log b{color:var(--t1);font-weight:600;letter-spacing:.04em}
 .foot__log .av{--size:20px}
 .log{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.log__live:empty{margin-left:-8px}   /* порожня live-ділянка лишається в DOM (інакше не оголошує), але без проміжку */
 .log__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* той, хто керує: тиха дія завершити партію іконкою 44 px (назва в aria-label), другий тап підтверджує текстом (як «Вийти з кімнати»).
    Десктоп: зліва в рядку під дошкою, місце віддаємо логу. Телефон: праворуч у смузі підказки, бо під доком її не видно */

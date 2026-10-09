@@ -68,6 +68,40 @@ for (const f of ['wide', 'guess', 'guess-captain', 'guess-tight', 'guess-all', '
   }
 }
 
+// Клавіатура на дошці (рев’ю #10): з модифікаторами дошка не відкриває й не ходить (Alt+← це «Назад» браузера),
+// E не завершує хід за модальним діалогом. Стенд застосовує mark і reveal до знімка й пише кожну дію в консоль
+test('клавіатура: модифікатори й E за модальним діалогом', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  const sent: string[] = [];
+  page.on('console', async (m) => { if (m.text().startsWith('send')) sent.push((await m.args()[1]?.jsonValue())?.type); });
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=guess`);
+  await page.waitForSelector('.tile');
+  const mine = page.locator('.tile[data-i="12"]');
+  await expect(mine).toHaveClass(/\bis-mine\b/);
+  await mine.focus();
+  await page.keyboard.press('Control+Enter');
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.waitForTimeout(200);
+  expect(sent, 'Ctrl+Enter не відкриває').toEqual([]);
+  await expect(mine).toHaveClass(/\bis-mine\b/);
+  await expect(mine).toBeFocused();
+  await page.evaluate(() => {
+    const d = document.body.appendChild(document.createElement('dialog'));
+    d.innerHTML = '<button type="button">x</button>';
+    d.showModal();
+  });
+  await page.keyboard.press('e');
+  await page.waitForTimeout(200);
+  expect(sent, 'E за модальним діалогом').toEqual([]);
+  await page.evaluate(() => document.querySelector('dialog')!.close());
+  await mine.focus();
+  await page.keyboard.press('e');
+  await expect.poll(() => sent).toEqual(['endTurn']);
+  await ctx.close();
+});
+
 // spec v2 3.2: горизонтального скролу немає ніде, зокрема в лобі з 12 гравцями й довгими ніками і в підсумках
 for (const f of ['lobby-full', 'lobby-one', 'lobby-guest', 'end']) {
   test(`${f} 320x640 без горизонтального скролу`, async ({ browser }) => {

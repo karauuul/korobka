@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Ctx } from '../types.ts';
 import { codenames } from './rules.ts';
 import type { Action, State, Team, View } from './types.ts';
-import { agreedOn, blockerTeam, clueNumber, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
+import { agreedOn, blockerTeam, flipOn, clueNumber, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
 import { waitingOnMe } from './signal.ts';
 
 // справжні правила: p0 капітан помаранчевих, p1 і p4 відгадують; p2 капітан синіх, p3 відгадує
@@ -104,6 +104,15 @@ test('згода: усі, хто відгадує на зв’язку, від �
   // мій чип з тапу випереджає знімок
   assert.equal(agreedOn({ ...v, marks: { p1: shut2, p4: shut } }, ['p1', 'p4'], { p1: shut, p4: shut }), shut);
   assert.equal(tileClass({ ...v, marks: { p1: shut, p4: shut } }, shut, 'p1', { mine: shut, targets: [], last: null, all: shut }), 'tile is-mine is-all');
+});
+
+test('переворот лише відкритої плитки: реванш до кінця перевороту дає закриту з тим самим індексом', () => {
+  const v = view('p1');
+  const open = v.board.findIndex((x) => x.by !== null);
+  const shut = v.board.findIndex((x) => x.by === null);
+  assert.equal(flipOn(v, null), null);
+  assert.equal(flipOn(v, shut), null);
+  if (open >= 0) assert.equal(flipOn(v, open), open);
 });
 
 test('стрілки по сітці 5×5 без переходу через край', () => {

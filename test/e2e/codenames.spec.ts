@@ -213,7 +213,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await guessByKeys(g1, cap1, t1[1], [g1, cap1, cap2]);
     await expect(tile(g2, t1[1])).not.toHaveClass(REVEALED);
     // скрінрідер чує, чия плитка: прихований текст у рядку статусу
-    await expect(g1.page.locator('.foot__log .sr-only, .m-log .sr-only')).toContainText(`: ${first === 'a' ? 'помаранчеві' : 'сині'}`);
+    await expect(g1.page.locator('.cn-say')).toContainText(`: ${first === 'a' ? 'помаранчеві' : 'сині'}`);
     await shot(g2, '07-offline');
     await g2.ctx.setOffline(false);
     await expect(g2.page.locator('.conn')).toHaveText('');
@@ -234,7 +234,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     expect(await icon(cap2)).toBe('/favicon-turn.svg');
     await expect(g2.page).toHaveTitle(GAME_TITLE);   // хід команди g2, але чекають на того, хто підказує
     expect(await buzz(cap2)).toBe(1);
-    await expect(g1.page.locator('.foot__log .sr-only, .m-log .sr-only')).toContainText(second === 'a' ? 'Хід помаранчевих' : 'Хід синіх');
+    await expect(g1.page.locator('.cn-say')).toContainText(second === 'a' ? 'Хід помаранчевих' : 'Хід синіх');
     await hide(cap2, false);
     await expect(cap2.page).toHaveTitle(/^коробка \d{4}$/);
     expect(await icon(cap2)).toBe('/favicon.svg');
@@ -251,6 +251,10 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await g2.ctx.setOffline(true);
     await expect(g2.page.locator('.conn')).toHaveText(OFFLINE);
     await giveClue(cap2, t2, 'велосипедист', [], '08-clue-captain-2');   // без g2 смуга каже «Нікому відгадувати», «Спроб» немає
+    // нова підказка: подій для скрінрідера немає, але останнє відкриття з ключем лишається читабельним рядком логу (рев’ю #10)
+    await expect(g1.page.locator('.cn-say')).toHaveText('');
+    await expect(g1.page.locator('.log')).not.toHaveAttribute('aria-hidden', 'true');
+    await expect(g1.page.locator('.log')).toContainText(`, ${first === 'a' ? 'помаранчеві' : 'сині'}`);
     await g2.ctx.setOffline(false);
     await expect(g2.page.locator('.conn')).toHaveText('');
     for (const p of all) await clueFits(p, 'велосипедист');
@@ -299,6 +303,9 @@ test('Кодові імена: повна партія на 4, обрив, ре�
 
     // ---------- підсумки: перемогли ті, хто відгадав усі 8 ----------
     const winners = [cap2.name, g2.name];
+    // останнє слово відкрито тим самим знімком, що й кінець: діалог підсумків описує його скрінрідеру (рев’ю #10)
+    await expect(g2.page.locator('dialog.res')).toHaveAttribute('aria-describedby', 'cn-res-fin');
+    await expect(g2.page.locator('#cn-res-fin')).toContainText(`: ${second === 'a' ? 'помаранчеві' : 'сині'}. ${g2.name}`);
     for (const p of all) {
       await expect(p.page.locator('.res')).toBeVisible();
       await expect(p.page.locator('.res__win li')).toHaveCount(2);
