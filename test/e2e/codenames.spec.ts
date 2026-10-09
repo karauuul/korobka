@@ -480,6 +480,7 @@ test('рестарт: кнопка запуску рахує тих, хто по
     await expect(host.page.locator('.capsule .member')).toHaveCount(4);
     await expect(play).toHaveText('Запросити');   // поки за стіл можуть сісти менше за мінімум, головна дія кличе людей, а не запускає
     await expect(host.page.locator('.fit__need')).toHaveText(S.seatsNeed(3));   // «ще N» теж з тих, хто повернувся, а не з показаних
+    await expect(host.page.locator('.fit .seat--need')).toHaveCount(3);
     for (const g of guests) await g.ctx.setOffline(false);
     await expect(play).toHaveText('Грати', { timeout: 10_000 });
     await expect(host.page.locator('.fit__need')).toHaveCount(0);

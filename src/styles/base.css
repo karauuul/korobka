@@ -251,6 +251,7 @@ html{-webkit-tap-highlight-color:transparent}
 .seats .av{--size:var(--seat);box-shadow:inset 0 1px 0 rgb(255 255 255/.4)}
 .seat{width:var(--seat);height:var(--seat);border-radius:var(--r-av);flex:none;box-shadow:inset 0 0 0 1px var(--line-2);background:var(--well)}
 .seat--need{box-shadow:inset 0 0 0 1.5px var(--acc-rim);background:var(--acc-soft)}
+.seats .av.seat--need{opacity:.45;box-shadow:inset 0 0 0 1.5px var(--acc-rim)}   /* показаний, але ще не сів (після рестарту) */
 .seats--sm{--seat:16px;gap:4px}
 .seats--sm .av::after{inset:22%}
 

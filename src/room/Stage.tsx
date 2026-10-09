@@ -17,10 +17,12 @@ type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean;
 function Fit({ game, online, ready, fresh }: { game: GameId; online: MemberView[]; ready: number; fresh: readonly UserId[] }) {
   // «ще N» з ready, як і головна дія: після рестарту показані онлайн ще перепідключаються й за стіл не сядуть
   const { min, max } = GAMES[game], n = online.length, need = Math.max(0, min - ready);
+  // порожніх місць може бути менше, ніж бракує (великий стіл одразу після рестарту): решту бракуючих позначають останні аватари
+  const shown = online.slice(0, max), wait = Math.max(0, need - Math.max(0, max - n));
   return (
     <div className="fit">
       <span className="seats" aria-hidden="true">
-        {online.slice(0, max).map((m) => <Av key={m.id} a={m.avatar} className={fresh.includes(m.id) ? 'is-new' : undefined} />)}
+        {shown.map((m, i) => <Av key={m.id} a={m.avatar} className={cls(fresh.includes(m.id) && 'is-new', i >= shown.length - wait && 'seat--need')} />)}
         {Array.from({ length: Math.max(0, max - n) }, (_, i) => <i key={i} className={cls('seat', i < need && 'seat--need')} />)}
       </span>
       <span className="fit__n" role="img" aria-label={`${S.outOf(Math.min(n, max), max)}${n > max ? `, ${S.watching(n - max)}` : ''}`}>
