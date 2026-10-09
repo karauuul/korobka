@@ -14,8 +14,9 @@ type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean;
 
 /** Місця: присутні, далі порожні до максимуму гри; бракуючі до мінімуму підсвічені (system.md «Місця»).
  *  Хто прийшов, сідає на місце, а число прокручується (новий key: рух лише раз). */
-function Fit({ game, online, fresh }: { game: GameId; online: MemberView[]; fresh: readonly UserId[] }) {
-  const { min, max } = GAMES[game], n = online.length, need = Math.max(0, min - n);
+function Fit({ game, online, ready, fresh }: { game: GameId; online: MemberView[]; ready: number; fresh: readonly UserId[] }) {
+  // «ще N» з ready, як і головна дія: після рестарту показані онлайн ще перепідключаються й за стіл не сядуть
+  const { min, max } = GAMES[game], n = online.length, need = Math.max(0, min - ready);
   return (
     <div className="fit">
       <span className="seats" aria-hidden="true">
@@ -123,7 +124,7 @@ export function Stage(p: Ctx & { phone: boolean }) {
         <span><i className="i i-users" />{S.gamePlayers(game)}</span>
         <span><i className="i i-clock" />{S.minutes(game)}</span>
       </div>
-      <Fit game={game} online={online} fresh={fresh} />
+      <Fit game={game} online={online} ready={room.ready} fresh={fresh} />
       {!phone && <div className="hero__cta"><Cta {...p} /><Rules game={game} /></div>}
       {/* вибір з однієї гри нічого не каже: рядок «Ігри» з’являється з другою грою */}
       {PLAYABLE.length > 1 && (phone ? <Switcher room={room} can={can} />

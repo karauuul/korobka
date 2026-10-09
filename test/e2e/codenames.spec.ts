@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
+import { S } from '../../src/shared/strings/index.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -478,8 +479,10 @@ test('рестарт: кнопка запуску рахує тих, хто по
     await expect(host.page.locator('.conn')).toBeEmpty();
     await expect(host.page.locator('.capsule .member')).toHaveCount(4);
     await expect(play).toHaveText('Запросити');   // поки за стіл можуть сісти менше за мінімум, головна дія кличе людей, а не запускає
+    await expect(host.page.locator('.fit__need')).toHaveText(S.seatsNeed(3));   // «ще N» теж з тих, хто повернувся, а не з показаних
     for (const g of guests) await g.ctx.setOffline(false);
     await expect(play).toHaveText('Грати', { timeout: 10_000 });
+    await expect(host.page.locator('.fit__need')).toHaveCount(0);
     await expect(play).toBeEnabled();
   } finally {
     for (const p of all) await p.ctx.close();
