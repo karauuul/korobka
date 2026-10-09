@@ -10,7 +10,7 @@ import { Bar, MBar, PlayerMenu } from './Capsule.tsx';
 import { gameView, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
-import { CodeBlock, LastGame, Players, Wins } from './Side.tsx';
+import { LastGame, Players, Table, Wins } from './Side.tsx';
 import { Cta, Rules, Stage } from './Stage.tsx';
 import { get, set, useStore } from './store.ts';
 import { PHONE, cls, useMedia } from './ui.tsx';
@@ -89,9 +89,13 @@ export function App() {
   const online = room.members.filter((m) => m.online);
   const pick = room.hostId === me.id ? setMenu : undefined;   // меню гравця лише в того, хто керує
   const picked = menu ? online.find((m) => m.id === menu) : undefined;
-  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, back: backToRoom, openProfile: () => setProfile(true), pick };
-  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting };
-  const side = { room, me, online, delta: s.delta, pick };
+  const fresh = s.arrived;
+  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, back: backToRoom, openProfile: () => setProfile(true), pick, fresh };
+  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh };
+  const side = { room, me, online, delta: s.delta, pick, fresh };
+  // права колонка за станом (01-room): поки ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги» й «Остання гра»,
+  // а без «Останньої гри» (цей пристрій її не бачив) стіл лишається під «Перемогами»
+  const won = online.some((m) => m.wins > 0);
   const G = inGame ? gameView(session!.game) : null;
 
   return (
@@ -108,8 +112,8 @@ export function App() {
               {phone
                 ? <><Players {...side} />{s.last && <LastGame last={s.last} room={room} />}</>
                 : <div className="side">
-                    <Wins {...side} />
-                    {s.last && online.length >= 4 ? <LastGame last={s.last} room={room} /> : <CodeBlock code={room.code} me={me} online={online} />}
+                    {won && <Wins {...side} />}
+                    {won && s.last ? <LastGame last={s.last} room={room} /> : <Table me={me} online={online} fresh={fresh} />}
                   </div>}
               {/* док fixed, але в main: головна дія лишається в орієнтирі сторінки */}
               {phone && <div className="dock"><div className="dock__in glass"><Cta {...stage} dock /><Rules game={session?.game ?? room.pick} /></div></div>}

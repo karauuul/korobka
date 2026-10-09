@@ -123,7 +123,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await host.page.getByRole('button', { name: 'Сонце' }).click();
     await host.page.keyboard.press('Escape');
     await expect(host.page.locator('dialog.pf')).toHaveCount(0);
-    await expect(host.page.locator('.hero__cta .btn--primary')).toHaveText('Ще 3 гравці');
+    await expect(host.page.locator('.hero__cta .btn--primary')).toHaveText('Запросити');
     await shot(host, '01-room-alone');
 
     const guests: [string, boolean, string, string][] = [['Оля', true, 'Корал', 'Кільце'], ['Марко', false, 'Небо', 'Трикутник'], ['Денис', true, 'М’ята', 'Хрест']];
@@ -149,7 +149,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     const [olia, marko] = [all[1], all[2]];
     // гри без екрана й правил на сервері (Детектив клуб) у виборі немає (аудит F04)
     await expect(host.page.getByRole('button', { name: /Детектив клуб/ })).toHaveCount(0);
-    await expect(host.page.getByRole('button', { name: /Кодові імена/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(host.page.locator('.switcher')).toHaveCount(0);   // гра з екраном одна: рядка «Ігри» немає
     for (const p of all) await expect(p.page.locator('.hero__title')).toContainText('Кодові');
     await expect(marko.page.locator('.hold')).toContainText('Обирає Іван');
     await shot(host, '03-room-host');
@@ -403,8 +403,7 @@ test('рестарт: кнопка запуску рахує тих, хто по
     srv = await start({ port, dataDir });
     await expect(host.page.locator('.conn')).toBeEmpty();
     await expect(host.page.locator('.capsule .member')).toHaveCount(4);
-    await expect(play).toHaveText('Ще 3 гравці');
-    await expect(play).toBeDisabled();
+    await expect(play).toHaveText('Запросити');   // поки за стіл можуть сісти менше за мінімум, головна дія кличе людей, а не запускає
     for (const g of guests) await g.ctx.setOffline(false);
     await expect(play).toHaveText('Грати', { timeout: 10_000 });
     await expect(play).toBeEnabled();
@@ -537,6 +536,7 @@ test('Кодові імена: подвійний тап «Грати» на т�
   try {
     const host = await player(browser, 'Іван', true);
     all.push(host);
+    await host.page.clock.install();
     await host.page.goto(base + '/');
     await host.page.fill('#nick', 'Іван');
     await host.page.getByRole('button', { name: 'Створити' }).first().click();
@@ -553,14 +553,22 @@ test('Кодові імена: подвійний тап «Грати» на т�
     await expect(play).toHaveText('Грати');
     const b = (await play.boundingBox())!;
     const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    // годинник сторінки стоїть: «другий тап» лягає на щойно появлену «Почати» за той самий проміжок незалежно від навантаження.
+    // Лінивий чанк гри React показує через таймер, тож годинник просуваємо дрібно, разом не більше 300 мс
+    await host.page.clock.pauseAt(await host.page.evaluate(() => Date.now()) + 1000);
     await host.page.touchscreen.tap(x, y);
-    await host.page.waitForTimeout(150);
+    const launch = host.page.locator('main.launch');
+    for (let i = 0; i < 6 && !(await launch.isVisible()); i++) {
+      await host.page.waitForTimeout(250);
+      if (!(await launch.isVisible())) await host.page.clock.runFor(50);
+    }
+    await expect(launch).toBeVisible();
     await host.page.touchscreen.tap(x, y);
-    await expect(host.page.locator('main.launch')).toBeVisible();
     await host.page.waitForTimeout(800);
     for (const p of all) await expect(p.page.locator('main.launch')).toBeVisible();
     await expect(host.page.locator('.cn-board')).toHaveCount(0);
     // після паузи «Почати» працює як завжди
+    await host.page.clock.runFor(600);
     await host.page.touchscreen.tap(x, y);
     for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);
   } finally {

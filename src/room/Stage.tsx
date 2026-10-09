@@ -1,39 +1,60 @@
-// Сцена обраної гри (02-room, 03-room-m): назва, гравці й хвилини, місця, «Грати» або «Обирає Іван», правила, перемикач ігор.
+// Сцена обраної гри (02-room, 03-room-m): назва, гравці й хвилини, місця, «Грати» («Запросити», поки людей бракує) або «Обирає Іван»,
+// правила, перемикач ігор, коли є з чого обирати.
 import { useEffect, useRef, useState } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { PLAYABLE } from './games.ts';
 import { send } from './net.ts';
+import { hopTile } from './presence.ts';
 import { set } from './store.ts';
-import { Art, Av, Who, cls } from './ui.tsx';
+import { Art, Av, Who, cls, useShare } from './ui.tsx';
 
-type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean; restarting: boolean };
+type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean; restarting: boolean; fresh: readonly UserId[] };
 
-/** Місця: присутні, далі порожні до максимуму гри; бракуючі до мінімуму підсвічені (system.md «Місця»). */
-function Fit({ game, online }: { game: GameId; online: MemberView[] }) {
+/** Місця: присутні, далі порожні до максимуму гри; бракуючі до мінімуму підсвічені (system.md «Місця»).
+ *  Хто прийшов, сідає на місце, а число прокручується (новий key: рух лише раз). */
+function Fit({ game, online, fresh }: { game: GameId; online: MemberView[]; fresh: readonly UserId[] }) {
   const { min, max } = GAMES[game], n = online.length, need = Math.max(0, min - n);
   return (
     <div className="fit">
       <span className="seats" aria-hidden="true">
-        {online.slice(0, max).map((m) => <Av key={m.id} a={m.avatar} />)}
+        {online.slice(0, max).map((m) => <Av key={m.id} a={m.avatar} className={fresh.includes(m.id) ? 'is-new' : undefined} />)}
         {Array.from({ length: Math.max(0, max - n) }, (_, i) => <i key={i} className={cls('seat', i < need && 'seat--need')} />)}
       </span>
       <span className="fit__n" role="img" aria-label={`${S.outOf(Math.min(n, max), max)}${n > max ? `, ${S.watching(n - max)}` : ''}`}>
-        <b>{Math.min(n, max)}</b> / {max}{n > max && ` · ${S.watching(n - max)}`}
+        <b key={n} className={fresh.length ? 'roll' : undefined}>{Math.min(n, max)}</b> / {max}{n > max && ` · ${S.watching(n - max)}`}
       </span>
       {need > 0 && <span className="fit__need">{S.seatsNeed(need)}</span>}
     </div>
   );
 }
 
-/** Головна дія: «Грати» для того, хто керує, стан того, хто керує, для решти, «Повернутися» поверх живої сесії.
+/** Головна дія: «Грати» для того, хто керує («Запросити», поки людей менше за мінімум гри), стан того, хто керує, для решти,
+ *  «Повернутися» поверх живої сесії. Коли людей стає досить, «Грати» один раз підстрибує й відблискує.
  *  dock: у доці телефона кнопка стоїть там само, де «У кімнату» підсумків і «Почати» лобі, тож тап у перші 500 мс після появи
  *  вважаємо другим тапом попереднього жесту (подвійний тап інакше запускав гру одразу після кінця партії). */
-export function Cta({ room, me, offline, restarting, dock }: Ctx & { dock?: boolean }) {
-  const [busy, setBusy] = useState(false), [fail, setFail] = useState('');
-  const born = useRef(performance.now());
+export function Cta({ room, me, offline, restarting, fresh, dock }: Ctx & { dock?: boolean }) {
+  const [busy, setBusy] = useState(false), [fail, setFail] = useState(''), [ready, setReady] = useState(false);
+  const born = useRef(performance.now()), tapped = useRef(-Infinity);
+  const sh = useShare(room.code);
+  // з ready, а не з показаних онлайн: після рестарту ті, хто ще перепідключається, за стіл не сядуть
+  const need = GAMES[room.pick].min - room.ready;
+  const was = useRef(need);
   useEffect(() => setFail(''), [room.pick, room.ready]);   // відмова стосувалась попередньої гри чи іншого складу
+  // «Ще N» стала «Грати» через того, хто щойно прийшов: ready вмикає pop і відблиск. Перший знімок після (пере)підключення
+  // приходить без arrived, тож лише оновлює was; людей знову бракує, і ready гасне одразу
+  useEffect(() => {
+    if (was.current > 0 && need <= 0 && fresh.length > 0) setReady(true);
+    else if (need > 0) setReady(false);
+    was.current = need;
+  }, [need]);
+  // власний життєвий цикл скидання: п’ятий, що прийшов посеред анімації, його не скасовує
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => setReady(false), 1100);
+    return () => clearTimeout(t);
+  }, [ready]);
   const host = room.members.find((m) => m.id === room.hostId);
   if (room.session) return <button className="btn btn--primary btn--lg" type="button" onClick={() => set({ peek: null })}>{S.goBack}</button>;
   if (room.hostId !== me) {
@@ -43,11 +64,18 @@ export function Cta({ room, me, offline, restarting, dock }: Ctx & { dock?: bool
       </div>
     );
   }
-  // з ready, а не з показаних онлайн: після рестарту ті, хто ще перепідключається, за стіл не сядуть
-  const need = GAMES[room.pick].min - room.ready;
-  const label = offline ? S.offline : need > 0 ? S.needPlayers(need) : '';
+  // тап у перші 500 мс після появи доку чи після попередньої дії (подвійний тап «Запросити», а на тому місці вже «Грати») не рахується
+  const early = () => (dock && performance.now() - born.current < 500) || performance.now() - tapped.current < 500;
+  if (offline) return <button className="btn btn--primary btn--lg" type="button" disabled>{S.offline}</button>;
+  // поки людей бракує, головна дія кличе їх: те саме посилання, що «Запросити» в шапці; скільки бракує, кажуть місця
+  if (need > 0) {
+    return <>
+      <button className="btn btn--primary btn--lg" type="button" onClick={() => { if (!early()) void sh.click(); tapped.current = performance.now(); }}>{sh.icon}{S.invite}</button>
+      {sh.status}
+    </>;
+  }
   const launch = async () => {
-    if (busy || (dock && performance.now() - born.current < 500)) return;
+    if (busy || early()) return;
     setBusy(true);
     setFail('');
     const a = await send({ t: 'game.launch' });
@@ -56,8 +84,8 @@ export function Cta({ room, me, offline, restarting, dock }: Ctx & { dock?: bool
   };
   // Відмова стає підписом кнопки, доки її не натиснуть знову: ні тосту, ні рядка, що зсуває сцену
   return (
-    <button className="btn btn--primary btn--lg" type="button" disabled={!!label || restarting} aria-busy={busy || undefined} onClick={launch}>
-      {label || fail || <><i className="i i-play" />{S.play}</>}
+    <button className={cls('btn btn--primary btn--lg', ready && 'is-ready')} type="button" disabled={restarting} aria-busy={busy || undefined} onClick={launch}>
+      {fail || <><i className="i i-play" />{S.play}</>}
     </button>
   );
 }
@@ -82,20 +110,24 @@ function Switcher({ room, can }: { room: RoomView; can: boolean }) {
 }
 
 export function Stage(p: Ctx & { phone: boolean }) {
-  const { room, me, online, phone } = p, game = room.session?.game ?? room.pick;
+  const { room, me, online, phone, fresh } = p, game = room.session?.game ?? room.pick;
   const can = room.hostId === me && !room.session && !p.offline && !p.restarting;
+  // плитка підскакує кольором аватара останнього, хто прийшов
+  const who = fresh.length ? online.find((m) => m.id === fresh[fresh.length - 1]) : undefined;
+  const hop = who && { id: who.id, k: hopTile(who.id), c: who.avatar.c };
   return (
     <section className="hero" aria-label={S.chosenGame}>
-      <div className="hero__art"><Art game={game} /></div>
+      <div className="hero__art"><Art game={game} hop={hop} /></div>
       <h1 className="hero__title" tabIndex={-1}>{S.title(game).split(' ').flatMap((w, i) => (i ? [<br key={i} />, w] : [w]))}</h1>
       <div className="meta">
         <span><i className="i i-users" />{S.gamePlayers(game)}</span>
         <span><i className="i i-clock" />{S.minutes(game)}</span>
       </div>
-      <Fit game={game} online={online} />
+      <Fit game={game} online={online} fresh={fresh} />
       {!phone && <div className="hero__cta"><Cta {...p} /><Rules game={game} /></div>}
-      {phone ? <Switcher room={room} can={can} />
-        : <div className="rail"><div className="rail__head"><span className="t-label">{S.games}</span></div><Switcher room={room} can={can} /></div>}
+      {/* вибір з однієї гри нічого не каже: рядок «Ігри» з’являється з другою грою */}
+      {PLAYABLE.length > 1 && (phone ? <Switcher room={room} can={can} />
+        : <div className="rail"><div className="rail__head"><span className="t-label">{S.games}</span></div><Switcher room={room} can={can} /></div>)}
     </section>
   );
 }

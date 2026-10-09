@@ -1,13 +1,13 @@
 // Те, що є лише в кімнаті (02-room «side», 03-room-m): «Перемоги» (рейтинг присутніх), «Гравці» (телефон),
-// «Остання гра», блок коду, поки людей менше за 4 або гри ще не було.
+// «Остання гра», стіл з тими, хто тут, поки перемог ще немає. Код кімнати лише в шапці.
 import type { CSSProperties } from 'react';
 import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
 import { players } from '../shared/strings/common.ts';
 import { S } from '../shared/strings/index.ts';
-import { Invite, Art, Av, Ring, Who, cls, menuable } from './ui.tsx';
+import { Art, Av, Ring, Who, cls, menuable } from './ui.tsx';
 import type { Last } from './store.ts';
 
-type Ctx = { room: RoomView; me: Profile; online: MemberView[]; delta: Record<UserId, number>; pick?: (id: UserId) => void };
+type Ctx = { room: RoomView; me: Profile; online: MemberView[]; delta: Record<UserId, number>; pick?: (id: UserId) => void; fresh: readonly UserId[] };
 const mine = (m: MemberView, me: Profile) => (m.id === me.id ? { ...m, avatar: me.avatar } : m);
 const plus = (d?: number) => (d ? <span className="delta">+{d}</span> : null);
 
@@ -40,7 +40,7 @@ export function Wins({ room, me, online, delta, pick }: Ctx) {
 }
 
 /** Телефон: присутні з перемогами, бо капсули немає. */
-export function Players({ room, me, online, delta, pick }: Ctx) {
+export function Players({ room, me, online, delta, pick, fresh }: Ctx) {
   return (
     <section className="block" aria-labelledby="pl-t">
       <div className="block__head"><span className="t-label" id="pl-t">{S.playersLabel}</span></div>
@@ -55,9 +55,10 @@ export function Players({ room, me, online, delta, pick }: Ctx) {
               {d ? <span className="delta">+{d}</span> : <i className="i i-cup" />}<span>{m.wins}</span>
             </span>
           </>;
+          const c = cls('player', fresh.includes(m.id) && 'is-new');
           return pick && menuable(room, me.id, m.id)
-            ? <button className="player" type="button" key={m.id} aria-haspopup="dialog" onClick={() => pick(m.id)}>{inner}</button>
-            : <div className="player" key={m.id}>{inner}</div>;
+            ? <button className={c} type="button" key={m.id} aria-haspopup="dialog" onClick={() => pick(m.id)}>{inner}</button>
+            : <div className={c} key={m.id}>{inner}</div>;
         })}
       </div>
     </section>
@@ -90,19 +91,12 @@ export function LastGame({ last, room }: { last: Last; room: RoomView }) {
   );
 }
 
-/** Код з 4 клавішами і «Посилання» (system.md «Кімната»: замість «Остання гра», поки людей менше за 4).
- *  Будова та сама, що в «Остання гра»: арт на вільну висоту (коло з тими, хто тут, як на кроці профілю), підпис і код знизу. */
-export function CodeBlock({ code, me, online }: { code: string; me: Profile; online: MemberView[] }) {
+/** Стіл (01-room): поки ні в кого з присутніх немає перемог, права колонка це коло з 12 місць, де сидять ті, хто тут.
+ *  Хто прийшов, сідає на своє місце. Склад і так у капсулі, тож блок лише картинка. */
+export function Table({ me, online, fresh }: { me: Profile; online: MemberView[]; fresh: readonly UserId[] }) {
   return (
-    <section className="block roomcode" aria-labelledby="rc-t">
-      <div className="roomcode__art"><Ring me={me.avatar} others={online.filter((m) => m.id !== me.id).map((m) => m.avatar)} /></div>
-      <div className="roomcode__b">
-        <div className="block__head">
-          <span className="t-label" id="rc-t">{S.room}</span>
-          <Invite code={code} label={S.link} />
-        </div>
-        <div className="code" aria-label={S.roomCodeAria(code)} role="img">{[...code].map((d, i) => <b className="key" key={i}>{d}</b>)}</div>
-      </div>
-    </section>
+    <div className="block gather" aria-hidden="true">
+      <Ring me={me.avatar} others={online.flatMap((m) => (m.id === me.id ? [] : [{ id: m.id, a: m.avatar }]))} fresh={fresh} />
+    </div>
   );
 }

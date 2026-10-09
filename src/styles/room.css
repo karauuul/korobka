@@ -22,7 +22,7 @@
 [tabindex="-1"]:focus{outline:none}   /* заголовок нового екрана бере фокус програмно (кімната ↔ гра), обвідка там зайва */
 .member{min-width:0}
 .member__n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.member__more{margin:0 6px 18px}
+.member__more{margin:0 6px 18px;cursor:pointer}
 .me-chip__t{min-width:0}
 .me-chip__t b,.me-chip__t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .me-chip__t b{line-height:1.1;margin:-2px 0}
@@ -95,14 +95,10 @@ button.lb__row:hover{background:rgb(255 255 255/.04)}
 .side .last__art.art-dc{--u:4.6px;--fy:72%}
 .side .last__art.art-cn{--u:6.4px;--bx:56%}
 
-/* код кімнати замість «Остання гра», поки людей менше за 4 або гри ще не було: та сама будова, коло з тими, хто тут, на вільну висоту,
-   підпис і клавіші знизу. Коли 12 рядків «Перемог» забирають висоту, арт стискається до нуля, а код лишається (.block має overflow:hidden) */
-.roomcode{padding:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
-.side .roomcode{flex:1;min-height:176px}
-.roomcode__art{position:relative;isolation:isolate;overflow:hidden;container-type:size;border-bottom:1px solid var(--line)}
-.roomcode__art .door__art{--rx:50%;--ry:62%;--u:min(9px,calc(100cqh / 25),calc(100cqw / 38))}
-.roomcode__art .door__art::after{background:linear-gradient(0deg,rgb(11 12 18/.75) 0%,transparent 34%)}
-.roomcode__b{padding:18px 20px 20px;display:flex;flex-direction:column;gap:16px}
+/* стіл (01-room): поки перемог немає, коло з тими, хто тут, на всю висоту колонки; без «Останньої гри» під «Перемогами» на решту */
+.gather{flex:1;min-height:176px;padding:0;position:relative;isolation:isolate;container-type:size}
+.gather .door__art{--rx:50%;--ry:54%;--u:min(12px,calc(100cqh / 26),calc(100cqw / 40));bottom:0;height:auto}   /* door.css до 1279 робить з арту смугу над назвою */
+.gather .door__art::after{background:linear-gradient(0deg,rgb(11 12 18/.6) 0%,transparent 30%)}
 
 /* планшет: шапка вже стиснута в base.css; плитки ігор діляться навпіл */
 @media (max-width:1279px){
@@ -115,6 +111,8 @@ button.lb__row:hover{background:rgb(255 255 255/.04)}
   .room .hero__art .art-dc{--u:14px;--fx:78%}
   .room .hero{grid-column:1/-1;min-height:620px}
   .side{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .side>.gather:only-child{grid-column:1/-1;min-height:260px}   /* поки перемог немає, стіл сам на всю ширину */
+  .gather .door__art{--u:7px}   /* у рядку сітки висота блоку не відома контейнеру (cqh дає 0) */
 }
 
 /* ---------- 03 кімната, телефон: шапка, сцена (арт смугою), «Гравці», «Остання гра», док ---------- */
@@ -128,10 +126,9 @@ button.lb__row:hover{background:rgb(255 255 255/.04)}
   .room .hero__art .art-dc{--u:7px;--fx:50%;--fy:62%}
   .room .hero__art::after{background:linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.75) 18%,transparent 46%)}
   .room .hero .meta{margin-top:14px;font-size:16px;gap:8px 20px}
-  .fit{justify-content:space-between;gap:12px;row-gap:8px;margin-top:12px;flex-wrap:wrap}   /* «12 / 12 · 2 дивляться» переходить під місця */
-  .fit .seats{--seat:17px;gap:4px;flex-wrap:nowrap}
+  .fit{gap:12px;row-gap:8px;margin-top:12px;flex-wrap:wrap}   /* «12 / 12 · 2 дивляться» і «ще 3» переходять під місця */
+  .fit .seats{--seat:17px;gap:4px;flex-wrap:nowrap;margin-right:auto}
   .fit__n{font-size:16px}
-  .fit__need{display:none}   /* бракуючі місця підсвічені, а док каже «Ще 2 гравці» */
   .room .switcher{padding-top:16px}
   .room .block__head{margin-bottom:12px}
   .room .party{gap:4px}
@@ -145,6 +142,30 @@ button.lb__row:hover{background:rgb(255 255 255/.04)}
   .fit .seats{--seat:14px;gap:3px}   /* 12 місць і «5 / 12» у 288 px сцени на 360 */
   .room .party{--n:4}   /* 5 колонок по 48 px влазять лише від 375 */
 }
+
+/* ---------- рух від подій (02-motion): хто прийшов, сідає; людей досить; сцена ледь жива. Лише transform/opacity ---------- */
+/* аватар сідає на місце: у капсулі, в місцях сцени, на столі, у «Гравцях» телефона. Лише id, яких не було в попередньому знімку */
+.is-new{animation:sit 560ms var(--ease-pop)}
+.member.is-new,.player.is-new{animation-name:sit-in}
+@keyframes sit{from{scale:.4;opacity:0}30%{opacity:1}}
+@keyframes sit-in{from{translate:0 8px;scale:.6;opacity:0}35%{opacity:1}}
+/* «N / 12» прокручується на нове число */
+.fit__n b.roll{display:inline-block;animation:roll var(--d-slow) var(--ease-out)}
+@keyframes roll{from{translate:0 .7em;opacity:0}}
+/* порожня плитка арту підскакує й на мить світиться кольором аватара того, хто прийшов */
+.hero__art .board i.hop{animation:hop 900ms var(--ease-spring)}
+.hero__art .board i.hop::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--av);opacity:0;animation:tint 900ms var(--ease-out)}
+@keyframes hop{35%{transform:translateZ(5em)}}
+@keyframes tint{30%{opacity:.85}}
+/* ambient: піднята плитка повільно колишеться; лише на сцені, мініатюри стоять */
+.hero__art .board .up{animation:float 6s var(--ease-in-out) infinite}
+@keyframes float{50%{transform:translateZ(5.6em)}}
+/* «Ще N» стала «Грати»: один раз підстрибує, по ній пробігає відблиск */
+.btn.is-ready{position:relative;overflow:hidden;animation:ready 520ms var(--ease-pop)}
+.btn.is-ready::after{content:"";position:absolute;inset:-20% auto -20% 0;width:40%;pointer-events:none;opacity:0;transform:translateX(-160%) skewX(-18deg);
+  background:linear-gradient(100deg,transparent,rgb(255 255 255/.55),transparent);animation:sheen 900ms var(--ease-out) 120ms}
+@keyframes ready{from{scale:.96}}
+@keyframes sheen{from{opacity:1;transform:translateX(-160%) skewX(-18deg)}to{opacity:1;transform:translateX(330%) skewX(-18deg)}}
 
 /* ---------- меню гравця для того, хто керує: та сама поверхня, що панель профілю; на телефоні аркуш знизу ---------- */
 button.member,button.player{cursor:pointer;border-radius:12px}
@@ -164,6 +185,12 @@ button.member,button.player{cursor:pointer;border-radius:12px}
 .pm__act .i{--s:18px;color:var(--t2)}
 .pm__act:hover{background:rgb(255 255 255/.06)}
 .pm__act.is-sure,.pm__act.is-sure .i{color:var(--danger)}
+.pm__head{margin-bottom:8px}
+.pm__row .av{--size:32px}
+.pm__row .host{width:16px;height:16px;border-radius:5px;right:-5px;top:-5px;box-shadow:0 0 0 2px #1b1c24}
+.pm__row .host .i{--s:10px;color:inherit}
+.pm__row .pm__n{font-size:15px}
+div.pm__row:hover{background:none}
 .pm__msg{min-height:20px;font:500 13px/20px var(--font-body);color:var(--t2)}
 @media (max-width:767px){
   .pm{inset:auto 0 0;margin:0;width:auto;border-radius:var(--r-5) var(--r-5) 0 0;padding:20px 16px calc(12px + env(safe-area-inset-bottom))}

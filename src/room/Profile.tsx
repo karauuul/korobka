@@ -152,7 +152,7 @@ export function ProfileStep() {
       <header className="bar"><span className="logo"><i className="spark" aria-hidden="true" />коробка</span></header>
       <main className="entry entry--invite">
         <section className={cls('door door--room', landing && 'is-landing')} aria-labelledby="door-t" data-c={p.avatar.c}>
-          <Ring me={p.avatar} others={present.map((m) => m.avatar)} />
+          <Ring me={p.avatar} others={present.map((m, i) => ({ id: String(i), a: m.avatar }))} />
           <span className="t-label">{S.room}</span>
           <h1 className="door__code num" id="door-t">{code}</h1>
           {game && <p className="door__live"><i className="dot dot--live" aria-hidden="true" /><span><b>{S.title(game.id)}</b> · {S.minutesN(minutes)}</span></p>}

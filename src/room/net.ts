@@ -3,6 +3,7 @@
 import type { View as CnView } from '../games/codenames/types.ts';
 import { rebase } from '../shared/attention.ts';
 import { CLOSE, type ClientMsg, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
+import { arrivals } from './presence.ts';
 import { get, set, type Last, type State } from './store.ts';
 
 declare const __BUILD__: string;
@@ -22,9 +23,10 @@ const LIMIT_RETRY = 60_000;   // 4430: вікно ліміту кодів сер
 const FINAL: number[] = [CLOSE.NO_PROFILE, CLOSE.KICKED, CLOSE.NO_ROOM, CLOSE.BAD_MSG, CLOSE.FULL, CLOSE.FLOOD];
 
 let ws: WebSocket | null = null;
-let tries = 0, seq = 0, heard = 0, stopped = true, stale = false;
+let tries = 0, seq = 0, heard = 0, stopped = true, stale = false, first = true;
 let fresh = false;   // welcome нового сокета: його перший знімок «твій хід» не сигналить
 let retry: ReturnType<typeof setTimeout> | undefined, dog: ReturnType<typeof setTimeout> | undefined, dark: ReturnType<typeof setTimeout> | undefined;
+let calm: ReturnType<typeof setTimeout> | undefined;
 const pending = new Map<string, { done: (a: Ack) => void; timer: ReturnType<typeof setTimeout> }>();
 const afterRev: { rev: number; done: (a: Ack) => void }[] = [];
 
@@ -33,6 +35,7 @@ export function connect() {
   stopped = false;
   clearTimeout(retry);
   drop();
+  first = true;   // перший знімок нового сокета без руху: хто прийшов, поки зв’язку не було, просто вже сидить
   const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${get().code}`);
   ws = s;
   heard = Date.now();
@@ -84,7 +87,14 @@ function onMessage(m: ServerMsg) {
       if (fresh) rebase();
       fresh = false;
       backOnline();
-      set({ ...track(get().room, m.room), room: m.room, offline: false });
+      // хто прийшов, тримається 1.5 с: наступний знімок (зміна профілю, вибір гри) не обриває рух посередині,
+      // а після паузи «← Кімната» поверх сесії не повторює його
+      const came = first ? [] : arrivals(get().room, m.room), renew = first || came.length > 0;
+      if (renew) clearTimeout(calm);
+      if (came.length) calm = setTimeout(() => set({ arrived: [] }), 1500);
+      const arrived = first ? [] : [...get().arrived.filter((id) => !came.includes(id)), ...came];   // останній у кінці: його колір на плитці
+      first = false;
+      set({ ...track(get().room, m.room), room: m.room, offline: false, ...(renew ? { arrived } : {}) });
       for (let i = afterRev.length - 1; i >= 0; i--) if (m.room.rev >= afterRev[i].rev) afterRev.splice(i, 1)[0].done({ ok: true });
       maybeReload();
       break;
