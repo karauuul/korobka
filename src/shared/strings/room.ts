@@ -32,6 +32,8 @@ export const room = {
   watching: (n: number) => `${n} ${form(n, 'дивиться', 'дивляться', 'дивляться')}`,
   winsLabel: 'Перемоги',
   playersLabel: 'Гравці',
+  /** «+2» у капсулі: ті, хто не влізли. */
+  morePlayersAria: (n: number) => `Гравці, ще ${n}`,
   lastGame: 'Остання гра',
   winsWord: (n: number) => form(n, 'перемога', 'перемоги', 'перемог'),
   playsWord: (n: number) => form(n, 'гра', 'гри', 'ігор'),

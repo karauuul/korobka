@@ -26,23 +26,30 @@ export function Who({ a, host, me, name }: { a: Avatar; host: boolean; me?: bool
 }
 
 const TILES = ['', 'b', 'n', 'a', '', 'a', '', 'b', '', 'n', 'b', 'n', 'b up', 'a', '', '', 'a', 'k', '', 'b', 'n', '', 'a', 'b', 'n'];
-/** Арт гри лише CSS (system.md «Арт ігор»): ізометрична дошка або віяло карт. */
-export function Art({ game, className }: { game: GameId; className?: string }) {
+/** Арт гри лише CSS (system.md «Арт ігор»): ізометрична дошка або віяло карт.
+ *  hop: порожня плитка k підскакує кольором аватара того, хто щойно прийшов; новий id дає новий key, тож рух повторюється. */
+export function Art({ game, className, hop }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number } }) {
   return game === 'codenames'
-    ? <div className={cls(className, 'art-cn')} aria-hidden="true"><div className="board">{TILES.map((t, i) => <i key={i} className={t || undefined} />)}</div></div>
+    ? <div className={cls(className, 'art-cn')} aria-hidden="true"><div className="board">{TILES.map((t, i) => (hop?.k === i
+        ? <i key={`${i}-${hop.id}`} className="hop" data-c={hop.c} />
+        : <i key={i} className={t || undefined} />))}</div></div>
     : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;
 }
 
 const SEATS = [0, 2, 3, 5, 1, 4, 6, 8, 9, 10, 11];
 const seat = (n: number) => ({ '--k': n }) as CSSProperties;
-/** Коло з 12 місць (door.css, 01-entry-invite): світле місце 7 моє, хто ще тут, на інших. Крок профілю і блок коду кімнати. */
-export function Ring({ me, others }: { me: Avatar; others: Avatar[] }) {
+/** Коло з 12 місць (door.css, 01-entry-invite): світле місце 7 моє, хто ще тут, на інших. Крок профілю і стіл кімнати.
+ *  fresh: id тих, хто щойно прийшов, їхні аватари сідають на місце. */
+export function Ring({ me, others, fresh }: { me: Avatar; others: { id: string; a: Avatar }[]; fresh?: readonly string[] }) {
   return (
     <div className="door__art" aria-hidden="true">
       <div className="ring">
         <i className="ring__floor" /><i className="ring__pool" />
         {Array.from({ length: 12 }, (_, n) => <i key={n} className={cls('ring__seat', n === 7 && 'ring__seat--lit')} style={seat(n)} />)}
-        {others.slice(0, SEATS.length).map((a, i) => <Fragment key={i}><i className="ring__sh" style={seat(SEATS[i])} /><Av a={a} className="ring__av" style={seat(SEATS[i])} /></Fragment>)}
+        {others.slice(0, SEATS.length).map((o, i) => <Fragment key={o.id}>
+          <i className={cls('ring__sh', fresh?.includes(o.id) && 'is-new')} style={seat(SEATS[i])} />
+          <Av a={o.a} className={cls('ring__av', fresh?.includes(o.id) && 'is-new')} style={seat(SEATS[i])} />
+        </Fragment>)}
         <i className="ring__sh" style={seat(7)} /><Av a={me} className="ring__av ring__av--me" style={seat(7)} />
       </div>
     </div>
@@ -80,8 +87,8 @@ async function share(url: string): Promise<boolean> {
   return true;
 }
 
-/** «Запросити» (капсула) і іконка посилання (шапка телефону): іконка на 1.2 с стає галочкою, «Скопійовано» чує лише скрінрідер. */
-export function Invite({ code, icon, label = S.invite }: { code: string; icon?: boolean; label?: string }) {
+/** Копіювання посилання на кімнату з фідбеком: іконка на 1.2 с стає галочкою, «Скопійовано» чує лише скрінрідер. */
+export function useShare(code: string) {
   const [msg, setMsg] = useState('');
   const click = () => share(`${location.origin}/r/${code}`).then(
     (copied) => {
@@ -91,12 +98,18 @@ export function Invite({ code, icon, label = S.invite }: { code: string; icon?: 
     },
     () => setMsg(S.copyFailed),
   );
+  return { msg, click, icon: <i className={cls('i', msg === S.copied ? 'i-check' : 'i-link')} />, status: <span className="sr-only" role="status">{msg}</span> };
+}
+
+/** «Запросити» (капсула) і іконка посилання (шапка телефону). */
+export function Invite({ code, icon }: { code: string; icon?: boolean }) {
+  const sh = useShare(code);
   return (
     <>
-      <button className={cls('btn btn--secondary btn--sm', icon && 'btn--icon')} type="button" onClick={click} aria-label={icon ? S.linkAria : undefined}>
-        <i className={cls('i', msg === S.copied ? 'i-check' : 'i-link')} />{!icon && label}
+      <button className={cls('btn btn--secondary btn--sm', icon && 'btn--icon')} type="button" onClick={sh.click} aria-label={icon ? S.linkAria : undefined}>
+        {sh.icon}{!icon && S.invite}
       </button>
-      <span className="sr-only" role="status">{msg}</span>
+      {sh.status}
     </>
   );
 }

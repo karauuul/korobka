@@ -10,7 +10,7 @@ import { Av, Invite, Who, cls, lightDismiss, menuable, useMedia } from './ui.tsx
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. */
 type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; restarting: boolean; back: () => void; openProfile: () => void;
-  pick?: (id: UserId) => void };
+  pick?: (id: UserId) => void; fresh: readonly UserId[] };
 
 /** Рядок зв’язку: живе в шапці, нічого не перекриває. Сервер перезапускається: лише іскра завантаження, без тривоги. */
 const Conn = ({ offline, restarting }: { offline: boolean; restarting: boolean }) => (
@@ -26,11 +26,13 @@ function sub(room: RoomView, me: Profile, inGame: boolean) {
   return <span>{S.winsN(room.members.find((m) => m.id === me.id)?.wins ?? 0)}</span>;
 }
 
-export function Bar({ room, me, online, inGame, offline, restarting, back, openProfile, pick }: Props) {
-  // ponytail: стеля аватарів у капсулі за шириною шапки; решта лічильником «+N», повний склад у «Перемогах».
+export function Bar({ room, me, online, inGame, offline, restarting, back, openProfile, pick, fresh }: Props) {
+  // ponytail: стеля аватарів у капсулі за шириною шапки; решта лічильником «+N», що відкриває список схованих (меню гравця звідти ж:
+  // поки перемог немає, «Перемог» на сторінці немає, а стіл і місця лише картинка).
   // 10 і 8 влазять поруч із чіпом 232 px лише від 1440; на 1280 капсула з 10 давала горизонтальний скрол
   const cap = useMedia('(min-width: 1440px)') ? (inGame ? 8 : 10) : 6;
   const shown = online.length > cap ? online.slice(0, cap - 1) : online;
+  const [more, setMore] = useState(false);
   return (
     <header className="bar">
       <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>
@@ -42,15 +44,18 @@ export function Bar({ room, me, online, inGame, offline, restarting, back, openP
         </>}
         {shown.map((m) => {
           const inner = <><Who a={m.id === me.id ? me.avatar : m.avatar} host={m.id === room.hostId} name={m.name} /><span className="member__n">{m.name}</span></>;
+          const c = cls('member', m.id === me.id && 'is-me', fresh.includes(m.id) && 'is-new');
           return pick && menuable(room, me.id, m.id)
-            ? <button className="member" type="button" key={m.id} aria-haspopup="dialog" onClick={() => pick(m.id)}>{inner}</button>
-            : <span className={cls('member', m.id === me.id && 'is-me')} key={m.id}>{inner}</span>;
+            ? <button className={c} type="button" key={m.id} aria-haspopup="dialog" onClick={() => pick(m.id)}>{inner}</button>
+            : <span className={c} key={m.id}>{inner}</span>;
         })}
-        {shown.length < online.length && <span className="count member__more">+{online.length - shown.length}</span>}
+        {shown.length < online.length && <button className="count member__more" type="button" aria-haspopup="dialog"
+          aria-label={S.morePlayersAria(online.length - shown.length)} onClick={() => setMore(true)}>+{online.length - shown.length}</button>}
         <span className="capsule__sep" />
         <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
         <Invite code={room.code} />
       </div>
+      {more && <MoreMenu room={room} me={me.id} rest={online.slice(shown.length)} pick={pick} onClose={() => setMore(false)} />}
       <div className="me-chip glass">
         <Av a={me.avatar} />
         <span className="me-chip__t"><b>{me.name}</b>{sub(room, me, inGame)}</span>
@@ -70,6 +75,28 @@ export function MBar({ room, me, inGame, offline, restarting, back, openProfile 
       <Conn offline={offline} restarting={restarting} />
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>
     </header>
+  );
+}
+
+/** Ті, хто за «+N» у капсулі: та сама поверхня, що меню гравця; у того, хто керує, рядок відкриває меню гравця. */
+function MoreMenu({ room, me, rest, pick, onClose }: { room: RoomView; me: UserId; rest: MemberView[]; pick?: (id: UserId) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+    return onClose;
+  }, []);
+  useEffect(() => { if (!rest.length) ref.current?.close(); }, [rest.length]);   // усі сховані пішли чи влізли в капсулу
+  return (
+    <dialog className="pm glass" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="more-t">
+      <span className="t-label pm__head" id="more-t">{S.playersLabel}</span>
+      {rest.map((m) => {
+        const inner = <><Who a={m.avatar} host={m.id === room.hostId} name={m.name} /><span className="pm__n">{m.name}</span>
+          <span className="pm__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></>;
+        return pick && menuable(room, me, m.id)
+          ? <button key={m.id} className="pm__act pm__row" type="button" aria-haspopup="dialog" onClick={() => { ref.current?.close(); pick(m.id); }}>{inner}</button>
+          : <div key={m.id} className="pm__act pm__row">{inner}</div>;
+      })}
+    </dialog>
   );
 }
 

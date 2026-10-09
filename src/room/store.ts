@@ -21,6 +21,7 @@ export type State = {
   peek: string | null;              // id сесії, поверх якої людина дивиться на кімнату
   last: Last | null;
   delta: Record<UserId, number>;    // +N перемог за останню сесію, до наступного запуску
+  arrived: UserId[];                // щойно прийшли (presence.ts): їхні аватари сідають на місця, 1.5 с
 };
 
 let state: State;
