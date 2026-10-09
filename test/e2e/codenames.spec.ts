@@ -185,6 +185,30 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(marko.page.getByRole('button', { name: 'Почати' })).toHaveCount(0);
     await shot(host, '04-lobby-host');
     await shot(marko, '04-lobby-guest');
+    // зміна розсадки видна: картка перелітає на нове місце в усіх, око й кубки команди на місці
+    const guesser = await host.page.locator('.places li[data-fly]:not(:has(.capt)):not([data-me]) .place__n').first().textContent();
+    const moved = all.find((p) => p.name === guesser)!;
+    // кожен кадр дивимося, чи летить картка: під навантаженням опитування могло б проґавити 650 мс
+    const watch = (p: P, sel: string) => p.page.evaluate((q) => {
+      const w = window as unknown as { flew: boolean };
+      w.flew = false;
+      const tick = () => {
+        if ([...document.querySelectorAll(q)].some((e) => e.getAnimations().length > 0)) w.flew = true;
+        else requestAnimationFrame(tick);
+      };
+      tick();
+    }, sel);
+    const flew = (p: P) => p.page.evaluate(() => (window as unknown as { flew: boolean }).flew);
+    const flying = (p: P, sel: string) => p.page.evaluate((q) => [...document.querySelectorAll(q)].some((e) => e.getAnimations().length > 0), sel);
+    for (let i = 0; i < 2; i++) {
+      await watch(moved, '[data-me]');
+      await watch(host, '[data-fly]');
+      await host.page.getByRole('button', { name: new RegExp(`^${guesser}: перенести до `) }).click();
+      await expect.poll(() => flew(moved)).toBe(true);
+      await expect.poll(() => flew(host)).toBe(true);
+    }
+    await expect(host.page.locator('.team__cups')).toHaveCount(2);
+    await expect.poll(() => flying(host, '[data-fly]')).toBe(false);
     await host.page.getByRole('button', { name: 'Почати' }).click();
     for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);
 

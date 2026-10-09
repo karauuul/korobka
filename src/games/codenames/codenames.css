@@ -43,12 +43,17 @@
 .team{display:flex;flex-direction:column;gap:18px}
 .team::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 90% at 0% 0%,var(--tc-soft),transparent 70%)}
 .team>*{position:relative}
+.launch .team::before{border-radius:inherit}
+.launch.is-flying .team{overflow:visible}   /* переліт між командами: картку не ріже край блока */
 .team__head{display:flex;align-items:center;gap:12px;min-height:44px}
 .team__name{display:flex;align-items:center;gap:12px;font:600 24px/1 var(--font-display);letter-spacing:-.03em;white-space:nowrap}
 .team__name::before{content:"";width:14px;height:14px;border-radius:5px;background:var(--tc);flex:none}
 .team__info{display:flex;align-items:center;gap:12px}
 .team__meta{font:500 15px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .team__meta b{color:var(--t1);font-weight:600}
+.team__cups{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:7px;background:rgb(255 255 255/.06);
+  font:600 13px/1 var(--font-body);color:var(--t1);font-variant-numeric:tabular-nums;white-space:nowrap}
+.team__cups .i{--s:14px;color:var(--t2)}
 /* хто підказує: око й аватар; порожнє місце акцентом, як .seat--need */
 .capt-btn{margin-left:auto;height:44px;padding:0 6px 0 12px;border-radius:var(--r-full);display:inline-flex;align-items:center;gap:8px;flex:none;
   background:var(--tc-soft);border:1px solid var(--tc-rim);color:var(--tc-t);transition:background-color var(--d-fast) var(--ease-out)}
@@ -66,6 +71,7 @@ button.capt-btn:hover{background:color-mix(in srgb,var(--tc) 22%,transparent)}
   border-radius:var(--r-3);background:rgb(255 255 255/.03);border:1px solid var(--line);color:inherit;text-align:center;
   transition:border-color var(--d-fast) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
 button.place{cursor:pointer}
+.places>li[data-me]>.place::after{content:"";position:absolute;inset:-6px;border-radius:calc(var(--r-3) + 6px);border:2px solid var(--t1);opacity:0;pointer-events:none}
 .place .av{--size:64px}
 .place .capt{--ring:#17171d}
 .place .host{box-shadow:0 0 0 3px #17171d}
@@ -128,6 +134,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .places{gap:6px}
   .place{min-height:116px;padding:22px 4px 10px;border-radius:14px}
   .place .av{--size:44px}
+  .places>li[data-me]>.place::after{border-radius:20px}
   .place__slot{width:44px;height:44px}
   .place__n{margin-top:12px;font-size:14px}
   .place--join .place__n{font-size:13px}
@@ -139,6 +146,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .launch .hold{min-width:0;padding-right:18px}
   .launch .hold__t{overflow:hidden;text-overflow:ellipsis}
 }
+@media (min-width:1024px) and (max-width:1279px){.team__cups{display:none}}   /* дві колонки: голова команди не влазить */
 @media (max-width:359px){.places{grid-template-columns:repeat(3,minmax(0,1fr))}}   /* 4 по 57 px різали «Перейти» й ніки до 4 літер */
 
 /* ================= 06 гра ================= */

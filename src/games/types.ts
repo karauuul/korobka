@@ -4,10 +4,11 @@ import type { GameId } from './meta.ts';
 
 export type PlayerId = string;
 export class GameError extends Error {}            // message = код для UI, напр. 'NOT_YOUR_TURN', 'STALE'
-export type Memory = { usedWords: string[]; seenCards: string[] };   // пам’ять вечора кімнати
+// пам’ять вечора кімнати; captained: хто вже підказував за вечір (записи до його появи без поля)
+export type Memory = { usedWords: string[]; seenCards: string[]; captained?: PlayerId[] };
 export type Ctx = {
   now: number; rng: () => number; hostId: PlayerId;
-  members: { id: PlayerId; name: string; online: boolean }[];
+  members: { id: PlayerId; name: string; online: boolean; wins: number }[];   // wins: перемоги в кімнаті
   memory: Memory;                                   // клонується разом зі станом, відкат безкоштовний
 };
 
@@ -19,5 +20,6 @@ export interface GameDef<S, A, V> {
   view(s: S, viewer: PlayerId | null): V;           // ЄДИНИЙ шлях від стану до мережі; null і чужі id = глядач
   join?(s: S, p: PlayerId, ctx: Ctx): void;         // новий учасник кімнати під час сесії
   leave?(s: S, p: PlayerId, ctx: Ctx): void;        // room.leave або room.kick
-  result?(s: S): { players: PlayerId[]; winners: PlayerId[] } | null;   // не null лише в 'over'; rematch знову дає null
+  result?(s: S): { players: PlayerId[]; winners: PlayerId[] } | null;
+  restore?(s: S, memory: Memory): void;           // сесія піднялась з БД: дотягнути пам’ять вечора зі станом старішого формату   // не null лише в 'over'; rematch знову дає null
 }

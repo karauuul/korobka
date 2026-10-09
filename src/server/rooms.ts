@@ -112,10 +112,11 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     return out;
   }
 
-  /** Новий вечір (В18): усі офлайн 6 год, тож скидаються usedWords і сесія. updatedAt рухають вхід, commit і вихід останнього. */
+  /** Новий вечір (В18): усі офлайн 6 год, тож скидаються usedWords, captained і сесія. updatedAt рухають вхід, commit і вихід останнього. */
   function evening(r: Room, now: number) {
     if (r.clients.size || now - r.updatedAt < EVENING) return;
     r.memory.usedWords = [];
+    r.memory.captained = [];
     r.session = null;
     r.kicked.clear();
   }
@@ -134,13 +135,14 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
       clients: new Set(), away: new Map(), resumed: resumedOf(code), kicked: new Set(), ring: [], emptyAt: Date.now(),
     };
     evening(r, Date.now());
+    if (r.session) defs[r.session.game]?.restore?.(r.session.state, r.memory);
     live.set(code, r);
     return r;
   }
 
   function ctx(r: Room, now: number, memory: Memory): Ctx {
     const ids = byJoined(r), nm = names(ids);
-    return { now, rng, memory, hostId: hostOf(r, now), members: ids.map((id) => ({ id, name: nm.get(id)?.name ?? '', online: online(r, id, now) })) };
+    return { now, rng, memory, hostId: hostOf(r, now), members: ids.map((id) => ({ id, name: nm.get(id)?.name ?? '', online: online(r, id, now), wins: r.stats.get(id)?.wins ?? 0 })) };
   }
 
   type Match = { players: UserId[]; winners: UserId[]; game: GameId; startedAt: number; log: unknown };
@@ -234,6 +236,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
     r.members.delete(u);
     r.away.delete(u);
     r.resumed.delete(u);
+    // пішов насовсім: з історії капітанів вечора геть, інакше вона росте з кожним гостем (офлайн лишаються)
+    if (r.memory.captained) r.memory.captained = r.memory.captained.filter((p) => p !== u);
     db.removeMember(r.code, u);
     if (r.ownerId === u) {
       r.ownerId = byJoined(r)[0] ?? null;

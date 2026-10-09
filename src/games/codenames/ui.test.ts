@@ -11,7 +11,7 @@ const ids = ['p0', 'p1', 'p2', 'p3', 'p4'];
 let seed = 7;
 const ctx: Ctx = {
   now: 0, rng: () => ((seed = (seed * 16807) % 2147483647) / 2147483647), hostId: 'p0',
-  memory: { usedWords: [], seenCards: [] }, members: ids.map((id) => ({ id, name: id, online: true })),
+  memory: { usedWords: [], seenCards: [] }, members: ids.map((id) => ({ id, name: id, online: true, wins: 0 })),
 };
 const s: State = codenames.init(ids, ctx);
 const act = (by: string, a: Action) => codenames.act(s, by, a, ctx);

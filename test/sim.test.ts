@@ -335,6 +335,7 @@ test('справжні Кодові імена через рушій: запус
   const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
   const cn = (b: Bot) => b.room!.session!.view as unknown as CnView;
   const all = (pred: (v: CnView) => boolean) => Promise.all(bots.map((b) => b.until((x) => x.session !== null && pred(x.session.view as unknown as CnView))));
+  const caps: Bot[] = [];
   try {
     for (const b of bots) assert.equal((await b.profile()).status, 200);
     code = (await bots[0].http('POST', '/api/rooms')).body.code;
@@ -348,6 +349,7 @@ test('справжні Кодові імена через рушій: запус
     const seat = (b: Bot) => cn(b).me;
     const cap = bots.find((b) => seat(b)?.team === team && seat(b)?.role === 'captain')!;
     const guesser = bots.find((b) => seat(b)?.team === team && seat(b)?.role === 'guesser')!;
+    caps.push(...bots.filter((b) => seat(b)?.role === 'captain'));
     for (const b of bots) assert.equal(cn(b).board.every((t) => t.key !== null), seat(b)?.role === 'captain', `${b.name}: ключ лише капітанам`);
     const black = cn(cap).board.findIndex((t) => t.key === 'x');
     ok(await cap.send({ t: 'game.action', a: { type: 'clue', word: 'тирлимбом', number: 1, targets: [] } }));
@@ -358,9 +360,64 @@ test('справжні Кодові імена через рушій: запус
     ok(await bots[0].send({ t: 'game.end' }));
     const r = await bots[0].until((x) => x.session === null);
     for (const m of r.members) assert.deepEqual([m.wins, m.plays], [winners.includes(m.id) ? 1 : 0, 1], m.name);
+    // капітани вечора: той, хто вийшов з кімнати, з історії геть; той, хто лише від’єднався, лишається
+    assert.equal(caps.length, 2);
+    ok(await caps[0].send({ t: 'room.leave' }));
+    caps[1].ws?.close();
+    await bots.find((b) => !caps.includes(b))!.until((x) => x.members.length === 3);
   } finally {
     bots.forEach((b) => b.ws?.close());
     await srv.close();
+  }
+  try {
+    const db = openDb(dataDir);
+    const captained = JSON.parse(db.room(code)!.memory).captained;
+    db.close();
+    assert.deepEqual(captained, [caps[1].me]);
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('стара сесія Кодових імен в over без captained: «До кімнати» після рестарту не губить, хто підказував', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  let srv = await start({ port: 0, dataDir });
+  port = srv.port;
+  const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
+  let caps: string[] = [];
+  try {
+    for (const b of bots) assert.equal((await b.profile()).status, 200);
+    code = (await bots[0].http('POST', '/api/rooms')).body.code;
+    for (const b of bots) await b.connect();
+    await bots[0].until((x) => x.members.filter((m) => m.online).length === 4);
+    ok(await bots[0].send({ t: 'game.launch' }));
+    await bots[0].until((x) => (x.session?.view as unknown as CnView | undefined)?.startBlockers.length === 0);
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'start' } }));
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'endGame' } }));
+    await bots[0].until((x) => (x.session?.view as unknown as CnView).phase === 'over');
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
+    // так виглядає кімната, збережена до появи Memory.captained
+    const db = openDb(dataDir);
+    const row = db.room(code)!;
+    caps = (JSON.parse(row.session!).state as { exCaptains: string[] }).exCaptains;
+    assert.equal(caps.length, 2);
+    db.saveRoom(row.owner, row.pick, row.session, JSON.stringify({ usedWords: [], seenCards: [] }), row.rev, row.updated_at, code);
+    db.close();
+    srv = await start({ port, dataDir });
+    await bots[0].connect();
+    ok(await bots[0].send({ t: 'game.end' }));
+    await bots[0].until((x) => x.session === null);
+  } finally {
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
+  }
+  try {
+    const db = openDb(dataDir);
+    const row = db.room(code)!;
+    db.close();
+    assert.deepEqual(JSON.parse(row.memory).captained, caps);
+  } finally {
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
