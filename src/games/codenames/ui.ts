@@ -60,8 +60,36 @@ export function marksOn(v: View, card: number, me: UserId): UserId[] {
 /** Чип з тапу (pend) сервер наздогнав: знімок має ту саму мітку або плитку вже відкрито. Знімок попереднього тапу не рахується. */
 export const pendSettled = (v: View, me: UserId, pend: number | null) => (v.marks[me] ?? null) === pend || (pend !== null && v.board[pend].by !== null);
 
-/** Класи плитки: відкрита (is-*), ключ капітана чи кінця (k-*), чипи (is-pick, is-mine), задумана капітаном (is-target). */
-export function tileClass(v: View, card: number, me: UserId, o: { mine: number | null; targets: readonly number[]; last: number | null }): string {
+/** Згода: чипи всіх, хто на зв’язку й відгадує в команді, чий хід (від двох), стоять на одній невідкритій плитці. marks: з моїм чипом з тапу. */
+export function agreedOn(v: View, guessers: readonly UserId[], marks: Record<UserId, number> = v.marks): number | null {
+  if (v.phase !== 'guess' || guessers.length < 2) return null;
+  const card = marks[guessers[0]];
+  if (card === undefined || v.board[card]?.by !== null) return null;
+  return guessers.every((p) => marks[p] === card) ? card : null;
+}
+
+/** Плитка, що перевертається, лише поки вона відкрита: реванш до кінця перевороту дає нову закриту плитку з тим самим індексом. */
+export const flipOn = (v: View, card: number | null): number | null => (card !== null && v.board[card]?.by != null ? card : null);
+
+/** Стрілка по сітці 5×5: сусідня плитка або null на краю. */
+export function gridStep(i: number, key: string): number | null {
+  const [r, c] = [Math.floor(i / 5), i % 5];
+  const [dr, dc] = key === 'ArrowUp' ? [-1, 0] : key === 'ArrowDown' ? [1, 0] : key === 'ArrowLeft' ? [0, -1] : key === 'ArrowRight' ? [0, 1] : [0, 0];
+  if (dr === 0 && dc === 0) return null;
+  const [nr, nc] = [r + dr, c + dc];
+  return nr < 0 || nr > 4 || nc < 0 || nc > 4 ? null : nr * 5 + nc;
+}
+
+/** Що щойно сталося, для скрінрідера: відкрита плитка і чий тепер хід, якщо він змінився (відкриттям чи «Завершити хід»). */
+export function news(v: View): { card: number | null; turn: Team | null } {
+  const e = v.log.at(-1), prev = v.log.at(-2);
+  if (e?.kind === 'reveal') return { card: e.card, turn: null };
+  if (e?.kind === 'turn') return { card: prev?.kind === 'reveal' ? prev.card : null, turn: e.team };
+  return { card: null, turn: null };
+}
+
+/** Класи плитки: відкрита (is-*), ключ капітана чи кінця (k-*), чипи (is-pick, is-mine), задумана капітаном (is-target), згода команди (is-all). */
+export function tileClass(v: View, card: number, me: UserId, o: { mine: number | null; targets: readonly number[]; last: number | null; all?: number | null }): string {
   const t = v.board[card];
   const c = ['tile'];
   if (t.by !== null) {
@@ -72,6 +100,7 @@ export function tileClass(v: View, card: number, me: UserId, o: { mine: number |
   if (t.key) c.push(`k-${t.key}`);
   if (card === o.mine) c.push('is-mine');
   else if (marksOn(v, card, me).length) c.push('is-pick');
+  if (card === o.all) c.push('is-all');
   if (o.targets.includes(card)) c.push('is-target');
   return c.join(' ');
 }

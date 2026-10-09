@@ -103,6 +103,32 @@ async function guess(g: P, cap: P, i: number, live: P[], name?: string) {
   for (const p of live) await expect(tile(p, i)).toHaveClass(REVEALED);
 }
 
+const focused = (p: P) => p.page.evaluate(() => {
+  const t = document.activeElement as HTMLElement | null;
+  return t?.classList.contains('tile') ? Number(t.dataset.i) : null;
+});
+
+/** Те саме з клавіатури (spec 4.10): дошка одним Tab-зупином, стрілки до плитки, Space ставить чип, Enter відкриває. */
+async function guessByKeys(g: P, cap: P, i: number, live: P[]) {
+  const kb = g.page.keyboard;
+  await g.page.locator('main[data-game="codenames"] > h1').focus();
+  for (let n = 0; n < 10 && (await focused(g)) === null; n++) await kb.press('Tab');
+  let at = await focused(g);
+  expect(at, 'Tab доходить до дошки').not.toBeNull();
+  await kb.press('Tab');
+  expect(await focused(g), 'дошка це один Tab-зупин').toBeNull();
+  await kb.press('Shift+Tab');
+  expect(await focused(g)).toBe(at);
+  while (at! % 5 !== i % 5) { await kb.press(at! % 5 < i % 5 ? 'ArrowRight' : 'ArrowLeft'); at = await focused(g); }
+  while (at !== i) { await kb.press(at! < i ? 'ArrowDown' : 'ArrowUp'); at = await focused(g); }
+  await kb.press('Space');
+  await expect(tile(g, i)).toHaveClass(/\bis-mine\b/);
+  await expect(tile(cap, i).locator('.marks .av')).toHaveCount(1);
+  await kb.press('Enter');
+  for (const p of live) await expect(tile(p, i)).toHaveClass(REVEALED);
+  expect(await focused(g), 'фокус лишається на відкритій плитці').toBe(i);
+}
+
 test('Кодові імена: повна партія на 4, обрив, рестарт сервера, перемоги', async ({ browser }) => {
   test.setTimeout(180_000);
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -184,8 +210,10 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await g2.ctx.setOffline(true);
     await expect(g2.page.locator('.conn')).toHaveText(OFFLINE);
     await expect(g2.page.locator('.play')).toHaveAttribute('inert', '');
-    await guess(g1, cap1, t1[1], [g1, cap1, cap2]);
+    await guessByKeys(g1, cap1, t1[1], [g1, cap1, cap2]);
     await expect(tile(g2, t1[1])).not.toHaveClass(REVEALED);
+    // скрінрідер чує, чия плитка: прихований текст у рядку статусу
+    await expect(g1.page.locator('.cn-say')).toContainText(`: ${first === 'a' ? 'помаранчеві' : 'сині'}`);
     await shot(g2, '07-offline');
     await g2.ctx.setOffline(false);
     await expect(g2.page.locator('.conn')).toHaveText('');
@@ -201,11 +229,12 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(cap2.page.locator('main.room')).toBeVisible();
     await hide(cap2, true);
     await hide(g2, true);
-    await g1.page.getByRole('button', { name: 'Завершити хід' }).click();
+    await g1.page.keyboard.press('e');   // E: «Завершити хід» (spec 4.9)
     await expect(cap2.page).toHaveTitle('● Твій хід · коробка');
     expect(await icon(cap2)).toBe('/favicon-turn.svg');
     await expect(g2.page).toHaveTitle(GAME_TITLE);   // хід команди g2, але чекають на того, хто підказує
     expect(await buzz(cap2)).toBe(1);
+    await expect(g1.page.locator('.cn-say')).toContainText(second === 'a' ? 'Хід помаранчевих' : 'Хід синіх');
     await hide(cap2, false);
     await expect(cap2.page).toHaveTitle(/^коробка \d{4}$/);
     expect(await icon(cap2)).toBe('/favicon.svg');
@@ -222,6 +251,10 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await g2.ctx.setOffline(true);
     await expect(g2.page.locator('.conn')).toHaveText(OFFLINE);
     await giveClue(cap2, t2, 'велосипедист', [], '08-clue-captain-2');   // без g2 смуга каже «Нікому відгадувати», «Спроб» немає
+    // нова підказка: подій для скрінрідера немає, але останнє відкриття з ключем лишається читабельним рядком логу (рев’ю #10)
+    await expect(g1.page.locator('.cn-say')).toHaveText('');
+    await expect(g1.page.locator('.log')).not.toHaveAttribute('aria-hidden', 'true');
+    await expect(g1.page.locator('.log')).toContainText(`, ${first === 'a' ? 'помаранчеві' : 'сині'}`);
     await g2.ctx.setOffline(false);
     await expect(g2.page.locator('.conn')).toHaveText('');
     for (const p of all) await clueFits(p, 'велосипедист');
@@ -270,6 +303,9 @@ test('Кодові імена: повна партія на 4, обрив, ре�
 
     // ---------- підсумки: перемогли ті, хто відгадав усі 8 ----------
     const winners = [cap2.name, g2.name];
+    // останнє слово відкрито тим самим знімком, що й кінець: діалог підсумків описує його скрінрідеру (рев’ю #10)
+    await expect(g2.page.locator('dialog.res')).toHaveAttribute('aria-describedby', 'cn-res-fin');
+    await expect(g2.page.locator('#cn-res-fin')).toContainText(`: ${second === 'a' ? 'помаранчеві' : 'сині'}. ${g2.name}`);
     for (const p of all) {
       await expect(p.page.locator('.res')).toBeVisible();
       await expect(p.page.locator('.res__win li')).toHaveCount(2);

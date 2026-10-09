@@ -58,6 +58,8 @@ export const codenames = {
   cnClosed: 'закрита',
   cnOpen: 'відкрита',
   cnPropose: 'пропонують',
+  /** Скрінрідер при відкритті: «Яблуко: сині. Оля». Без дієслова, бо «відкрив» чи «відкрила» має рід. */
+  cnSay: (word: string, key: string, name?: string) => (name ? `${word}: ${key}. ${name}` : `${word}: ${key}`),
 
   // композер
   cnClueWord: 'Підказка',

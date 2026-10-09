@@ -246,8 +246,8 @@ button.who:hover{background:rgb(255 255 255/.08)}
   font:600 var(--t-tile)/1.15 var(--font-body);letter-spacing:0;color:var(--t1);cursor:pointer;
   transition:transform var(--d-fast) var(--ease-spring),box-shadow var(--d-fast) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
 .tile__w{white-space:nowrap;hyphens:none;overflow-wrap:normal;word-break:keep-all}
-.tile:disabled{cursor:default}
-@media (hover:hover){.tile:not(:disabled):not(.is-mine):hover{transform:translateY(-2px)}}
+.tile[aria-disabled=true]{cursor:default}
+@media (hover:hover){.tile:not([aria-disabled=true]):not(.is-mine):hover{transform:translateY(-2px)}}
 /* відкрите слово лежить: без товщини, опущене, глибшим тихим кольором; голосні лише невідкриті й останнє відкрите */
 .tile.is-a{--tc:var(--team-a);--on-tc:var(--on-team-a)}
 .tile.is-b{--tc:var(--team-b);--on-tc:var(--on-team-b)}
@@ -287,10 +287,57 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .marks .av.is-me{outline:1.5px solid var(--t1);outline-offset:1.5px}
 .marks__more{font:600 12px/1 var(--font-body);color:var(--t2)}
 
+/* знак ключа в правому верхньому куті (spec 4.10, не лише кольором): ● помаранчеві, ■ сині, штрих нейтральна, × чорна.
+   На відкритих і в ключі того, хто підказує; лівий верхній кут у чипів */
+.tile__g{position:absolute;right:8px;top:8px;width:8px;height:8px;opacity:.85;pointer-events:none}
+.is-a>.tile__g,.k-a>.tile__g{border-radius:50%;background:currentColor}
+.is-b>.tile__g,.k-b>.tile__g{border-radius:1.5px;background:currentColor}
+.is-n>.tile__g,.k-n>.tile__g{background:linear-gradient(to bottom right,transparent calc(50% - .75px),currentColor 0 calc(50% + .75px),transparent 0)}
+.is-x>.tile__g,.k-x>.tile__g{background:linear-gradient(to bottom right,transparent calc(50% - .75px),currentColor 0 calc(50% + .75px),transparent 0),
+  linear-gradient(to bottom left,transparent calc(50% - .75px),currentColor 0 calc(50% + .75px),transparent 0)}
+
+/* згода: чипи всіх, хто відгадує, на одній плитці. Кільце тінню (тінь не розширює плитку, scrollWidth лишається чесним), тихо дихає;
+   кільце фокуса (відступ 3 px) лягає за ним, не на нього */
+.tile.is-all::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 3px color-mix(in srgb,var(--tc),#fff 30%);pointer-events:none;
+  animation:cn-ring 1.8s var(--ease-in-out) infinite alternate}
+@keyframes cn-ring{from{opacity:.3}to{opacity:.95}}
+/* «Відкрити СЛОВО» зі стосом тих, хто погодився, один імпульс */
+.cn-rev{position:relative}
+.cn-rev.is-all::after{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--action);pointer-events:none;opacity:0;
+  animation:cn-nudge .9s var(--ease-out)}
+@keyframes cn-nudge{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.12,1.4)}}
+.cn-stack{display:inline-flex;flex:none}
+.cn-stack .av{--size:22px;box-shadow:0 0 0 2px var(--action)}
+.cn-stack .av+.av{margin-left:-7px}
+
+/* відкриття: плитка піднімається, перевертається по X, на ребрі (50%) кришка з закритим словом зникає і видно ключ, плитка лягає.
+   LAND у Game.tsx (560 мс) це 85% від 640. Глибина відкритої лягає в --open-y, тож кінець анімації збігається з правилом is-* */
+.tile{--open-y:3px}
+.tile.is-flip{animation:cn-flip var(--d-hero) var(--ease-in-out)}
+.tile.is-last.is-flip{box-shadow:none}   /* світло останньої вмикається, коли плитка лягла (transition box-shadow) */
+.tile.is-flip::after{content:attr(data-w);position:absolute;inset:-1px;border-radius:inherit;display:grid;place-items:center;padding:0 var(--tile-pad);
+  background:linear-gradient(180deg,#262733,#1c1d26);color:var(--t1);white-space:nowrap;opacity:0;animation:cn-cover var(--d-hero) step-end}
+@keyframes cn-flip{
+  0%{transform:perspective(600px) translateY(-3px) rotateX(0) scale(1)}
+  25%{transform:perspective(600px) translateY(-12px) rotateX(0) scale(1)}
+  50%{transform:perspective(600px) translateY(-12px) rotateX(90deg) scale(1)}
+  85%{transform:perspective(600px) translateY(var(--open-y)) rotateX(0) scale(1.06)}
+  100%{transform:perspective(600px) translateY(var(--open-y)) rotateX(0) scale(1)}
+}
+@keyframes cn-cover{0%{opacity:1}50%{opacity:0}}
+/* очко з плитки летить у панель команди (лише десктоп, Game.tsx) */
+.cn-fly{position:fixed;z-index:50;pointer-events:none;border-radius:8px;background:linear-gradient(170deg,color-mix(in srgb,var(--tc),#fff 16%),var(--tc) 60%);
+  box-shadow:0 0 24px color-mix(in srgb,var(--tc) 70%,transparent)}
+.cn-fly.is-a{--tc:var(--team-a)}
+.cn-fly.is-b{--tc:var(--team-b)}
+.score__n{transform-origin:0 100%}
+
 .foot{display:flex;align-items:center;gap:12px;min-height:48px}
 .foot__log{display:flex;align-items:center;gap:8px;margin-right:auto;min-width:0;font:500 14px/1.2 var(--font-body);color:var(--t2)}
 .foot__log b{color:var(--t1);font-weight:600;letter-spacing:.04em}
 .foot__log .av{--size:20px}
+.log{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.log__live:empty{margin-left:-8px}   /* порожня live-ділянка лишається в DOM (інакше не оголошує), але без проміжку */
 .log__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* той, хто керує: тиха дія завершити партію іконкою 44 px (назва в aria-label), другий тап підтверджує текстом (як «Вийти з кімнати»).
    Десктоп: зліва в рядку під дошкою, місце віддаємо логу. Телефон: праворуч у смузі підказки, бо під доком її не видно */
@@ -365,6 +412,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .cn-board{grid-template-rows:repeat(5,clamp(60px,calc((100svh - 140px) / 5),84px))}
   .marks{top:3px;left:3px}
   .marks .av{--size:14px}   /* нижче 60 px рядка чипи лягали б на слово */
+  .tile__g{top:4px;right:4px;width:6px;height:6px}
 }
 
 /* ---------- телефон (06-codenames-m): своє дерево .cn-m ---------- */
@@ -444,6 +492,8 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .cn-board{--tile-cap:16px;flex:none;grid-template-rows:repeat(5,min(64px,var(--row-fit,64px)));margin:0 calc(var(--board-gutter) - var(--page-pad))}
   .tile{border-radius:11px;box-shadow:inset 0 1px 0 rgb(255 255 255/.07),0 3px 0 var(--cn-blank-deep),0 8px 14px -8px rgb(0 0 0/.8)}
   .tile.is-a,.tile.is-b,.tile.is-n,.tile.is-x{transform:translateY(2px)}
+  .tile{--open-y:2px}
+  .tile__g{top:5px;right:5px;width:6px;height:6px}
   .tile.k-x{box-shadow:inset 0 0 0 2px rgb(243 241 236/.55),0 3px 0 #000}
   .tile.is-target{box-shadow:inset 0 0 0 1px var(--t1),0 3px 0 var(--cn-blank-deep)}
   .tile.is-mine{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgb(255 255 255/.12),0 5px 0 var(--on-tc),0 16px 28px -10px color-mix(in srgb,var(--tc) 70%,transparent)}
@@ -458,6 +508,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .cn-board.is-tight .marks .av{--size:11px}
   .cn-board.is-tight .marks .av.is-me{outline-width:1px;outline-offset:.5px}
   .cn-board.is-tight .marks__more{font-size:9px}
+  .cn-board.is-tight .tile__g{top:3px;right:3px;width:5px;height:5px}
 }
 /* spec v2 3.2: на 375×553 без скролу. ponytail: рядки стискаються до 52 px, нижче чип 14 px налазив би на слово;
    макет 06-codenames-m з 64 px лишається від 700 px заввишки. Рішення про бюджет у decisions-log */

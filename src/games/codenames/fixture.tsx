@@ -1,6 +1,6 @@
 // Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
 // ?f=lobby-host | lobby-guest | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | clue-promote | guess | guess-captain
-//    | guess-long | guess-tight | guess-noguesser | clue-noguesser | captain-noguesser | wide | end | end-guest | end-none
+//    | guess-long | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | end | end-guest | end-none
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { wordEm } from '../../shared/fit.ts';
@@ -8,7 +8,7 @@ import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import Game from './Game.tsx';
-import type { Blocker, Key, LogEntry, Seat, Team, View } from './types.ts';
+import type { Action, Blocker, Key, LogEntry, Seat, Team, View } from './types.ts';
 
 const M = (id: string, name: string, c: AvatarColor, s: AvatarShape, p: AvatarPattern, wins: number): MemberView =>
   ({ id, name, avatar: { c, s, p }, online: true, wins, plays: wins + 4 });
@@ -100,6 +100,8 @@ const FIXTURES: Record<string, () => { view: View; room: RoomView; me: UserId }>
   'clue-left': () => ({ me: 'ivan', room: room(FIVE.filter((m) => m.id !== 'olia')), view: play('ivan', NO_OLIA, { phase: 'clue', clues: 6, reveals: 9 }) }),
   guess: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, GUESS) }),
   'guess-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { ...GUESS, keys: true }) }),
+  // згода: обидва, хто відгадує в синіх, на одній плитці (кільце і стос на «Відкрити»)
+  'guess-all': () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { ...GUESS, marks: { katia: 12, ivan: 12 } }) }),
   wide: () => ({ me: 'ivan', room: room(ALL), view: play('ivan', SEATS12, { ...GUESS, words: WIDE, marks: { katia: 8, ivan: 12, nv: 12, hk: 12, sh: 12 } }) }),
   end: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
   'end-guest': () => ({ me: 'denys', room: room(FIVE), view: play('denys', SEATS5, { phase: 'over', clues: 8, reveals: 15, keys: true, over: { winner: 'b', reason: 'all', players: Object.keys(SEATS5), teams: TEAMS5 } }) }),
@@ -168,6 +170,27 @@ function Bar({ room: r, me, view }: { room: RoomView; me: UserId; view: View }) 
 
 const name = new URLSearchParams(location.search).get('f') ?? '';
 const f = FIXTURES[name]?.();
-createRoot(document.getElementById('root')!).render(f
-  ? <div className="app"><Bar {...f} /><Game {...f} send={async (a) => { console.log('send', a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></div>
-  : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
+const root = createRoot(document.getElementById('root')!);
+// мітка й відкриття змінюють знімок прямо тут, щоб на стенді було видно переліт чипа, згоду й переворот плитки (ключ береться з BOARD)
+function draw() {
+  root.render(f
+    ? <div className="app"><Bar {...f} /><Game {...f} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></div>
+    : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
+}
+function apply(a: Action) {
+  if (!f || (a.type !== 'mark' && a.type !== 'reveal')) return;
+  const v = f.view, marks = { ...v.marks };
+  if (a.type === 'mark') {
+    if (a.card === null) delete marks[f.me];
+    else marks[f.me] = a.card;
+    f.view = { ...v, marks };
+  } else {
+    const key = BOARD[a.card][1];
+    for (const p of Object.keys(marks)) if (marks[p] === a.card) delete marks[p];
+    const found = key === 'a' || key === 'b' ? { ...v.found, [key]: v.found[key] + 1 } : v.found;
+    f.view = { ...v, marks, found, board: v.board.map((t, i) => (i === a.card ? { ...t, key, by: f.me } : t)),
+      log: [...v.log, { n: v.log.length + 1, kind: 'reveal', card: a.card, by: f.me }] };
+  }
+  draw();
+}
+draw();

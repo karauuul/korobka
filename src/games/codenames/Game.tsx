@@ -1,7 +1,9 @@
 // Кодові імена, клієнт (05 запуск, 06 гра, 08 підсумки; agent/design/v2). Оболонка кімнати монтує це під капсулою.
 // Телефон і десктоп мають різне дерево (06-codenames-m), тож вибір робить matchMedia, а не CSS.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as KeyEv, type ReactNode } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
+import { cssVar, flipFrom, motion } from '../../shared/flip.ts';
+import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
@@ -10,8 +12,8 @@ import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import type { Action, Team, View } from './types.ts';
 import {
-  MAX_TARGETS, TEAMS, TEAM_MAX, blockerTeam, captainOf, clueNumber, currentClue, history, lastReveal, marksOn, needs, other,
-  pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
+  MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, blockerTeam, captainOf, clueNumber, currentClue, flipOn, gridStep, history, lastReveal, marksOn, needs, news,
+  other, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
 } from './ui.ts';
 import './codenames.css';
 
@@ -62,9 +64,9 @@ export default function Game({ view: v, room, me, send, backToRoom, sealed = fal
 
 /* ---------- дрібне ---------- */
 
-function Av({ m, me, label }: { m: MemberView; me?: boolean; label?: boolean }) {
+function Av({ m, me, label, id }: { m: MemberView; me?: boolean; label?: boolean; id?: boolean }) {
   return (
-    <span className={`av${me ? ' is-me' : ''}${m.online ? '' : ' is-away'}`} data-c={m.avatar.c} data-shape={m.avatar.s}
+    <span className={`av${me ? ' is-me' : ''}${m.online ? '' : ' is-away'}`} data-c={m.avatar.c} data-shape={m.avatar.s} data-id={id ? m.id : undefined}
       data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} role={label ? 'img' : undefined} aria-label={label ? m.name : undefined} />
   );
 }
@@ -260,6 +262,28 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
     setBusy(true);
     act(a).finally(() => setBusy(false));
   };
+  // згода команди: мій чип з тапу рахується одразу, як і is-mine
+  const marks = { ...v.marks };
+  if (guessing && mine === null) delete marks[me];
+  else if (guessing && mine !== null) marks[me] = mine;
+  const agreed = agreedOn(v, guessers, marks);
+  // вигляд вимкненої, але без disabled: фокус клавіатури лишається на кнопці після «Відкрити» (disabled скидав його на body)
+  const endOff = v.guessesMade === 0 || busy, revOff = mine === null || busy;
+  const doEnd = () => !endOff && run({ type: 'endTurn', turn: v.turn });
+  const doReveal = () => !revOff && mine !== null && run({ type: 'reveal', card: mine, turn: v.turn });
+  // E: «Завершити хід» (spec 4.9); keyAction не ловить у полях вводу і з модифікаторами
+  const endKey = useRef(doEnd);
+  endKey.current = () => guessing && doEnd();
+  useEffect(() => {
+    // не за модальним діалогом (профіль, підсумки) і не в грі під inert: слухач на window inert не зупиняє
+    const k = (e: KeyboardEvent) => {
+      if (e.repeat || e.defaultPrevented || keyAction(e) !== 'endTurn') return;
+      if (document.querySelector('dialog:modal') || mainRef.current?.closest('[inert]')) return;
+      endKey.current();
+    };
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, []);
 
   // композер: задумані плитки, слово й число живуть до зміни ходу
   const [word, setWord] = useState('');
@@ -338,6 +362,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
   }, [room.hostId]);
 
   const onTile = (i: number) => {
+    if (v.board[i].by !== null) return;
     if (composing) {
       setTargets((ts) => (ts.includes(i) ? ts.filter((x) => x !== i) : ts.length < MAX_TARGETS ? [...ts, i] : ts));
     } else if (guessing) {
@@ -354,6 +379,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
   // зі своєю висотою). Довга підказка, «Спроби» окремим рядком і стрічка попередніх підказок інакше ховали нижній ряд під док
   // (аудит F03). Верх дошки від її рядків не залежить, тож вимір не ходить по колу
   const mainRef = useRef<HTMLElement>(null), boardRef = useRef<HTMLDivElement>(null), dockRef = useRef<HTMLDivElement>(null);
+  const tileAt = (i: number) => boardRef.current?.children[i] as HTMLElement | undefined;
   const [row, setRow] = useState<number | null>(null);
   const docked = phone && (composing || guessing);
   useLayoutEffect(() => {
@@ -374,22 +400,105 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
     return () => { ro.disconnect(); removeEventListener('resize', fit); };
   }, [docked]);
 
+  // чип перелітає на нову плитку, коли гравець передумав: React ставить новий вузол в іншу плитку, тож FLIP від колишнього прямокутника
+  const chips = useRef(new Map<string, { i: number; r: DOMRect }>());
+  useLayoutEffect(() => {
+    const next = new Map<string, { i: number; r: DOMRect }>();
+    for (const el of boardRef.current?.querySelectorAll<HTMLElement>('.marks .av[data-id]') ?? []) {
+      const i = Number(el.closest<HTMLElement>('.tile')?.dataset.i), r = el.getBoundingClientRect(), was = chips.current.get(el.dataset.id!);
+      if (was && was.i !== i) flipFrom(el, was.r, 420);
+      next.set(el.dataset.id!, { i, r });
+    }
+    chips.current = next;
+  });
+
+  // відкриття як подія: плитка перевертається (CSS, .is-flip), на десктопі очко летить у панель команди, піп і лічильник коротко більшають.
+  // Лише нове відкриття під час гри: перший знімок, перезавантаження й нова партія не анімуються
+  const reveals = v.log.reduce((n, e) => n + Number(e.kind === 'reveal'), 0);
+  const seen = useRef(reveals);
+  const [flipping, setFlipping] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const was = seen.current;
+    seen.current = reveals;
+    if (reveals < was) setFlipping(null);   // реванш до кінця перевороту: лог скинуто
+    if (reveals <= was || last === null) return;
+    setFlipping(last);
+    const key = v.board[last].key, tileEl = tileAt(last);
+    if ((key !== 'a' && key !== 'b') || !tileEl || !motion(1)) return;
+    const panel = mainRef.current?.querySelector(`.team--${key}`);
+    const pip = panel?.querySelector<HTMLElement>(`.pips i:nth-child(${v.found[key]})`), score = panel?.querySelector<HTMLElement>('.score__n');
+    if (!pip || !score) return;
+    const LAND = 560, FLY = 520, spring = cssVar('--ease-spring');   // LAND: плитка лягла (.is-flip у codenames.css)
+    const at = phone ? LAND : LAND + FLY;
+    const anims = [
+      pip.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at }),
+      pip.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 420, delay: at, easing: spring }),
+      score.animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 420, delay: at, easing: spring }),
+    ];
+    // на телефоні рахунок унизу, під дошкою: летіти нема куди, піп просто наповнюється
+    let fly: HTMLElement | null = null;
+    if (!phone) {
+      const a = tileEl.getBoundingClientRect(), b = pip.getBoundingClientRect();
+      fly = document.createElement('i');
+      fly.className = `cn-fly is-${key}`;
+      Object.assign(fly.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+      document.body.append(fly);
+      const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
+      const f = fly.animate([
+        { transform: `translate(${dx}px,${dy}px) scale(1.6)`, opacity: 0 },
+        { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 60}px) scale(1.2)`, opacity: 1, offset: 0.45 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: FLY, delay: LAND, easing: cssVar('--ease-in-out'), fill: 'backwards' });
+      f.onfinish = () => fly?.remove();
+      anims.push(f);
+    }
+    return () => { for (const x of anims) x.cancel(); fly?.remove(); };
+  }, [reveals]);
+
+  // дошка одним Tab-зупином (spec 4.10): roving tabindex, стрілки по сітці, Space ставить чип чи задумує (рідний click кнопки),
+  // Enter на своїй позначеній плитці відкриває її
+  const [cur, setCur] = useState<number | null>(null);
+  const firstShut = v.board.findIndex((t) => t.by === null);
+  const stop = cur ?? mine ?? (firstShut < 0 ? 0 : firstShut);
+  const flip = flipOn(v, flipping);
+  const onBoardKey = (e: KeyEv<HTMLDivElement>) => {
+    const i = Number((e.target as HTMLElement).dataset.i);
+    if (Number.isNaN(i) || e.nativeEvent.isComposing) return;
+    // з модифікаторами дошка не ходить і не відкриває (Alt+← це «Назад» браузера); Enter з ними й рідного кліку не робить
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) {
+      if (e.key === 'Enter') e.preventDefault();
+      return;
+    }
+    if (e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      const n = gridStep(i, e.key);
+      if (n !== null) tileAt(n)?.focus();
+    } else if (e.key === 'Enter' && (e.repeat || (guessing && i === mine))) {
+      e.preventDefault();
+      if (!e.repeat) doReveal();
+    }
+  };
+
   const board = (
     <div className={`cn-board is-${team}${row !== null && row < ROW_TIGHT ? ' is-tight' : ''}`} role="group" aria-label={S.cnBoard} ref={boardRef}
-      style={{ '--max-em': String(v.maxEm || 1), ...(row !== null && { '--row-fit': `${row}px` }) } as CSSProperties}>
+      style={{ '--max-em': String(v.maxEm || 1), ...(row !== null && { '--row-fit': `${row}px` }) } as CSSProperties} onKeyDown={onBoardKey}>
       {v.board.map((t, i) => {
         const marks = marksOn(v, i, me).map(who).filter((m) => m !== undefined);
         const cap = phone ? 2 : 3;   // до 3 чипів (на телефоні 2), а коли більше, останнє місце бере «+N»
         const shown = marks.length > cap ? marks.slice(0, cap - 1) : marks;
         const state = t.by !== null ? `${S.cnOpen}, ${S.cnKey[t.key ?? 'n']}` : t.key ? `${S.cnClosed}, ${S.cnKey[t.key]}` : S.cnClosed;
         return (
-          <button key={i} type="button" className={tileClass(v, i, me, { mine, targets: composing ? targets : [], last })}
-            disabled={t.by !== null || !(composing || guessing)} onClick={() => onTile(i)}
+          // aria-disabled, а не disabled: вимкнена кнопка випадає з фокуса, і стрілки спотикались би об відкриті плитки
+          <button key={i} type="button" className={`${tileClass(v, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}`}
+            aria-disabled={t.by !== null || !(composing || guessing) || undefined} onClick={() => onTile(i)}
+            data-i={i} tabIndex={i === stop ? 0 : -1} onFocus={() => setCur(i)}
+            data-w={i === flip ? tileWord(t.word) : undefined} onAnimationEnd={(e) => e.animationName === 'cn-flip' && setFlipping(null)}
             aria-pressed={composing ? targets.includes(i) : guessing ? mine === i : undefined}
             aria-label={`${tileWord(t.word)}, ${state}${marks.length ? `, ${S.cnPropose}: ${marks.map((m) => m.name).join(', ')}` : ''}`}>
             <span className="tile__w">{tileWord(t.word)}</span>
+            {t.key && <i className="tile__g" aria-hidden="true" />}
             {shown.length > 0 && <span className="marks" aria-hidden="true">
-              {shown.map((m) => <Av key={m.id} m={m} me={m.id === me} />)}
+              {shown.map((m) => <Av key={m.id} m={m} me={m.id === me} id />)}
               {marks.length > shown.length && <span className="marks__more">+{marks.length - shown.length}</span>}
             </span>}
           </button>
@@ -399,21 +508,38 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
   );
 
   const lastBy = last !== null ? who(v.board[last].by ?? undefined) : undefined;
-  const log = last !== null && <>{S.cnRevealed} <b>{upper(v.board[last].word)}</b> · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</>;
-  // на телефоні й дотиковому екрані повідомлення композера живе під полем підказки, над клавіатурою; тут лише лог і відмови
-  const line: ReactNode = composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? log;
+  // скрінрідер (spec 4.10: команди не лише кольором): події (чия плитка, чий тепер хід) окремою live-ділянкою cn-say,
+  // а останнє відкриття лишається читабельним рядком логу з ключем, хоч би що потім казала смуга
+  const nw = news(v);
+  const nwBy = nw.card !== null ? who(v.board[nw.card].by ?? undefined) : undefined;
+  const say = over ? '' : [
+    nw.card !== null && S.cnSay(tileWord(v.board[nw.card].word), S.cnKey[v.board[nw.card].key ?? 'n'], nwBy?.name),
+    nw.turn && S.cnTurn[nw.turn],
+  ].filter(Boolean).join('. ');
+  const sayEl = <p className="sr-only cn-say" role="status">{say}</p>;
+  // на телефоні й дотиковому екрані повідомлення композера живе під полем підказки, над клавіатурою; тут лише лог і відмови.
+  // Відмови й композер оголошує свій role=status; лог стоїть поза ним, тож не перечитується з кожним знімком
+  const text = composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null;
+  const line: ReactNode = <>
+    {text === null && last !== null && (
+      <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b><span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span> · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>
+    )}
+    <span className="log__live" role="status">{text}</span>
+  </>;
   const msg = <p className={`m-clue__msg${cmpBad ? ' is-bad' : ''}`} role="status">{cmpMsg}</p>;
 
-  // вигляд вимкненої, але без disabled: фокус клавіатури лишається на кнопці після «Відкрити» (disabled скидав його на body)
-  const endOff = v.guessesMade === 0 || busy, revOff = mine === null || busy;
   const endTurn = (
-    <button className={`btn btn--secondary${endOff ? ' is-off' : ''}`} type="button" aria-disabled={endOff || undefined}
-      onClick={() => !endOff && run({ type: 'endTurn', turn: v.turn })}>{S.cnEndTurn}</button>
+    <button className={`btn btn--secondary${endOff ? ' is-off' : ''}`} type="button" aria-disabled={endOff || undefined} aria-keyshortcuts="E"
+      onClick={doEnd}>{S.cnEndTurn}</button>
   );
+  // згода: замість галочки стос тих, хто погодився (до трьох), і один імпульс кнопки; відкриває все одно людина.
+  // У доці телефона стос не влазить поруч зі словом, там лишаються кільце на плитці й імпульс
+  const all = agreed !== null && agreed === mine;
+  const stack = all && <span className="cn-stack" aria-hidden="true">{guessers.slice(0, 3).flatMap((p) => who(p) ?? []).map((m) => <Av key={m.id} m={m} />)}</span>;
   const reveal = (
-    <button className={`btn btn--primary${revOff ? ' is-off' : ''}`} type="button" aria-disabled={revOff || undefined}
-      onClick={() => !revOff && mine !== null && run({ type: 'reveal', card: mine, turn: v.turn })}>
-      {mine !== null ? <>{!phone && <i className="i i-check" />}{S.cnReveal} {upper(v.board[mine].word)}</> : S.cnReveal}
+    <button className={`btn btn--primary cn-rev${revOff ? ' is-off' : ''}${all ? ' is-all' : ''}`} type="button" aria-disabled={revOff || undefined}
+      onClick={doReveal}>
+      {mine !== null ? <>{!phone && (stack || <i className="i i-check" />)}{S.cnReveal} {upper(v.board[mine].word)}</> : S.cnReveal}
     </button>
   );
   const sendBtn = <button className="btn btn--primary" type="button" disabled={!ready} onClick={send}>{similar ? S.cnSendAnyway : S.cnSend}</button>;
@@ -481,7 +607,8 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
             </ol>
           )}
           {board}
-          <p className="m-log" role="status">{line}</p>
+          <p className="m-log">{line}</p>
+          {sayEl}
           <div className="m-teams">
             {TEAMS.map((t) => {
               // до 3 місць: той, хто підказує, я, далі «+N», як у капсулі; склад цілком на десктопі й у підсумках
@@ -509,8 +636,9 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
 
   return (
     <>
-      <main className="cn" {...root} inert={over}>
+      <main className="cn" {...root} inert={over} ref={mainRef}>
         <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
+        {sayEl}
         <Panel t="a" {...c} />
         <section className="table">
           <div className={`clue is-${team}${c.glow ? ' is-call' : ''}`} aria-live="polite">
@@ -522,7 +650,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
           {board}
           <div className="foot">
             {endGame}
-            <span className={`foot__log${composing && !coarse && cmpBad ? ' is-bad' : ''}`} role="status">{line}</span>
+            <span className={`foot__log${composing && !coarse && cmpBad ? ' is-bad' : ''}`}>{line}</span>
             {composing ? sendBtn : guessing && <>{endTurn}{reveal}</>}
           </div>
         </section>
@@ -584,13 +712,18 @@ function Results({ v, room, me, act, who, sealed, backToRoom }: Ctx & { backToRo
   // рахунок команди не рветься між рядками на 320: «Сині 0 з» і «9» окремо
   const seg = (t: Team) => <span className="nw">{S.cnTeam[t]} {score(t)}</span>;
   const reason = o.reason === 'black' || o.reason === 'gift' ? `${S.cnReason[o.reason]} · ` : '';
+  // відкриття, що закінчило партію, приходить тим самим знімком, що й over: гра вже inert, тож слово, ключ і хто відкрив живуть тут
+  const fin = o.reason === 'ended' ? null : lastReveal(v);
+  const finTile = fin === null ? null : v.board[fin];
+  const finSay = finTile && S.cnSay(tileWord(finTile.word), S.cnKey[finTile.key ?? 'n'], whom(finTile.by ?? '')?.name);
   return (
     <>
       <div className={`scrim scrim--${w ?? 'n'}`} />
-      <dialog className="res glass" ref={ref} inert={sealed} aria-labelledby="cn-res" onCancel={(e) => e.preventDefault()} onClose={(e) => e.currentTarget.showModal()}>
+      <dialog className="res glass" ref={ref} inert={sealed} aria-labelledby="cn-res" aria-describedby={finSay ? 'cn-res-fin' : undefined} onCancel={(e) => e.preventDefault()} onClose={(e) => e.currentTarget.showModal()}>
         <div className="res__top">
           <span className="t-label">{w ? S.cnWin : S.cnOver}</span>
           <h1 className={`res__t${w ? ` is-${w}` : ''}`} id="cn-res">{w ? S.cnTeam[w] : S.cnNoWinner}</h1>
+          {finSay && <p className="sr-only" id="cn-res-fin">{finSay}</p>}
           <p className="res__s">{w
             ? <>{reason}<b className="nw">{score(w)}</b> · {seg(other(w))}</>
             : <>{seg('a')} · {seg('b')}</>}</p>
