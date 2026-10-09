@@ -33,6 +33,10 @@ export const smallerTeam = (v: View): Team => (teamOf(v, 'a').length < teamOf(v,
 /** Остання відкрита плитка: вона одна має повну заливку й світло. */
 export const lastReveal = (v: View): number | null => v.log.findLast((e) => e.kind === 'reveal')?.card ?? null;
 
+/** Класи світіння смуги за імпульсом useGlow: парні й непарні мають різні @keyframes, тож зміна імені анімації
+ *  запускає її знову на тому самому елементі (поле підказки не перемонтовується й фокусу не губить). */
+export const callClass = (pulse: number) => (!pulse ? '' : pulse % 2 ? ' is-call' : ' is-call is-call2');
+
 /** Поточна підказка: лише у guess. */
 export const currentClue = (v: View): View['clues'][number] | null => (v.phase === 'guess' ? v.clues.at(-1) ?? null : null);
 

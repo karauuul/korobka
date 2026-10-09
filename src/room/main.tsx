@@ -1,6 +1,6 @@
 // Вхід сторінки кімнати /r/:code (spec v2 етап 3): boot, стор, сокет-синглтон, React.
 import { createRoot } from 'react-dom/client';
-import { unlock } from '../shared/audio.ts';
+import { unlock, unlocked } from '../shared/audio.ts';
 import type { RoomBoot } from '../shared/protocol.ts';
 import { connect, storedLast } from './net.ts';
 import { App } from './Room.tsx';
@@ -18,7 +18,12 @@ else {
   const game = boot.game && boot.startedAt !== null ? { id: boot.game, since: Date.now() - (boot.now - boot.startedAt) } : null;
   init({ code: boot.code, me: boot.me, present: boot.present, game, landing: false, room: null, offline: false, restarting: false, full: false, limited: false, peek: null, last: storedLast(boot.code), delta: {}, arrived: [] });
   if (boot.me) connect();   // без профілю сокет відкриває крок профілю після POST /api/profile
-  addEventListener('pointerdown', () => void unlock(), { once: true });   // Safari дає AudioContext лише з жесту
+  // Safari дає AudioContext лише з жесту. Гість може ввійти самою клавіатурою (автофокус ніка, Enter), тож і keydown;
+  // capture і синхронно, ще до await POST профілю. Слухаємо, доки контекст не запрацює: перший жест міг не розблокувати
+  const wake = (e: Event) => {
+    if (e.isTrusted) void unlock().then(() => { if (unlocked()) for (const t of ['pointerdown', 'keydown']) removeEventListener(t, wake, true); });
+  };
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, wake, true);
   addEventListener('vite:preloadError', () => location.reload());          // чанк гри старої збірки зник після деплою
   createRoot(document.getElementById('root')!).render(<App />);
 }

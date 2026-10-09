@@ -10,7 +10,10 @@ export function setMuted(m: boolean) {
   try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* сторінка працює і без сховища */ }
 }
 
-/** Викликати в першому обробнику тапу: створює й розблоковує AudioContext (Safari дозволяє лише з жесту). */
+/** AudioContext уже грає: жести більше не потрібні. */
+export const unlocked = () => ctx?.state === 'running';
+
+/** Викликати синхронно в обробнику жесту (тап чи клавіша): створює й розблоковує AudioContext (Safari дозволяє лише з жесту). */
 export function unlock(): Promise<void> {
   if (!ctx) {
     // Без Web Audio (старий Safari, вимкнено приватністю) сайт мовчить

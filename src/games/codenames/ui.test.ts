@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Ctx } from '../types.ts';
 import { codenames } from './rules.ts';
 import type { Action, State, Team, View } from './types.ts';
-import { agreedOn, blockerTeam, flipOn, clueNumber, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
+import { agreedOn, blockerTeam, callClass, flipOn, clueNumber, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
 import { waitingOnMe } from './signal.ts';
 
 // справжні правила: p0 капітан помаранчевих, p1 і p4 відгадують; p2 капітан синіх, p3 відгадує
@@ -140,4 +140,12 @@ test('число підказки: крок 0…9 і ∞, авто з задум
 test('слово на плитці: перша велика, як рахує wordEm', () => {
   assert.equal(tileWord('п’ятниця'), 'П’ятниця');
   assert.equal(tileWord('ґанок'), 'Ґанок');
+});
+
+test('світіння смуги: кожен імпульс міняє ім’я анімації, тож повторний стук за 1.5 с світить знову', () => {
+  assert.equal(callClass(0), '');
+  const [a, b, c] = [1, 2, 3].map(callClass);
+  assert.match(a, /\bis-call\b/);
+  assert.notEqual(a, b, 'два стуки поспіль: інший клас, інша @keyframes, анімація стартує заново');
+  assert.notEqual(b, c);
 });

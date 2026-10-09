@@ -12,7 +12,7 @@ import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import type { Action, Team, View } from './types.ts';
 import {
-  MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, blockerTeam, captainOf, clueNumber, currentClue, flipOn, gridStep, history, lastReveal, marksOn, needs, news,
+  MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, blockerTeam, callClass, captainOf, clueNumber, currentClue, flipOn, gridStep, history, lastReveal, marksOn, needs, news,
   other, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
 } from './ui.ts';
 import './codenames.css';
@@ -236,7 +236,7 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
 
 /* ---------- 06 гра і 08 підсумки ---------- */
 
-function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
+function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const { v, room, me, act, phone, err, who } = c;
   const coarse = useCoarse();
   const team = v.team;
@@ -594,7 +594,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
       <>
         <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
-          <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${c.glow ? ' is-call' : ''}`} aria-label={S.cnClues} aria-live="polite">
+          <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
             <div className="m-clue__top">{chip}{composing ? stepper : <>{from(false)}{endGame}</>}</div>
             {composing ? <span className="m-clue__main">{wordInput}{endGame}</span>
               : clue ? <><span className="m-clue__main">{clueWord}{clueN}</span>{lack || triesEl}{fill}</>
@@ -641,7 +641,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: boolean }) {
         {sayEl}
         <Panel t="a" {...c} />
         <section className="table">
-          <div className={`clue is-${team}${c.glow ? ' is-call' : ''}`} aria-live="polite">
+          <div className={`clue is-${team}${callClass(c.glow)}`} aria-live="polite">
             {chip}
             {composing ? <>{wordInput}{stepper}{coarse && msg}{fill}</>
               : clue ? <>{clueWord}{clueN}<span className="clue__sep" />{from(false)}{lack || triesEl}{fill}</>
