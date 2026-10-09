@@ -32,7 +32,10 @@ export type State = {
   over: Over | null;
   log: LogEntry[]; logN: number;                     // лог поточної партії, n монотонний на всю сесію
   words: string[];                                   // слова компанії: копія Memory.words, бо view пам’яті не бачить
+  wordsBad?: WordsBad;                               // що не пройшло в останньому addWords
 };
+/** Відповідь на addWords: n росте з кожним пакетом, bad: слова, як їх надіслали, з кодом відмови. */
+export type WordsBad = { n: number; bad: { word: string; code: Code }[] };
 
 /** Причини, чому не можна почати, у порядку рядка лотка (spec 5.4). */
 export type Blocker = 'NEED_PLAYERS' | 'NEED_CAPTAIN_A' | 'NEED_CAPTAIN_B' | 'NEED_GUESSER_A' | 'NEED_GUESSER_B';
@@ -57,6 +60,7 @@ export type View = {
   over: Over | null;
   log: LogEntry[];
   words: string[];                                                   // слова компанії; список бачить кожен, панель лише той, хто керує
+  wordsBad: WordsBad | null;
 };
 
 const team = z.enum(['a', 'b']);
@@ -79,7 +83,8 @@ export const action = z.union([
   z.object({ type: z.literal('endGame') }),
   z.object({ type: z.literal('rematch') }),
   z.object({ type: z.literal('toSetup') }),
-  z.object({ type: z.literal('addWord'), word: z.string().max(40) }),
+  // пакетом: вставлений список однією дією, бо дія на слово впиралась у ліміт частоти сокета
+  z.object({ type: z.literal('addWords'), words: z.array(z.string().max(64)).min(1).max(200) }),
   z.object({ type: z.literal('dropWord'), word: z.string().max(40) }),
 ]);
 export type Action = z.infer<typeof action>;

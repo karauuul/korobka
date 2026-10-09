@@ -2,11 +2,11 @@
 // Коди відмов: тип Code у types.ts. Хост-дії перевіряються через ctx.hostId.
 import { GameError, type Ctx, type GameDef, type Memory, type PlayerId } from '../types.ts';
 import { GAMES } from '../meta.ts';
-import { wordEm } from '../../shared/fit.ts';
+import { ownEm, wordEm } from '../../shared/fit.ts';
 import { cleanText } from '../../shared/text.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { WORDS, ownWord } from './words.ts';
-import { action, type Action, type Blocker, type Code, type Key, type LogEvent, type Over, type Seat, type State, type Team, type View } from './types.ts';
+import { action, type Action, type Blocker, type Code, type Key, type LogEvent, type Over, type Seat, type State, type Team, type View, type WordsBad } from './types.ts';
 
 export { WORDS };
 
@@ -128,7 +128,8 @@ function newMatch(s: State, ctx: Ctx) {
   set(s, {
     phase: 'clue', team: s.first, turn: s.turn + 1, guessesLeft: null, guessesMade: 0, clues: [], marks: {}, over: null, log: [],
     board: words.map((word, i) => ({ word, key: keys[i], by: null, clue: null })),
-    maxEm: Math.ceil(Math.max(...words.map((w) => wordEm(w))) * 1000) / 1000,
+    // слова компанії з запасом на округлення гліфів (ownEm), один кегль на все поле
+    maxEm: Math.ceil(Math.max(...words.map((w) => (ctx.memory.words?.includes(w) ? ownEm(w) : wordEm(w)))) * 1000) / 1000,
     exCaptains: TEAMS.map((t) => captainOf(s, t)).filter((p) => p !== undefined),
   });
   for (const p of s.exCaptains) noteCaptain(ctx.memory, p);
@@ -273,12 +274,18 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       toSetup(s);
       return;
     // слова компанії правляться в лобі; живуть у пам’яті кімнати, стан тримає копію для view
-    case 'addWord': {
+    // пакет: кожне слово окремо, годяться додаються, решта з кодом у wordsBad (відповідь приходить знімком)
+    case 'addWords': {
       host(); phase('setup');
-      const own = ctx.memory.words ?? [];
-      const r = ownWord(a.word, own);
-      if ('code' in r) throw new GameError(r.code);
-      s.words = ctx.memory.words = [...own, r.word];
+      const own = [...(ctx.memory.words ?? [])];
+      const bad: WordsBad['bad'] = [];
+      for (const w of a.words) {
+        const r = ownWord(w, own);
+        if ('code' in r) bad.push({ word: w, code: r.code });
+        else own.push(r.word);
+      }
+      s.words = ctx.memory.words = own;
+      s.wordsBad = { n: (s.wordsBad?.n ?? 0) + 1, bad };
       return;
     }
     case 'dropWord':
@@ -306,6 +313,7 @@ function view(s: State, viewer: PlayerId | null): View {
     over: s.over && structuredClone(s.over),
     log: structuredClone(s.log),
     words: [...(s.words ?? [])],
+    wordsBad: s.wordsBad ? structuredClone(s.wordsBad) : null,
   };
 }
 

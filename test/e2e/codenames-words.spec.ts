@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
 import { similarOnBoard } from '../../src/games/codenames/clue.ts';
+import { ownWord } from '../../src/games/codenames/words.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 
@@ -75,30 +76,41 @@ test('Кодові імена: слова компанії в лобі, рест
     await panel.getByRole('button', { name: 'Прибрати дача' }).click();
     await panel.getByRole('button', { name: 'Прибрати гамак' }).click();
     await expect(panel.locator('.cn-words__l li')).toHaveText(['борщик']);
+    // 35 коротких слів однією вставкою: одна дія addWords, сокет не впирається в ліміт частоти (раніше дія на слово й FLOOD)
+    const many = [...'абвгдежзиклмнопрстуфхцчшщюяєїґ'].flatMap((x) => [...'абвгд'].map((y) => `мур${x}${y}`))
+      .filter((w) => 'word' in ownWord(w, [])).slice(0, 35);
+    await field.fill(many.join(' '));
+    await field.press('Enter');
+    await expect(panel.locator('.cn-words__head .num')).toHaveText('36');
+    await expect(field).toHaveValue('');
+    await expect(host.page.locator('.conn')).toBeEmpty();
+    await host.page.waitForTimeout(1500);
+    await expect(host.page.locator('.conn')).toBeEmpty();
     await host.page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
-    for (const p of all) await expect(p.page.locator('.band .meta')).toContainText('1 своє слово');
+    for (const p of all) await expect(p.page.locator('.band .meta')).toContainText('36 своїх слів');
 
     // ---------- рестарт: слова живуть у кімнаті ----------
     await srv.close();
     srv = await start({ port, dataDir });
     for (const p of all) {
       await expect(p.page.locator('.conn')).toBeEmpty({ timeout: 15_000 });
-      await expect(p.page.locator('.band .meta')).toContainText('1 своє слово');
+      await expect(p.page.locator('.band .meta')).toContainText('36 своїх слів');
     }
 
     // ---------- партія: своє слово на полі ----------
     await host.page.getByRole('button', { name: 'Почати' }).click();
     for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);
     const board = await words(host);
-    expect(board).toContain('борщик');
+    const own = board.filter((w) => w === 'борщик' || many.includes(w));
+    expect(own, 'третина поля зі слів компанії').toHaveLength(8);
     const seats = await Promise.all(all.map(seat));
     const first = (await host.page.locator('.cn-board').getAttribute('class'))!.match(/\bis-([ab])\b/)![1] as Team;
     const find = (team: Team, captain: boolean) => all[seats.findIndex((s) => s.team === team && s.captain === captain)];
     const [cap, guesser] = [find(first, true), find(first, false)];
 
-    // ---------- спірна підказка: «борщики» схожа на слово поля ----------
-    const clueWord = 'борщики';
+    // ---------- спірна підказка: слово компанії з поля плюс «ики» ----------
+    const clueWord = `${own[0]}ики`;
     const similar = similarOnBoard(clueWord, board)!;
     expect(similar).not.toBeNull();
     const key = await keys(cap);

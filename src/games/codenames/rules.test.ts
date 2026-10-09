@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { GameError, type Ctx, type Memory } from '../types.ts';
 import { wordEm } from '../../shared/fit.ts';
 import { blockers, codenames, OWN_SHARE, pickWords, WORDS } from './rules.ts';
-import { OWN_MAX, ownWord } from './words.ts';
+import { ALPHABET, MAX_EM, OWN_MAX, ownWord } from './words.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import type { Key, State, Team, View } from './types.ts';
 
@@ -378,22 +378,43 @@ test('спірна підказка: сервер пише схоже слово
 
 test('слова компанії: перевірка як у lint-words, лише той, хто керує, лише в лобі, живуть у пам’яті кімнати', () => {
   assert.deepEqual(ownWord(' Борщик ', []), { word: 'борщик' });
-  assert.deepEqual(ownWord('сім\x27я', []), { word: 'сім’я' });
-  for (const w of ['два слова', 'нью-йорк', 'borsch', 'борщ1', '', 'мі\u{301}ст']) assert.deepEqual(ownWord(w, []), { code: 'WORD_FORMAT' }, w);
+  // будь-який апостроф (ASCII, ′ U+2032, ＇ U+FF07) той самий cleanText зводить до ’
+  for (const w of ['сім\x27я', 'сім\u{2032}я', 'сім\u{FF07}я', 'сім’я']) assert.deepEqual(ownWord(w, []), { word: 'сім’я' }, w);
+  // апостроф лише одиночний між літерами: інакше «ліс’» обходив би дубль зі словниковим «ліс»
+  for (const w of ['два слова', 'нью-йорк', 'borsch', 'борщ1', '', 'мі\u{301}ст', '’', '’’', 'ліс’', '’ліс', 'лі’’с', 'сім’’я'])
+    assert.deepEqual(ownWord(w, []), { code: 'WORD_FORMAT' }, w);
   assert.deepEqual(ownWord('вишиванка', []), { code: 'WORD_WIDE' });
+  // запас на округлення гліфів (ownEm): 16 «і» і 18 «ї» за wordEm влазили, на плитці 320 px ні; словник міряється без запасу
+  for (const w of ['і'.repeat(16), 'ї'.repeat(18), 'і'.repeat(15)]) {
+    assert.ok(wordEm(w) <= MAX_EM, w);
+    assert.deepEqual(ownWord(w, []), { code: 'WORD_WIDE' }, w);
+  }
+  assert.deepEqual(ownWord('і'.repeat(14), []), { word: 'і'.repeat(14) });
+  assert.ok(WORDS.every((w) => ALPHABET.test(w)));
   assert.deepEqual(ownWord('Ліс', []), { code: 'WORD_DUP' });           // є в словнику
   assert.deepEqual(ownWord('борщик', ['борщик']), { code: 'WORD_DUP' });
   assert.deepEqual(ownWord('дача', Array.from({ length: OWN_MAX }, (_, i) => `x${i}`)), { code: 'WORDS_FULL' });
 
   const g = launch(['p0', 'p1', 'p2', 'p3']);
-  ok(g, 'p0', { type: 'addWord', word: 'Борщик' });
-  ok(g, 'p0', { type: 'addWord', word: 'дача' });
+  // пакет однією дією: годяться додаються, решта з кодом у відповіді, дубль усередині пакета теж ловиться
+  ok(g, 'p0', { type: 'addWords', words: ['Борщик', 'ліс', 'дача', 'вишиванка', 'борщик'] });
   assert.deepEqual(g.memory.words, ['борщик', 'дача']);
+  assert.deepEqual(g.s.wordsBad, { n: 1, bad: [{ word: 'ліс', code: 'WORD_DUP' }, { word: 'вишиванка', code: 'WORD_WIDE' }, { word: 'борщик', code: 'WORD_DUP' }] });
   for (const p of ['p0', 'p1', null]) assert.deepEqual(codenames.view(g.s, p).words, ['борщик', 'дача']);
-  no(g, 'p1', { type: 'addWord', word: 'гамак' }, 'NOT_HOST');
-  no(g, 'p0', { type: 'addWord', word: 'борщик' }, 'WORD_DUP');
-  no(g, 'p0', { type: 'addWord', word: 'вишиванка' }, 'WORD_WIDE');
-  no(g, 'p0', { type: 'addWord', word: 'а'.repeat(41) }, 'BAD_ACTION');
+  // той самий пакет удруге: нічого не додано, але відповідь нова (n), тож клієнт її бачить
+  ok(g, 'p0', { type: 'addWords', words: ['дача'] });
+  assert.deepEqual(codenames.view(g.s, 'p0').wordsBad, { n: 2, bad: [{ word: 'дача', code: 'WORD_DUP' }] });
+  // 35 коротких слів однією дією (раніше 35 дій поспіль і FLOOD сокета)
+  const many = Array.from({ length: 35 }, (_, i) => `кіт${'абвгдежзиклмнопрстуфхцчшщюяєїґійьо'[i]}`);
+  ok(g, 'p0', { type: 'addWords', words: many });
+  assert.equal(g.memory.words!.length, 2 + 35 - g.s.wordsBad!.bad.length);
+  ok(g, 'p0', { type: 'dropWord', word: 'дача' });
+  for (const w of many) ok(g, 'p0', { type: 'dropWord', word: w });
+  ok(g, 'p0', { type: 'addWords', words: ['дача'] });
+  no(g, 'p1', { type: 'addWords', words: ['гамак'] }, 'NOT_HOST');
+  no(g, 'p0', { type: 'addWords', words: [] }, 'BAD_ACTION');
+  no(g, 'p0', { type: 'addWords', words: ['а'.repeat(65)] }, 'BAD_ACTION');
+  no(g, 'p0', { type: 'addWords', words: Array(201).fill('дача') }, 'BAD_ACTION');
   no(g, 'p1', { type: 'dropWord', word: 'дача' }, 'NOT_HOST');
   ok(g, 'p0', { type: 'dropWord', word: 'дача' });
   assert.deepEqual([g.memory.words, g.s.words], [['борщик'], ['борщик']]);
@@ -406,7 +427,7 @@ test('слова компанії: перевірка як у lint-words, лиш
   }
   ok(h, 'p0', { type: 'start' });
   assert.ok(h.s.board.some((t) => t.word === 'борщик'), 'одне своє слово завжди на полі');
-  no(h, 'p0', { type: 'addWord', word: 'гамак' }, 'PHASE');
+  no(h, 'p0', { type: 'addWords', words: ['гамак'] }, 'PHASE');
   // сесія зі SQLite до появи поля
   const old = structuredClone(h.s) as Partial<State>;
   delete old.words;
@@ -622,7 +643,7 @@ test('fuzz: 5 seeds, випадкові дії, інваріанти, ключ �
           { type: 'mark', card: pick([0, 12, 24, null, -1]) },
           { type: 'reveal', card: pick([0, 12, 24, 25]), turn: s.turn - pick([0, 1]) },
           { type: 'endTurn', turn: s.turn - pick([0, 1]) },
-          { type: 'addWord', word: pick(['борщик', 'ліс', 'два слова']) }, { type: 'dropWord', word: pick(['борщик', 'x']) },
+          { type: 'addWords', words: [pick(['борщик', 'ліс', 'два слова']), pick(['дача', 'ліс’'])] }, { type: 'dropWord', word: pick(['борщик', 'x']) },
           { type: 'junk' }, null, 'reveal',
         ]);
       } else if (s.phase === 'setup') {

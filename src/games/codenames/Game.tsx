@@ -258,33 +258,42 @@ function Lobby(c: Ctx) {
           <Rules />
         </div></div>
       )}
-      {panel && isHost && <OwnWords words={own} act={act} onClose={() => setPanel(false)} />}
+      {panel && isHost && <OwnWords words={own} bad={v.wordsBad ?? null} act={act} sealed={c.sealed} onClose={() => setPanel(false)} />}
     </main>
   );
 }
 
 /** Слова компанії (spec 5.8 v2): той, хто керує, додає й прибирає; перевіряє сервер (words.ts), відмова рядком під полем.
- *  Вставлений список ділиться на слова, відхилені лишаються в полі. */
-function OwnWords({ words, act, onClose }: { words: string[]; act: Act; onClose: () => void }) {
+ *  Вставлений список іде однією дією addWords; що не пройшло, сервер повертає знімком (wordsBad), і воно лишається в полі.
+ *  Поки пакет у дорозі, повторно не шлемо. sealed: showModal виводить діалог з-під inert гри, тож inert ставимо й тут, як у підсумках */
+function OwnWords({ words, bad, act, sealed, onClose }: { words: string[]; bad: View['wordsBad']; act: Act; sealed: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const seen = useRef(bad?.n ?? 0);   // відповідь на мій пакет: n більший за той, що був при відкритті чи попередньому пакеті
   useEffect(() => {
     ref.current?.showModal();
     return onClose;
   }, []);
+  useEffect(() => {
+    if (!bad || bad.n === seen.current) return;
+    seen.current = bad.n;
+    setText(bad.bad.map((b) => b.word).join(' '));
+    setMsg(bad.bad.length ? S.cnErr[bad.bad[0].code] ?? S.cnFail : '');
+    setBusy(false);
+  }, [bad?.n]);
   const add = async () => {
-    const left: string[] = [];
-    let code: string | null = null;
-    for (const w of text.split(/[\s,;]+/u).filter(Boolean)) {
-      const c = await act({ type: 'addWord', word: w }, true);
-      if (c) { left.push(w); code ??= c; }
-    }
-    setText(left.join(' '));
-    setMsg(code ? S.cnErr[code] ?? S.cnFail : '');
+    const list = text.split(/[\s,;]+/u).filter(Boolean).slice(0, 200).map((w) => w.slice(0, 64));
+    if (busy || !list.length) return;
+    setBusy(true);
+    const code = await act({ type: 'addWords', words: list }, true);
+    if (!code) return;   // відповідь прийде знімком
+    setBusy(false);
+    setMsg(S.cnErr[code] ?? S.cnFail);
   };
   return (
-    <dialog className="pm glass cn-words" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="cn-words-t">
+    <dialog className="pm glass cn-words" ref={ref} inert={sealed} onClose={onClose} onClick={lightDismiss} aria-labelledby="cn-words-t">
       <header className="cn-words__head">
         <b className="pm__n" id="cn-words-t">{S.cnOwn}</b>
         <span className="pm__w num">{words.length}</span>
@@ -292,7 +301,7 @@ function OwnWords({ words, act, onClose }: { words: string[]; act: Act; onClose:
       <form className="cn-words__add" onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <input className="field" value={text} placeholder={S.cnOwnWord} aria-label={S.cnOwnWord} maxLength={400} autoComplete="off" spellCheck={false}
           enterKeyHint="done" onChange={(e) => { setText(e.target.value); setMsg(''); }} />
-        <button className="btn btn--secondary btn--icon" type="submit" aria-label={S.cnOwnAdd} disabled={!text.trim()}><i className="i i-plus" /></button>
+        <button className="btn btn--secondary btn--icon" type="submit" aria-label={S.cnOwnAdd} disabled={!text.trim() || busy}><i className="i i-plus" /></button>
       </form>
       <p className="pm__msg" role="status">{msg}</p>
       {words.length > 0 && (
