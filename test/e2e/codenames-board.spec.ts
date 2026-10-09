@@ -103,7 +103,7 @@ test('клавіатура: модифікатори й E за модальни�
 });
 
 // spec v2 3.2: горизонтального скролу немає ніде, зокрема в лобі з 12 гравцями й довгими ніками і в підсумках
-for (const f of ['lobby-full', 'lobby-one', 'lobby-guest', 'end']) {
+for (const f of ['lobby-full', 'lobby-one', 'lobby-host', 'lobby-guest', 'end']) {
   test(`${f} 320x640 без горизонтального скролу`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
@@ -111,6 +111,15 @@ for (const f of ['lobby-full', 'lobby-one', 'lobby-guest', 'end']) {
     await page.waitForSelector('.app main');
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    // док фіксований, тож його переповнення скролу не дає: кнопки в межах дока, напис «Почати» цілий
+    expect(await page.evaluate(() => {
+      const dock = document.querySelector('.dock__in');
+      if (!dock) return 0;
+      const r = dock.getBoundingClientRect();
+      const out = [...dock.children].map((b) => b.getBoundingClientRect()).some((b) => b.left < r.left - 0.5 || b.right > r.right + 0.5);
+      const cut = [...dock.querySelectorAll('.btn')].some((b) => b.scrollWidth > b.clientWidth + 1);
+      return Number(out) + Number(cut);
+    })).toBe(0);
     await ctx.close();
   });
 }

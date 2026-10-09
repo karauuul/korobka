@@ -167,7 +167,13 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .m-clue.is-long>.tries+.cn-sim{grid-column:2;justify-self:end;margin-top:0}
 .m-hist .cn-sim{height:auto;padding:0;border:0;font-size:11px;color:var(--t2)}
 @media (min-width:1024px) and (max-width:1279px){.team__cups{display:none}}   /* дві колонки: голова команди не влазить */
-@media (max-width:359px){.places{grid-template-columns:repeat(3,minmax(0,1fr))}}   /* 4 по 57 px різали «Перейти» й ніки до 4 літер */
+@media (max-width:359px){.places{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* док того, хто керує, з чотирма кнопками («Свої слова» четверта): на 320 іконки й «Почати» тісніші, щоб влізти в 272 px */
+@media (max-width:359px){
+  .launch .dock__in{gap:6px}
+  .launch .dock .btn--icon{--h:44px}
+  .launch .dock .btn--primary{padding:0 10px;font-size:16px;gap:8px}
+}   /* 4 по 57 px різали «Перейти» й ніки до 4 літер */
 
 /* ================= 06 гра ================= */
 .app:has(.cn){height:100dvh;min-height:800px}
