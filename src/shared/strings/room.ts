@@ -58,6 +58,7 @@ export const room = {
   winsN: (n: number) => `${n} ${form(n, 'перемога', 'перемоги', 'перемог')}`,
   chipTeam: { a: 'Помаранчеві', b: 'Сині' },
   tryAgain: 'Не вийшло, спробуй ще раз',
+  retry: 'Спробувати ще раз',
   roomFull: 'Кімната повна',
   profileOf: (name: string) => `Профіль: ${name}`,
   leave: 'Вийти з кімнати',

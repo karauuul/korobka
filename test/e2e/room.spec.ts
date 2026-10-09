@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContextOptions } from '@playwright/test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
@@ -342,6 +342,33 @@ test.describe('прогрів чанка гри', () => {
         await expect(page.locator('main.launch')).toBeVisible();
         await expect(page.locator('main.launch')).toHaveCSS('display', 'grid');
         expect(loads).toBeLessThanOrEqual(1);
+      } finally {
+        socks.forEach((s) => s.close());
+      }
+    });
+  }
+
+  // Рев’ю PR #15 r3: автоматичне перезавантаження вже було (чи його не дає сховище), а чанк однаково не вантажиться:
+  // замість вічного очікування чи гри без стилів знак і повтор, що перезавантажує жестом людини
+  for (const kind of ['js', 'css'] as const) {
+    test(`чанк ${kind} не вантажиться й після перезавантаження: повтор, далі гра зі стилями`, async ({ browser }) => {
+      const { page, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base });
+      const chunk = new RegExp(`/assets/Game-[^/]+\\.${kind}$`);
+      await page.route(chunk, (route) => route.abort());
+      // CSS: автоматичне перезавантаження цієї збірки вже витрачене; JS: його витрачає тап «Грати», і після нього чанк знову падає
+      if (kind === 'css') await page.evaluate((b) => sessionStorage.setItem('kb_reload', b), readFileSync('dist/build.txt', 'utf8').trim());
+      const socks: WebSocket[] = [];
+      try {
+        for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
+        const cta = page.locator('.hero__cta .btn--primary');
+        await expect(cta).toHaveText('Грати');
+        await cta.click();
+        const retry = page.getByRole('button', { name: 'Спробувати ще раз' });
+        await expect(retry).toBeVisible();
+        await expect(page.locator('main.launch')).toHaveCount(0);
+        await page.unroute(chunk);
+        await retry.click();
+        await expect(page.locator('main.launch')).toHaveCSS('display', 'grid');
       } finally {
         socks.forEach((s) => s.close());
       }

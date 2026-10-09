@@ -28,14 +28,16 @@ export function preloadGame(id: GameId) {
 }
 
 /** Перезавантаження раз на збірку: чанк, що не вантажиться й після нього, сторінку не зациклює. */
+let reloading = false;
 function reloadOnce() {
   try {
     if (sessionStorage.getItem('kb_reload') === __BUILD__) return false;
     sessionStorage.setItem('kb_reload', __BUILD__);
   } catch { return false; }
   location.reload();
-  return true;
+  return (reloading = true);
 }
+const never = () => new Promise<never>(() => {});
 
 /** vite:preloadError (чанк старої збірки зник після деплою, обрив): невдалий прогрів мовчить, а коли чанк потрібен екрану, перезавантаження. */
 export function onPreloadError(e: Event) {
@@ -48,9 +50,10 @@ export function gameView(id: GameId): GameView | null {
   if (!(`../games/${id}/Game.tsx` in MODULES)) return null;
   if (!LAZY.has(id)) {
     LAZY.set(id, lazy(() => {
-      if (spoiled && reloadOnce()) return new Promise<never>(() => {});
+      // без автоматичного перезавантаження невдача доходить до Guard (Room.tsx): знак і повтор, а не гра без стилів чи вічне очікування
+      if (spoiled) return reloadOnce() ? never() : Promise.reject(new Error(id));
       NEED.add(id);
-      return load(id).finally(() => NEED.delete(id));
+      return load(id).finally(() => NEED.delete(id)).catch((e) => (reloading ? never() : Promise.reject(e)));
     }));
   }
   return LAZY.get(id)!;

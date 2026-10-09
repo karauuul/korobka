@@ -29,17 +29,24 @@ function backToRoom() {
 }
 
 const Wait = ({ now }: { now?: boolean }) => <div className={cls('wait', now && 'wait--now')}><i className="spark spark--load" aria-hidden="true" /></div>;
+/** Чанк гри не завантажився і автоматичне перезавантаження вже було (чи сховище його не дає): повтор лише жестом людини. */
+const Retry = () => (
+  <div className="wait wait--now wait--retry">
+    <i className="spark spark--load" aria-hidden="true" />
+    <button className="btn btn--secondary btn--lg btn--icon" type="button" aria-label={S.retry} onClick={() => location.reload()}><i className="i i-retry" /></button>
+  </div>
+);
 /** Чанк гри: після тапу «Грати» знак одразу; рішення фіксується при появі, тож повторний рендер не ховає знак знову на 300 мс. */
 function Loading() {
   const [now] = useState(() => sinceTap() < 5000);
   return <Wait now={now} />;
 }
 
-/** Помилка в коді гри не валить шапку: лишається «← Кімната». */
+/** Помилка в коді гри чи чанк, що не завантажився, не валить шапку: лишається «← Кімната» і повтор. */
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? <Wait /> : this.props.children; }
+  render() { return this.state.failed ? <Retry /> : this.props.children; }
 }
 
 const Logo = () => <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>;
