@@ -275,3 +275,28 @@ test('перепідключення: перший знімок уже з чет
     socks.forEach((s) => s.close());
   }
 });
+
+// Прогрів чанка гри: «Грати» з’явилась, і Game-*.js уже вантажиться до тапу. Якщо мережа однаково не встигла,
+// знак очікування після тапу видно одразу, без затримки 300 мс першого знімка
+test('чанк гри вантажиться до «Грати», після тапу знак без затримки', async ({ browser, baseURL }) => {
+  const { page, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 } });
+  let release!: () => void, asked = false;
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route(/\/assets\/Game-[^/]+\.js$/, async (route) => { asked = true; await held; await route.continue(); });
+  const socks: WebSocket[] = [];
+  try {
+    for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(baseURL!, code, name))());
+    const cta = page.locator('.hero__cta .btn--primary');
+    await expect(cta).toHaveText('Грати');
+    await expect.poll(() => asked).toBe(true);
+    await cta.click();
+    const wait = page.locator('.play .wait');
+    await expect(wait).toBeVisible();
+    expect(await wait.evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
+    release();
+    await expect(page.locator('main.launch')).toBeVisible();
+  } finally {
+    release();
+    socks.forEach((s) => s.close());
+  }
+});

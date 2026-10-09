@@ -7,14 +7,29 @@ import type { GameProps } from './game-props.ts';
 
 type GameView = ComponentType<GameProps<any, any>>;
 const MODULES = import.meta.glob<{ default: GameView }>('../games/*/Game.tsx');
-const LAZY = new Map<GameId, GameView>();
+const LAZY = new Map<GameId, GameView>(), LOADS = new Map<GameId, Promise<{ default: GameView }>>();
+
+function load(id: GameId) {
+  const f = MODULES[`../games/${id}/Game.tsx`]!;
+  if (!LOADS.has(id)) LOADS.set(id, f().catch((e) => { LOADS.delete(id); throw e; }));   // невдача не кешується
+  return LOADS.get(id)!;
+}
+
+/** Прогрів чанка: коли «Грати» вже можна натиснути чи сесія вже йде, гра після тапу не чекає мережі. */
+export function preloadGame(id: GameId) {
+  if (`../games/${id}/Game.tsx` in MODULES) load(id).catch(() => {});
+}
 
 export function gameView(id: GameId): GameView | null {
-  const load = MODULES[`../games/${id}/Game.tsx`];
-  if (!load) return null;
-  if (!LAZY.has(id)) LAZY.set(id, lazy(load));
+  if (!(`../games/${id}/Game.tsx` in MODULES)) return null;
+  if (!LAZY.has(id)) LAZY.set(id, lazy(() => load(id)));
   return LAZY.get(id)!;
 }
+
+// Тап «Грати»: очікування вже почалось, тож знак чанка гри з’являється без затримки 300 мс
+let tap = -Infinity;
+export const tapPlay = () => { tap = performance.now(); };
+export const sinceTap = () => performance.now() - tap;
 
 /** Ігри, які можна обрати й запустити: є екран. Сервер так само відмовляє в room.pick грі без правил у реєстрі. */
 export const PLAYABLE = (Object.keys(GAMES) as GameId[]).filter((id) => `../games/${id}/Game.tsx` in MODULES);

@@ -7,7 +7,7 @@ import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
 import { Bar, MBar, PlayerMenu } from './Capsule.tsx';
-import { gameView, turnOf } from './games.ts';
+import { gameView, sinceTap, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { LastGame, Players, Table, Wins } from './Side.tsx';
@@ -28,7 +28,7 @@ function backToRoom() {
   else set({ peek: s.id });
 }
 
-const Wait = () => <div className="wait"><i className="spark spark--load" aria-hidden="true" /></div>;
+const Wait = ({ now }: { now?: boolean }) => <div className={cls('wait', now && 'wait--now')}><i className="spark spark--load" aria-hidden="true" /></div>;
 
 /** Помилка в коді гри не валить шапку: лишається «← Кімната». */
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -103,7 +103,7 @@ export function App() {
         data-game={session?.game ?? room.pick}>
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         {inGame
-          ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Wait />}>
+          ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Wait now={sinceTap() < 5000} />}>
               <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} />
             </Suspense></Guard> : <Wait />}</div>
           : <main className="room">
