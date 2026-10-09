@@ -28,15 +28,14 @@ export function Who({ a, host, me, name }: { a: Avatar; host: boolean; me?: bool
 const TILES = ['', 'b', 'n', 'a', '', 'a', '', 'b', '', 'n', 'b', 'n', 'b up', 'a', '', '', 'a', 'k', '', 'b', 'n', '', 'a', 'b', 'n'];
 /** Арт гри лише CSS (system.md «Арт ігор»): ізометрична дошка або віяло карт.
  *  hop: порожня плитка k підскакує кольором аватара того, хто щойно прийшов; новий id дає новий key, тож рух повторюється.
- *  live: арт сцени, тло (`.ambient`) рухається само: світло дрейфує, піднята плитка колишеться. Мініатюри стоять. */
+ *  live: арт сцени Кодових імен, тло (`.ambient`) рухається само: світло дрейфує, піднята плитка колишеться. Мініатюри стоять. */
 export function Art({ game, className, hop, live }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
   return game === 'codenames'
     ? <div className={cls(className, 'art-cn')} aria-hidden="true"><div className="board">{TILES.map((t, i) => (hop?.k === i
         ? <i key={`${i}-${hop.id}`} className="hop" data-c={hop.c} />
         : <i key={i} className={cls(t, live && t.includes('up') && 'ambient') || undefined} />))}</div>
         {live && <i className="art__light ambient" />}</div>
-    : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div>
-        {live && <i className="art__light ambient" />}</div>;
+    : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;
 }
 
 const SEATS = [0, 2, 3, 5, 1, 4, 6, 8, 9, 10, 11];
