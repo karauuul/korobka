@@ -333,6 +333,7 @@ test('підказка: формат, збіг з невідкритим сло�
   for (const w of ['два слова', '', ' ', '-міст', 'міст-', 'а'.repeat(25), 'ліс!']) assert.equal(clueError(w, board), 'CLUE_FORMAT', w);
   for (const w of ['річка', 'Нью-Йорк', 'НЛО', '7', 'сім’я', 'м\x27яч']) assert.equal(clueError(w, board), null, w);
   assert.equal(clueError('міст', ['дуб']), null);         // плитку МІСТ відкрито
+  for (const w of ['сім\u{2032}я', 'СІМ\u{FF07}Я', 'сім\x27я']) assert.equal(clueError(w, ['сім’я']), 'CLUE_ON_BOARD', w);
   assert.equal(similarOnBoard('мостовий', board), 'міст');
   assert.equal(similarOnBoard('місто', board), 'міст');
   assert.equal(similarOnBoard('Дубовий', board), 'дуб');

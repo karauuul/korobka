@@ -7,7 +7,7 @@ const NBSP = '\u{A0}';
 /** NFC, без control/bidi/zero-width/U+00AD, будь-який апостроф стає ’, пробіли стиснуті.
  *  Понад 2 знаки поспіль, що комбінуються (zalgo), відкидаються: й і ї після NFC цілі, наголос це один знак. */
 export function cleanText(s: string): string {
-  return s.normalize('NFC').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(JUNK, '').replace(/['`\u{2BC}\u{2018}]/gu, '’').replace(/\s+/gu, ' ').trim();
+  return s.normalize('NFC').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(JUNK, '').replace(/['`\u{2BC}\u{2018}\u{2032}\u{FF07}]/gu, '’').replace(/\s+/gu, ' ').trim();
 }
 
 /** Слово словника: cleanText і нижній регістр за українськими правилами. */
