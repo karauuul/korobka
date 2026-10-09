@@ -6,6 +6,7 @@ import { streaks } from '../../shared/evening.ts';
 import { calm, cssVar, flipFrom, flyBy, motion, pagePos } from '../../shared/flip.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
+import { lightDismiss } from '../../room/ui.tsx';
 import { useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { useSure } from '../../shared/sure.ts';
@@ -38,6 +39,8 @@ const MIN = GAMES.codenames.min;
 const MAX = GAMES.codenames.max;
 const upper = (w: string) => w.toLocaleUpperCase('uk');
 const num = (n: Num) => (n === 'inf' ? '∞' : String(n));
+/** Спірна підказка: слово поля, на яке вона схожа (сервер, similarOnBoard). Видно всім, скрінрідер чує «Схоже на міст». */
+const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn-sim" role="img" aria-label={`${S.cnSimilar} ${w}`}>≈ {upper(w)}</span> : null;
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
 type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined };
@@ -200,6 +203,13 @@ function Lobby(c: Ctx) {
   const mine = room.members.find((m) => m.id === me);
   const root = useRef<HTMLElement>(null);
   useSeatFlight(root, v);
+  const [panel, setPanel] = useState(false);
+  const own = v.words ?? [];
+  const words = isHost && (
+    <button className="btn btn--secondary btn--lg btn--icon cn-own" type="button" aria-label={S.cnOwn} aria-haspopup="dialog" title={S.cnOwn} onClick={() => setPanel(true)}>
+      <i className="i i-words" />
+    </button>
+  );
   const wait = host && <span className="starts"><i className="spark spark--load" aria-hidden="true" /><span>{S.cnStarts} <b>{host.name}</b></span></span>;
 
   return (
@@ -212,10 +222,11 @@ function Lobby(c: Ctx) {
             <span><i className="i i-users" />{S.cnPlayers(seated)}</span>
             <span><i className="i i-clock" />{S.cnMinutes(GAMES.codenames.minutes)}</span>
             {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
+            {own.length > 0 && <span className="cn-own-n"><i className="i i-words" />{S.cnOwnN(own.length)}</span>}
           </div>
           {err && <p className="cn-err" role="status">{err}</p>}
         </div>
-        {!phone && (isHost ? <>{start}{shuffle}</> : <>
+        {!phone && (isHost ? <>{start}{shuffle}{words}</> : <>
           {mine && <div className={`role${v.me ? ` is-${v.me.team}` : ''}`}>
             <Badged m={mine} capt={v.me?.role === 'captain'} />
             <span className="role__t">{v.me ? <><b>{S.cnTeam[v.me.team]}</b><span>{S.cnRole[v.me.role]}</span></> : <b>{S.cnRole.none}</b>}</span>
@@ -243,11 +254,58 @@ function Lobby(c: Ctx) {
 
       {phone && (
         <div className="dock"><div className="dock__in glass">
-          {isHost ? <>{start}{shuffle}</> : host && <span className="hold"><Badged m={host} host /><span className="hold__t">{S.cnStarts} {host.name}</span></span>}
+          {isHost ? <>{start}{shuffle}{words}</> : host && <span className="hold"><Badged m={host} host /><span className="hold__t">{S.cnStarts} {host.name}</span></span>}
           <Rules />
         </div></div>
       )}
+      {panel && isHost && <OwnWords words={own} act={act} onClose={() => setPanel(false)} />}
     </main>
+  );
+}
+
+/** Слова компанії (spec 5.8 v2): той, хто керує, додає й прибирає; перевіряє сервер (words.ts), відмова рядком під полем.
+ *  Вставлений список ділиться на слова, відхилені лишаються в полі. */
+function OwnWords({ words, act, onClose }: { words: string[]; act: Act; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    ref.current?.showModal();
+    return onClose;
+  }, []);
+  const add = async () => {
+    const left: string[] = [];
+    let code: string | null = null;
+    for (const w of text.split(/[\s,;]+/u).filter(Boolean)) {
+      const c = await act({ type: 'addWord', word: w }, true);
+      if (c) { left.push(w); code ??= c; }
+    }
+    setText(left.join(' '));
+    setMsg(code ? S.cnErr[code] ?? S.cnFail : '');
+  };
+  return (
+    <dialog className="pm glass cn-words" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="cn-words-t">
+      <header className="cn-words__head">
+        <b className="pm__n" id="cn-words-t">{S.cnOwn}</b>
+        <span className="pm__w num">{words.length}</span>
+      </header>
+      <form className="cn-words__add" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+        <input className="field" value={text} placeholder={S.cnOwnWord} aria-label={S.cnOwnWord} maxLength={400} autoComplete="off" spellCheck={false}
+          enterKeyHint="done" onChange={(e) => { setText(e.target.value); setMsg(''); }} />
+        <button className="btn btn--secondary btn--icon" type="submit" aria-label={S.cnOwnAdd} disabled={!text.trim()}><i className="i i-plus" /></button>
+      </form>
+      <p className="pm__msg" role="status">{msg}</p>
+      {words.length > 0 && (
+        <ul className="cn-words__l" aria-label={S.cnOwn}>
+          {[...words].reverse().map((w) => (
+            <li key={w}>
+              <span>{w}</span>
+              <button type="button" aria-label={S.cnOwnDrop(w)} onClick={() => act({ type: 'dropWord', word: w }, true)}><i className="i i-close" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </dialog>
   );
 }
 
@@ -663,6 +721,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const clueWord = clue && <span className="clue__word" style={{ '--len': [...clue.word].length } as CSSProperties}>{clue.word}</span>;
   const clueN = clue && <span className="clue__n" role="img" aria-label={clue.number === 'inf' ? '∞' : S.cnWords(clue.number)}>{num(clue.number)}</span>;
   const chip = <span className={`chip chip--solid-${team}`}>{S.cnTurn[team]}</span>;
+  const sim = clue && <Sim w={clue.similar} />;
   const past = history(v);
 
   if (phone) {
@@ -672,7 +731,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
         <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
           <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
-            <div className="m-clue__top">{chip}{composing ? stepper : <>{from(false)}{endGame}</>}</div>
+            <div className="m-clue__top">{chip}{composing ? stepper : <>{sim}{from(false)}{endGame}</>}</div>
             {composing ? <span className="m-clue__main">{wordInput}{endGame}</span>
               : clue ? <><span className="m-clue__main">{clueWord}{clueN}</span>{lack || triesEl}{fill}</>
               : <span className="m-clue__main">{lack || promote || fill ? <>{lack}{promote}{fill}</> : !over && !capAway && <i className="spark spark--load" aria-hidden="true" />}</span>}
@@ -680,7 +739,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
           </section>
           {past.length > 0 && (
             <ol className="m-hist" aria-label={S.cnPrevClues}>
-              {[...past].reverse().map((p, i) => <li key={i} className={`is-${p.team}`}>{p.word}<b>{num(p.number)}</b></li>)}
+              {[...past].reverse().map((p, i) => <li key={i} className={`is-${p.team}`}>{p.word}<b>{num(p.number)}</b><Sim w={p.similar} /></li>)}
             </ol>
           )}
           {board}
@@ -721,7 +780,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
           <div className={`clue is-${team}${callClass(c.glow)}`} aria-live="polite">
             {chip}
             {composing ? <>{wordInput}{stepper}{coarse && msg}{fill}</>
-              : clue ? <>{clueWord}{clueN}<span className="clue__sep" />{from(false)}{lack || triesEl}{fill}</>
+              : clue ? <>{clueWord}{clueN}{sim}<span className="clue__sep" />{from(false)}{lack || triesEl}{fill}</>
               : !over && <>{from(true)}{promote}{lack}{fill}</>}
           </div>
           {board}
@@ -758,7 +817,7 @@ function Panel({ t, v, me, room, who }: Ctx & { t: Team }) {
         <ol aria-label={S.cnClues}>
           {past.map((p, i) => (
             <li key={i}>
-              <span className="history__c">{p.word}<span>{num(p.number)}</span></span>
+              <span className="history__c">{p.word}<span>{num(p.number)}</span><Sim w={p.similar} /></span>
               {p.cards.length > 0 && <span className="words">{p.cards.map((k) => <span key={k} className={`w is-${v.board[k].key}`}>{v.board[k].word}</span>)}</span>}
             </li>
           ))}

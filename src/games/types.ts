@@ -9,8 +9,9 @@ export type Outcome = {
   players: PlayerId[]; winners: PlayerId[];
   team?: 'a' | 'b' | null; reason?: string; found?: Record<'a' | 'b', number>; total?: Record<'a' | 'b', number>;
 };
-// пам’ять вечора кімнати; captained: хто вже підказував за вечір (записи до його появи без поля)
-export type Memory = { usedWords: string[]; seenCards: string[]; captained?: PlayerId[] };
+// пам’ять кімнати; captained: хто вже підказував за вечір (записи до його появи без поля).
+// usedWords і captained скидає новий вечір, words (слова компанії для Кодових імен) живуть, доки є кімната
+export type Memory = { usedWords: string[]; seenCards: string[]; captained?: PlayerId[]; words?: string[] };
 export type Ctx = {
   now: number; rng: () => number; hostId: PlayerId;
   members: { id: PlayerId; name: string; online: boolean; wins: number }[];   // wins: перемоги в кімнаті

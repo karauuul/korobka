@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GameError, type Ctx, type Memory } from '../types.ts';
 import { wordEm } from '../../shared/fit.ts';
-import { blockers, codenames, pickWords, WORDS } from './rules.ts';
+import { blockers, codenames, OWN_SHARE, pickWords, WORDS } from './rules.ts';
+import { OWN_MAX, ownWord } from './words.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import type { Key, State, Team, View } from './types.ts';
 
@@ -353,6 +354,93 @@ test('підказка: формат, збіг з невідкритим сло�
   assert.equal(g.s.clues[0].word, 'Міст');
 });
 
+test('спірна підказка: сервер пише схоже слово поля в підказку, view показує його всім', () => {
+  const g = started();
+  const t = g.s.team;
+  const i = idx(g, 'n');
+  g.s.board[i].word = 'міст';
+  ok(g, CAP[t], { type: 'clue', word: 'Мостовий', number: 1, targets: [] });
+  assert.equal(g.s.clues[0].similar, 'міст');
+  for (const p of ['p0', 'p1', 'p2', 'p3', null]) assert.equal(codenames.view(g.s, p).clues[0].similar, 'міст');
+  reveal(g, 'n');                                         // нейтральна: хід переходить
+  ok(g, CAP[other(t)], { type: 'clue', word: 'абв', number: 1, targets: [] });
+  assert.equal(g.s.clues[1].similar, null);
+  // відкрите слово поля спірним не робить
+  g.s.phase = 'clue';
+  g.s.team = t;
+  g.s.board[i].by = 'p1';
+  ok(g, CAP[t], { type: 'clue', word: 'мостовий', number: 1, targets: [] });
+  assert.equal(g.s.clues[2].similar, null);
+  // підказка зі стану до появи поля
+  delete (g.s.clues[0] as { similar?: string | null }).similar;
+  assert.equal(codenames.view(g.s, 'p1').clues[0].similar, null);
+});
+
+test('слова компанії: перевірка як у lint-words, лише той, хто керує, лише в лобі, живуть у пам’яті кімнати', () => {
+  assert.deepEqual(ownWord(' Борщик ', []), { word: 'борщик' });
+  assert.deepEqual(ownWord("сім'я", []), { word: 'сім’я' });
+  for (const w of ['два слова', 'нью-йорк', 'borsch', 'борщ1', '', 'мі\u{301}ст']) assert.deepEqual(ownWord(w, []), { code: 'WORD_FORMAT' }, w);
+  assert.deepEqual(ownWord('вишиванка', []), { code: 'WORD_WIDE' });
+  assert.deepEqual(ownWord('Ліс', []), { code: 'WORD_DUP' });           // є в словнику
+  assert.deepEqual(ownWord('борщик', ['борщик']), { code: 'WORD_DUP' });
+  assert.deepEqual(ownWord('дача', Array.from({ length: OWN_MAX }, (_, i) => `x${i}`)), { code: 'WORDS_FULL' });
+
+  const g = launch(['p0', 'p1', 'p2', 'p3']);
+  ok(g, 'p0', { type: 'addWord', word: 'Борщик' });
+  ok(g, 'p0', { type: 'addWord', word: 'дача' });
+  assert.deepEqual(g.memory.words, ['борщик', 'дача']);
+  for (const p of ['p0', 'p1', null]) assert.deepEqual(codenames.view(g.s, p).words, ['борщик', 'дача']);
+  no(g, 'p1', { type: 'addWord', word: 'гамак' }, 'NOT_HOST');
+  no(g, 'p0', { type: 'addWord', word: 'борщик' }, 'WORD_DUP');
+  no(g, 'p0', { type: 'addWord', word: 'вишиванка' }, 'WORD_WIDE');
+  no(g, 'p0', { type: 'addWord', word: 'а'.repeat(41) }, 'BAD_ACTION');
+  no(g, 'p1', { type: 'dropWord', word: 'дача' }, 'NOT_HOST');
+  ok(g, 'p0', { type: 'dropWord', word: 'дача' });
+  assert.deepEqual([g.memory.words, g.s.words], [['борщик'], ['борщик']]);
+  // нова сесія бере слова з пам’яті; у грі правити не можна
+  const h = launch(['p0', 'p1', 'p2', 'p3'], 2, g.memory);
+  assert.deepEqual(h.s.words, ['борщик']);
+  for (const t of ['a', 'b'] as Team[]) {
+    ok(h, 'p0', { type: 'setRole', player: CAP[t], team: t, role: 'captain' });
+    ok(h, 'p0', { type: 'setRole', player: GUESS[t], team: t, role: 'guesser' });
+  }
+  ok(h, 'p0', { type: 'start' });
+  assert.ok(h.s.board.some((t) => t.word === 'борщик'), 'одне своє слово завжди на полі');
+  no(h, 'p0', { type: 'addWord', word: 'гамак' }, 'PHASE');
+  // сесія зі SQLite до появи поля
+  const old = structuredClone(h.s) as Partial<State>;
+  delete old.words;
+  codenames.restore!(old as State, { usedWords: [], seenCards: [], words: ['дача'] });
+  assert.deepEqual(old.words, ['дача']);
+});
+
+test('поле зі словами компанії: до третини своїх, ті самі правила, решта словник', () => {
+  const own = ['борщик', 'карпати', 'дача', 'гамак', 'шашлик', 'ліхтарик', 'мангал', 'намет', 'бабуся', 'кузя', 'сім’я', 'кобзар', 'борщиця'];
+  for (let seed = 1; seed <= 20; seed++) {
+    const mem: Memory = { usedWords: [], seenCards: [] };
+    const words = pickWords(WORDS, mem, mulberry32(seed), own);
+    const mine = words.filter((w) => own.includes(w));
+    assert.equal(words.length, 25);
+    assert.equal(mine.length, OWN_SHARE, `seed ${seed}`);
+    assert.equal(new Set(words.map((w) => w.slice(0, 4))).size, 25, 'спільні перші 4 літери');
+    assert.deepEqual(mem.usedWords.toSorted(), words.toSorted());
+  }
+  // за вечір без повторів: свої закінчуються, далі лише словник
+  const mem: Memory = { usedWords: [], seenCards: [] };
+  const seen = new Set<string>();
+  for (let n = 0; n < 3; n++) {
+    const words = pickWords(WORDS, mem, mulberry32(n + 1), own);
+    for (const w of words) assert.ok(!seen.has(w), w);
+    for (const w of words) seen.add(w);
+  }
+  assert.ok(own.every((w) => seen.has(w)), 'за три поля всі свої слова');
+  // свої слова на різних місцях поля, не лише першими
+  const firsts = new Set(Array.from({ length: 10 }, (_, s) => pickWords(WORDS, { usedWords: [], seenCards: [] }, mulberry32(s), own).findIndex((w) => own.includes(w))));
+  assert.ok(firsts.size > 1);
+  // без своїх слів поле те саме, що й раніше
+  assert.deepEqual(pickWords(WORDS, { usedWords: [], seenCards: [] }, mulberry32(5), []), pickWords(WORDS, { usedWords: [], seenCards: [] }, mulberry32(5)));
+});
+
 function assertHidden(v: View, viewer: string | null) {
   for (const t of v.board) if (t.by === null) assert.equal(t.key, null, `${viewer}: ключ невідкритої плитки`);
   for (const c of v.clues) if (c.by !== viewer) assert.equal(c.targets, null, `${viewer}: чужі targets`);
@@ -534,6 +622,7 @@ test('fuzz: 5 seeds, випадкові дії, інваріанти, ключ �
           { type: 'mark', card: pick([0, 12, 24, null, -1]) },
           { type: 'reveal', card: pick([0, 12, 24, 25]), turn: s.turn - pick([0, 1]) },
           { type: 'endTurn', turn: s.turn - pick([0, 1]) },
+          { type: 'addWord', word: pick(['борщик', 'ліс', 'два слова']) }, { type: 'dropWord', word: pick(['борщик', 'x']) },
           { type: 'junk' }, null, 'reveal',
         ]);
       } else if (s.phase === 'setup') {
