@@ -400,3 +400,9 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 /* телефон: корона перед моїм аватаром, обидва праворуч */
 .mbar .crown-btn{margin-left:auto}
 .mbar .crown-btn+.me-btn{margin-left:0}
+/* вужче за 360 у того, хто керує, поки йде сесія («←» чи пігулка, код, посилання, корона, я): знаку немає, інакше корона лягала
+   на «Запросити» (на 320 на 16 px). Його місце бере смуга зв’язку, а код, який вона тоді накриває, ховається під нею */
+@media (max-width:359px){
+  .mbar:has(.crown-btn) .logo--mark{display:none}
+  .mbar:has(.crown-btn) .mbar__id:has(>.conn.is-on)>.code-inline{opacity:0;visibility:hidden;transition-delay:0s,var(--d-base)}
+}

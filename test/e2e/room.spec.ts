@@ -676,6 +676,66 @@ test('підгляд не липкий: «←» не закриває сесію
   }
 });
 
+// Регресія #21: на 320 корона того, хто керує, лягала на «Запросити» в шапці телефону. Кімната, лобі, підгляд, гра, підсумки на 320 і 375:
+// кнопки, посилання, код і знак шапки не налазять одне на одне, цілі дотику 44, без горизонтального скролу
+test('шапка телефону того, хто керує, на 320 і 375: корона, «Запросити» й «←» не налазять', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-mbar-'));
+  const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
+  const { page, code } = await hostRoom(browser, { viewport: { width: 375, height: 640 }, isMobile: true, hasTouch: true, baseURL: base });
+  const socks: WebSocket[] = [];
+  const check = async (step: string, n: number) => {
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect.poll(() => page.locator('.mbar button, .mbar a').count()).toBe(n);
+      const r = await page.evaluate(() => {
+        const els = [...document.querySelectorAll<HTMLElement>('.mbar button, .mbar a, .mbar .code-inline, .mbar .logo')]
+          .filter((e) => e.getBoundingClientRect().width > 0);
+        const box = (e: HTMLElement) => e.getBoundingClientRect();
+        const hit: string[] = [];
+        for (const [i, a] of els.entries()) for (const b of els.slice(i + 1)) {
+          const p = box(a), q = box(b);
+          if (p.left < q.right - 0.5 && q.left < p.right - 0.5) hit.push(`${a.className} × ${b.className}`);
+        }
+        const small = [...document.querySelectorAll<HTMLElement>('.mbar button, .mbar a')].filter((e) => box(e).width < 44 || box(e).height < 44).map((e) => e.className);
+        const out = els.filter((e) => box(e).left < 0 || box(e).right > innerWidth).map((e) => e.className);
+        return { hit, small, out, scroll: document.documentElement.scrollWidth - innerWidth };
+      });
+      expect(r, `${step}, ${width}`).toEqual({ hit: [], small: [], out: [], scroll: 0 });
+    }
+    await page.setViewportSize({ width: 375, height: 640 });
+  };
+  try {
+    for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
+    await expect(page.locator('.fit__n')).toContainText('4');
+    await check('кімната', 2);   // посилання, я
+    await page.locator('.dock .btn--primary').click();
+    await expect(page.locator('main.launch')).toBeVisible();
+    await check('лобі', 4);   // «←», посилання, корона, я
+    await page.locator('.mbar .back').click();
+    await expect(page.locator('main.room')).toBeVisible();
+    await check('підгляд', 4);   // пігулка замість «←»
+    await page.locator('.dock .live').click();
+    await expect(page.locator('main.launch')).toBeVisible();
+    await page.waitForTimeout(600);   // «Почати» на місці пігулки не бере тап у перші 500 мс доку
+    await page.getByRole('button', { name: S.cnStart }).click();
+    await expect(page.locator('.cn-board .tile')).toHaveCount(25);
+    await check('гра', 4);
+    await page.getByRole('button', { name: S.hostMenu }).click();
+    const menu = page.getByRole('dialog', { name: S.hostMenu });
+    await menu.getByRole('button', { name: S.endGame }).click();
+    await page.waitForTimeout(600);
+    await menu.getByRole('button', { name: S.endGameSure }).click();
+    await expect(page.locator('dialog.res[open]')).toBeVisible();
+    await check('підсумки', 4);
+  } finally {
+    socks.forEach((s) => s.close());
+    await page.context().close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 // Рев’ю PR #8: тап «Запросити», четвертий заходить, і другий тап того самого жесту лягає вже на «Грати» на тому самому місці.
 // Годинник сторінки стоїть, тож між тапами 0 мс незалежно від навантаження машини
 test('телефон: другий тап «Запросити», що влучив у щойно появлену «Грати», гру не запускає', async ({ browser, baseURL }) => {
