@@ -8,7 +8,7 @@ import { busy } from '../../shared/vt.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { lightDismiss, vtAv } from '../../room/ui.tsx';
-import { useGlow } from '../../shared/attention.ts';
+import { epochNow, useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
@@ -100,6 +100,33 @@ const Art = () => (
     <div className="art-cn"><div className="art__vt"><div className="board">{ART.map((c, i) => <i key={i} className={c || undefined} />)}</div></div></div>
   </div>
 );
+
+/**
+ * Подія зі знімків для руху (system.md «Рух»): номер росте, коли key змінився між двома знімками того самого сокета, поки йде
+ * партія (live), і тримається ms, стільки ж, скільки рух; далі 0, тож смуга, змонтована пізніше (телефон ↔ десктоп), не рухається
+ * (Infinity: лічильник без вікна).
+ * Перший знімок після входу чи перепідключення (нова епоха attention.ts) і реванш лише запам’ятовуються.
+ */
+function useBeat(key: string | number, live: boolean, ms: number): number {
+  const e = epochNow();
+  const [s, setS] = useState({ key, e, live, n: 0 });
+  const [off, setOff] = useState(0);
+  let n = s.n;
+  if (s.key !== key || s.e !== e || s.live !== live) {
+    if (s.key !== key && s.e === e && s.live && live) n++;
+    setS({ key, e, live, n });
+  }
+  useEffect(() => {
+    if (!n || ms === Infinity) return;
+    const t = setTimeout(() => setOff(n), ms);
+    return () => clearTimeout(t);
+  }, [n]);
+  return n === off ? 0 : n;
+}
+/** Клас руху: наступна подія посеред попередньої міняє ім’я анімації (codenames.css має пари ключових кадрів), тож рух з початку.
+ *  Під prefers-reduced-motion класу немає: затримки з fill backwards інакше блимали б навіть з анімацією в 1 мс (base.css). */
+const beat = (n: number, c: string) => (!n || calm() ? '' : n % 2 ? ` ${c}` : ` ${c} ${c}2`);
+const PASS_MS = 1400, DROP_MS = 600;   // передача ходу (заливка 420 + згасання 1260) і нова підказка (240 + затримки)
 
 const Pips = ({ n, total }: { n: number; total: number }) => (
   <span className="pips" role="img" aria-label={S.cnFound(n, total)}>
@@ -419,6 +446,8 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const guessersOf = (t: Team) => teamOf(v, t).filter((p) => v.seats[p]?.role === 'guesser' && who(p)?.online);
   const guessers = guessersOf(team);
   const noGuesser = !over && guessers.length === 0;
+  // рух від подій: хід перейшов (смуга заливається кольором нової команди, рейка тих, чий хід, світлішає), нова підказка падає на смугу
+  const fx = `${beat(useBeat(team, !over, PASS_MS), 'is-pass')}${beat(useBeat(v.clues.length, !over, DROP_MS), 'is-drop')}`;
 
   // мій чип одразу, до знімка з сервера; живе, доки знімок його не наздожене (знімок попереднього тапу чип не скидає)
   const [pend, setPend] = useState<number | null | undefined>(undefined);
@@ -559,6 +588,24 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
     return () => { ro.disconnect(); removeEventListener('resize', fit); };
   }, [docked]);
 
+  // смуга десктопа одна для композера й читання: чип · слово · число · хто · спроби. Хто підказує й «Спроби», що не влізли поруч
+  // зі словом, переходять рядком нижче (flex-wrap, codenames.css); роздільник перед ними тоді зайвий. Роздільник абсолютний
+  // і місця не займає, тож is-wrap розкладки не міняє і вимір не ходить по колу
+  const clueRef = useRef<HTMLDivElement>(null);
+  const [wrap, setWrap] = useState(false);
+  const fitWrap = useRef(() => {});
+  fitWrap.current = () => {
+    const el = clueRef.current, side = el?.querySelector<HTMLElement>('.clue__side'), first = el?.firstElementChild as HTMLElement | null;
+    setWrap(!!side && !!first && side.offsetTop >= first.offsetTop + first.offsetHeight);
+  };
+  useLayoutEffect(() => fitWrap.current());
+  useLayoutEffect(() => {
+    if (!clueRef.current) return;
+    const ro = new ResizeObserver(() => fitWrap.current());
+    ro.observe(clueRef.current);
+    return () => ro.disconnect();
+  }, [phone]);
+
   // чип перелітає на нову плитку, коли гравець передумав: React ставить новий вузол в іншу плитку, тож FLIP від колишнього прямокутника
   const chips = useRef(new Map<string, { i: number; r: DOMRect }>());
   useLayoutEffect(() => {
@@ -571,28 +618,29 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
     chips.current = next;
   });
 
-  // відкриття як подія: плитка перевертається (CSS, .is-flip), на десктопі очко летить у панель команди, піп і лічильник коротко більшають.
-  // Лише нове відкриття під час гри: перший знімок, перезавантаження й нова партія не анімуються
+  // відкриття як подія: плитка перевертається (CSS, .is-flip), на десктопі очко летить у панель команди; коли плитка лягла,
+  // рахунок прокручується (як .roll кімнати), а нова точка сідає з перельотом (--ease-pop); доти обидва сховані, щоб не випередити ключ.
+  // Лише нове відкриття під час гри того самого сокета: перший знімок, перезавантаження, перепідключення й нова партія не анімуються
   const reveals = v.log.reduce((n, e) => n + Number(e.kind === 'reveal'), 0);
-  const seen = useRef(reveals);
+  const flipBeat = useBeat(reveals, true, Infinity);
+  const seen = useRef({ n: reveals, beat: flipBeat });
   const [flipping, setFlipping] = useState<number | null>(null);
   useLayoutEffect(() => {
     const was = seen.current;
-    seen.current = reveals;
-    if (reveals < was) setFlipping(null);   // реванш до кінця перевороту: лог скинуто
-    if (reveals <= was || last === null) return;
+    seen.current = { n: reveals, beat: flipBeat };
+    if (reveals < was.n) setFlipping(null);   // реванш до кінця перевороту: лог скинуто
+    if (reveals <= was.n || last === null || flipBeat === was.beat) return;
     setFlipping(last);
     const key = v.board[last].key, tileEl = tileAt(last);
     if ((key !== 'a' && key !== 'b') || !tileEl || !motion(1)) return;
     const panel = mainRef.current?.querySelector(`.team--${key}`);
-    const pip = panel?.querySelector<HTMLElement>(`.pips i:nth-child(${v.found[key]})`), score = panel?.querySelector<HTMLElement>('.score__n');
+    const pip = panel?.querySelector<HTMLElement>(`.pips i:nth-child(${v.found[key]})`), score = panel?.querySelector<HTMLElement>('.score__d');
     if (!pip || !score) return;
-    const LAND = 560, FLY = 520, spring = cssVar('--ease-spring');   // LAND: плитка лягла (.is-flip у codenames.css)
+    const LAND = 560, FLY = 520, slow = parseFloat(cssVar('--d-slow')) || 420;   // LAND: плитка лягла (.is-flip у codenames.css)
     const at = phone ? LAND : LAND + FLY;
     const anims = [
-      pip.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at }),
-      pip.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 420, delay: at, easing: spring }),
-      score.animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 420, delay: at, easing: spring }),
+      pip.animate([{ opacity: 0, scale: '.4' }, { opacity: 1, scale: '1' }], { duration: slow, delay: at, easing: cssVar('--ease-pop'), fill: 'backwards' }),
+      score.animate([{ opacity: 0, translate: '0 .7em' }, { opacity: 1, translate: '0 0' }], { duration: slow, delay: LAND, easing: cssVar('--ease-out'), fill: 'backwards' }),
     ];
     // на телефоні рахунок унизу, під дошкою: летіти нема куди, піп просто наповнюється
     let fly: HTMLElement | null = null;
@@ -754,7 +802,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
     const dock = composing ? sendBtn : guessing ? <>{endTurn}{reveal}</> : null;
     return (
       <>
-        <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over} ref={mainRef}>
+        <main className={`cn-m${dock ? ' has-dock' : ''}${fx}`} {...root} inert={over} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
           <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
             <div className="m-clue__top">{chip}{composing ? stepper : from(false)}</div>
@@ -779,7 +827,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
               return (
                 <section key={t} className={`block team team--${t} m-team${!over && t === team ? ' is-turn' : ''}`} aria-label={S.cnTeam[t]}>
                   <span className="team__name"><span>{S.cnTeam[t]}</span></span>
-                  <span className="score__n">{v.found[t]}<small>{S.cnOf(v.total[t])}</small></span>
+                  <span className="score__n"><span className="score__d">{v.found[t]}</span><small>{S.cnOf(v.total[t])}</small></span>
                   <span className="ppl">
                     {shown.map((p) => { const m = who(p); return m && <Badged key={p} m={m} me={p === me} capt={v.seats[p]?.role === 'captain'} sm label vt={!over} />; })}
                     {shown.length < ids.length && <span className="count">+{ids.length - shown.length}</span>}
@@ -798,15 +846,15 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
 
   return (
     <>
-      <main className="cn" {...root} inert={over} ref={mainRef}>
+      <main className={`cn${fx}`} {...root} inert={over} ref={mainRef}>
         <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
         {sayEl}
         <Panel t="a" {...c} />
         <section className="table">
-          <div className={`clue is-${team}${callClass(c.glow)}`} aria-live="polite">
+          <div className={`clue is-${team}${wrap ? ' is-wrap' : ''}${callClass(c.glow)}`} aria-live="polite" ref={clueRef}>
             {chip}
             {composing ? <>{wordInput}{stepper}{coarse && msg}{fill}</>
-              : clue ? <>{clueWord}{clueN}{sim}<span className="clue__sep" />{from(false)}{lack || triesEl}{fill}</>
+              : clue ? <>{clueWord}{clueN}{sim}<span className="clue__side">{from(false)}{lack || triesEl}</span>{fill}</>
               : !over && <>{from(true)}{promote}{lack}{fill}</>}
           </div>
           {board}
@@ -829,7 +877,7 @@ function Panel({ t, v, me, room, who }: Ctx & { t: Team }) {
     <aside className={`block team team--${t}${v.phase !== 'over' && v.team === t ? ' is-turn' : ''}`} aria-label={S.cnTeam[t]}>
       <div className="team__head"><span className="team__name">{S.cnTeam[t]}</span></div>
       <div className="score">
-        <span className="score__n">{v.found[t]}<small>{S.cnOf(v.total[t])}</small></span>
+        <span className="score__n"><span className="score__d">{v.found[t]}</span><small>{S.cnOf(v.total[t])}</small></span>
         <Pips n={v.found[t]} total={v.total[t]} />
       </div>
       <ul className="roster" aria-label={S.cnRoster}>

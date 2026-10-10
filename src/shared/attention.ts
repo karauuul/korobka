@@ -25,6 +25,8 @@ export function cue(prev: Seen | null, now: Now): { seen: Seen; knock: boolean; 
 // ---------- перепідключення: net кличе rebase() перед першим знімком нового сокета ----------
 let epoch = 0;
 export const rebase = () => void epoch++;
+/** Номер сокета: екран гри рухається від подій лише між знімками того самого (перший знімок нового без руху). */
+export const epochNow = () => epoch;
 
 // ---------- мітка вкладки й світіння: маленький стор модуля ----------
 export type Flag = 'turn' | 'over' | null;
