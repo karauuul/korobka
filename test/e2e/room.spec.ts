@@ -676,6 +676,45 @@ test('підгляд не липкий: «←» не закриває сесію
   }
 });
 
+// Рев’ю #25: пігулка живої гри ширша за «← Кімната»; той, хто керує, дивиться на кімнату поверх партії з повною кімнатою (12) і
+// довгим станом («Підказує» + нік на 15 знаків): на 1280 і 1440 шапка без горизонтального скролу, чіп профілю цілий у вікні
+test('шапка поверх партії з повною кімнатою й довгим станом: 1280 і 1440 без скролу', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-wide-'));
+  const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, baseURL: base })).newPage();
+  const socks: WebSocket[] = [];
+  try {
+    await page.goto('/');
+    await page.fill('#nick', 'Широкоплечий000');
+    await page.getByRole('button', { name: 'Створити' }).first().click();
+    await page.waitForURL(/\/r\/\d{4}$/);
+    const code = page.url().slice(-4);
+    for (let i = 1; i <= 11; i++) socks.push((await bot(base, code, `Широкоплечий${String(i).padStart(3, '0')}`))());
+    await expect(page.locator('.fit__n')).toContainText('12');
+    await page.getByRole('button', { name: 'Грати' }).click();
+    await page.getByRole('button', { name: S.cnStart }).click();
+    await expect(page.locator('.cn-board .tile')).toHaveCount(25);
+    await page.locator('.capsule__back').click();
+    await expect(page.locator('.capsule .live')).toHaveAttribute('aria-label', /^Повернутися: Підказує Широкоплечий\d{3}$/);
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}: скрол`).toBe(0);
+      const r = await page.evaluate(() => {
+        const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+        return { capsule: box('.capsule').right, chip: box('.me-chip').left, edit: box('.me-chip .btn').right, w: innerWidth };
+      });
+      expect(r.capsule, `${width}: капсула до чіпа`).toBeLessThanOrEqual(r.chip);
+      expect(r.edit, `${width}: кнопка профілю у вікні`).toBeLessThanOrEqual(r.w);
+    }
+  } finally {
+    socks.forEach((s) => s.close());
+    await page.context().close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 // Регресія #21: на 320 корона того, хто керує, лягала на «Запросити» в шапці телефону. Кімната, лобі, підгляд, гра, підсумки на 320 і 375:
 // кнопки, посилання, код і знак шапки не налазять одне на одне, цілі дотику 44, без горизонтального скролу
 test('шапка телефону того, хто керує, на 320 і 375: корона, «Запросити» й «←» не налазять', async ({ browser }) => {
@@ -709,6 +748,7 @@ test('шапка телефону того, хто керує, на 320 і 375: 
     for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
     await expect(page.locator('.fit__n')).toContainText('4');
     await check('кімната', 2);   // посилання, я
+    await expect(page.locator('.dock .btn--primary')).toHaveText('Грати');   // ready, а не лише показані онлайн
     await page.locator('.dock .btn--primary').click();
     await expect(page.locator('main.launch')).toBeVisible();
     await check('лобі', 4);   // «←», посилання, корона, я

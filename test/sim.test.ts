@@ -375,8 +375,15 @@ test('справжні Кодові імена через рушій: запус
     await bots[0].until((x) => x.members.filter((m) => m.online).length === 4);
     ok(await bots[0].send({ t: 'game.launch' }));
     await all((v) => v.phase === 'setup' && v.startBlockers.length === 0);
+    // хвилини партії (spec 4.1 matchStartedAt: start або rematch): лобі першої партії в них не входить
+    const ses = () => bots[0].room!.session!;
+    const launched = ses().matchStartedAt;
+    assert.deepEqual([ses().match, ses().matchEndedAt], [0, null]);
+    await new Promise((r) => setTimeout(r, 15));
     ok(await bots[0].send({ t: 'game.action', a: { type: 'start' } }));
     await all((v) => v.phase === 'clue');
+    assert.ok(ses().matchStartedAt > launched, 'старт партії, а не запуск сесії');
+    assert.deepEqual([ses().match, ses().matchEndedAt], [0, null], 'старт з лобі не нова партія');
     const team = cn(bots[0]).team;
     const seat = (b: Bot) => cn(b).me;
     const cap = bots.find((b) => seat(b)?.team === team && seat(b)?.role === 'captain')!;
@@ -396,6 +403,16 @@ test('справжні Кодові імена через рушій: запус
       ['codenames', team === 'a' ? 'b' : 'a', 'black', cn(bots[0]).found, [...winners].sort()]);
     assert.deepEqual(ev[0].total, cn(bots[0]).total);
     assert.ok(!('log' in ev[0]), 'лог партії лишається в matches');
+    // кінець партії стоїть у сесії (хвилини пігулки на підсумках не ростуть), партія вечора від старту, не від запуску
+    const over = ses();
+    assert.ok(over.matchEndedAt !== null && over.matchEndedAt >= over.matchStartedAt);
+    assert.equal(ev[0].startedAt, over.matchStartedAt);
+    // з підсумків у лобі (toSetup, як «Ще раз» без валідної розсадки): нова партія, номер +1, кінця ще немає. rematch тут не
+    // беремо: він садить нових капітанів, а нижче перевіряється пам’ять тих, хто підказував
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'toSetup' } }));
+    await all((v) => v.phase === 'setup');
+    assert.deepEqual([ses().match, ses().matchEndedAt], [1, null]);
+    assert.ok(ses().matchStartedAt >= over.matchEndedAt!);
     ok(await bots[0].send({ t: 'game.end' }));
     const r = await bots[0].until((x) => x.session === null);
     for (const m of r.members) assert.deepEqual([m.wins, m.plays], [winners.includes(m.id) ? 1 : 0, 1], m.name);

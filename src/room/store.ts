@@ -39,11 +39,12 @@ export function screen(s: State): 'room' | 'setup' | 'play' | 'over' | null {
   return phase === 'setup' ? 'setup' : phase === 'over' ? 'over' : 'play';
 }
 
-/** Підгляд не липкий: нова сесія, нова партія («Ще раз» з іншим matchStartedAt, і коли сам перехід пропущено офлайн) чи вихід
- *  з підсумків у лобі або гру повертають усіх на екран гри (переходом, бо змінився ключ екрана). true: скинути peek. */
+/** Підгляд не липкий: нова сесія, нова партія («Ще раз»: інший номер партії, і коли сам перехід пропущено офлайн) чи вихід
+ *  з підсумків у лобі або гру повертають усіх на екран гри (переходом, бо змінився ключ екрана). Старт партії з лобі
+ *  (matchStartedAt теж міняється) підгляд не скидає. true: скинути peek. */
 export function unpeek(prev: RoomView | null, next: RoomView): boolean {
   const a = prev?.session, b = next.session;
-  if (!a || !b || a.id !== b.id || a.matchStartedAt !== b.matchStartedAt) return true;
+  if (!a || !b || a.id !== b.id || a.match !== b.match) return true;
   const phase = (v: unknown) => (v as { phase?: unknown }).phase;
   return phase(a.view) === 'over' && phase(b.view) !== 'over';
 }

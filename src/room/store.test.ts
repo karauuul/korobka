@@ -117,14 +117,14 @@ test('екран гри, чий чанк ще в дорозі: перехід ч
 });
 
 test('підгляд не липкий: нова сесія, нова партія, вихід з підсумків; хід посеред партії його не скидає', () => {
-  const r = (id: string, phase: string | null, match = 1): RoomView =>
-    ({ ...room(), session: phase === null ? null : { id, game: 'codenames', matchStartedAt: match, view: { phase } } } as unknown as RoomView);
+  const r = (id: string, phase: string | null, match = 0, at = 1): RoomView =>
+    ({ ...room(), session: phase === null ? null : { id, game: 'codenames', match, matchStartedAt: at, matchEndedAt: null, view: { phase } } } as unknown as RoomView);
   assert.equal(unpeek(r('s1', 'clue'), r('s1', 'guess')), false);
-  assert.equal(unpeek(r('s1', 'setup'), r('s1', 'clue')), false, 'лобі → партія: хто дивиться на кімнату, дивиться далі');
+  assert.equal(unpeek(r('s1', 'setup'), r('s1', 'clue', 0, 2)), false, 'лобі → партія (новий matchStartedAt): хто дивиться на кімнату, дивиться далі');
   assert.equal(unpeek(r('s1', 'guess'), r('s1', 'over')), false);
   assert.equal(unpeek(r('s1', 'over'), r('s1', 'clue')), true, '«Ще раз»');
   assert.equal(unpeek(r('s1', 'over'), r('s1', 'setup')), true, '«Ще раз» без валідної розсадки веде в лобі');
-  assert.equal(unpeek(r('s1', 'guess'), r('s1', 'clue', 2)), true, 'нова партія, а підсумків цей сокет не бачив (офлайн)');
+  assert.equal(unpeek(r('s1', 'guess'), r('s1', 'clue', 1, 2)), true, 'нова партія, а підсумків цей сокет не бачив (офлайн)');
   assert.equal(unpeek(r('s1', 'clue'), r('s2', 'setup')), true, 'нова сесія');
   assert.equal(unpeek(r('s1', 'clue'), r('s1', null)), true, 'сесію закрито');
   assert.equal(unpeek(null, r('s1', 'clue')), true);

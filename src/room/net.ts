@@ -2,6 +2,7 @@
 // send() з id і обіцянкою ack, перепідключення з backoff, watchdog, visibilitychange, online, pageshow, перевірка build.
 import { rebase } from '../shared/attention.ts';
 import { CLOSE, type ClientMsg, type RoomView, type ServerMsg } from '../shared/protocol.ts';
+import { skewClock } from './clock.ts';
 import { arrivals } from './presence.ts';
 import { get, set, unpeek, type State } from './store.ts';
 
@@ -24,6 +25,7 @@ const FINAL: number[] = [CLOSE.NO_PROFILE, CLOSE.KICKED, CLOSE.NO_ROOM, CLOSE.BA
 
 let ws: WebSocket | null = null;
 let tries = 0, seq = 0, heard = 0, stopped = true, stale = false, first = true;
+const clock = skewClock();   // зсув годинника від серверного, найменший зразок сокета (clock.ts)
 let fresh = false;   // welcome нового сокета: його перший знімок «твій хід» не сигналить
 let retry: ReturnType<typeof setTimeout> | undefined, dog: ReturnType<typeof setTimeout> | undefined, dark: ReturnType<typeof setTimeout> | undefined;
 let calm: ReturnType<typeof setTimeout> | undefined, mint: ReturnType<typeof setTimeout> | undefined;
@@ -37,6 +39,7 @@ export function connect() {
   drop();
   if (get().back) set(noBack());   // зв’язок знову рветься посеред м’ятної смуги: вона ховається одразу
   first = true;   // перший знімок нового сокета без руху: хто прийшов, поки зв’язку не було, просто вже сидить
+  clock.reset();
   const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${get().code}`);
   ws = s;
   heard = Date.now();
@@ -88,7 +91,7 @@ function onMessage(m: ServerMsg) {
     case 'welcome':
       stale = m.build !== __BUILD__;
       fresh = true;
-      set({ me: m.me, limited: false });
+      set({ me: m.me, limited: false, ...skew(m.now) });
       break;
     case 'room.state': {
       if (fresh) rebase();
@@ -125,6 +128,7 @@ function onMessage(m: ServerMsg) {
       break;
     }
     case 'hb':
+      { const k = skew(m.now); if (k.skew !== undefined) set(k); }
       ws?.send(JSON.stringify({ t: 'hb' } satisfies ClientMsg));   // сервер рве сокет без вхідних 60 с
       break;
     case 'bye':
@@ -183,11 +187,16 @@ export function send(m: NoId<Out>): Promise<Ack> {
 }
 
 // ---------- поверх сесії ----------
-/** Нова сесія, кінець сесії, нова партія чи вихід з підсумків скидають «дивлюсь на кімнату» (store.ts unpeek).
- *  Зсув годинника лише коли змінився більш як на секунду: інакше кожен знімок перезаводив би таймер хвилин пігулки. */
+/** Нова сесія, кінець сесії, нова партія чи вихід з підсумків скидають «дивлюсь на кімнату» (store.ts unpeek). */
 function track(prev: RoomView | null, next: RoomView): Partial<State> {
-  const skew = Date.now() - next.now;
-  return { ...(unpeek(prev, next) ? { peek: null } : {}), ...(Math.abs(skew - get().skew) > 1000 ? { skew } : {}) };
+  return { ...(unpeek(prev, next) ? { peek: null } : {}), ...skew(next.now) };
+}
+
+/** Зсув годинника з now сервера (welcome, знімок, heartbeat): найменший зразок сокета (clock.ts). У стор лише зміна від 100 мс,
+ *  інакше кожен трохи швидший знімок перезаводив би таймер хвилин пігулки. */
+function skew(now: number): Partial<State> {
+  const k = clock.see(now);
+  return k !== null && Math.abs(k - get().skew) >= 100 ? { skew: k } : {};
 }
 
 // ---------- версія і повернення у вкладку ----------

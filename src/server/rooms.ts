@@ -22,7 +22,9 @@ const IDLE = 60_000, HB = 25_000; // heartbeat (v1 3.4)
 const FLOOD = 20;                 // повідомлень за секунду
 const TOUCH = 10 * 60_000;        // кімната з людьми без дій: updated_at рухається не рідше, ніж раз на 10 хв
 
-type Session = { id: string; game: GameId; state: unknown; startedAt: number; matchStartedAt: number };
+// match: номер партії в сесії (rematch +1); matchEndedAt: кінець поточної партії (over), до rematch чи toSetup. Сесії, записані
+// до цих полів, піднімаються без них: ?? 0 і ?? null
+type Session = { id: string; game: GameId; state: unknown; startedAt: number; matchStartedAt: number; match?: number; matchEndedAt?: number | null };
 type Client = { ws: WebSocket; user: UserId; seen: number; burst: number; burstAt: number; sent: string };
 type Room = {
   code: string; ownerId: UserId | null; pick: GameId; session: Session | null; memory: Memory; rev: number; updatedAt: number;
@@ -212,12 +214,14 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const before = JSON.stringify({ state: s.state, memory: r.memory });
     const draft = JSON.parse(before) as { state: unknown; memory: Memory };
     type Result = ReturnType<NonNullable<typeof def.result>>;
-    let prev: Result = null, next: Result = null, matchLog: unknown = null;
+    let prev: Result = null, next: Result = null, matchLog: unknown = null, wasPlaying = false, isPlaying = false;
     // result() і view() теж код гри: їхня помилка дає INTERNAL і лишає кімнату як була
     const err = attempt(r, () => {
       prev = def.result?.(s.state) ?? null;
+      wasPlaying = def.playing?.(s.state) ?? false;
       fn(def, draft.state, ctx(r, now, draft.memory));
       next = def.result?.(draft.state) ?? null;
+      isPlaying = def.playing?.(draft.state) ?? false;
       // log партії береться з проєкції глядача: у ній немає секретів
       if (!prev && next) matchLog = (project(def, draft.state, null) as { log?: unknown }).log ?? null;
     });
@@ -225,7 +229,15 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (JSON.stringify(draft) === before) return null;   // нічого не змінилось (join того, хто вже за столом): без rev++ і запису
     s.state = draft.state;
     r.memory = draft.memory;
-    if (prev && !next) s.matchStartedAt = now;   // rematch: нова партія тієї самої сесії
+    // rematch (чи toSetup): нова партія тієї самої сесії; старт партії (spec 4.1: start або rematch) там, де гра почала йти,
+    // тож лобі першої партії в хвилини не входить. Гра без playing рахує від запуску й від rematch
+    if (prev && !next) {
+      s.match = (s.match ?? 0) + 1;
+      s.matchStartedAt = now;
+      s.matchEndedAt = null;
+    }
+    if (!wasPlaying && isPlaying) s.matchStartedAt = now;
+    if (!prev && next) s.matchEndedAt = now;
     commit(r, !prev && next ? { ...(next as NonNullable<Result>), game: s.game, startedAt: s.matchStartedAt, log: matchLog } : undefined);
     return null;
   }
@@ -244,7 +256,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const s = r.session, def = s && defs[s.game];
     for (const c of r.clients) {
       let session: RoomView['session'] = null;
-      if (s && def) try { session = { id: s.id, game: s.game, matchStartedAt: s.matchStartedAt, view: project(def, s.state, c.user) }; } catch (e) {
+      if (s && def) try { session = { id: s.id, game: s.game, match: s.match ?? 0, matchStartedAt: s.matchStartedAt, matchEndedAt: s.matchEndedAt ?? null, view: project(def, s.state, c.user) }; } catch (e) {
         log('game_error', { room: r.code, msg: (e as Error).message, stack: (e as Error).stack, ring: r.ring });
         continue;
       }

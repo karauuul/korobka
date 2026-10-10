@@ -347,6 +347,7 @@ export const codenames: GameDef<State, Action, View> = {
     memory.captained ??= [...s.exCaptains];
     s.words ??= [...(memory.words ?? [])];   // сесія з часів до слів компанії
   },
+  playing: (s) => s.phase === 'clue' || s.phase === 'guess',
   result(s) {
     if (s.phase !== 'over' || !s.over) return null;
     // ponytail: ?? для сесій, що стояли в over до появи players у SQLite; прибрати, коли таких не лишиться

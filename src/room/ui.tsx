@@ -216,10 +216,12 @@ export function useMinutes(since: number | null) {
 }
 
 /** Пігулка живої гри (system.md «Навігація»): поверх кімнати, поки йде сесія, у шапці замість «←» і на місці головної дії.
- *  Крапка кольору команди (tone) пульсує, поруч стан гри; тап повертає в гру. since: хвилини партії після стану (головна дія).
- *  Стан ріжеться трикрапкою, хвилини ні; скрінрідер чує ще й дію. */
-export function Live({ status, since, lg, onClick }: { status: GameStatus; since?: number; lg?: boolean; onClick: () => void }) {
-  const min = useMinutes(since ?? null), m = since === undefined ? '' : S.minutesN(min);
+ *  Крапка кольору команди (tone) пульсує, поруч стан гри; тап повертає в гру. since: хвилини партії після стану (головна дія);
+ *  until: партія скінчилась, хвилини стоять на її тривалості (той самий годинник, що since). Стан ріжеться трикрапкою, хвилини ні;
+ *  скрінрідер чує ще й дію. */
+export function Live({ status, since, until, lg, onClick }: { status: GameStatus; since?: number; until?: number; lg?: boolean; onClick: () => void }) {
+  const tick = useMinutes(since === undefined || until !== undefined ? null : since);
+  const m = since === undefined ? '' : S.minutesN(until === undefined ? tick : minuteOf(since, until));
   return (
     <button className={cls('btn live', lg ? 'btn--primary btn--lg live--lg' : 'btn--secondary btn--sm')} type="button" data-tone={status.tone}
       aria-label={S.liveAria(m ? `${status.text} · ${m}` : status.text)} title={lg ? undefined : status.text} onClick={onClick}>

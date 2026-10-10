@@ -167,9 +167,11 @@ export function App() {
   const fresh = s.arrived;
   // поверх кімнати під час сесії: пігулка живої гри (стан від гри, status.ts) у шапці й на місці головної дії, з хвилинами партії
   const live = session && !inGame ? statusOf(session.game, session.view, room) : undefined;
+  // хвилини партії: від її старту (годинник сервера, зведений до клієнта); після кінця стоять на тривалості (matchEndedAt)
   const since = session && !inGame ? session.matchStartedAt + s.skew : undefined;
+  const until = session && !inGame && session.matchEndedAt !== null ? session.matchEndedAt + s.skew : undefined;
   const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? setCrown : undefined, fresh, live, ret: toGame };
-  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh, notice: ended, live, since, ret: toGame };
+  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh, notice: ended, live, since, until, ret: toGame };
   const side = { room, me, online, pick, fresh };
   // права колонка за станом (01-room): поки вечір порожній і ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги»
   // й «Вечір». Новий вечір у тих, хто вже вигравав: «Перемоги» і стіл під ними, доки не скінчиться перша партія
