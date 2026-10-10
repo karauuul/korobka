@@ -129,9 +129,9 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
       await page.locator(phone ? '.mbar .back' : '.capsule__back').click();
       await expect(page.locator('main.room')).toBeVisible();
-      await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('is-vt'))).toBe(true);
-      const flying = await page.evaluate(() => document.getAnimations().map((a) => (a.effect as KeyframeEffect).pseudoElement ?? '').filter((p) => p.startsWith('::view-transition-group')));
-      expect(flying).toContain('::view-transition-group(art)');
+      const groups = () => page.evaluate(() => document.getAnimations().map((a) => (a.effect as KeyframeEffect).pseudoElement ?? '').filter((p) => p.startsWith('::view-transition-group')));
+      await expect.poll(groups).toContain('::view-transition-group(art)');
+      const flying = await groups();
       expect(flying.some((p) => p.startsWith('::view-transition-group(av-'))).toBe(true);
       // у точці кнопки під шаром переходу сама кнопка, натиск ловить вона, а не <html>
       const back = page.getByRole('button', { name: 'Повернутися' });

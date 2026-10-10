@@ -57,7 +57,8 @@ export function gameView(id: GameId): GameView | null {
   if (!(`../games/${id}/Game.tsx` in MODULES)) return null;
   // прогрітий чанк: сам компонент, а не lazy, що навіть із готовим модулем на перший рендер дає fallback (знімок переходу
   // між екранами тоді ловив би знак очікування замість лобі). Що раз віддано, те й лишається: інакше React перемонтував би гру
-  if (!LAZY.has(id) && DONE.has(id)) LAZY.set(id, DONE.get(id)!);
+  // Прогрів, після якого Vite скасував preloadError (CSS не прийшов), модуль усе ж віддає: тоді lazy, що веде до перезавантаження й повтору
+  if (!LAZY.has(id) && DONE.has(id) && !spoiled) LAZY.set(id, DONE.get(id)!);
   if (!LAZY.has(id)) {
     LAZY.set(id, lazy(() => {
       // без автоматичного перезавантаження невдача доходить до Guard (Room.tsx): знак і повтор, а не гра без стилів чи вічне очікування

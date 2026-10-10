@@ -201,6 +201,8 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     }, sel);
     const flew = (p: P) => p.page.evaluate(() => (window as unknown as { flew: boolean }).flew);
     const flying = (p: P, sel: string) => p.page.evaluate((q) => [...document.querySelectorAll(q)].some((e) => e.getAnimations().length > 0), sel);
+    // поверх переходу кімната → лобі (shared/vt.ts) картки не летять: чекаємо, доки він скінчиться в обох
+    for (const p of [host, moved]) await expect(p.page.locator('html')).not.toHaveClass(/\bis-vt\b/);
     for (let i = 0; i < 2; i++) {
       await watch(moved, '[data-me]');
       await watch(host, '[data-fly]');
