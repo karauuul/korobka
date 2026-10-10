@@ -48,8 +48,6 @@ export const codenames = {
   cnAway: 'не на зв’язку',
   cnPromoteAria: (name: string) => `${name}: підказувати`,
   cnGuessAria: (name: string) => `${name}: відгадувати`,
-  cnEndGame: 'Завершити партію',
-  cnEndGameSure: 'Так, завершити',
   cnTries: 'Спроби',
   cnTriesAria: (left: number, total: number) => `Лишилось ${left} з ${total}`,
   cnNoLimit: 'Без ліміту',

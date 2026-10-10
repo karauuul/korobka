@@ -206,7 +206,7 @@ button.member,button.player{cursor:pointer;border-radius:12px}
 .pm__n{flex:1;min-width:0;font:600 18px/1.2 var(--font-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pm__w{display:inline-flex;align-items:center;gap:5px;font:500 14px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
 .pm__w .i{--s:14px}
-.pm__act{height:48px;margin:0 -8px;padding:0 12px;border-radius:12px;display:flex;align-items:center;gap:12px;font:600 15px/1 var(--font-body);color:var(--t1);
+.pm__act{height:48px;margin:0 -8px;padding:0 12px;border-radius:12px;display:flex;align-items:center;gap:12px;font:600 15px/1 var(--font-body);color:var(--t1);text-align:left;
   transition:background-color var(--d-fast) var(--ease-out)}
 .pm__act .i{--s:18px;color:var(--t2)}
 .pm__act:hover{background:rgb(255 255 255/.06)}
@@ -218,6 +218,17 @@ button.member,button.player{cursor:pointer;border-radius:12px}
 .pm__row .pm__n{font-size:15px}
 div.pm__row:hover{background:none}
 .pm__msg{min-height:20px;font:500 13px/20px var(--font-body);color:var(--t2)}
+/* десктоп: поповер від джерела (useMenu у ui.tsx ставить --pm-x/--pm-y і точку джерела --pm-o), росте з аватара чи корони */
+.pm.is-at{inset:var(--pm-y) auto auto var(--pm-x);margin:0;transform-origin:var(--pm-o)}
+.pm.is-at::backdrop{background:rgb(5 5 8/.32)}
+.pm.is-at[open]{animation:pm-at var(--d-base) var(--ease-out)}
+@keyframes pm-at{from{opacity:0;scale:.9}}
+/* меню корони: лише пункти; порожній рядок статусу (live-ділянка лишається в DOM) не додає висоти, поки нічого не сталося */
+.pm--host{width:280px;padding:10px 16px}
+.pm--host .pm__msg:empty{min-height:0}
+a.pm__act{text-decoration:none}
+/* корона того, хто керує (system.md «Акцент»): кнопка в шапці з короною акцентом */
+.crown-btn .i{color:var(--acc)}
 @media (max-width:767px){
   .pm{inset:auto 0 0;margin:0;width:auto;border-radius:var(--r-5) var(--r-5) 0 0;padding:20px 16px calc(12px + env(safe-area-inset-bottom))}
   .pm[open]{animation:sheet-in 320ms var(--ease-out)}
@@ -356,3 +367,6 @@ div.pm__row:hover{background:none}
   linear-gradient(transparent,#000 8%,#000 92%,transparent);mask-composite:intersect}
 /* хто є лише на одному з двох екранів, з’являється чи гасне на місці, коротко */
 .is-vt::view-transition-old(*):only-child,.is-vt::view-transition-new(*):only-child{animation-duration:var(--d-base)}
+/* телефон: корона перед моїм аватаром, обидва праворуч */
+.mbar .crown-btn{margin-left:auto}
+.mbar .crown-btn+.me-btn{margin-left:0}

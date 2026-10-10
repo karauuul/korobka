@@ -2,18 +2,19 @@
 // Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії.
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
+import type { UserId } from '../shared/protocol.ts';
 import { useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
-import { Bar, MBar, PlayerMenu } from './Capsule.tsx';
+import { Bar, HostMenu, MBar, PlayerMenu } from './Capsule.tsx';
 import { gameView, sinceTap, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { LastGame, Players, Table, Wins } from './Side.tsx';
 import { Cta, Rules, Stage } from './Stage.tsx';
 import { get, set, useStore } from './store.ts';
-import { PHONE, cls, useMedia } from './ui.tsx';
+import { PHONE, cls, useMedia, type Anchor } from './ui.tsx';
 
 const sendGame = (a: unknown) => send({ t: 'game.action', a });
 
@@ -61,7 +62,8 @@ const Logo = () => <span className="logo"><i className="spark" aria-hidden="true
 
 export function App() {
   const s = useStore(), phone = useMedia(PHONE);
-  const [profile, setProfile] = useState(false), [menu, setMenu] = useState<string | null>(null);
+  const [profile, setProfile] = useState(false), [menu, setMenu] = useState<{ id: UserId; at: Anchor } | null>(null);
+  const [crown, setCrown] = useState<Anchor | null>(null);
   const { room, me } = s, session = (me && room?.session) || null;   // сесія лише з профілем: 4001 вимикає увагу й Wake Lock
   const inGame = !!session && s.peek !== session.id;
 
@@ -125,10 +127,11 @@ export function App() {
   if (!room) return <div className="app"><header className="bar"><Logo />{s.limited && <p className="conn conn--off is-on" role="status">{S.codeTooMany}</p>}</header>{!s.limited && <Wait />}</div>;
 
   const online = room.members.filter((m) => m.online);
-  const pick = room.hostId === me.id ? setMenu : undefined;   // меню гравця лише в того, хто керує
-  const picked = menu ? online.find((m) => m.id === menu) : undefined;
+  const host = room.hostId === me.id;
+  const pick = host ? (id: UserId, at: Anchor) => setMenu({ id, at }) : undefined;   // меню гравця лише в того, хто керує
+  const picked = menu ? online.find((m) => m.id === menu.id) : undefined;
   const fresh = s.arrived;
-  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, fresh };
+  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? setCrown : undefined, fresh };
   const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh };
   const side = { room, me, online, pick, fresh };
   // права колонка за станом (01-room): поки вечір порожній і ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги»
@@ -158,7 +161,8 @@ export function App() {
             </main>}
       </div>
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
-      {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id && picked.online} onClose={() => setMenu(null)} />}
+      {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id && picked.online} at={menu?.at} onClose={() => setMenu(null)} />}
+      {crown && host && session && <HostMenu game={session.game} view={session.view} at={crown} onClose={() => setCrown(null)} />}
     </>
   );
 }

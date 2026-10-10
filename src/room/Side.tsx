@@ -6,9 +6,9 @@ import { gains, pip, spanMin, streaks } from '../shared/evening.ts';
 import type { MemberView, Played, Profile, RoomView, UserId } from '../shared/protocol.ts';
 import { players } from '../shared/strings/common.ts';
 import { S } from '../shared/strings/index.ts';
-import { Art, Av, Ring, Who, cls, menuable } from './ui.tsx';
+import { Art, Av, Ring, Who, anchorOf, cls, menuable, type Anchor } from './ui.tsx';
 
-type Ctx = { room: RoomView; me: Profile; online: MemberView[]; pick?: (id: UserId) => void; fresh: readonly UserId[] };
+type Ctx = { room: RoomView; me: Profile; online: MemberView[]; pick?: (id: UserId, at: Anchor) => void; fresh: readonly UserId[] };
 const mine = (m: MemberView, me: Profile) => (m.id === me.id ? { ...m, avatar: me.avatar } : m);
 const plus = (d?: number) => (d ? <span className="delta" role="img" aria-label={S.eveningGain(d)}>+{d}</span> : null);
 /** Вогник серії біля ніка: від 2 перемог поспіль. */
@@ -34,7 +34,7 @@ export function Wins({ room, me, online, pick }: Ctx) {
           </>;
           return (
             <li key={m.id}>{pick && menuable(room, me.id, m.id)
-              ? <button className="lb__row" type="button" aria-haspopup="dialog" onClick={() => pick(m.id)}>{inner}</button>
+              ? <button className="lb__row" type="button" aria-haspopup="dialog" onClick={(e) => pick(m.id, anchorOf(e.currentTarget))}>{inner}</button>
               : <div className="lb__row">{inner}</div>}</li>
           );
         })}
@@ -63,7 +63,7 @@ export function Players({ room, me, online, pick, fresh }: Ctx) {
           </>;
           const c = cls('player', fresh.includes(m.id) && 'is-new');
           return pick && menuable(room, me.id, m.id)
-            ? <button className={c} type="button" key={m.id} aria-haspopup="dialog" onClick={() => pick(m.id)}>{inner}</button>
+            ? <button className={c} type="button" key={m.id} aria-haspopup="dialog" onClick={(e) => pick(m.id, anchorOf(e.currentTarget))}>{inner}</button>
             : <div className={c} key={m.id}>{inner}</div>;
         })}
       </div>

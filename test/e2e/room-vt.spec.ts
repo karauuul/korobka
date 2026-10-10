@@ -162,10 +162,12 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
       await hop(page, 3);
 
-      // гра → підсумки: «Завершити партію» двічі (підтвердження за 400–4000 мс)
-      await page.locator('.cn-end').click();
+      // гра → підсумки: «Завершити партію» в меню корони двічі (підтвердження за 400–4000 мс)
+      await page.getByRole('button', { name: 'Керування' }).click();
+      const end = page.getByRole('dialog', { name: 'Керування' }).getByRole('button', { name: /завершити/i });
+      await end.click();
       await page.waitForTimeout(600);
-      await page.locator('.cn-end').click();
+      await end.click();
       await expect(page.locator('dialog.res[open]')).toBeVisible();
       await hop(page, 4);
       // підсумки → кімната

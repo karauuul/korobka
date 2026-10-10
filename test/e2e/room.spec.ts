@@ -296,6 +296,88 @@ test('1280, 7 онлайн, перемог немає: «+2» відкриває
   }
 });
 
+// Меню корони (UX PR 7): лише в того, хто керує, поки йде сесія. У лобі «Завершити партію» (game.end, усі в кімнату) і «Перемішати»,
+// «Правила» завжди. Меню гравця й меню корони на десктопі поповером від джерела, на телефоні аркушем знизу; dialog лишається модальним
+// Свій сервер: ліміт профілів спільного не чіпає (на повторах ботів інших тестів він вичерпувався)
+test('меню корони й меню гравця: поповер від аватара, у лобі перемішати й завершити, телефон аркушем', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-crown-'));
+  const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
+  const { page, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base });
+  const socks: WebSocket[] = [];
+  try {
+    for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
+    await expect(page.locator('.fit__n')).toContainText('4');
+    const crown = page.getByRole('button', { name: S.hostMenu });
+    await expect(crown).toHaveCount(0);   // без сесії керувати нічим
+
+    // меню гравця росте з аватара: під учасником капсули (нік видно), по центру аватара, точка появи в центрі аватара
+    const olya = page.locator('.capsule button.member', { hasText: 'Оля' });
+    await expect(page.locator('.capsule .is-new')).toHaveCount(0);   // ті, хто щойно прийшов, ще сідають (масштаб), а меню міряє в мить тапу
+    await olya.click();
+    const pm = page.locator('dialog.pm[open]');
+    await expect(pm).toHaveClass(/\bis-at\b/);
+    // після появи (scale .9 → 1 чи аркуш знизу): прямокутник посеред руху ще масштабований
+    const geo = () => page.evaluate(async () => {
+      const el = document.querySelector('dialog.pm[open]')!;
+      await Promise.all(el.getAnimations().map((a) => a.finished));
+      const d = el.getBoundingClientRect(), o = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat);
+      return { top: d.top, bottom: d.bottom, cx: d.left + d.width / 2, ox: d.left + o[0], oy: d.top + o[1], h: innerHeight };
+    });
+    const av = (await olya.locator('.av').boundingBox())!, src = (await olya.boundingBox())!;
+    let g = await geo();
+    expect(g.top).toBeCloseTo(src.y + src.height + 8, 0);
+    expect(g.cx).toBeCloseTo(av.x + av.width / 2, 0);
+    expect(g.ox).toBeCloseTo(av.x + av.width / 2, 0);
+    expect(g.oy).toBeCloseTo(av.y + av.height / 2, 0);
+    await page.keyboard.press('Escape');
+    await expect(pm).toHaveCount(0);
+
+    // лобі: корона в капсулі, меню під нею
+    await page.getByRole('button', { name: 'Грати' }).click();
+    await expect(page.locator('main.launch')).toBeVisible();
+    await crown.click();
+    const menu = page.getByRole('dialog', { name: S.hostMenu });
+    await expect(menu.locator('.pm__act')).toHaveText([S.endGame, S.cnShuffle, S.rules]);
+    const cb = (await crown.boundingBox())!;
+    g = await geo();
+    expect(g.top).toBeCloseTo(cb.y + cb.height + 8, 0);
+    const before = await page.locator('.place__n').allTextContents();
+    await menu.getByRole('button', { name: S.cnShuffle }).click();
+    await expect(menu).toHaveCount(0);
+    await expect.poll(() => page.locator('.place__n').allTextContents()).not.toEqual(before);
+
+    // завершити з лобі: другий тап за 400–4000 мс закриває сесію для всіх
+    await crown.click();
+    await menu.getByRole('button', { name: S.endGame }).click();
+    await page.waitForTimeout(600);
+    await expect(page.locator('main.launch')).toBeVisible();
+    await menu.getByRole('button', { name: S.endGameSure }).click();
+    await expect(page.locator('main.room')).toBeVisible();
+    await expect(crown).toHaveCount(0);
+
+    // телефон: корона в шапці перед моїм аватаром, меню аркушем знизу; на 320 без горизонтального скролу
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(600);   // док щойно з’явився: перші 500 мс «Грати» тапів не бере
+    await page.locator('.dock .btn--primary').click();
+    await expect(page.locator('main.launch')).toBeVisible();
+    await expect(page.locator('.mbar .crown-btn + .me-btn')).toHaveCount(1);
+    await crown.click();
+    await expect(menu).not.toHaveClass(/\bis-at\b/);
+    g = await geo();
+    expect(g.bottom).toBeCloseTo(g.h, 0);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    socks.forEach((s) => s.close());
+    await page.context().close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 // Рев’ю PR #8: тап «Запросити», четвертий заходить, і другий тап того самого жесту лягає вже на «Грати» на тому самому місці.
 // Годинник сторінки стоїть, тож між тапами 0 мс незалежно від навантаження машини
 test('телефон: другий тап «Запросити», що влучив у щойно появлену «Грати», гру не запускає', async ({ browser, baseURL }) => {

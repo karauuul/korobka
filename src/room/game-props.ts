@@ -2,3 +2,7 @@ import type { RoomView, UserId } from '../shared/protocol.ts';
 export type GameProps<V, A> = { view: V; room: RoomView; me: UserId; send: (a: A) => Promise<{ ok: true } | { ok: false; code: string }>; backToRoom: () => void;
   /** Немає зв’язку чи сервер перезапускається: модальні dialog гри (showModal) виходять з-під inert предка, тож гра запечатує їх сама. */
   sealed?: boolean };
+
+/** Пункт меню корони (src/games/<id>/host.ts): що шле оболонка, коли той, хто керує, його обирає. sure: підпис другого тапу,
+ *  тоді перший лише озброює (shared/sure.ts). Дію гри перевіряє сервер (def.action), game.end дозволено будь-коли (v2 1.5). */
+export type HostAction = { key: string; label: string; icon: string; sure?: string; msg: { t: 'game.action'; a: unknown } | { t: 'game.end' } };

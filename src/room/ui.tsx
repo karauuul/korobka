@@ -1,5 +1,5 @@
 // Дрібні спільні шматки кімнати: аватар, корона, арт ігор, медіазапит, «Запросити».
-import { Fragment, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
+import { Fragment, useLayoutEffect, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type RefObject } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { Avatar } from '../shared/avatar.ts';
 import type { RoomView, UserId } from '../shared/protocol.ts';
@@ -78,6 +78,54 @@ export function Ring({ me, others, fresh }: { me: Avatar; others: { id: string; 
 export function lightDismiss(e: MouseEvent<HTMLDialogElement>) {
   const r = e.currentTarget.getBoundingClientRect();
   if (e.target === e.currentTarget && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) e.currentTarget.close();
+}
+
+/** Звідки відкрили меню: джерело (учасник капсули з ніком, рядок «Перемог», «Гравці», корона, «+N») і аватар у ньому, якщо є.
+ *  Прямокутники беремо в мить тапу: рядок за «+N» живе в іншому меню, яке закривається раніше, ніж відкриється це. */
+export type Anchor = { el: Element; r: DOMRect; av: DOMRect };
+const avOf = (el: Element) => (el.querySelector('.av') ?? el).getBoundingClientRect();
+export const anchorOf = (el: Element): Anchor => ({ el, r: el.getBoundingClientRect(), av: avOf(el) });
+
+const GAP = 8, EDGE = 16;
+/** Меню на поверхні .pm: dialog через showModal (фокус усередині, Escape, тап повз закриває lightDismiss). Десктоп: поповер під джерелом
+ *  (над ним, якщо внизу не влазить) по центру аватара, у межах вікна з полем 16, і росте з аватара (transform-origin, scale .9 → 1, room.css).
+ *  Телефон: аркуш знизу, як був. Вікно, прокрутка й висота меню (хтось пішов) ставлять його за живим джерелом; зникле джерело лишає останнє місце.
+ *  Зникло без події close (корону передали, людина пішла): onClose усе одно, і меню не відкриється саме, коли вона повернеться. */
+export function useMenu(ref: RefObject<HTMLDialogElement | null>, at: Anchor | undefined, onClose: () => void) {
+  useLayoutEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    const phone = matchMedia(PHONE);
+    let r = at?.r, av = at?.av;
+    // під усім джерелом, а не під самим аватаром: нік учасника капсули лишається видно
+    const place = () => {
+      d.classList.toggle('is-at', !!at && !phone.matches);
+      if (!at || !r || !av || phone.matches) return;
+      const live = at.el.isConnected ? at.el.getBoundingClientRect() : null;
+      if (live?.width) [r, av] = [live, avOf(at.el)];
+      const w = d.offsetWidth, h = d.offsetHeight, cx = av.left + av.width / 2;
+      const x = Math.round(Math.max(EDGE, Math.min(cx - w / 2, innerWidth - w - EDGE)));
+      const y = Math.round(r.bottom + GAP + h <= innerHeight - EDGE ? r.bottom + GAP : Math.max(EDGE, r.top - GAP - h));
+      d.style.setProperty('--pm-x', `${x}px`);
+      d.style.setProperty('--pm-y', `${y}px`);
+      d.style.setProperty('--pm-o', `${Math.round(cx - x)}px ${Math.round(av.top + av.height / 2 - y)}px`);
+    };
+    d.classList.toggle('is-at', !!at && !phone.matches);   // до showModal: поява одразу своя, а не аркуша
+    d.showModal();
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(d);
+    addEventListener('resize', place);
+    addEventListener('scroll', place, { capture: true, passive: true });
+    phone.addEventListener('change', place);
+    return () => {
+      ro.disconnect();
+      removeEventListener('resize', place);
+      removeEventListener('scroll', place, { capture: true });
+      phone.removeEventListener('change', place);
+      onClose();
+    };
+  }, []);
 }
 
 export function useMedia(q: string) {

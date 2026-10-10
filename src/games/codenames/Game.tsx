@@ -10,7 +10,6 @@ import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { lightDismiss, vtAv } from '../../room/ui.tsx';
 import { useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
-import { useSure } from '../../shared/sure.ts';
 import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { ADD_CHARS, ownCheck } from './own.ts';
@@ -481,15 +480,6 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const cmpMsg = clueErr ? S.cnErr[clueErr] ?? S.cnFail : local ? S.cnErr[local] : similar ? `${S.cnSimilar} ${upper(similar)}` : noGuesser ? S.cnNeedGuesser : '';
   const cmpBad = !!(clueErr || local || (similar && warned));
 
-  // той, хто керує: завершити партію (v2 1.5, дія гри endGame) з повторним тапом, як «Вийти з кімнати». Іконкою, доки не озброєна:
-  // на телефоні вона в смузі підказки, у рядку під дошкою на десктопі, і там, і там місце потрібне іншому
-  const [sure, tapEnd] = useSure();
-  const endGame = isHost && !over && (
-    <button className={`cn-end${sure ? ' is-sure' : ''}`} type="button" aria-label={sure ? undefined : S.cnEndGame} title={sure ? undefined : S.cnEndGame}
-      onClick={() => tapEnd(() => run({ type: 'endGame' }))}>
-      <i className="i i-close" />{sure && S.cnEndGameSure}
-    </button>
-  );
   const pills = (ms: MemberView[], icon: string, label: (n: string) => string, role: 'captain' | 'guesser') => ms.length > 0 && (
     <span className="cands">
       {ms.map((m) => (
@@ -766,8 +756,8 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
         <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
           <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
-            <div className="m-clue__top">{chip}{composing ? stepper : <>{from(false)}{endGame}</>}</div>
-            {composing ? <span className="m-clue__main">{wordInput}{endGame}</span>
+            <div className="m-clue__top">{chip}{composing ? stepper : from(false)}</div>
+            {composing ? <span className="m-clue__main">{wordInput}</span>
               : clue ? <><span className="m-clue__main">{clueWord}{clueN}</span>{lack || triesEl}{sim}{fill}</>
               : <span className="m-clue__main">{lack || promote || fill ? <>{lack}{promote}{fill}</> : !over && !capAway && <i className="spark spark--load" aria-hidden="true" />}</span>}
             {composing && <>{msg}{fill}</>}
@@ -820,7 +810,6 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
           </div>
           {board}
           <div className="foot">
-            {endGame}
             <span className={`foot__log${composing && !coarse && cmpBad ? ' is-bad' : ''}`}>{line}</span>
             {composing ? sendBtn : guessing && <>{endTurn}{reveal}</>}
           </div>
