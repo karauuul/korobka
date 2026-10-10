@@ -98,6 +98,8 @@ export const codenames = {
   cnReason: { black: 'Чорна картка', gift: 'Останнє слово відкрили суперники' },
   cnClueAria: (name: string, word: string, n: string) => `Підказка ${name}: ${word} ${n}`,
   cnToRoom: 'У кімнату',
+  // гість у підсумках замість кнопок (spec 2.7)
+  cnDecides: (name: string) => `Вирішує ${name}`,
   // пігулка живої гри (status.ts): поверх кімнати, у шапці й на місці головної дії
   cnSeating: 'Розсадка',
   cnGivesBy: (name: string) => `Підказує ${name}`,

@@ -580,43 +580,68 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .m-clue .cmp__word{height:44px}
 }
 
-/* ================= 08 підсумки ================= */
-.scrim--a{background:radial-gradient(60% 70% at 50% 45%,rgb(255 107 61/.24),transparent 70%),radial-gradient(70% 70% at 50% 50%,rgb(5 5 8/.6),rgb(5 5 8/.84))}
-.scrim--b{background:radial-gradient(60% 70% at 50% 45%,rgb(47 77 255/.3),transparent 70%),radial-gradient(70% 70% at 50% 50%,rgb(5 5 8/.6),rgb(5 5 8/.84))}
-.scrim--n{background:radial-gradient(70% 70% at 50% 50%,rgb(5 5 8/.6),rgb(5 5 8/.84))}
-.scrim{z-index:40}
-.res{position:fixed;inset:0;z-index:41;margin:auto;width:min(680px,calc(100% - 2 * var(--page-pad)));max-width:none;height:fit-content;max-height:calc(100dvh - 32px);overflow-y:auto;
-  border-radius:var(--r-5);padding:36px 40px 32px;display:flex;flex-direction:column;gap:28px;box-shadow:var(--sh-3),0 0 0 1px rgb(0 0 0/.4);color:var(--t1)}
+/* ================= 08 підсумки: аркуш знизу над живою дошкою ================= */
+/* кінець партії: ключ невідкритих плиток проявляється діагональною хвилею (Game.tsx is-wave, --d = рядок + стовпчик, крок 80 мс):
+   кришка закритої плитки з тим самим словом гасне (opacity), під нею вже фарба ключа. Товщина кришки та сама, що в закритої,
+   тож кольорове ребро ключа теж з’являється з нею */
+.tile.is-wave::after{content:attr(data-w);position:absolute;inset:-1px;border-radius:inherit;display:grid;place-items:center;padding:0 var(--tile-pad);
+  background:linear-gradient(180deg,#262733,#1c1d26);border:1px solid rgb(255 255 255/.07);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.07),0 var(--edge,4px) 0 var(--cn-blank-deep);color:var(--t1);white-space:nowrap;pointer-events:none;opacity:0;
+  animation:cn-wave var(--d-base) var(--ease-out) calc(var(--wave-at,0ms) + var(--d,0) * 80ms) backwards}
+@keyframes cn-wave{from{opacity:1}}
+@media (max-width:767px){.tile{--edge:3px}}
+
+/* Аркуш не модальний (dialog open без showModal): дошку видно, фокус і Tab ідуть у порядку сторінки. Ручка згортає його до рядка:
+   аркуш їде вниз (translate) і лишає над краєм лише ручку, 56 px; решта під inert. Висота не більше 60% екрана, список прокручується
+   всередині, дії завжди видно */
+.res{position:fixed;inset:auto 0 0;z-index:41;margin:0 auto;width:min(720px,calc(100% - 2 * var(--page-pad)));max-width:none;height:auto;
+  max-height:60dvh;padding:0;display:flex;flex-direction:column;border-radius:var(--r-5) var(--r-5) 0 0;border-bottom-width:0;
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.08),0 -30px 80px -24px rgb(0 0 0/.9),0 0 0 1px rgb(0 0 0/.4);color:var(--t1);
+  transition:translate var(--d-slow) var(--ease-in-out)}
 .res:not([open]){display:none}
-.res::backdrop{background:none}   /* затемнення з кольором команди дає .scrim під верхнім шаром */
-.res:focus{outline:none}
-.res.glass{background:linear-gradient(180deg,rgb(27 28 36/.84),rgb(14 15 20/.9)) padding-box,var(--glass-rim) border-box}
-.res__top{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px}
+.res.glass{background:linear-gradient(180deg,rgb(27 28 36/.92),rgb(14 15 20/.96)) padding-box,var(--glass-rim) border-box}
+.res.is-folded{translate:0 calc(100% - 56px - env(safe-area-inset-bottom))}
+.res__handle{flex:none;position:relative;height:56px;width:100%;padding:8px 20px 0;display:grid;place-items:center;border:0;border-radius:inherit;
+  background:none;color:var(--t1);cursor:pointer}
+.res__handle:focus-visible{outline:2px solid var(--t1);outline-offset:-4px}
+.res__grip{position:absolute;top:8px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line-2);transition:background-color var(--d-fast) var(--ease-out)}
+@media (hover:hover){.res__handle:hover .res__grip{background:var(--t3)}}
+.res__lab,.res__line{grid-area:1/1;transition:opacity var(--d-base) var(--ease-out)}
 .res .t-label{color:var(--t2)}   /* --t3 на склі підсумків 4.37:1, нижче 4.5 (spec 4.10) */
-.res__t{font:600 var(--fs-d1)/1 var(--font-display);letter-spacing:var(--ls-display)}
+.res__line{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 16px/1.2 var(--font-body);font-variant-numeric:tabular-nums;opacity:0}
+.res.is-folded .res__line{opacity:1}
+.res.is-folded .res__lab{opacity:0}
+.res__in{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.res__body{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px 40px 18px;display:flex;flex-direction:column;gap:16px}
+.res__foot{flex:none;padding:14px 40px calc(20px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.res__msg{margin:0 0 10px;text-align:center;font:500 14px/20px var(--font-body);color:var(--t2)}
+.res__msg:empty{margin:0}
+.res__top{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.res__t{font:600 var(--fs-h1)/1 var(--font-display);letter-spacing:var(--ls-display);outline:none}
 .res__t.is-a,.res__t.is-b{color:var(--tc)}
 .res__s{font:500 var(--fs-body-l)/1.3 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
 .res__s b{color:var(--t1);font-weight:600}
 .res__win{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
-.res__win li{width:148px;padding:22px 12px 18px;border-radius:var(--r-4);display:flex;flex-direction:column;align-items:center;min-width:0;
+.res__win li{position:relative;width:140px;padding:14px 10px 12px;border-radius:var(--r-4);display:flex;flex-direction:column;align-items:center;min-width:0;
   background:linear-gradient(var(--tc-soft),var(--tc-soft)),var(--s2);border:1px solid var(--tc-rim)}
-.res__win .av{--size:64px}
+.res__win .av{--size:52px}
 .res__win .host{box-shadow:0 0 0 3px #1a1f33}
 .res__win .capt{--ring:#1a1f33}
-.res__n{margin-top:18px;max-width:100%;font:600 17px/1.2 var(--font-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.res__w{margin-top:10px;display:flex;align-items:center;gap:8px;font:500 20px/1 var(--font-display);font-variant-numeric:tabular-nums}
+.res__n{margin-top:12px;max-width:100%;font:600 16px/1.2 var(--font-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res__w{margin-top:8px;display:flex;align-items:center;gap:8px;font:500 19px/1 var(--font-display);font-variant-numeric:tabular-nums}
 .res__w .i{--s:16px;color:var(--t3)}
 .res__cup{display:inline-flex;align-items:center;gap:inherit;white-space:nowrap}   /* кубок і число разом, на свій рядок іде лише «+1» */
+.res__cn{display:inline-block}
 .res__s .nw{white-space:nowrap}
-.res__rest{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 20px;padding-top:22px;border-top:1px solid var(--line);
+.res__rest{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 20px;padding-top:16px;border-top:1px solid var(--line);
   font:500 15px/1 var(--font-body);color:var(--t2)}
 .res__rest .who{height:auto;padding:0;border:0;background:none;max-width:none;font-weight:500}
 .res__rest .av{--size:36px}
 .who__n{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .res__rest .cup{display:inline-flex;align-items:center;gap:5px;color:var(--t2);font-variant-numeric:tabular-nums}
 .res__rest .cup .i{--s:14px}
-/* вирішальний хід: підказка → плитка, що перевертається в колір ключа → хто відкрив; серія вогником на картці переможця */
-.res__move{container-type:inline-size;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 12px;margin-top:-6px}
+/* вирішальний хід: підказка → плитка в кольорі ключа → хто відкрив; серія вогником на картці переможця */
+.res__move{container-type:inline-size;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 12px;margin-top:-4px}
 .res__clue{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 6px;border-radius:12px;background:var(--tc-soft);border:1px solid var(--tc-rim);
   font:700 15px/1 var(--font-body);letter-spacing:.04em;white-space:nowrap}
 .res__clue{max-width:100%;min-width:0}
@@ -628,43 +653,81 @@ button.who:hover{background:rgb(255 255 255/.08)}
   font:600 13px/1 var(--font-display);letter-spacing:0}
 .res__arr{--s:18px;color:var(--t3);transform:scaleX(-1)}
 .res__card{display:block;perspective:600px}
-.res__flip{display:grid;transform-style:preserve-3d;transform:rotateY(180deg);animation:res-flip .7s var(--ease-out) .5s backwards}
+.res__flip{display:grid;transform-style:preserve-3d;transform:rotateY(180deg)}
 .res__face{grid-area:1/1;height:44px;padding:0 16px;border-radius:11px;display:grid;place-items:center;white-space:nowrap;backface-visibility:hidden;
   font:700 15px/1 var(--font-body);letter-spacing:.04em;color:var(--t1);background:var(--cn-blank);box-shadow:inset 0 0 0 1px var(--line-2),inset 0 -4px 0 var(--cn-blank-deep)}
 .res__key{transform:rotateY(180deg);background:var(--tc);color:var(--on-tc);box-shadow:inset 0 -4px 0 var(--tc-deep),0 0 26px -4px var(--tc)}
 .res__key.is-x{background:var(--cn-black);color:var(--t1);box-shadow:inset 0 0 0 2px rgb(243 241 236/.7)}
 .res__key.is-n{background:var(--cn-paper);color:var(--ink);box-shadow:inset 0 -4px 0 var(--cn-paper-deep)}
-.res__by{display:inline-flex;align-items:center;gap:8px;min-width:0;font:600 15px/1 var(--font-body);animation:res-pop .45s var(--ease-out) 1.1s backwards}
+.res__by{display:inline-flex;align-items:center;gap:8px;min-width:0;font:600 15px/1 var(--font-body)}
 .res__by .av{--size:30px}
 .res__byn{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.res__win li{position:relative}
-.res__win .streak{position:absolute;z-index:1;top:-10px;left:-8px;animation:res-streak .5s cubic-bezier(.3,1.6,.5,1) 1.5s backwards}
+.res__win .streak{position:absolute;z-index:1;top:-10px;left:-8px}
+.res__cta{display:flex;justify-content:center;gap:var(--sp-3)}
+.res__cta .btn--primary{min-width:220px}
+.res__hold .av{--size:36px}
+
+/* кінець наживо (Game.tsx is-live; перший знімок після входу чи перепідключення й reduced motion без нього): «+1» вискакує, число
+   кубків прокручується, як рахунок, вирішальна плитка перевертається. Без переходу між екранами (is-rise) ще й аркуш виїжджає, коли
+   хвиля вже йде (--res-at), а переможці сідають з перельотом по черзі (--i); з переходом аватари перелітають у аркуш самі */
+.res.is-rise{animation:res-up var(--d-slow) var(--ease-out) var(--res-at,0ms) backwards}
+.res.is-live .res__flip{animation:res-flip .7s var(--ease-out) calc(var(--res-at,0ms) + 200ms) backwards}
+.res.is-live .res__by{animation:res-pop .45s var(--ease-out) calc(var(--res-at,0ms) + 600ms) backwards}
+.res.is-rise .res__win li{animation:res-seat var(--d-slow) var(--ease-pop) calc(var(--res-at,0ms) + 300ms + var(--i,0) * 70ms) backwards}
+.res.is-live .res__w .delta{animation:res-plus var(--d-base) var(--ease-spring) calc(var(--res-at,0ms) + 640ms + var(--i,0) * 70ms) backwards}
+.res.is-live .res__cn{animation:res-roll var(--d-slow) var(--ease-out) calc(var(--res-at,0ms) + 700ms + var(--i,0) * 70ms) backwards}
+.res.is-live .res__win .streak{animation:res-streak .5s var(--ease-pop) calc(var(--res-at,0ms) + 1000ms) backwards}
+@keyframes res-up{from{transform:translateY(100%);opacity:0}}
 @keyframes res-flip{from{transform:rotateY(0)}}
 @keyframes res-pop{from{opacity:0;transform:scale(.6)}}
+@keyframes res-seat{from{opacity:0;scale:.4}}
+@keyframes res-plus{from{opacity:0;scale:.4}}
+@keyframes res-roll{from{opacity:0;translate:0 .7em}}
 @keyframes res-streak{from{opacity:0;transform:scale(.4) rotate(-12deg)}}
-@media (prefers-reduced-motion:reduce){.res__flip,.res__by,.res__win .streak{animation:none}}
-.res__cta{display:flex;justify-content:center;gap:var(--sp-3)}
-/* телефон і низький екран: дії завжди видно, вони прилипають до низу картки, коли переможців багато */
-@media (max-height:760px){
-  .res__cta{position:sticky;bottom:-32px;margin:0 -40px -32px;padding:12px 40px 32px;background:linear-gradient(transparent,rgb(14 15 20/.97) 12px)}
+@media (prefers-reduced-motion:reduce){.res{transition:none}.res.is-rise,.res.is-live *{animation:none}}
+
+/* низький десктоп: тихіше, щоб над аркушем лишалось більше дошки */
+@media (min-width:768px) and (max-height:820px){
+  .res__body{gap:14px;padding-bottom:14px}
+  .res__t{font-size:34px}
+  .res__win li{padding:12px 10px 10px}
+  .res__win .av{--size:44px}
+  .res__n{margin-top:8px}
+  .res__rest{padding-top:12px}
+  .res__foot{padding-top:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 }
-.res__cta .btn--primary{min-width:220px}
+/* телефон: аркуш на всю ширину, переможці одразу під заголовком; дії в один рядок, гість бачить, хто вирішує */
 @media (max-width:767px){
-  .res{padding:28px 20px 20px;gap:22px}
+  .res{width:100%}
+  .res__handle{padding-inline:16px}
+  .res__body{padding:2px 20px 16px;gap:16px}
+  .res__foot{padding:12px 20px calc(12px + env(safe-area-inset-bottom))}
   .res__t{font-size:var(--fs-h1)}
-  .res__win{gap:8px}
-  .res__win li{width:calc((100% - 16px) / 3);padding:16px 6px 14px}
-  .res__win .av{--size:48px}
-  .res__n{margin-top:12px;font-size:15px}
-  .res__w{font-size:17px;gap:6px}
-  .res__cta{flex-direction:column-reverse;position:sticky;bottom:-20px;margin:0 -20px -20px;padding:12px 20px 20px;background:linear-gradient(transparent,rgb(14 15 20/.97) 12px)}
-  .res__cta .btn{width:100%}
-  .res__move{gap:8px 10px;margin-top:-4px}
+  .res__top{gap:8px;order:-2}
+  .res__s{font-size:16px}
+  .res__win{gap:8px;order:-1}
+  .res__win li{width:calc((100% - 16px) / 3);padding:14px 6px 12px}
+  .res__win .av{--size:44px}
+  .res__n{margin-top:10px;font-size:15px}
+  .res__w{font-size:17px;gap:6px;flex-wrap:wrap;justify-content:center;row-gap:6px}   /* «+1» на свій рядок, коли й так не влізло */
+  .res__w .delta{height:24px;min-width:0;padding:0 6px}
+  .res__move{gap:8px 10px;margin-top:0}
   .res__face{height:40px;padding:0 12px;font-size:14px}
-  .res__w{flex-wrap:wrap;justify-content:center;row-gap:6px}   /* «+1» на свій рядок, коли кубків двоцифрово у вузькій картці */
+  .res__cta .btn{flex:1 1 0;min-width:0;padding:0 14px}
+  .res__cta .btn--primary{min-width:0}
+  .res__hold{flex:1;min-width:0;border-radius:16px}
+  /* доку в підсумках немає: місце під згорнутий аркуш, щоб склад команд прокручувався над ним */
+  .app:has(.cn-m[data-phase=over]){padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 }
-@media (max-height:500px){.res{gap:16px;padding-top:20px}.res__t{font-size:var(--fs-h1)}}
-@media (max-width:359px){.res{padding-inline:14px}.res__cta{margin-inline:-14px;padding-inline:14px}}   /* 320: місце для підказки на 24 літери */
+/* 375×553: заголовок і переможці над діями без прокрутки в межах 60% */
+@media (max-width:767px) and (max-height:700px){
+  .res__body{gap:12px;padding-bottom:12px}
+  .res__win li{padding:10px 6px 10px}
+  .res__win .av{--size:40px}
+  .res__n{margin-top:8px}
+  .res__w{margin-top:6px}
+}
+@media (max-width:359px){.res__body,.res__foot{padding-inline:14px}.res__cta{gap:8px}}
 
 /* перехід між екранами (room.css «перехід між екранами»): дошка сцени → арт лобі → рамка поля гри. Рамка порожня й без натисків,
    плитки під нею живі; слово на плитці не перепідганяється посеред руху */

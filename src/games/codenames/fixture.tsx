@@ -274,7 +274,20 @@ function reveal(card: number, by?: UserId) {
   if ((key !== v.team && key !== 'x') || left === 0) return pass();
   draw();
 }
-Object.assign(window, { pass, give, reveal: (card: number) => reveal(card), rebase, redraw: () => draw() });
+// window.win(): відкриття, що закінчує партію перемогою команди, чий хід, тим самим знімком, що й over, і ключ усім (як на сервері):
+// плитка перевертається, ключ проявляється хвилею, виїжджає аркуш підсумків
+function win() {
+  if (!f) return;
+  const v = f.view, t = v.team, card = v.board.findIndex((x, i) => x.by === null && BOARD[i][1] === t);
+  const by = v.order.find((p) => v.seats[p]?.team === t && v.seats[p]?.role === 'guesser') ?? f.me;
+  const players = v.order.filter((p) => v.seats[p]);
+  f.view = { ...v, phase: 'over', marks: {}, found: { ...v.found, [t]: v.found[t] + 1 },
+    board: v.board.map((x, i) => ({ ...x, key: BOARD[i][1], ...(i === card && { by, clue: v.clues.length - 1 }) })),
+    log: [...v.log, { n: v.log.length + 1, kind: 'reveal', card, by }],
+    over: { winner: t, reason: 'all', players, teams: Object.fromEntries(players.map((p) => [p, v.seats[p]!.team])) } };
+  draw();
+}
+Object.assign(window, { pass, give, win, reveal: (card: number) => reveal(card), rebase, redraw: () => draw() });
 function apply(a: Action) {
   if (a.type === 'endTurn') return pass();
   if (a.type === 'clue' && typeof a.number === 'number') return give(a.word, a.number);

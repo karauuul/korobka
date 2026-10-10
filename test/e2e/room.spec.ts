@@ -631,7 +631,7 @@ test('підгляд не липкий: «←» не закриває сесію
     await hostCta.click();
     await expect(board(host)).toHaveCount(25);
 
-    // кінець партії (меню корони): хто підглядав, лишається в кімнаті з «Підсумки»; тап відкриває підсумки, «У кімнату» гостя знову підглядає
+    // кінець партії (меню корони): хто підглядав, лишається в кімнаті з «Підсумки»; тап відкриває підсумки, «←» гостя знову підглядає
     await host.getByRole('button', { name: S.hostMenu }).click();
     const menu = host.getByRole('dialog', { name: S.hostMenu });
     await menu.getByRole('button', { name: S.endGame }).click();
@@ -643,7 +643,7 @@ test('підгляд не липкий: «←» не закриває сесію
     await guestCta.click();
     await expect(guest.locator('dialog.res[open]')).toBeVisible();
     await expect(guest.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
-    await guest.getByRole('button', { name: 'У кімнату' }).click();
+    await guest.locator('.mbar .back').click();
     await expect(room(guest)).toBeVisible();
     await expect(host.locator('dialog.res[open]')).toBeVisible();
 
@@ -667,6 +667,108 @@ test('підгляд не липкий: «←» не закриває сесію
     await host.getByRole('button', { name: 'Грати' }).click();
     await expect(lobby(guest)).toBeVisible();
     await expect(lobby(host)).toBeVisible();
+  } finally {
+    socks.forEach((s) => s.close());
+    await host.context().close();
+    await gctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// UX PR 10: підсумки аркушем над дошкою. Гість без кнопок, з чипом «Вирішує …», що йде за короною; ручка згортає аркуш до рядка;
+// фокус на заголовку аркуша; відмова «У кімнату» того, хто керує, видна в самому аркуші
+test('підсумки аркушем: «Вирішує» за короною, ручка, відмова «У кімнату» в аркуші', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-sheet-'));
+  const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
+  const { page: host, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base });
+  const gctx = await browser.newContext({ viewport: { width: 375, height: 553 }, isMobile: true, hasTouch: true, baseURL: base });
+  const socks: WebSocket[] = [];
+  try {
+    for (const name of ['Оля', 'Марко']) socks.push((await bot(base, code, name))());
+    const guest = await gctx.newPage();
+    await guest.goto(`/r/${code}`);
+    await guest.fill('#nick', 'Денис');
+    await guest.getByRole('button', { name: 'Увійти' }).click();
+    await expect(host.locator('.fit__n')).toContainText('4');
+    await host.getByRole('button', { name: 'Грати' }).click();
+    await host.getByRole('button', { name: S.cnStart }).click();
+    await expect(guest.locator('.cn-board .tile')).toHaveCount(25);
+    await host.getByRole('button', { name: S.hostMenu }).click();
+    const menu = host.getByRole('dialog', { name: S.hostMenu });
+    await menu.getByRole('button', { name: S.endGame }).click();
+    await host.waitForTimeout(600);
+    await menu.getByRole('button', { name: S.endGameSure }).click();
+    const sheet = (p: Page) => p.locator('dialog.res[open]');
+    for (const p of [host, guest]) {
+      await expect(sheet(p)).toBeVisible();
+      await expect(p.locator('#cn-res')).toBeFocused();
+      await expect(p.locator('main[data-phase="over"] .cn-board')).toBeVisible();   // дошка під аркушем, не під inert
+      await expect(p.locator('main[data-phase="over"]')).not.toHaveAttribute('inert');
+    }
+    // той, хто керує: «Ще раз» головна, «У кімнату» другорядна; гість: чип з короною замість кнопок
+    await expect(host.locator('.res__cta .btn--primary')).toHaveText(S.cnAgain);
+    await expect(host.locator('.res__cta .btn--secondary')).toHaveText(S.cnToRoom);
+    await expect(host.locator('.res__hold')).toHaveCount(0);
+    // низький ландшафт 812×375: аркуш теж не вищий за 60%, обидві кнопки в межах вікна, вміст прокручується всередині; ручка згортає
+    await host.setViewportSize({ width: 812, height: 375 });
+    const hostBox = () => sheet(host).evaluate((e) => { const r = e.getBoundingClientRect(); return { h: r.height, top: r.top }; });
+    await expect.poll(async () => (await hostBox()).h).toBeLessThanOrEqual(375 * 0.6 + 1);
+    for (const b of await host.locator('.res__cta button').all()) {
+      const r = (await b.boundingBox())!;
+      expect(r.y).toBeGreaterThanOrEqual(375 - 375 * 0.6 - 1);
+      expect(r.y + r.height).toBeLessThanOrEqual(375);
+    }
+    await host.locator('.res__handle').click();
+    await expect.poll(async () => Math.round((await hostBox()).top)).toBe(375 - 56);
+    await host.locator('.res__handle').click();
+    await expect(host.locator('.res__handle')).toHaveAttribute('aria-expanded', 'true');
+    await host.setViewportSize({ width: 1440, height: 900 });
+    await expect(guest.locator('.res__cta button')).toHaveCount(0);
+    await expect(guest.locator('.res__hold')).toHaveText('Вирішує Іван');
+    // телефон 375×553: розгорнутий аркуш не вищий за 60% екрана, згорнутий лишає над краєм лише ручку в 56 px
+    const box = () => sheet(guest).evaluate((e) => { const r = e.getBoundingClientRect(); return { h: r.height, top: r.top }; });
+    expect((await box()).h).toBeLessThanOrEqual(553 * 0.6 + 1);
+    const handle = guest.locator('.res__handle');
+    await expect(handle).toHaveAttribute('aria-expanded', 'true');
+    await expect(handle).toHaveAccessibleName(/^Кінець · Помаранчеві 0 з [89] · Сині 0 з [89]$/);   // рядок згорнутого аркуша, стан в aria-expanded
+    await handle.click();
+    await expect(handle).toHaveAttribute('aria-expanded', 'false');
+    await expect(guest.locator('.res__in')).toHaveAttribute('inert', '');
+    await expect.poll(async () => Math.round((await box()).top)).toBe(553 - 56);
+    await expect(guest.locator('.res__line')).toBeVisible();
+    await handle.click();
+    await expect(handle).toHaveAttribute('aria-expanded', 'true');
+    await expect(guest.locator('.res__in')).not.toHaveAttribute('inert');
+
+    // корону передали гостю: кнопки в нього, чип «Вирішує Денис» у колишнього
+    await host.locator('.capsule button.member', { hasText: 'Денис' }).click();
+    await host.getByRole('button', { name: S.crown }).click();
+    await expect(guest.locator('.res__cta .btn--primary')).toHaveText(S.cnAgain);
+    await expect(guest.locator('.res__hold')).toHaveCount(0);
+    await expect(host.locator('.res__hold')).toHaveText('Вирішує Денис');
+    await expect(host.locator('.res__cta button')).toHaveCount(0);
+
+    // «У кімнату» не дійшло (сокет ковтає game.end, ack немає 5 с): відмова в аркуші, біля кнопок; підсумки лишаються
+    await guest.evaluate(() => {
+      type Send = (this: unknown, d: unknown) => void;
+      const w = window as unknown as { WebSocket: { prototype: { send: Send } }; cut: boolean };
+      const proto = w.WebSocket.prototype, orig = proto.send;
+      w.cut = true;
+      proto.send = function (d) {
+        if (w.cut && typeof d === 'string' && d.includes('"game.end"')) return;
+        orig.call(this, d);
+      };
+    });
+    await guest.getByRole('button', { name: S.cnToRoom }).click();
+    await expect(guest.locator('.res__msg')).toHaveText(S.tryAgain, { timeout: 10_000 });
+    await expect(sheet(guest)).toBeVisible();
+    await expect(sheet(host)).toBeVisible();
+    // повтор доходить: сесію закрито для всіх
+    await guest.evaluate(() => { (window as unknown as { cut: boolean }).cut = false; });
+    await guest.getByRole('button', { name: S.cnToRoom }).click();
+    for (const p of [host, guest]) await expect(p.locator('main.room')).toBeVisible();
   } finally {
     socks.forEach((s) => s.close());
     await host.context().close();

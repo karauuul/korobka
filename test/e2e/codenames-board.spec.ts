@@ -524,3 +524,40 @@ test('свою плитку відкрили, хід завершили й да�
   await expect(page.locator('.clue__word')).toHaveText('море');
   await ctx.close();
 });
+
+// Фінал над дошкою (UX PR 10): відкриття, що закінчило партію, перевертає плитку, ключ невідкритих плиток проявляється хвилею
+// по діагоналі (--d = рядок + стовпчик), аркуш підсумків виїжджає; reduced motion і перший знімок після перепідключення без руху
+for (const mode of ['live', 'reduce', 'rebase'] as const) {
+  test(`кінець партії: ключ хвилею, аркуш над дошкою (${mode})`, async ({ browser }) => {
+    const { ctx, page } = await fixture(browser, 1440, 900);
+    if (mode === 'reduce') await page.emulateMedia({ reducedMotion: 'reduce' });
+    const shut = await page.$$eval('.cn-board .tile', (ts) => ts.flatMap((t, i) => (/\b(?:k|is)-[abnx]\b/.test(t.className) ? [] : [i])));
+    await page.evaluate((m) => {
+      const w = window as unknown as W & { win: () => void };
+      if (m === 'rebase') w.rebase();
+      w.win();
+    }, mode);
+    await expect(page.locator('dialog.res[open]')).toBeVisible();
+    const r = await page.evaluate(() => ({
+      flip: [...document.querySelectorAll<HTMLElement>('.cn-board .tile.is-flip')].map((t) => Number(t.dataset.i)),
+      wave: [...document.querySelectorAll<HTMLElement>('.cn-board .tile.is-wave')].map((t) => [Number(t.dataset.i), Number(t.style.getPropertyValue('--d'))]),
+      res: document.querySelector('.res')!.className,
+      keyed: document.querySelectorAll('.cn-board .tile[class*="k-"]').length,
+    }));
+    expect(r.keyed, 'ключ невідкритих у кожного').toBe(shut.length - 1);
+    if (mode === 'live') {
+      expect(r.flip).toHaveLength(1);
+      expect(r.wave.map(([i]) => i)).toEqual(shut.filter((i) => i !== r.flip[0]));
+      for (const [i, d] of r.wave) expect(d, `плитка ${i}`).toBe(Math.floor(i / 5) + (i % 5));
+      expect(r.res).toMatch(/\bis-live\b.*\bis-rise\b/);
+      // рух скінчився: класів руху немає, кінцевий стан той самий
+      await expect(page.locator('.cn-board .tile.is-wave')).toHaveCount(0, { timeout: 5000 });
+      await expect(page.locator('.res')).not.toHaveClass(/\bis-live\b/);
+    } else {
+      expect(r.wave).toEqual([]);
+      expect(r.res).not.toMatch(/\bis-(?:live|rise)\b/);
+    }
+    await expect(page.locator('#cn-res')).toBeFocused();
+    await ctx.close();
+  });
+}
