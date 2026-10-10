@@ -442,9 +442,9 @@ test('композер того, хто підказує далі, з’явля
   await ctx.close();
 });
 
-test('промах: вібрація й світіння того, хто підказує далі, чекають, доки плитка ляже', async ({ browser }) => {
+/** Стенд guess-rival (після промаху синіх хід того, хто підказує в помаранчевих), де кожна вібрація пам’ятає, чи плитка ще перевертається. */
+async function rival(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  // кожна вібрація пам’ятає, чи плитка ще перевертається
   await ctx.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'vibrate', { configurable: true, value: () => {
       const w = window as { buzz?: boolean[] };
@@ -456,11 +456,30 @@ test('промах: вібрація й світіння того, хто під
   await page.goto(`${base}/src/games/codenames/fixture.html?f=guess-rival`);
   await page.waitForSelector('.tile');
   const signal = () => page.evaluate(() => ({ flip: !!document.querySelector('.tile.is-flip'), call: !!document.querySelector('.is-call'), buzz: (window as { buzz?: boolean[] }).buzz ?? [] }));
+  return { ctx, page, signal };
+}
+/** Вкладка схована чи видна (код сторінки): document.hidden і visibilityState з подією, як при перемиканні вкладок. */
+const HIDE = (h: boolean) => `Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${h} });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => '${h ? 'hidden' : 'visible'}' });
+  document.dispatchEvent(new Event('visibilitychange'));`;
+
+test('промах: вібрація й світіння того, хто підказує далі, чекають, доки плитка ляже', async ({ browser }) => {
+  const { ctx, page, signal } = await rival(browser);
   expect((await midFlip(page, `window.reveal(${NEUTRAL})`)).flip, 'плитка ще перевертається').toBe(true);
   const mid = await signal();
   if (mid.flip) expect(mid, 'до кінця перевороту тихо').toMatchObject({ call: false, buzz: [] });
   await expect.poll(async () => (await signal()).buzz).toEqual([false]);
   await expect(page.locator('.is-call')).toHaveCount(1);
+  await ctx.close();
+});
+
+test('промах у прихованій вкладці: вібрація одразу, а світіння після повернення чекає, доки плитка ляже', async ({ browser }) => {
+  const { ctx, page, signal } = await rival(browser);
+  expect((await midFlip(page, `${HIDE(true)} window.reveal(${NEUTRAL})`, HIDE(false))).flip, 'плитка ще перевертається').toBe(true);
+  const mid = await signal();
+  if (mid.flip) expect(mid, 'вкладка видна, плитка ще перевертається').toMatchObject({ call: false, buzz: [true] });
+  await expect(page.locator('.is-call')).toHaveCount(1);
+  expect((await signal()).buzz, 'другої вібрації немає').toEqual([true]);
   await ctx.close();
 });
 
