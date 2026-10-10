@@ -124,6 +124,36 @@ class Bot {
   member(bot: Bot) { return this.room!.members.find((m) => m.id === bot.me)!; }
 }
 
+/** Керований годинник кімнат (start({ clock })): час рухає лише advance, таймери спрацьовують у свій час, рівні в порядку
+ *  створення. Межі запасів тоді не залежать від пауз планувальника під навантаженням. */
+function fakeClock(t = Date.now()) {
+  const timers: { at: number; seq: number; fn: () => void }[] = [];
+  let seq = 0;
+  return {
+    now: () => t,
+    after(ms: number, fn: () => void) { timers.push({ at: t + Math.max(1, ms), seq: seq++, fn }); },
+    advance(ms: number) {
+      const end = t + ms;
+      for (let next; (next = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.seq - b.seq)[0]);) {
+        timers.splice(timers.indexOf(next), 1);
+        t = next.at;
+        next.fn();
+      }
+      t = end;
+    },
+  };
+}
+type Srv = Awaited<ReturnType<typeof start>>;
+/** Сокети бота на сервері: close-подія прибирає сокет звідси, і лише тоді йде відлік grace. */
+const sockets = (srv: Srv, b: Bot) => [...srv.hub.live.get(code)!.clients].filter((c) => c.user === b.me).map((c) => c.ws);
+/** Чекає на стан сервера, якого клієнт не бачить: перевірка кожні 5 мс, до 5 с. */
+async function poll(check: () => boolean, what: string) {
+  for (const t0 = Date.now(); !check();) {
+    if (Date.now() - t0 > 5000) throw new Error(`не дочекався ${what}`);
+    await new Promise((r) => setTimeout(r, 5));
+  }
+}
+
 const ok = (a: Ack) => { assert.equal(a.ok, true, a.ok ? '' : a.code); return a as Extract<Ack, { ok: true }>; };
 const fail = (a: Ack, code: string) => assert.deepEqual(a.ok ? 'ok' : a.code, code);
 
@@ -652,10 +682,11 @@ test('розгортка /r/:code: назва з грою, онлайн і ні�
   }
 });
 
-// Регресії r2: запас власника скорочено до 400 мс, щоб не чекати 30 с.
+// Регресії r2: запас власника справжній, але годинник кімнат керований, тож тест не чекає 30 с і не залежить від пауз.
 test('корона: після рестарту в того, хто керував, а не у власника, що пішов; заступник не забирає кімнату', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  const opts = { port: 0, dataDir, games: { codenames: fake }, hostGrace: 400 };
+  const clock = fakeClock(), grace = 30_000;
+  const opts = { port: 0, dataDir, games: { codenames: fake }, hostGrace: grace, clock };
   let srv = await start(opts);
   port = srv.port;
   const [O, S, G] = ['Власник', 'Заступник', 'Гість'].map((n) => new Bot(n));
@@ -666,13 +697,16 @@ test('корона: після рестарту в того, хто керува
     await G.until((x) => x.members.filter((m) => m.online).length === 3 && x.hostId === O.me);
     // власника немає довше за запас: керує наступний за joinedAt
     O.ws!.close();
+    await poll(() => !sockets(srv, O).length, 'close-подія O');
+    clock.advance(grace + 50);
     await G.until((x) => x.hostId === S.me, 'корона в заступника');
     ok(await S.send({ t: 'room.pick', game: 'codenames' }));
     // заступник не передає керування і не прибирає власника (інакше власник отримував би 4003 до нового вечора)
     fail(await S.send({ t: 'room.crown', user: S.me }), 'NOT_HOST');
     fail(await S.send({ t: 'room.crown', user: G.me }), 'NOT_HOST');
     fail(await S.send({ t: 'room.kick', user: O.me }), 'BAD_ACTION');
-    // жорсткий рестарт: перший, хто перепідключився, бачить корону в заступника, хоч той ще без сокета, а не у власника
+    // жорсткий рестарт: перший, хто перепідключився, бачить корону в заступника, хоч той ще без сокета, а не у власника.
+    // Годинник після рестарту стоїть, тож усе нижче в межах запасу буту
     await srv.close();
     srv = await start({ ...opts, port });
     // boot кімнати, ще не завантаженої в пам’ять (крок профілю): та сама корона, що побачить перший, хто зайде
@@ -692,10 +726,11 @@ test('корона: після рестарту в того, хто керува
   }
 });
 
-// Тихий рестарт: запас resume скорочено до 800 мс, запас власника до 400 мс.
+// Тихий рестарт: запас resume 800 мс, запас власника 400 мс, годинник кімнат керований.
 test('тихий рестарт: перший перепідключений бачить усіх онлайн, хто не повернувся, зникає після запасу', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  const opts = { port: 0, dataDir, games: { codenames: fake }, hostGrace: 400, resume: 800 };
+  const clock = fakeClock();
+  const opts = { port: 0, dataDir, games: { codenames: fake }, hostGrace: 400, resume: 800, clock };
   let srv = await start(opts);
   port = srv.port;
   const [O, S, G, X] = ['Власник', 'Сестра', 'Гість', 'Четвертий'].map((n) => new Bot(n));
@@ -708,7 +743,6 @@ test('тихий рестарт: перший перепідключений б�
     await srv.close();
     for (const b of [O, S, G, X]) assert.equal(await b.closeCode(), 1012);
     srv = await start({ ...opts, port });
-    const t0 = Date.now();
     // головна сторінка і boot бачать їх онлайн ще до того, як кімната повернулась у пам’ять
     assert.deepEqual((await G.http('GET', `/api/rooms/${code}`)).body, { count: 4 });
     await G.connect();
@@ -717,9 +751,11 @@ test('тихий рестарт: перший перепідключений б�
     assert.equal(G.room!.hostId, O.me);
     await S.connect();
     await X.connect();
-    // O так і не повернувся: після запасу зникає без жодної нової події, корона в наступного за joinedAt
+    // O так і не повернувся: за мить до кінця запасу ще онлайн, після нього зникає без жодної нової події, корона в наступного за joinedAt
+    clock.advance(799);
+    assert.deepEqual((await G.http('GET', `/api/rooms/${code}`)).body, { count: 4 });
+    clock.advance(51);
     const r = await G.until((x) => !x.members.find((m) => m.id === O.me)!.online, 'O офлайн після запасу');
-    assert.ok(Date.now() - t0 >= 600, `O зник через ${Date.now() - t0} мс`);
     assert.deepEqual(on(r), [S.me, G.me, X.me].sort());
     assert.equal(r.hostId, S.me);
   } finally {
@@ -729,10 +765,11 @@ test('тихий рестарт: перший перепідключений б�
   }
 });
 
-// Межі тихого рестарту: запас 9 с, довший за grace 5 с.
+// Межі тихого рестарту: запас 9 с, довший за grace 5 с; годинник кімнат керований.
 test('тихий рестарт: ті, хто не повернувся, не сідають за стіл; повернений підлягає grace; список не переходить через бут', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  const opts = { port: 0, dataDir, games: { codenames: fake }, resume: 9000 };
+  const clock = fakeClock();
+  const opts = { port: 0, dataDir, games: { codenames: fake }, resume: 9000, clock };
   let srv = await start(opts);
   port = srv.port;
   const [O, S, G, X] = ['Власник', 'Сестра', 'Гість', 'Четвертий'].map((n) => new Bot(n));
@@ -752,9 +789,11 @@ test('тихий рестарт: ті, хто не повернувся, не с
     // G повернувся й знову пішов: звичайні 5 с grace, а не решта 9 с запасу
     await G.connect();
     G.ws!.close();
-    const t0 = Date.now();
-    await O.waitFor(() => (O.room && !O.member(G).online ? true : undefined), 'G офлайн після grace', 7000);
-    assert.ok(Date.now() - t0 < 6500, `G зник через ${Date.now() - t0} мс`);
+    await poll(() => !sockets(srv, G).length, 'close-подія G');
+    clock.advance(4999);
+    assert.deepEqual((await O.http('GET', `/api/rooms/${code}`)).body, { count: 4 });
+    clock.advance(51);
+    await O.waitFor(() => (O.room && !O.member(G).online ? true : undefined), 'G офлайн після grace');
     // бут, що зупинився, не завантаживши кімнату, не передає старий список: наступний бачить лише тих, хто має сокет
     await srv.close();
     srv = await start({ ...opts, port });
@@ -769,18 +808,11 @@ test('тихий рестарт: ті, хто не повернувся, не с
   }
 });
 
-test('корона не йде тому, хто щойно від’єднався; новий власник без сокета передає керування заступнику за запасом', async () => {
+test('корона не йде тому, хто від’єднується чи щойно від’єднався; новий власник без сокета передає керування заступнику за запасом', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  // Корона за правильної логіки переходить через grace від від’єднання S (~2050 мс), за помилкової (від зміни власника) не раніше
-  // pause + grace. Межа між ними рівно pause + grace, а запас близько 1 с з обох боків витримує паузи планувальника під навантаженням
-  const grace = 2000, pause = 1000;
-  // Сервер сам розсилає стан через hostGrace + 50 і resume + 50 мс після старту. Якби така розсилка прийшла після кінця запасу S,
-  // вона передала б корону замість таймера, який тут перевіряємо, навіть із затримкою циклу подій. Тому resume = grace, а S
-  // від’єднується лише після нашого таймера на ту саму тривалість, поставленого вже після старту: таймери Node з однаковою
-  // тривалістю спрацьовують у порядку створення, тож обидві розсилки гарантовано вже минули, хоч би як цикл подій затримався.
-  // На клієнті цих розсилок не видно: незмінений знімок сервер не шле. Інших розсилок без події до межі немає (grace S це 5 с)
-  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: grace, resume: grace });
-  const booted = new Promise((done) => setTimeout(done, grace + 50));
+  // Запас власника справжній, а годинник кімнат керований: межі не залежать від пауз планувальника
+  const clock = fakeClock(), grace = 30_000, pause = 10_000;
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: grace, clock });
   port = srv.port;
   const [O, S, G] = ['Власник', 'Наступник', 'Гість'].map((n) => new Bot(n));
   try {
@@ -788,20 +820,30 @@ test('корона не йде тому, хто щойно від’єднавс
     code = (await O.http('POST', '/api/rooms')).body.code;
     for (const b of [O, S, G]) await b.connect();
     await G.until((x) => x.members.filter((m) => m.online).length === 3);
-    await booted;
-    // S закрив вкладку: у межах grace ще «онлайн», але живого сокета немає
+    // запас буту минув: далі корона лише за присутністю
+    clock.advance(grace + 100);
+    // S закриває вкладку, але не дочитує відповідь: сервер отримав close-кадр (CLOSING), а close-події ще немає
+    S.ws!.pause();
     S.ws!.close();
-    await S.closeCode();
-    const awayAt = Date.now();
+    await poll(() => sockets(srv, S)[0]?.readyState === WebSocket.CLOSING, 'CLOSING у S');
     fail(await O.send({ t: 'room.crown', user: S.me }), 'BAD_ACTION');
-    // власник вийшов посеред запасу S: власником стає найдавніший, тобто S без сокета. Корону бере G, коли мине запас
-    // від від’єднання S, а не від зміни власника, і без жодної нової події
-    await new Promise((done) => setTimeout(done, pause));
+    S.ws!.resume();
+    await S.closeCode();
+    await poll(() => !sockets(srv, S).length, 'close-подія S');
+    const awayAt = clock.now();
+    // у межах grace S ще «онлайн», але без живого сокета корону не бере
+    fail(await O.send({ t: 'room.crown', user: S.me }), 'BAD_ACTION');
+    // власник вийшов посеред запасу S: власником стає найдавніший, тобто S без сокета
+    clock.advance(pause);
     ok(await O.send({ t: 'room.leave' }));
     const r = await G.until((x) => x.ownerId === S.me);
     assert.equal(r.hostId, S.me);
+    // за мить до кінця запасу від від’єднання S корона ще в нього (відмова розсилки не шле)
+    clock.advance(awayAt + grace - 1 - clock.now());
+    fail(await G.send({ t: 'room.pick', game: 'codenames' }), 'NOT_HOST');
+    // запас від від’єднання S минув: корону бере G без жодної нової події. Від зміни власника він минув би лише через pause
+    clock.advance(51);
     await G.until((x) => x.hostId === G.me, 'корона в заступника');
-    assert.ok(Date.now() - awayAt < pause + grace, `перехід через ${Date.now() - awayAt} мс від від’єднання`);
   } finally {
     [O, S, G].forEach((b) => b.ws?.close());
     await srv.close();

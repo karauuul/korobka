@@ -15,7 +15,7 @@ import { ProfileBody, newUserId, readSid, sidCookie } from './auth.ts';
 import { injectBoot, renderRoom } from './boot.ts';
 import { openDb } from './db.ts';
 import { VT_HUSH_CSP } from './vt-hush.ts';
-import { createHub, type Defs } from './rooms.ts';
+import { createHub, type Clock, type Defs } from './rooms.ts';
 
 const DIST = resolve(import.meta.dirname, '../../dist');
 const MAX_ROOMS = 300;
@@ -124,10 +124,11 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string
   else pipeline(createReadStream(file), res, () => {});
 }
 
-/** Сервер на port (0 = будь-який вільний) з БД у dataDir. close() шле bye і 1012 сокетам і закриває БД (SIGTERM, тести). */
-export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS, hostGrace = undefined as number | undefined, resume = undefined as number | undefined, touchEvery = undefined as number | undefined } = {}) {
+/** Сервер на port (0 = будь-який вільний) з БД у dataDir. close() шле bye і 1012 сокетам і закриває БД (SIGTERM, тести).
+ *  clock: час кімнат (тести рухають його явно), hub: кімнати для перевірок у тестах. */
+export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS, hostGrace = undefined as number | undefined, resume = undefined as number | undefined, touchEvery = undefined as number | undefined, clock = undefined as Clock | undefined } = {}) {
   const db = openDb(dataDir);
-  const hub = createHub(db, games, log, BUILD, hostGrace, resume, touchEvery);
+  const hub = createHub(db, games, log, BUILD, { hostGrace, resume, touchEvery, clock });
 
   // Ліміти: фіксоване вікно в хвилину на IP і маршрут (spec 3.10). Живуть у процесі сервера, тож рестарт їх скидає
   const hits = new Map<string, { n: number; reset: number }>();
@@ -281,6 +282,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   log('start', { port: actual, build: BUILD });
   return {
     port: actual,
+    hub,
     async close() {
       clearInterval(minute);
       hub.stop();
