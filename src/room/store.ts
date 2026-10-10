@@ -23,6 +23,7 @@ export type State = {
 let state: State;
 let shown: State;   // що бачить React: під час переходу на кадр відстає від state, доки браузер знімає старий екран
 let held = false;
+let wait = 0, seq = 0;   // номер переходу, що чекає чанк гри (0: ніхто не чекає)
 const subs = new Set<() => void>();
 
 /** Ключ екрана: кімната, лобі, гра, підсумки; null до кімнати (крок профілю, очікування першого знімка). */
@@ -36,9 +37,16 @@ export function screen(s: State): 'room' | 'setup' | 'play' | 'over' | null {
 
 const notify = () => {
   held = false;
+  wait = 0;
   shown = state;
   for (const f of subs) f();
 };
+
+/** Скільки перехід на екран гри чекає її чанк: далі екран міняється без переходу (знак очікування, потім лобі). */
+export const CHUNK_WAIT = 300;
+let pend: (s: State) => Promise<unknown> | null = () => null;
+/** Чанк гри нового екрана ще в дорозі (games.ts pending): проміс, інакше null. Окремо, бо games.ts тягне import.meta.glob. */
+export const gate = (f: typeof pend) => { pend = f; };
 
 export const get = () => state;
 export const init = (s: State) => { state = shown = s; };
@@ -47,11 +55,25 @@ export const init = (s: State) => { state = shown = s; };
 export function set(patch: Partial<State>, still = false) {
   const was = screen(state);
   state = { ...state, ...patch };
+  // перший знімок після перепідключення не чекає чанка: показуємо одразу, без переходу
+  if (held && still && wait) return notify();
   if (held) return;
   const now = screen(state);
   if (!still && was && now && was !== now) {
     held = true;
-    transition(notify);
+    // екран гри без завантаженого чанка в новому знімку мав би знак очікування, і дошка згасла б замість перельоту: чекаємо
+    // чанк до CHUNK_WAIT, далі перехід (зміни за цей час ідуть тим самим рендером) або, якщо чанк ще не прийшов, без переходу
+    const p = now === 'room' ? null : pend(state);
+    if (!p) return void transition(notify);
+    const n = wait = ++seq;
+    const t = setTimeout(() => { if (wait === n) notify(); }, CHUNK_WAIT);
+    void p.then(() => {
+      clearTimeout(t);
+      if (wait !== n) return;   // уже показано: запізнився чи прийшов перший знімок сокета
+      if (screen(state) === screen(shown)) return notify();
+      wait = 0;
+      transition(notify);
+    });
   } else notify();
 }
 const subscribe = (f: () => void) => {

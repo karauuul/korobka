@@ -11,10 +11,11 @@ import { start } from '../../src/server/main.ts';
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 
-type Rec = { old: Record<string, number>; new: Record<string, number> | null; ready: string; finished: string; wait: number; render: number };
+type Rec = { old: Record<string, number>; new: Record<string, number> | null; ready: string; finished: string; wait: number; render: number; groups: number; wide: number };
 
 /** Обгортка startViewTransition: імена на старому й новому кадрі (скільки елементів з кожним), чим скінчились ready й finished,
- *  скільки браузер тримав старий кадр до колбека і скільки тривав рендер у ньому. */
+ *  скільки браузер тримав старий кадр до колбека і скільки тривав рендер у ньому; скільки груп летить і скільки з них
+ *  досі міняють width/height (після ready їх лишає без розміру shared/vt.ts, тоді рух без розкладки щокадру). */
 const SPY = () => {
   const w = window as unknown as { vt: Rec[] };
   w.vt = [];
@@ -30,7 +31,7 @@ const SPY = () => {
   Document.prototype.startViewTransition = function (this: Document, arg?: unknown) {
     const cb = (typeof arg === 'function' ? arg : (arg as { update?: () => void } | undefined)?.update) as (() => void) | undefined;
     const at = performance.now();
-    const rec: Rec = { old: names(), new: null, ready: 'pending', finished: 'pending', wait: 0, render: 0 };
+    const rec: Rec = { old: names(), new: null, ready: 'pending', finished: 'pending', wait: 0, render: 0, groups: 0, wide: 0 };
     w.vt.push(rec);
     const t = orig.call(this, () => {
       const s = performance.now();
@@ -39,7 +40,15 @@ const SPY = () => {
       rec.render = performance.now() - s;
       rec.new = names();
     });
-    t.ready.then(() => { rec.ready = 'ok'; }, (e: Error) => { rec.ready = e.message; });
+    t.ready.then(() => {
+      rec.ready = 'ok';
+      // мікрозадача після реакції shared/vt.ts на той самий ready
+      queueMicrotask(() => {
+        const g = document.getAnimations().map((a) => a.effect as KeyframeEffect).filter((e) => e.pseudoElement?.startsWith('::view-transition-group('));
+        rec.groups = g.length;
+        rec.wide = g.filter((e) => e.getKeyframes().some((k) => 'width' in k || 'height' in k)).length;
+      });
+    }, (e: Error) => { rec.ready = e.message; });
     t.finished.then(() => { rec.finished = 'ok'; }, (e: Error) => { rec.finished = e.message; });
     return t;
   } as typeof orig;
@@ -60,12 +69,14 @@ const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, is
 const DESK: BrowserContextOptions = { viewport: { width: 1440, height: 900 } };
 
 /** Кімната з тим, хто керує (сторінка), і трьома гостями-сокетами: «Грати» вже можна. */
-async function table(browser: Browser, opts: BrowserContextOptions) {
+async function table(browser: Browser, opts: BrowserContextOptions, hold?: Promise<void>) {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-vt-'));
   const srv = await start({ port: 0, dataDir });
   const base = `http://localhost:${srv.port}`;
   const ctx = await browser.newContext(opts);
   await ctx.addInitScript(SPY);
+  // чанк гри в дорозі, доки hold не скінчиться
+  if (hold) await ctx.route(/\/assets\/Game-[^/]*\.js$/, async (r) => { await hold; await r.continue(); });
   const page = await ctx.newPage();
   await page.goto(base + '/');
   await page.fill('#nick', 'Іван');
@@ -94,14 +105,15 @@ async function hop(page: Page, n: number) {
   await expect.poll(async () => { const r = (await recs(page))[n - 1]; return [r.ready, r.finished]; }).toEqual(['ok', 'ok']);
   await expect(page.locator('html')).not.toHaveClass(/\bis-vt\b/);
 }
-/** Імена кадру: кожне один раз, корінь без імені, дошка й аватари всіх чотирьох (на телефоні в грі склад команд до трьох). */
+/** Імена кадру: кожне один раз, корінь без імені, дошка й аватари всіх чотирьох (на телефоні в грі склад команд до трьох);
+ *  ще заголовок сцени чи лобі, що стоїть над дошкою. */
 function names(m: Record<string, number> | null, avs: number) {
   expect(m).not.toBeNull();
   const dup = Object.entries(m!).filter(([, k]) => k > 1);
   expect(dup, 'дубль імені переходу').toEqual([]);
   expect(Object.keys(m!)).toContain('art');
   expect(Object.keys(m!).filter((n) => n.startsWith('av-')).length).toBe(avs);
-  expect(Object.keys(m!).every((n) => n === 'art' || n.startsWith('av-')), JSON.stringify(m)).toBe(true);
+  expect(Object.keys(m!).every((n) => n === 'art' || n === 'hero-t' || n === 'band-t' || n.startsWith('av-')), JSON.stringify(m)).toBe(true);
 }
 
 for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
@@ -169,6 +181,8 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       names(r[4].old, 4); names(r[4].new, 4);
       // перехід додає лише паузу рендера до колбека (потік вільний, натиски йдуть); рендер нового екрана той самий, що й без переходу
       for (const x of r) expect(x.wait, 'старий кадр до колбека').toBeLessThan(500);
+      // групи летять лише transform: розмір кінцевий, розкладка щокадру не рахується
+      for (const x of r) expect([x.groups > 0, x.wide], 'групи без width/height').toEqual([true, 0]);
       test.info().annotations.push({ type: 'vt', description: r.map((x) => `${x.wait.toFixed(0)}+${x.render.toFixed(0)} мс`).join(', ') });
     } finally {
       await close();
@@ -191,6 +205,44 @@ test('reduced motion і прихована вкладка: екран міняє
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
     expect(await recs(page)).toEqual([]);
     await expect(page.locator('html')).not.toHaveClass(/\bis-vt\b/);
+  } finally {
+    await close();
+  }
+});
+
+test('reduced motion посеред переходу: перехід обривається до кінцевого кадру', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const { page, close } = await table(browser, DESK);
+  try {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Animation.enable');
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.02 });   // 640 мс стають 32 с
+    await page.getByRole('button', { name: 'Грати' }).click();
+    await expect.poll(async () => (await recs(page))[0]?.ready).toBe('ok');
+    await expect(page.locator('html')).toHaveClass(/\bis-vt\b/);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('html')).not.toHaveClass(/\bis-vt\b/, { timeout: 2000 });
+    expect(await page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).pseudoElement?.startsWith('::view-transition')).length)).toBe(0);
+    await expect(page.locator('main.launch')).toBeVisible();
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
+  } finally {
+    await close();
+  }
+});
+
+test('чанк гри в дорозі: перехід чекає його недовго, далі екран без переходу (знак очікування, не дошка, що гасне)', async ({ browser }) => {
+  test.setTimeout(60_000);
+  let go = () => {};
+  const { page, close } = await table(browser, DESK, new Promise<void>((r) => { go = r; }));
+  try {
+    await page.getByRole('button', { name: 'Грати' }).click();
+    await expect(page.locator('.play .wait')).toBeVisible();
+    go();
+    await expect(page.locator('main.launch')).toBeVisible();
+    expect(await recs(page), 'без переходу').toEqual([]);
+    // далі чанк уже є: лобі → гра летить, як завжди
+    await page.getByRole('button', { name: 'Почати' }).click();
+    await hop(page, 1);
   } finally {
     await close();
   }

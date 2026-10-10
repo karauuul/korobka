@@ -647,6 +647,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 /* перехід між екранами (room.css «перехід між екранами»): дошка сцени → арт лобі → рамка поля гри. Рамка порожня й без натисків,
    плитки під нею живі; слово на плитці не перепідганяється посеред руху */
 .is-vt .band__art .art__vt{view-transition-name:art}
+.is-vt .band__title{view-transition-name:band-t}   /* над дошкою, що летить (room.css) */
 .cn-board{position:relative}
 .cn-board__vt{position:absolute;inset:0;pointer-events:none}
 .is-vt .cn-board__vt{view-transition-name:art}

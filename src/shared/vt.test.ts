@@ -8,6 +8,8 @@ function fake(o: { api?: boolean; hidden?: boolean; still?: boolean; reject?: bo
   const calls: (() => void)[] = [];
   let end = () => {};
   const flushed: number[] = [];
+  const log: string[] = [];
+  let calm: (() => void) | null = null;
   const e: Env = {
     doc: {
       hidden: o.hidden ?? false,
@@ -16,13 +18,19 @@ function fake(o: { api?: boolean; hidden?: boolean; still?: boolean; reject?: bo
         calls.push(update);
         const fail = () => Promise.reject(new DOMException('Transition was skipped', 'AbortError'));
         const finished = o.reject ? fail() : new Promise<void>((r) => { end = r; });
-        return { ready: o.reject ? fail() : Promise.resolve(), finished, updateCallbackDone: o.reject ? fail() : Promise.resolve() };
+        return {
+          ready: o.reject ? fail() : Promise.resolve(), finished, updateCallbackDone: o.reject ? fail() : Promise.resolve(),
+          skipTransition: () => { log.push('skip'); update(); end(); },
+        };
       },
     },
     still: () => o.still ?? false,
     flush: (f) => { flushed.push(1); f(); },
+    mark: () => log.push(`mark:${cls.has('is-vt') ? 'vt' : '-'}:${flushed.length}`),
+    ready: () => log.push('ready'),
+    calm: (f) => { calm = f; log.push('calm+'); return () => { calm = null; log.push('calm-'); }; },
   };
-  return { e, cls, calls, flushed, end: () => end() };
+  return { e, cls, calls, flushed, log, end: () => end(), calm: () => calm?.() };
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -89,4 +97,21 @@ test('startViewTransition кидає: update синхронно, клас при
   assert.equal(n, 1);
   assert.equal(f.cls.size, 0);
   assert.equal(busy(), false);
+});
+
+test('перед кожним знімком mark (старий під is-vt, новий після flush); ready після ready; reduced motion посеред переходу: skipTransition', async () => {
+  const f = fake();
+  let n = 0;
+  assert.equal(transition(() => n++, f.e), true);
+  assert.deepEqual(f.log, ['mark:vt:0', 'calm+'], 'старий кадр: аватари без виду вже без імені');
+  await tick();
+  assert.ok(f.log.includes('ready'));
+  f.calls[0]();
+  assert.equal(f.log.at(-1), 'mark:vt:1', 'новий кадр: після рендера');
+  f.calm();
+  assert.ok(f.log.includes('skip'));
+  await tick();
+  assert.equal(busy(), false);
+  assert.equal(f.log.at(-1), 'calm-', 'відписка після кінця');
+  assert.equal(n, 1);
 });

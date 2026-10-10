@@ -338,7 +338,21 @@ div.pm__row:hover{background:none}
   top:max(0px,var(--by) - 22em);bottom:max(0px,100cqh - var(--by) - 22em)}
 .art__vt>.board{left:min(var(--bx),28em);top:min(var(--by),22em)}
 .is-vt .hero__art .art__vt{view-transition-name:art}
-.is-vt [data-vt]{view-transition-name:var(--vt)}
-.is-vt::view-transition-group(*){animation-duration:var(--d-hero);animation-timing-function:var(--ease-in-out)}
+/* аватар, якого не видно (поза вікном, за краєм блока, під доком), без імені: data-vt-off ставить shared/vt.ts перед знімком */
+.is-vt [data-vt]:not([data-vt-off]){view-transition-name:var(--vt)}
+.is-vt::view-transition-group(*){animation-duration:var(--d-hero);animation-timing-function:var(--ease-in-out);z-index:1}
+/* дошка під аватарами. Знімки дошки міняються за перші --d-base, далі летить лише новий: зрізаний краєм арту старий
+   (сцена кімнати на 1440) і велика дошка над смугою підказки й заголовком не летять усі 640 мс */
+.is-vt::view-transition-group(art){z-index:0}
+.is-vt::view-transition-old(art),.is-vt::view-transition-new(art){animation-duration:var(--d-base);animation-timing-function:var(--ease-in-out)}
+/* заголовок сцени й лобі над дошкою, що летить (на екрані дошка під ним), і не летить: старий зникає одразу, як решта
+   старого екрана, новий стоїть на місці з першого кадру */
+.is-vt .hero__title{view-transition-name:hero-t}
+.is-vt::view-transition-group(hero-t),.is-vt::view-transition-group(band-t){z-index:2}
+.is-vt::view-transition-old(hero-t),.is-vt::view-transition-old(band-t){animation:none;opacity:0}
+.is-vt::view-transition-new(hero-t),.is-vt::view-transition-new(band-t){animation:none}
+/* край старого знімка, де арт різав дошку, розмитий (маска статична, рухається лише opacity) */
+.is-vt::view-transition-old(art){mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent),
+  linear-gradient(transparent,#000 8%,#000 92%,transparent);mask-composite:intersect}
 /* хто є лише на одному з двох екранів, з’являється чи гасне на місці, коротко */
 .is-vt::view-transition-old(*):only-child,.is-vt::view-transition-new(*):only-child{animation-duration:var(--d-base)}
