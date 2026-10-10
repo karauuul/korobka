@@ -798,11 +798,13 @@ test.describe('смуга зв’язку', () => {
     try {
       for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
       await expect(page.locator('.dock .btn--primary')).toHaveText('Грати');
-      // док щойно з’явився: перші 500 мс «Грати» тапів не бере (на завантаженій машині док малюється пізніше, тож повтор)
+      // док щойно з’явився: перші 500 мс «Грати» тапів не бере (на завантаженій машині док малюється пізніше, тож повтор).
+      // Лише «Грати» в доку кімнати: у лобі на тому самому місці «Почати», і повтор посеред переходу не мусить його натиснути
+      const play = page.locator('main.room .dock').getByRole('button', { name: 'Грати', exact: true });
       await expect(async () => {
-        if (await page.locator('main.room').isVisible()) await page.locator('.dock .btn--primary').click();   // у лобі там само «Почати»
+        if (await play.isVisible()) await play.click({ timeout: 1000 });
         await expect(page.locator('main.launch')).toBeVisible({ timeout: 1000 });
-      }).toPass();
+      }).toPass({ timeout: 10_000 });
       await page.clock.runFor(600);   // «Почати» на тому самому місці не бере тап у перші 500 мс лобі
       await page.getByRole('button', { name: S.cnStart }).click();
       await expect(page.locator('.cn-board .tile')).toHaveCount(25);
