@@ -19,7 +19,7 @@ type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolea
 /** Корона в шапці: відкриває меню «Керування» від себе. */
 const Crown = ({ open }: { open: (at: Anchor) => void }) => (
   <button className="btn btn--secondary btn--icon btn--sm crown-btn" type="button" aria-label={S.hostMenu} aria-haspopup="dialog" title={S.hostMenu}
-    onClick={(e) => open(anchorOf(e.currentTarget))}><i className="i i-crown" /></button>
+    onClick={(e) => open(anchorOf(e.currentTarget, () => document.querySelector('.crown-btn')))}><i className="i i-crown" /></button>
 );
 
 /** Смуга зв’язку в шапці поверх знака (на телефоні без зв’язку ще й коду з посиланням; absolute, місця не займає): без зв’язку храповик і «Немає зв’язку»; сервер перезапускається: лише знак,
@@ -150,27 +150,47 @@ export function PlayerMenu({ m, crown, at, onClose }: { m: MemberView; crown: bo
   );
 }
 
-/** Меню корони «Керування» (spec v2 1.5, 2.6): пункти дає гра чистою функцією з view (host.ts), «Правила» завжди. Завершити партію лише
- *  повторним тапом. Знімок з дією вже застосовано, коли send повертається (net.ts), тож меню закривається над новим екраном.
- *  ponytail: одне озброєння на меню, бо пункт із sure поки один (завершити). */
-export function HostMenu({ game, view, at, onClose }: { game: GameId; view: unknown; at: Anchor; onClose: () => void }) {
+/** Меню корони «Керування» (spec v2 1.5, 2.6): пункти дає гра чистою функцією з view (host.ts), «Правила» завжди. */
+export function HostMenu({ game, sid, view, at, onClose }: { game: GameId; sid: string; view: unknown; at: Anchor; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [sure, tap] = useSure(), [err, setErr] = useState('');
   useMenu(ref, at, onClose);
-  const run = async (h: HostAction) => {
+  const acts = hostActionsOf(game, view);
+  return (
+    <dialog className="pm glass pm--host" ref={ref} onClose={onClose} onClick={lightDismiss} aria-label={S.hostMenu}>
+      {/* інша сесія, хід чи партія (ключі пунктів) скидають озброєне «Так, завершити»: старе підтвердження не закриває нову партію */}
+      <HostActs key={`${sid}:${acts.map((h) => h.key).join()}`} acts={acts} close={() => ref.current?.close()} />
+      <a className="pm__act" href={`/rules/${game}`} target="_blank" rel="noopener" onClick={() => ref.current?.close()}><i className="i i-rules" />{S.rules}</a>
+    </dialog>
+  );
+}
+
+/** Пункти меню корони. Підтверджене завершення спершу закриває меню, потім шле: dialog не лишається у верхньому шарі, коли знімок
+ *  міняє екран переходом (shared/vt.ts), а повторний тап нікуди не дійде, бо підтвердження приймається лише через 400 мс після озброєння.
+ *  Решта (перемішати) чекає ack зі знімком (net.ts) з відкритим меню, і поки дія в дорозі, другий тап нічого не шле.
+ *  ponytail: одне озброєння на меню, бо пункт із sure поки один (завершити). */
+function HostActs({ acts, close }: { acts: HostAction[]; close: () => void }) {
+  const [sure, tap] = useSure(), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const go = async (h: HostAction) => {
+    if (busy) return;
+    if (h.sure) {
+      close();
+      return void send(h.msg);
+    }
+    setBusy(true);
     const a = await send(h.msg);
-    if (a.ok) ref.current?.close();
+    setBusy(false);
+    if (a.ok) close();
     else setErr(a.code === 'OFFLINE' ? S.offline : S.tryAgain);
   };
   return (
-    <dialog className="pm glass pm--host" ref={ref} onClose={onClose} onClick={lightDismiss} aria-label={S.hostMenu}>
-      {hostActionsOf(game, view).map((h) => (
-        <button key={h.key} className={cls('pm__act', h.sure && sure && 'is-sure')} type="button" onClick={() => (h.sure ? tap(() => void run(h)) : void run(h))}>
+    <>
+      {acts.map((h) => (
+        <button key={h.key} className={cls('pm__act', h.sure && sure && 'is-sure')} type="button" aria-disabled={busy || undefined}
+          onClick={() => (h.sure ? tap(() => void go(h)) : void go(h))}>
           <i className={`i ${h.icon}`} />{h.sure && sure ? h.sure : h.label}
         </button>
       ))}
-      <a className="pm__act" href={`/rules/${game}`} target="_blank" rel="noopener" onClick={() => ref.current?.close()}><i className="i i-rules" />{S.rules}</a>
       <p className="pm__msg" role="status">{err}</p>
-    </dialog>
+    </>
   );
 }

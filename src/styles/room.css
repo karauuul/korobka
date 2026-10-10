@@ -211,6 +211,7 @@ button.member,button.player{cursor:pointer;border-radius:12px}
 .pm__act .i{--s:18px;color:var(--t2)}
 .pm__act:hover{background:rgb(255 255 255/.06)}
 .pm__act.is-sure,.pm__act.is-sure .i{color:var(--danger)}
+.pm__act[aria-disabled]{opacity:.5;cursor:default}   /* дія меню в дорозі: другий тап нічого не шле */
 .pm__head{margin-bottom:8px}
 .pm__row .av{--size:32px}
 .pm__row .host{width:16px;height:16px;border-radius:5px;right:-5px;top:-5px;box-shadow:0 0 0 2px #1b1c24}

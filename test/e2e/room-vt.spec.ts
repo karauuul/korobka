@@ -184,10 +184,11 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       names(r[3].old, team); names(r[3].new, 4);
       names(r[4].old, 4); names(r[4].new, 4);
       // перехід додає лише паузу рендера до колбека (потік вільний, натиски йдуть); рендер нового екрана той самий, що й без переходу
-      for (const x of r) expect(x.wait, 'старий кадр до колбека').toBeLessThan(500);
+      // числа в звіті й тоді, коли перевірка нижче впаде: видно, який перехід чекав
+      test.info().annotations.push({ type: 'vt', description: r.map((x) => `${x.wait.toFixed(0)}+${x.render.toFixed(0)} мс`).join(', ') });
+      for (const [i, x] of r.entries()) expect(x.wait, `старий кадр до колбека, перехід ${i}`).toBeLessThan(500);
       // групи летять лише transform: розмір кінцевий, розкладка щокадру не рахується
       for (const x of r) expect([x.groups > 0, x.wide], 'групи без width/height').toEqual([true, 0]);
-      test.info().annotations.push({ type: 'vt', description: r.map((x) => `${x.wait.toFixed(0)}+${x.render.toFixed(0)} мс`).join(', ') });
     } finally {
       await close();
     }

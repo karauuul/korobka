@@ -162,7 +162,7 @@ export function App() {
       </div>
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
       {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id && picked.online} at={menu?.at} onClose={() => setMenu(null)} />}
-      {crown && host && session && <HostMenu game={session.game} view={session.view} at={crown} onClose={() => setCrown(null)} />}
+      {crown && host && session && <HostMenu game={session.game} sid={session.id} view={session.view} at={crown} onClose={() => setCrown(null)} />}
     </>
   );
 }
