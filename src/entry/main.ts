@@ -71,7 +71,7 @@ async function save(name: string) {
   try {
     const r = await fetch('/api/profile', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, avatar: me.avatar } satisfies ProfileUpdate), signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ name, avatar: me.avatar } satisfies ProfileUpdate), signal: AbortSignal.timeout(8000), keepalive: true,   // переживе й перехід у кімнату після 2 с
     });
     // ponytail: 404 мовчки, поки сервер без маршруту; профіль лишається в localStorage
     if (!r.ok && r.status !== 404) throw new Error(String(r.status));

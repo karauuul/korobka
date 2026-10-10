@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
-import { PLAYABLE, preloadGame, tapPlay } from './games.ts';
+import { PLAYABLE, SOON, preloadGame, tapPlay } from './games.ts';
 import { send } from './net.ts';
 import { hopTile } from './presence.ts';
 import { set } from './store.ts';
-import { Art, Av, Who, cls, useShare } from './ui.tsx';
+import { Art, Av, SoonTile, Who, cls, useShare } from './ui.tsx';
 
 type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean; restarting: boolean; fresh: readonly UserId[] };
 
@@ -106,15 +106,11 @@ export const Rules = ({ game }: { game: GameId }) => (
  *  Ігри з реєстру без екрана стоять приглушеною плиткою «скоро» без дії: видно, що вибір є, просто ця гра ще не готова. */
 function Switcher({ room, can }: { room: RoomView; can: boolean }) {
   const label = (id: GameId) => <span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span>;
-  const tiles = (Object.keys(GAMES) as GameId[]).map((id) => {
-    if (!PLAYABLE.includes(id)) {
-      return <div key={id} className="switch is-soon" aria-disabled="true"><Art game={id} />{label(id)}<span className="switch__soon">{S.soon}</span></div>;
-    }
-    return can
-      ? <button key={id} type="button" className={cls('switch', id === room.pick && 'is-on')} aria-pressed={id === room.pick}
-          onClick={() => id !== room.pick && send({ t: 'room.pick', game: id })}><Art game={id} />{label(id)}</button>
-      : <div key={id} className={cls('switch', id === room.pick && 'is-on')} aria-current={id === room.pick || undefined}><Art game={id} />{label(id)}</div>;
-  });
+  const tiles = [...PLAYABLE.map((id) => can
+    ? <button key={id} type="button" className={cls('switch', id === room.pick && 'is-on')} aria-pressed={id === room.pick}
+        onClick={() => id !== room.pick && send({ t: 'room.pick', game: id })}><Art game={id} />{label(id)}</button>
+    : <div key={id} className={cls('switch', id === room.pick && 'is-on')} aria-current={id === room.pick || undefined}><Art game={id} />{label(id)}</div>),
+  ...SOON.map((id) => <SoonTile key={id} game={id} button={can} />)];
   return can ? <nav className="switcher" aria-label={S.games}>{tiles}</nav> : <div className="switcher" role="group" aria-label={S.games}>{tiles}</div>;
 }
 

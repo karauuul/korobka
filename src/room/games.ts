@@ -66,6 +66,8 @@ export const sinceTap = () => performance.now() - tap;
 
 /** Ігри, які можна обрати й запустити: є екран. Решта реєстру в перемикачі лише «скоро». Сервер так само відмовляє в room.pick грі без правил у реєстрі. */
 export const PLAYABLE = (Object.keys(GAMES) as GameId[]).filter((id) => `../games/${id}/Game.tsx` in MODULES);
+/** Решта реєстру: у перемикачі й вітрині плиткою «скоро» після готових. */
+export const SOON = (Object.keys(GAMES) as GameId[]).filter((id) => !PLAYABLE.includes(id));
 
 // «Твій хід»: чиста функція з view (src/games/<id>/signal.ts), не екран: оболонка стежить за ходом і тоді, коли гру не показано
 const TURNS = import.meta.glob<(v: any) => Turn>('../games/*/signal.ts', { eager: true, import: 'turn' });

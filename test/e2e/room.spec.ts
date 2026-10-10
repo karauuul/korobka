@@ -51,7 +51,7 @@ test('кімната на двох: посилання, живий профіл�
   await expect(guest.locator('dialog.pf')).toHaveCount(0);
 
   // обрати можна лише гру з екраном (аудит F04), але рядок «Ігри» видно й з однією: решта реєстру «скоро»; обидва бачать ту саму сцену
-  await expect(host.getByRole('button', { name: /Детектив клуб/ })).toHaveCount(0);
+  await expect(host.getByRole('button', { name: /Детектив клуб/ })).toBeDisabled();
   await expect(host.locator('.switcher')).toBeVisible();
   await expect(guest.locator('.switcher')).toBeVisible();
   await expect(host.locator('.hero__title')).toContainText('Кодові');
@@ -98,14 +98,15 @@ test('перемикач ігор з однією готовою грою: Де�
       await expect(door).toHaveCount(1);
       await expect(door).toContainText('Детектив клуб');
       await expect(door.locator('.switch__soon')).toHaveText(S.soon);
-      await expect(door).toHaveAttribute('aria-disabled', 'true');
+      await expect(host.locator('.door__games button')).toHaveCount(0);
       await expect(host.locator('.door__games .switch:not(.is-soon)')).toContainText('Кодові імена');
 
+      // слухач до «Створити»: сокет кімнати не відкриється раніше, ніж його почують
+      const sent: string[] = [], socks: string[] = [];
+      host.on('websocket', (ws) => { socks.push(ws.url()); ws.on('framesent', (f) => { sent.push(String(f.payload)); }); });
       await host.fill('#nick', 'Іван');
       await host.getByRole('button', { name: 'Створити' }).click();
       await host.waitForURL(/\/r\/\d{4}$/);
-      const picks: string[] = [];
-      host.on('websocket', (ws) => ws.on('framesent', (f) => { if (String(f.payload).includes('room.pick')) picks.push(String(f.payload)); }));
       const guest = await (await browser.newContext({ viewport })).newPage();
       await guest.goto(host.url());
       // крок профілю: та сама вітрина (на телефоні її сховано)
@@ -121,17 +122,21 @@ test('перемикач ігор з однією готовою грою: Де�
         await expect(soon).toHaveCount(1);
         await expect(soon).toContainText('Детектив клуб');
         await expect(soon.locator('.switch__soon')).toHaveText(S.soon);
-        await expect(soon).toHaveAttribute('aria-disabled', 'true');
-        expect(await soon.evaluate((e) => e.tagName === 'BUTTON' || e.tabIndex >= 0)).toBe(false);
+        // арт приглушений однаково в того, хто керує, і в гостя
+        expect(await soon.locator('.art-dc').evaluate((e) => getComputedStyle(e).opacity)).toBe('0.35');
         await expect(p.locator('.switch.is-on')).toContainText('Кодові імена');
         expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
       }
       await expect(host.getByRole('button', { name: /Кодові імена/ })).toHaveAttribute('aria-pressed', 'true');
+      // у того, хто керує, «скоро» вимкнена кнопка (без фокуса), у гостя проста плитка; назва не склеюється з чипом
+      await expect(host.getByRole('button', { name: /^Детектив клуб.*45 хв\s*,\s*скоро$/ })).toBeDisabled();
+      await expect(guest.locator('.switcher button')).toHaveCount(0);
 
       // тап по «скоро» нічого не надсилає й нічого не міняє
-      await host.locator('.switch.is-soon').click();
+      expect(socks.filter((u) => u.includes('/ws'))).toHaveLength(1);   // слухач справді стоїть на сокеті кімнати
+      await host.locator('.switch.is-soon').click({ force: true });
       await host.waitForTimeout(300);
-      expect(picks).toEqual([]);
+      expect(sent.filter((f) => f.includes('room.pick'))).toEqual([]);
       for (const p of [host, guest]) {
         await expect(p.locator('.hero__title')).toContainText('Кодові');
         await expect(p.locator('.switch.is-on')).toContainText('Кодові імена');
@@ -139,6 +144,28 @@ test('перемикач ігор з однією готовою грою: Де�
       await host.context().close();
       await guest.context().close();
     }
+  } finally {
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Головна: збереження профілю з debounce вже в дорозі, коли тиснуть «Створити»; перехід чекає його, а не обриває,
+// тож той, хто створив кімнату, одразу за столом, без кроку профілю.
+test('«Створити», поки профіль ще зберігається: одразу в кімнаті', async ({ browser }) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-save-'));
+  const srv = await start({ port: 0, dataDir });
+  const base = `http://127.0.0.1:${srv.port}`;
+  try {
+    const host = await (await browser.newContext()).newPage();
+    await host.route('**/api/profile', async (r) => { await new Promise((ok) => setTimeout(ok, 1000)); await r.continue(); });
+    await host.goto(base + '/');
+    await host.fill('#nick', 'Іван');
+    await host.waitForTimeout(500);   // debounce 400 мс минув: збереження вже в дорозі
+    await host.getByRole('button', { name: 'Створити' }).click();
+    await host.waitForURL(/\/r\/\d{4}$/);
+    await expect(host.locator('main.room')).toBeVisible();
+    await expect(host.locator('#nick')).toHaveCount(0);
   } finally {
     await srv.close();
     rmSync(dataDir, { recursive: true, force: true });

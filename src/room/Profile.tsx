@@ -1,7 +1,6 @@
 // Профіль (spec v2 2.5; 01-entry-invite, 04-profile, 04-profile-m): конструктор аватара, нік з кубиком,
 // перший вхід за посиланням (крок профілю перед сокетом) і панель профілю з чіпа (живі зміни, debounce 400 мс).
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { GAMES, type GameId } from '../games/meta.ts';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
@@ -9,10 +8,10 @@ import type { Profile, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
 import { cleanText } from '../shared/text.ts';
-import { PLAYABLE } from './games.ts';
+import { PLAYABLE, SOON } from './games.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
-import { Art, Av, PHONE, Ring, Who, cls, lightDismiss, useMedia } from './ui.tsx';
+import { Art, Av, PHONE, Ring, SoonTile, Who, cls, lightDismiss, useMedia } from './ui.tsx';
 
 /** POST /api/profile (В17): один шлях для створення і зміни. */
 async function save(p: ProfileUpdate): Promise<Profile> {
@@ -168,9 +167,10 @@ export function ProfileStep() {
           <div className="door__games">
             <div className="t-label">{S.games}</div>
             <div className="switcher">
-              {(Object.keys(GAMES) as GameId[]).map((id) => PLAYABLE.includes(id)
-                ? <div className="switch" key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
-                : <div className="switch is-soon" key={id} aria-disabled="true"><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span><span className="switch__soon">{S.soon}</span></div>)}
+              {PLAYABLE.map((id) => (
+                <div className="switch" key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
+              ))}
+              {SOON.map((id) => <SoonTile key={id} game={id} />)}
             </div>
           </div>
         </section>

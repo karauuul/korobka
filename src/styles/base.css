@@ -374,7 +374,7 @@ html{-webkit-tap-highlight-color:transparent}
 .is-guest .switch:not(.is-on)>[class^="art-"]{opacity:.5}   /* тьмяніє лише арт, підписи тримають контраст */
 /* гра без екрана: та сама плитка, приглушена, без дії, з чипом «скоро» у правому верхньому куті */
 .switch.is-soon{cursor:default;border-color:var(--line)}
-.switch.is-soon>[class^="art-"]{opacity:.35}
+.switch.is-soon>[class^="art-"],.is-guest .switch.is-soon>[class^="art-"]{opacity:.35}
 .switch.is-soon .switch__l b{color:var(--t2)}
 .switch__soon{position:absolute;top:12px;right:12px;z-index:1;height:24px;padding:0 10px;border-radius:var(--r-full);display:inline-flex;align-items:center;
   background:rgb(10 10 13/.72);border:1px solid var(--line-2);font:600 12px/1 var(--font-body);color:var(--t2);white-space:nowrap}
