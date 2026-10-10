@@ -457,7 +457,22 @@ html{-webkit-tap-highlight-color:transparent}
 @media (max-width:767px){.scrim{backdrop-filter:none}}
 
 /* ---------- рух ---------- */
+/* Перехід між сторінками (вхід, крок профілю, кімната): перелітає лише стіл, сторінка під ним жива одразу.
+   Корінь і все, на що тиснуть, без імені: знімок не ловить натиски, тож шапка й кнопки працюють і посеред переходу
+   (ці два правила спільні з переходом усередині кімнати, room.css).
+   Без підтримки браузер просто відкриває сторінку. Летить .door__table, саме коло без тла панелі (інакше над текстом летів би
+   темний прямокутник); не .ring, бо ім’я сплющило б його 3D. Згода @view-transition{navigation:auto} вбудована в <head>
+   до цього файлу (src/server/vt-hush.ts), інакше Chromium часто обриває перехід, поки CSS ще не застосовано. */
+:root{view-transition-name:none}
+::view-transition{pointer-events:none}
+::view-transition-group(*){animation-duration:var(--d-slow);animation-timing-function:var(--ease-in-out)}
+/* ім’я лише на час переходу між сторінками (html.is-nav-vt ставить і знімає вбудований скрипт, src/server/vt-hush.ts):
+   поза ним імен немає, як і в переходах усередині кімнати (html.is-vt, room.css) */
+.is-nav-vt .door__table{view-transition-name:table}
+/* кімната до першого room.state без стола: старе коло не гасне привидом над чужим вмістом, а зникає одразу */
+::view-transition-old(table):only-child{animation-duration:0s}
 @media (prefers-reduced-motion:reduce){
+  @view-transition{navigation:none}
   *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
   .eve__p{animation:none}   /* затримка по черзі лишилась би й без руху */
 }

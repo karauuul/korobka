@@ -1,0 +1,24 @@
+// Згода на перехід між сторінками вбудована в <head> до зовнішнього CSS: Chromium перевіряє @view-transition на оновленні стилю,
+// що буває ще до того, як застосовано room.css чи entry.css, і тоді обриває перехід («opt-in disabled»). Відмову під
+// prefers-reduced-motion дає base.css: він далі в каскаді, тож navigation:none перемагає.
+export const VT_OPT_IN = '@view-transition{navigation:auto}';
+
+// Перехід між сторінками (@view-transition) браузер пропускає чи обриває (прихована вкладка, швидкий клік, холодний вхід,
+// коли перший кадр приходить раніше за модуль сторінки), і тоді його проміси падають у консоль як uncaught. Глушимо лише їх.
+// Вбудованим класичним скриптом у <head> (без запиту, до pagereveal); сервер дозволяє саме його хешем у CSP. Це запобіжник:
+// перехід, що мав відбутися, з VT_OPT_IN не обривається.
+import { createHash } from 'node:crypto';
+
+// Обірваний до pagereveal перехід подія вже не віддає, тож його відмову ловимо в unhandledrejection, лише DOMException переходу.
+// html.is-nav-vt лише на час переходу між сторінками: тоді й тільки тоді в стола є ім’я (base.css). Стара сторінка ставить
+// клас у pageswap (до знімка), нова в pagereveal (до першого кадру) і знімає, коли перехід скінчився чи його немає (зокрема
+// повернення з bfcache). Поза переходом імен немає, як і в переходах усередині кімнати (html.is-vt, shared/vt.ts).
+// self.kbVt: що сталося з переходом на цій сторінці (none без переходу; started → ready → done або aborted), для e2e; init-скрипт Playwright буває пізніший за pagereveal.
+export const VT_HUSH = "const c=document.documentElement.classList,q=()=>{};" +
+  "addEventListener('pageswap',e=>{const v=e.viewTransition;if(!v)return;c.add('is-nav-vt');for(const k of['ready','finished','updateCallbackDone'])v[k].catch(q)});" +
+  "addEventListener('pagereveal',e=>{const v=e.viewTransition;if(!v){c.remove('is-nav-vt');self.kbVt='none';return}c.add('is-nav-vt');self.kbVt='started';" +
+  "const no=()=>{self.kbVt='aborted'},end=()=>c.remove('is-nav-vt');v.ready.then(()=>{if(self.kbVt==='started')self.kbVt='ready'},no);" +
+  "v.finished.then(()=>{if(self.kbVt==='ready')self.kbVt='done'},no).finally(end);v.updateCallbackDone.catch(no)});" +
+  "addEventListener('unhandledrejection',e=>{const r=e.reason;if(r instanceof DOMException&&/^Transition was /.test(r.message)){self.kbVt='aborted';c.remove('is-nav-vt');e.preventDefault()}})";
+/** Джерело CSP для цього скрипта: 'sha256-…' від точного тексту між тегами. */
+export const VT_HUSH_CSP = `'sha256-${createHash('sha256').update(VT_HUSH).digest('base64')}'`;

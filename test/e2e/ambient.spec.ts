@@ -84,6 +84,9 @@ test('тло: лише transform/opacity, пауза в прихованій в�
       const { metrics } = await cdp.send('Performance.getMetrics');
       return Object.fromEntries(metrics.map((m) => [m.name, m.value]));
     };
+    // кімната без подій: перехід між сторінками з головної (420 мс, група кола міняє розмір на головному потоці, ~6 перерахунків)
+    // уже скінчився; self.kbVt пише вбудований у <head> скрипт (src/server/vt-hush.ts)
+    await page.waitForFunction(() => ['done', 'none', 'aborted'].includes((self as unknown as { kbVt?: string }).kbVt ?? ''));
     const m0 = await metric();
     await page.waitForTimeout(2000);
     const m1 = await metric();

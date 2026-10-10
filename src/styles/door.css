@@ -42,7 +42,9 @@
 .door__art::after{content:"";position:absolute;inset:0;background:
   linear-gradient(90deg,var(--s-hero) 0%,rgb(11 12 18/.88) 26%,rgb(11 12 18/.3) 46%,transparent 60%),
   linear-gradient(0deg,rgb(11 12 18/.8) 0%,transparent 22%)}
-.ring{position:absolute;left:var(--rx);top:var(--ry);width:0;height:0;transform-style:preserve-3d;
+.door__table{position:absolute;left:calc(var(--rx) - 22em);top:calc(var(--ry) - 22em);width:44em;height:44em}   /* коло без тла панелі,
+   однакових пропорцій на всіх сторінках (em від --u): перехід table (base.css «рух») масштабує його, а не двоїть */
+.ring{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;
   transform:perspective(110em) rotateX(58deg) rotateZ(-28deg)}
 .ring>*{position:absolute}
 .ring__floor{left:-34em;top:-34em;width:68em;height:68em;border-radius:50%;

@@ -1,4 +1,5 @@
 // Вхід сторінки кімнати /r/:code (spec v2 етап 3): boot, стор, сокет-синглтон, React.
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { unlock, unlocked } from '../shared/audio.ts';
 import { watchHidden } from '../shared/hidden.ts';
@@ -30,5 +31,7 @@ else {
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, wake, true);
   addEventListener('vite:preloadError', onPreloadError);
   watchHidden();
-  createRoot(document.getElementById('root')!).render(<App />);
+  // Синхронно: перший кадр (і знімок переходу між сторінками) уже з кроком профілю, а не з порожньою шапкою
+  const root = createRoot(document.getElementById('root')!);
+  flushSync(() => root.render(<App />));
 }
