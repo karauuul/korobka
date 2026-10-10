@@ -372,6 +372,12 @@ html{-webkit-tap-highlight-color:transparent}
 .switch__l span{font:500 13px/1 var(--font-body);color:var(--t2)}
 .is-guest .switch{cursor:default}
 .is-guest .switch:not(.is-on)>[class^="art-"]{opacity:.5}   /* тьмяніє лише арт, підписи тримають контраст */
+/* гра без екрана: та сама плитка, приглушена, без дії, з чипом «скоро» у правому верхньому куті */
+.switch.is-soon{cursor:default;border-color:var(--line)}
+.switch.is-soon>[class^="art-"]{opacity:.35}
+.switch.is-soon .switch__l b{color:var(--t2)}
+.switch__soon{position:absolute;top:12px;right:12px;z-index:1;height:24px;padding:0 10px;border-radius:var(--r-full);display:inline-flex;align-items:center;
+  background:rgb(10 10 13/.72);border:1px solid var(--line-2);font:600 12px/1 var(--font-body);color:var(--t2);white-space:nowrap}
 /* гість: на місці «Грати» стан того, хто керує; форма вимкненої кнопки, бо натиснути не можна */
 .hold{height:var(--btn-lg);border-radius:18px;display:inline-flex;align-items:center;justify-content:center;gap:14px;padding:0 26px 0 14px;
   background:var(--s3);border:1px solid var(--line);font:600 18px/1 var(--font-body);color:var(--t1);white-space:nowrap}
@@ -389,6 +395,7 @@ html{-webkit-tap-highlight-color:transparent}
   .switch .art-dc{--u:2.1px;--fx:88%;--fy:36%}
   .switch__l{left:14px;bottom:13px;gap:5px}
   .switch__l b{font-size:15px}
+  .switch__soon{top:8px;right:8px;height:22px;padding:0 8px;font-size:11px}
   .switch::after{background:linear-gradient(0deg,rgb(10 10 13/.94) 18%,rgb(10 10 13/.35) 62%,transparent)}
 }
 

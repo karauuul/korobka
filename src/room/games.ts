@@ -1,5 +1,5 @@
 // Гра монтується лінивим чанком за id: src/games/<id>/Game.tsx з default-експортом за контрактом game-props.ts.
-// glob, а не import: гілка гри додає файл, і оболонка підхоплює його без змін. Гра без екрана не з’являється у виборі.
+// glob, а не import: гілка гри додає файл, і оболонка підхоплює його без змін. Гра без екрана у виборі лише «скоро».
 import { lazy, type ComponentType } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
 import type { Turn } from '../shared/attention.ts';
@@ -64,7 +64,7 @@ let tap = -Infinity;
 export const tapPlay = () => { tap = performance.now(); };
 export const sinceTap = () => performance.now() - tap;
 
-/** Ігри, які можна обрати й запустити: є екран. Сервер так само відмовляє в room.pick грі без правил у реєстрі. */
+/** Ігри, які можна обрати й запустити: є екран. Решта реєстру в перемикачі лише «скоро». Сервер так само відмовляє в room.pick грі без правил у реєстрі. */
 export const PLAYABLE = (Object.keys(GAMES) as GameId[]).filter((id) => `../games/${id}/Game.tsx` in MODULES);
 
 // «Твій хід»: чиста функція з view (src/games/<id>/signal.ts), не екран: оболонка стежить за ходом і тоді, коли гру не показано

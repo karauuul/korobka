@@ -1,6 +1,7 @@
 // Профіль (spec v2 2.5; 01-entry-invite, 04-profile, 04-profile-m): конструктор аватара, нік з кубиком,
 // перший вхід за посиланням (крок профілю перед сокетом) і панель профілю з чіпа (живі зміни, debounce 400 мс).
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { GAMES, type GameId } from '../games/meta.ts';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
@@ -167,9 +168,9 @@ export function ProfileStep() {
           <div className="door__games">
             <div className="t-label">{S.games}</div>
             <div className="switcher">
-              {PLAYABLE.map((id) => (
-                <div className="switch" key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
-              ))}
+              {(Object.keys(GAMES) as GameId[]).map((id) => PLAYABLE.includes(id)
+                ? <div className="switch" key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
+                : <div className="switch is-soon" key={id} aria-disabled="true"><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span><span className="switch__soon">{S.soon}</span></div>)}
             </div>
           </div>
         </section>

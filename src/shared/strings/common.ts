@@ -12,6 +12,8 @@ export const common = {
   title: (id: GameId) => GAMES[id].title,
   /** Підпис плитки гри: «4–12 · 15 хв» (system.md «Плитка гри в перемикачі»). */
   gameMeta: (id: GameId) => `${range(GAMES[id].min, GAMES[id].max)} · ${GAMES[id].minutes} хв`,
+  /** Чип на плитці гри, яка ще не готова (є в реєстрі, немає екрана). */
+  soon: 'скоро',
   play: 'Грати',
   enter: 'Увійти',
   close: 'Закрити',

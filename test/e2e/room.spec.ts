@@ -50,10 +50,10 @@ test('кімната на двох: посилання, живий профіл�
   await guest.keyboard.press('Escape');
   await expect(guest.locator('dialog.pf')).toHaveCount(0);
 
-  // у виборі лише ігри з екраном (аудит F04); обидва бачать ту саму сцену
-  // поки гра з екраном одна, рядка «Ігри» немає зовсім
+  // обрати можна лише гру з екраном (аудит F04), але рядок «Ігри» видно й з однією: решта реєстру «скоро»; обидва бачать ту саму сцену
   await expect(host.getByRole('button', { name: /Детектив клуб/ })).toHaveCount(0);
-  await expect(host.locator('.switcher')).toHaveCount(0);
+  await expect(host.locator('.switcher')).toBeVisible();
+  await expect(guest.locator('.switcher')).toBeVisible();
   await expect(host.locator('.hero__title')).toContainText('Кодові');
   await expect(guest.locator('.hero__title')).toContainText('Кодові');
 
@@ -82,6 +82,67 @@ test('кімната на двох: посилання, живий профіл�
   await narrow.goto(url);
   await expect(narrow.locator('.party .player')).toHaveCount(2);
   expect(await narrow.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
+// UX 4б: вибір гри видно завжди, і з однією готовою грою; гра без екрана (Детектив клуб) стоїть плиткою «скоро» без дії,
+// на головній так само. Власний сервер: повтори тесту не впираються в ліміт нових кімнат.
+test('перемикач ігор з однією готовою грою: Детектив клуб «скоро», без дії', async ({ browser }) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-soon-'));
+  const srv = await start({ port: 0, dataDir });
+  const base = `http://127.0.0.1:${srv.port}`;
+  try {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 375, height: 553 }]) {
+      const host = await (await browser.newContext({ viewport })).newPage();
+      await host.goto(base + '/');
+      const door = host.locator('.door__games .switch.is-soon');
+      await expect(door).toHaveCount(1);
+      await expect(door).toContainText('Детектив клуб');
+      await expect(door.locator('.switch__soon')).toHaveText(S.soon);
+      await expect(door).toHaveAttribute('aria-disabled', 'true');
+      await expect(host.locator('.door__games .switch:not(.is-soon)')).toContainText('Кодові імена');
+
+      await host.fill('#nick', 'Іван');
+      await host.getByRole('button', { name: 'Створити' }).click();
+      await host.waitForURL(/\/r\/\d{4}$/);
+      const picks: string[] = [];
+      host.on('websocket', (ws) => ws.on('framesent', (f) => { if (String(f.payload).includes('room.pick')) picks.push(String(f.payload)); }));
+      const guest = await (await browser.newContext({ viewport })).newPage();
+      await guest.goto(host.url());
+      // крок профілю: та сама вітрина (на телефоні її сховано)
+      await expect(guest.locator('.door__games .switch.is-soon .switch__soon')).toHaveText(S.soon);
+      await guest.fill('#nick', 'Оля');
+      await guest.getByRole('button', { name: 'Увійти' }).click();
+      await expect(guest.locator('main.room')).toBeVisible();
+
+      for (const p of [host, guest]) {
+        await expect(p.locator('.switcher')).toBeVisible();
+        await expect(p.locator('.switch')).toHaveCount(2);
+        const soon = p.locator('.switch.is-soon');
+        await expect(soon).toHaveCount(1);
+        await expect(soon).toContainText('Детектив клуб');
+        await expect(soon.locator('.switch__soon')).toHaveText(S.soon);
+        await expect(soon).toHaveAttribute('aria-disabled', 'true');
+        expect(await soon.evaluate((e) => e.tagName === 'BUTTON' || e.tabIndex >= 0)).toBe(false);
+        await expect(p.locator('.switch.is-on')).toContainText('Кодові імена');
+        expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+      }
+      await expect(host.getByRole('button', { name: /Кодові імена/ })).toHaveAttribute('aria-pressed', 'true');
+
+      // тап по «скоро» нічого не надсилає й нічого не міняє
+      await host.locator('.switch.is-soon').click();
+      await host.waitForTimeout(300);
+      expect(picks).toEqual([]);
+      for (const p of [host, guest]) {
+        await expect(p.locator('.hero__title')).toContainText('Кодові');
+        await expect(p.locator('.switch.is-on')).toContainText('Кодові імена');
+      }
+      await host.context().close();
+      await guest.context().close();
+    }
+  } finally {
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
 });
 
 // Регресія r1: на 1280 з 10 онлайн капсула й чіп профілю не влазили (горизонтальний скрол, олівець чіпа за краєм).

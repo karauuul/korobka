@@ -57,11 +57,17 @@ function paintMe() {
   }
 }
 
-async function push() {
+// Збереження, що вже в дорозі (з debounce): перехід у кімнату чекає саме його, а не обриває навігацією
+let saving: Promise<void> = Promise.resolve();
+function push() {
   clearTimeout(saveTimer);
   const name = cleanText(me.name);
-  if (synced || !name) return;
+  if (synced || !name) return saving;
   synced = true;
+  return (saving = save(name));
+}
+
+async function save(name: string) {
   try {
     const r = await fetch('/api/profile', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

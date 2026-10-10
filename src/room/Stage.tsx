@@ -1,5 +1,5 @@
 // Сцена обраної гри (02-room, 03-room-m): назва, гравці й хвилини, місця, «Грати» («Запросити», поки людей бракує) або «Обирає Іван»,
-// правила, перемикач ігор, коли є з чого обирати.
+// правила, перемикач ігор (неготові з «скоро»).
 import { useEffect, useRef, useState } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
@@ -102,19 +102,20 @@ export const Rules = ({ game }: { game: GameId }) => (
   <a className="btn btn--secondary btn--lg btn--icon" href={`/rules/${game}`} target="_blank" rel="noopener" aria-label={S.rulesAria(game)}><i className="i i-rules" /></a>
 );
 
-/** Перемикач ігор: кнопки в того, хто керує, без живої сесії; у решти той самий вибір лише для читання. */
+/** Перемикач ігор: кнопки в того, хто керує, без живої сесії; у решти той самий вибір лише для читання.
+ *  Ігри з реєстру без екрана стоять приглушеною плиткою «скоро» без дії: видно, що вибір є, просто ця гра ще не готова. */
 function Switcher({ room, can }: { room: RoomView; can: boolean }) {
   const label = (id: GameId) => <span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span>;
-  return can
-    ? <nav className="switcher" aria-label={S.games}>
-        {PLAYABLE.map((id) => (
-          <button key={id} type="button" className={cls('switch', id === room.pick && 'is-on')} aria-pressed={id === room.pick}
-            onClick={() => id !== room.pick && send({ t: 'room.pick', game: id })}><Art game={id} />{label(id)}</button>
-        ))}
-      </nav>
-    : <div className="switcher" role="group" aria-label={S.games}>
-        {PLAYABLE.map((id) => <div key={id} className={cls('switch', id === room.pick && 'is-on')} aria-current={id === room.pick || undefined}><Art game={id} />{label(id)}</div>)}
-      </div>;
+  const tiles = (Object.keys(GAMES) as GameId[]).map((id) => {
+    if (!PLAYABLE.includes(id)) {
+      return <div key={id} className="switch is-soon" aria-disabled="true"><Art game={id} />{label(id)}<span className="switch__soon">{S.soon}</span></div>;
+    }
+    return can
+      ? <button key={id} type="button" className={cls('switch', id === room.pick && 'is-on')} aria-pressed={id === room.pick}
+          onClick={() => id !== room.pick && send({ t: 'room.pick', game: id })}><Art game={id} />{label(id)}</button>
+      : <div key={id} className={cls('switch', id === room.pick && 'is-on')} aria-current={id === room.pick || undefined}><Art game={id} />{label(id)}</div>;
+  });
+  return can ? <nav className="switcher" aria-label={S.games}>{tiles}</nav> : <div className="switcher" role="group" aria-label={S.games}>{tiles}</div>;
 }
 
 export function Stage(p: Ctx & { phone: boolean }) {
@@ -133,9 +134,9 @@ export function Stage(p: Ctx & { phone: boolean }) {
       </div>
       <Fit game={game} online={online} ready={room.ready} fresh={fresh} />
       {!phone && <div className="hero__cta"><Cta {...p} /><Rules game={game} /></div>}
-      {/* вибір з однієї гри нічого не каже: рядок «Ігри» з’являється з другою грою */}
-      {PLAYABLE.length > 1 && (phone ? <Switcher room={room} can={can} />
-        : <div className="rail"><div className="rail__head"><span className="t-label">{S.games}</span></div><Switcher room={room} can={can} /></div>)}
+      {/* рядок «Ігри» видно завжди, і з однією готовою грою: інакше здається, що гру обрали за тебе */}
+      {phone ? <Switcher room={room} can={can} />
+        : <div className="rail"><div className="rail__head"><span className="t-label">{S.games}</span></div><Switcher room={room} can={can} /></div>}
     </section>
   );
 }
