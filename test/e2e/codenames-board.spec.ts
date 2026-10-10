@@ -442,6 +442,49 @@ test('композер того, хто підказує далі, з’явля
   await ctx.close();
 });
 
+test('промах: вібрація й світіння того, хто підказує далі, чекають, доки плитка ляже', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  // кожна вібрація пам’ятає, чи плитка ще перевертається
+  await ctx.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'vibrate', { configurable: true, value: () => {
+      const w = window as { buzz?: boolean[] };
+      (w.buzz ??= []).push(!!document.querySelector('.tile.is-flip'));
+      return true;
+    } });
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=guess-rival`);
+  await page.waitForSelector('.tile');
+  const signal = () => page.evaluate(() => ({ flip: !!document.querySelector('.tile.is-flip'), call: !!document.querySelector('.is-call'), buzz: (window as { buzz?: boolean[] }).buzz ?? [] }));
+  expect((await midFlip(page, `window.reveal(${NEUTRAL})`)).flip, 'плитка ще перевертається').toBe(true);
+  const mid = await signal();
+  if (mid.flip) expect(mid, 'до кінця перевороту тихо').toMatchObject({ call: false, buzz: [] });
+  await expect.poll(async () => (await signal()).buzz).toEqual([false]);
+  await expect(page.locator('.is-call')).toHaveCount(1);
+  await ctx.close();
+});
+
+test('свою плитку відкрито: на час перевороту натиск на плитку й E не діють', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  const sent: string[] = [];
+  page.on('console', async (m) => { if (m.text().startsWith('send')) sent.push((await m.args()[1]?.jsonValue())?.type); });
+  const mid = await revealMid(page, 2, `
+    document.querySelector('.tile[data-i="4"]').click();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE' }));`);
+  expect(mid).toMatchObject({ flip: true, chip: S.cnTurn.b, end: true });
+  await expect(page.locator('.tile.is-flip')).toHaveCount(0);
+  await page.waitForTimeout(200);
+  expect(sent, 'лише позначка й відкриття').toEqual(['mark', 'reveal']);
+  await expect(page.locator('.tile[data-i="4"]')).not.toHaveClass(/\bis-mine\b/);
+  expect((await page.evaluate(turnState)).chip).toBe(S.cnTurn.b);
+  // плитка лягла: дошка й E знову діють
+  await page.locator('.tile[data-i="4"]').click();
+  await expect(page.locator('.tile[data-i="4"]')).toHaveClass(/\bis-mine\b/);
+  await page.keyboard.press('e');
+  await expect.poll(() => sent).toEqual(['mark', 'reveal', 'mark', 'endTurn']);
+  await ctx.close();
+});
+
 test('нова підказка посеред перевороту: відкриття й хід оголошено, коли плитка лягла', async ({ browser }) => {
   const { ctx, page } = await fixture(browser, 1440, 900);
   const mid = await revealMid(page, NEUTRAL, "window.give('море', 2)");

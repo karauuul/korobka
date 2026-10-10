@@ -1,7 +1,7 @@
 // «Твій хід» (spec v1 4.7 п. 15, 4.8, 5.6; v2 В13): стук і вібрація раз на хід, мітка прихованої вкладки, екран не гасне під час сесії.
 // Стежить оболонка кімнати за знімком сесії, а не екран гри: «← Кімната» посеред партії гру демонтує, а хід іде далі.
 // Гра дає лише чисту функцію з view (реєстр у room/games.ts); заголовок і favicon пише один ефект Room.tsx (useTab).
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { play } from './audio.ts';
 
 /** Що оболонці треба знати про знімок гри: номер ходу (росте в межах сесії), чи чекають на мене, чи партія скінчилась. */
@@ -66,6 +66,35 @@ export function useTab(): Flag {
 // пам’ять сигналу живе поза React: оболонка одна на сторінку, а сесія переживає і «← Кімната», і перепідключення
 let seen: Seen | null = null;
 
+/** Ворота стуку: поки екран гри їх тримає (плитка перевертається), стук чекає й лунає, коли їх відпустять; інакше вібрація
+ *  й світіння випередили б колір плитки. Прихована вкладка не чекає: перевороту не видно, а таймери там гальмують. */
+export function cueGate(hidden: () => boolean) {
+  let held = false, owed: (() => void) | null = null;
+  return {
+    hold(on: boolean) {
+      held = on;
+      if (on || !owed) return;
+      const f = owed;
+      owed = null;
+      f();
+    },
+    ring(f: () => void) {
+      if (held && !hidden()) owed = f;
+      else f();
+    },
+  };
+}
+const gate = cueGate(() => document.hidden);
+/** Для екрана гри: поки on, стук оболонки чекає; on=false чи демонтаж екрана його відпускають. Layout-ефект дитини
+ *  спрацьовує раніше за ефект оболонки в тому самому коміті, тож знімок, що почав переворот, уже стукає в зачинені ворота. */
+export function useCueHold(on: boolean) {
+  useLayoutEffect(() => {
+    if (!on) return;
+    gate.hold(true);
+    return () => gate.hold(false);
+  }, [on]);
+}
+
 /** Для оболонки: стук, вібрація, мітка й світіння за знімком живої сесії, що б не було на екрані. */
 export function useTurnSignal(sid: string | null, t: Turn | null) {
   const e = epoch;
@@ -75,11 +104,13 @@ export function useTurnSignal(sid: string | null, t: Turn | null) {
       const r = cue(seen, { ...t, sid, epoch: e });
       seen = r.seen;
       if (r.knock) {
-        play('knock');
-        navigator.vibrate?.(30);
-        glowN++;
-        if (document.hidden) setFlag('turn');
-        emit();
+        gate.ring(() => {
+          play('knock');
+          navigator.vibrate?.(30);
+          glowN++;
+          if (document.hidden) setFlag('turn');
+          emit();
+        });
       } else if (r.ended && document.hidden) setFlag('over');
     }
     setFlag(keep(flag, live ? t : null));

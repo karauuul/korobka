@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cue, holdScreen, keep, type Now, type Seen } from './attention.ts';
+import { cue, cueGate, holdScreen, keep, type Now, type Seen } from './attention.ts';
 
 /** Прогін знімків через cue: на кожен знімок [стук, кінець]. */
 function run(steps: Now[], from: Seen | null = null) {
@@ -109,4 +109,23 @@ test('wake lock: відмова під час повтору просить ще
   assert.equal(wl.asked[1].lock.released, true, 'запізнілий sentinel не тече');
   h.ask();
   assert.equal(wl.asked.length, 2, 'після stop() запитів немає');
+});
+
+test('ворота стуку: під час перевороту стук чекає й лунає раз, коли плитка лягла; прихована вкладка не чекає', () => {
+  let hidden = false, n = 0;
+  const g = cueGate(() => hidden);
+  g.ring(() => n++);
+  assert.equal(n, 1, 'ворота відчинені: одразу');
+  g.hold(true);
+  g.ring(() => n++);
+  g.ring(() => n++);
+  assert.equal(n, 1, 'плитка ще перевертається');
+  g.hold(false);
+  assert.equal(n, 2, 'лягла: один стук');
+  g.hold(false);
+  assert.equal(n, 2, 'двічі не лунає');
+  g.hold(true);
+  hidden = true;
+  g.ring(() => n++);
+  assert.equal(n, 3, 'прихована вкладка');
 });

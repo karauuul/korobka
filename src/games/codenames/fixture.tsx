@@ -2,15 +2,17 @@
 // ?f=lobby-host | lobby-guest | lobby-words | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | clue-promote | guess | guess-captain
 //    | guess-rival | guess-long | guess-similar | guess-similar-short | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | own-wide | end | end-guest | end-none | end-black
 //    | end-long
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { ownEm, wordEm } from '../../shared/fit.ts';
 import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol.ts';
-import { rebase } from '../../shared/attention.ts';
+import { rebase, useTurnSignal } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import Game from './Game.tsx';
 import { MAX_EM } from './own.ts';
+import { turn } from './signal.ts';
 import type { Action, Blocker, Key, LogEntry, Seat, Team, View } from './types.ts';
 
 const M = (id: string, name: string, c: AvatarColor, s: AvatarShape, p: AvatarPattern, wins: number): MemberView =>
@@ -231,10 +233,15 @@ const root = createRoot(document.getElementById('root')!);
 // window.seal(): оболонка запечатує гру (офлайн чи рестарт сервера), як Room.tsx через проп sealed
 let sealed = false;
 (window as unknown as { seal: () => void }).seal = () => { sealed = true; draw(); };
+/** Оболонка, як Room.tsx: стук, вібрація й світіння «твій хід» за знімком (сесія стенду одна). */
+function Shell({ view, children }: { view: View; children: ReactNode }) {
+  useTurnSignal('fixture', turn(view));
+  return children;
+}
 // мітка й відкриття змінюють знімок прямо тут, щоб на стенді було видно переліт чипа, згоду й переворот плитки (ключ береться з BOARD)
 function draw() {
   root.render(f
-    ? <div className="app"><Bar {...f} /><Game {...f} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></div>
+    ? <div className="app"><Bar {...f} /><Shell view={f.view}><Game {...f} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></Shell></div>
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 // хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає

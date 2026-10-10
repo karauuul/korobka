@@ -8,7 +8,7 @@ import { busy } from '../../shared/vt.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { lightDismiss, vtAv } from '../../room/ui.tsx';
-import { epochNow, useGlow } from '../../shared/attention.ts';
+import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
@@ -456,7 +456,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const before = useRef(v);   // знімок попереднього коміту: вигляд ходу до відкриття
   useLayoutEffect(() => { before.current = v; });
   const tail = v.log.at(-1)?.n ?? 0, tailRef = useRef(tail);
-  tailRef.current = tail;
+  useLayoutEffect(() => { tailRef.current = tail; });   // до ефекту відкриття нижче: settle() бере вже цей знімок
   const [flipRun, setFlipRun] = useState<Flip>(() => ({ n: flipBeat, card: null, sock, match, from: v, turned: false, done: true, upto: tail }));
   let fr = flipRun;
   if (flipRun.n !== flipBeat) {
@@ -466,10 +466,11 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   }
   const flipLive = !fr.done && fr.sock === sock && fr.match === match;
   const flipping = flipLive ? fr.card : null;
+  useCueHold(flipLive);   // стук і світіння «твій хід» чекають, доки плитка ляже (attention.ts)
   const unflip = (n?: number) => setFlipRun((x) => (x.done || (n !== undefined && x.n !== n) ? x : { ...x, done: true, upto: tailRef.current }));
   // відкриття закінчило хід (чужа чи нейтральна плитка, останню спробу): доки плитка не лягла, хід видно таким, як до відкриття
   // (чип, смуга, рейка, «Хід …», підказка й кнопки), інакше помилку видно раніше за колір плитки. Дошка, рахунок і дії живуть
-  // знімком: натиски на час перевороту ніде не діють, композер того, хто підказує далі, з’являється, коли плитка лягла
+  // знімком. Натиски на час будь-якого перевороту не діють (flipLive у діях), композер того, хто підказує далі, з’являється, коли плитка лягла
   const d = flipLive && fr.turned ? fr.from : v;
   const team = d.team;
   const guessing = d.phase === 'guess' && d.me?.team === team && d.me.role === 'guesser';
@@ -500,8 +501,8 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const agreed = agreedOn(v, guessers, marks);
   // вигляд вимкненої, але без disabled: фокус клавіатури лишається на кнопці після «Відкрити» (disabled скидав його на body)
   const endOff = d.guessesMade === 0 || busy, revOff = mine === null || busy;
-  const doEnd = () => !endOff && d === v && run({ type: 'endTurn', turn: v.turn });
-  const doReveal = () => !revOff && mine !== null && d === v && run({ type: 'reveal', card: mine, turn: v.turn });
+  const doEnd = () => !endOff && !flipLive && run({ type: 'endTurn', turn: v.turn });
+  const doReveal = () => !revOff && mine !== null && !flipLive && run({ type: 'reveal', card: mine, turn: v.turn });
   // E: «Завершити хід» (spec 4.9); keyAction не ловить у полях вводу і з модифікаторами
   const endKey = useRef(doEnd);
   endKey.current = () => guessing && doEnd();
@@ -584,7 +585,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   }, [room.hostId]);
 
   const onTile = (i: number) => {
-    if (v.board[i].by !== null || d !== v) return;
+    if (v.board[i].by !== null || flipLive) return;
     if (composing) {
       setTargets((ts) => (ts.includes(i) ? ts.filter((x) => x !== i) : ts.length < MAX_TARGETS ? [...ts, i] : ts));
     } else if (guessing) {
