@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cue, holdScreen, keep, type Now, type Seen } from './attention.ts';
+import { cue, gateStep, holdScreen, keep, type Now, type Owed, type Seen } from './attention.ts';
 
 /** Прогін знімків через cue: на кожен знімок [стук, кінець]. */
 function run(steps: Now[], from: Seen | null = null) {
@@ -109,4 +109,53 @@ test('wake lock: відмова під час повтору просить ще
   assert.equal(wl.asked[1].lock.released, true, 'запізнілий sentinel не тече');
   h.ask();
   assert.equal(wl.asked.length, 2, 'після stop() запитів немає');
+});
+
+/** Прогін воріт стуку: кожен крок [знімок, стук, ворота], на виході борг і що пролунало: b звук і вібрація, g світіння. */
+function gate(steps: [Now | null, boolean, { held: boolean; hidden: boolean }][], from: Owed = null) {
+  let owed = from;
+  const out: string[] = [];
+  for (const [now, knock, g] of steps) {
+    const r = gateStep(owed, now, knock, g);
+    owed = r.owed;
+    out.push(`${r.buzz ? 'b' : ''}${r.glow ? 'g' : ''}`);
+  }
+  return { owed, out };
+}
+const OPEN = { held: false, hidden: false }, HELD = { held: true, hidden: false }, HID = { held: true, hidden: true };
+const T = (turn: number, mine = true, over = false, sid = 's1', epoch = 0): Now => ({ sid, epoch, turn, mine, over });
+
+test('ворота стуку: під час перевороту стук чекає й лунає раз, коли плитка лягла; без перевороту одразу', () => {
+  assert.deepEqual(gate([[T(2), true, OPEN]]).out, ['bg']);
+  const r = gate([[T(2), true, HELD], [T(2), false, HELD], [T(2), false, OPEN], [T(2), false, OPEN]]);
+  assert.deepEqual(r.out, ['', '', 'bg', '']);
+  assert.equal(r.owed, null);
+});
+
+test('ворота стуку: борг за хід, що минув, не лунає (хід, сесія, сокет, кінець, без сесії)', () => {
+  const stale = (next: Now | null) => gate([[T(2), true, HELD], [next, false, HELD], [next, false, OPEN]]);
+  assert.deepEqual(stale(T(3, false)).out, ['', '', ''], 'суперники відкрили й завершили хід');
+  assert.deepEqual(stale(T(2, false)).out, ['', '', ''], 'роль забрали в тому самому ході');
+  assert.deepEqual(stale(T(2, true, true)).out, ['', '', ''], 'партія скінчилась');
+  assert.deepEqual(stale(T(2, true, false, 's2')).out, ['', '', ''], 'інша сесія');
+  assert.deepEqual(stale(T(2, true, false, 's1', 1)).out, ['', '', ''], 'інший сокет');
+  assert.deepEqual(stale(null).out, ['', '', ''], 'сесію закрито');
+  // реванш: хід росте в межах сесії, тож новий хід не підхоплює старий борг
+  assert.deepEqual(gate([[T(2), true, HELD], [T(2, true, true), false, HELD], [T(3, false), false, OPEN]]).out, ['', '', '']);
+});
+
+test('ворота стуку: свіжий стук заміняє старий борг, другої вібрації немає', () => {
+  // прихована вкладка: звук одразу, світіння в борг; новий хід стукає одразу й знімає борг
+  const r = gate([[T(2), true, HID], [T(3, false), false, HID], [T(4), true, HID], [T(4), false, OPEN]]);
+  assert.deepEqual(r.out, ['b', '', 'b', 'g']);
+  assert.equal(r.owed, null);
+  const s = gate([[T(2), true, HELD], [T(4), true, OPEN], [T(4), false, OPEN]]);
+  assert.deepEqual(s.out, ['', 'bg', ''], 'відчинені ворота: одразу, борг за 2 знято');
+});
+
+test('ворота стуку: прихована вкладка не тримає звук, а світіння чекає, доки плитка ляже', () => {
+  // повернення у вкладку посеред перевороту: світіння ще чекає, другої вібрації немає
+  assert.deepEqual(gate([[T(2), true, HID], [T(2), false, HELD], [T(2), false, OPEN]]).out, ['b', '', 'g']);
+  // вкладку сховали посеред перевороту: звук одразу, світіння далі чекає
+  assert.deepEqual(gate([[T(2), true, HELD], [T(2), false, HID], [T(2), false, OPEN]]).out, ['', 'b', 'g']);
 });

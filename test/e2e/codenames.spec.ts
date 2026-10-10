@@ -80,6 +80,7 @@ async function clueFits(p: P, word: string) {
 /** Капітан задумує плитки (число дорівнює їхній кількості) і надсилає підказку, якої немає на полі. */
 async function giveClue(cap: P, targets: number[], word: string, all: P[], name: string) {
   expect(await words(cap)).not.toContain(word);
+  await expect(cap.page.locator('.cmp__word')).toBeVisible();   // після промаху композер з’являється, коли плитка лягла
   for (const i of targets) await tile(cap, i).click();
   await cap.page.locator('.cmp__word').fill(word);
   await expect(cap.page.locator('.cmp__num .clue__n')).toHaveText(String(targets.length));
@@ -104,7 +105,10 @@ async function guess(g: P, cap: P, i: number, live: P[], name?: string) {
   const word = (await words(g))[i].toLocaleUpperCase('uk');
   await g.page.locator('button.btn--primary', { hasText: `Відкрити ${word}` }).click();
   for (const p of live) await expect(tile(p, i)).toHaveClass(REVEALED);
+  await flipped(g);
 }
+/** Плитка лягла: на час перевороту натиски на дошці й кнопки ходу не діють. */
+const flipped = (g: P) => expect(g.page.locator('.tile.is-flip')).toHaveCount(0);
 
 const focused = (p: P) => p.page.evaluate(() => {
   const t = document.activeElement as HTMLElement | null;
@@ -129,6 +133,7 @@ async function guessByKeys(g: P, cap: P, i: number, live: P[]) {
   await expect(tile(cap, i).locator('.marks .av')).toHaveCount(1);
   await kb.press('Enter');
   for (const p of live) await expect(tile(p, i)).toHaveClass(REVEALED);
+  await flipped(g);
   expect(await focused(g), 'фокус лишається на відкритій плитці').toBe(i);
 }
 
@@ -324,7 +329,8 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(tile(g2, t2[3])).toHaveClass(/\bis-mine\b/);
     await g2.page.locator('button.btn--primary', { hasText: 'Відкрити' }).click();
     for (const p of all) await expect(tile(p, t2[3])).toHaveClass(REVEALED);
-    expect(await buzz(g2)).toBe(0);   // ні рестарт сервера, ні знімки того самого ходу
+    await flipped(g2);
+    expect(await buzz(g2)).toBe(0);  // ні рестарт сервера, ні знімки того самого ходу
     const den = all[3];   // не той, хто керує, і не Оля (її вкладку перезавантажують): лишається схованою до закриття сесії
     await hide(g1, true);
     await hide(den, true);

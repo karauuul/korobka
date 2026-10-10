@@ -365,3 +365,162 @@ test('ширина перемкнула дерево посеред відкри
   expect(await shown(page, 'main.cn-m .team--b .score__d')).toBe('1');
   await ctx.close();
 });
+
+// Хвости #24: відкриття, що закінчило хід, передає його, лише коли плитка лягла; подія відкриття для скрінрідера не губиться,
+// коли за переворот прийшла нова підказка. Стенд передає хід тим самим знімком, що й відкриття чужої чи нейтральної плитки
+/** Що видно про хід: чип і колір смуги, рейка, рух передачі, хто підказує, слово підказки, кнопки ходу, композер і оголошення. */
+const turnState = () => {
+  const strip = document.querySelector(':is(.clue,.m-clue)')!;
+  return {
+    flip: !!document.querySelector('.tile.is-flip'),
+    chip: strip.querySelector('.chip')!.textContent,
+    strip: (strip.className.match(/\bis-[ab]\b/) ?? [''])[0],
+    rail: [...document.querySelectorAll('main .team.is-turn')].map((x) => (x.className.match(/\bteam--[ab]\b/) ?? [''])[0]),
+    pass: document.querySelector('main')!.classList.contains('is-pass'),
+    from: strip.querySelector('.clue__from')?.textContent ?? '',
+    word: strip.querySelector('.clue__word')?.textContent ?? '',
+    end: [...document.querySelectorAll('button')].some((b) => b.textContent === 'Завершити хід'),
+    composer: !!document.querySelector('.cmp__word'),
+    say: document.querySelector('.cn-say')!.textContent,
+  };
+};
+type Turn = ReturnType<typeof turnState>;
+/** then (код сторінки, напр. «window.give(…)») за 120 мс після start, далі кадр і замір: переворот ще йде. */
+const midFlip = (page: Page, start: string, then = '') => page.evaluate(async ([start, then, state]) => {
+  new Function(start)();
+  await new Promise((r) => setTimeout(r, 120));
+  new Function(then)();
+  await new Promise((r) => requestAnimationFrame(r));
+  return new Function(`return (${state})()`)() as Turn;
+}, [start, then, turnState.toString()] as const);
+const CLICK_REVEAL = "[...document.querySelectorAll('button.btn--primary')].find((b) => b.textContent.startsWith('Відкрити')).click()";
+/** Позначити плитку й відкрити її за UI. */
+async function revealMid(page: Page, card: number, then = '') {
+  await page.locator(`.tile[data-i="${card}"]`).click();
+  await expect(page.locator(`.tile[data-i="${card}"]`)).toHaveClass(/\bis-mine\b/);
+  return midFlip(page, CLICK_REVEAL, then);
+}
+const NEUTRAL = 0;   // «скеля»
+const missed = `${S.cnSay('Скеля', S.cnKey.n, 'Іван')}. ${S.cnTurn.a}`;
+
+for (const [width, height] of [[1440, 900], [375, 553]] as const) {
+  test(`промах: хід переходить, коли плитка лягла ${width}x${height}`, async ({ browser }) => {
+    const { ctx, page } = await fixture(browser, width, height);
+    const mid = await revealMid(page, NEUTRAL);
+    expect(mid.flip, 'плитка ще перевертається').toBe(true);
+    expect(mid, 'до кінця перевороту хід синіх').toMatchObject({ chip: S.cnTurn.b, strip: 'is-b', rail: ['team--b'], pass: false, word: 'птах', end: true, say: '' });
+    expect(mid.from).toContain('Оля');
+    await expect.poll(() => page.evaluate(turnState)).toMatchObject({ flip: false, chip: S.cnTurn.a, strip: 'is-a', rail: ['team--a'], word: '', end: false, say: missed });
+    await expect(page.locator('main')).toHaveClass(/\bis-pass\b/);
+    expect((await page.evaluate(turnState)).from).toContain('Марко');
+    await ctx.close();
+  });
+}
+
+test('промах під reduced motion: хід переходить одразу', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const mid = await revealMid(page, NEUTRAL);
+  expect(mid).toMatchObject({ flip: false, chip: S.cnTurn.a, strip: 'is-a', rail: ['team--a'], pass: false, say: missed });
+  await ctx.close();
+});
+
+test('композер того, хто підказує далі, з’являється, коли плитка лягла, і надсилає', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=guess-rival`);
+  await page.waitForSelector('.tile');
+  const mid = await midFlip(page, `window.reveal(${NEUTRAL})`);
+  expect(mid).toMatchObject({ flip: true, chip: S.cnTurn.b, composer: false });
+  const input = page.locator('.cmp__word');
+  await expect(input).toBeVisible();
+  expect((await page.evaluate(turnState)).chip).toBe(S.cnTurn.a);
+  await input.fill('море');
+  await page.locator('.tile[data-i="4"]').click();
+  await page.locator('button', { hasText: S.cnSend }).click();
+  await expect(page.locator('.clue__word')).toHaveText('море');
+  await ctx.close();
+});
+
+/** Стенд guess-rival (після промаху синіх хід того, хто підказує в помаранчевих), де кожна вібрація пам’ятає, чи плитка ще перевертається. */
+async function rival(browser: Browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'vibrate', { configurable: true, value: () => {
+      const w = window as { buzz?: boolean[] };
+      (w.buzz ??= []).push(!!document.querySelector('.tile.is-flip'));
+      return true;
+    } });
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=guess-rival`);
+  await page.waitForSelector('.tile');
+  const signal = () => page.evaluate(() => ({ flip: !!document.querySelector('.tile.is-flip'), call: !!document.querySelector('.is-call'), buzz: (window as { buzz?: boolean[] }).buzz ?? [] }));
+  return { ctx, page, signal };
+}
+/** Вкладка схована чи видна (код сторінки): document.hidden і visibilityState з подією, як при перемиканні вкладок. */
+const HIDE = (h: boolean) => `Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${h} });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => '${h ? 'hidden' : 'visible'}' });
+  document.dispatchEvent(new Event('visibilitychange'));`;
+
+test('промах: вібрація й світіння того, хто підказує далі, чекають, доки плитка ляже', async ({ browser }) => {
+  const { ctx, page, signal } = await rival(browser);
+  expect((await midFlip(page, `window.reveal(${NEUTRAL})`)).flip, 'плитка ще перевертається').toBe(true);
+  const mid = await signal();
+  if (mid.flip) expect(mid, 'до кінця перевороту тихо').toMatchObject({ call: false, buzz: [] });
+  await expect.poll(async () => (await signal()).buzz).toEqual([false]);
+  await expect(page.locator('.is-call')).toHaveCount(1);
+  await ctx.close();
+});
+
+test('промах у прихованій вкладці: вібрація одразу, а світіння після повернення чекає, доки плитка ляже', async ({ browser }) => {
+  const { ctx, page, signal } = await rival(browser);
+  expect((await midFlip(page, `${HIDE(true)} window.reveal(${NEUTRAL})`, HIDE(false))).flip, 'плитка ще перевертається').toBe(true);
+  const mid = await signal();
+  if (mid.flip) expect(mid, 'вкладка видна, плитка ще перевертається').toMatchObject({ call: false, buzz: [true] });
+  await expect(page.locator('.is-call')).toHaveCount(1);
+  expect((await signal()).buzz, 'другої вібрації немає').toEqual([true]);
+  await ctx.close();
+});
+
+test('свою плитку відкрито: на час перевороту натиск на плитку й E не діють', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  const sent: string[] = [];
+  page.on('console', async (m) => { if (m.text().startsWith('send')) sent.push((await m.args()[1]?.jsonValue())?.type); });
+  const mid = await revealMid(page, 2, `
+    document.querySelector('.tile[data-i="4"]').click();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE' }));`);
+  expect(mid).toMatchObject({ flip: true, chip: S.cnTurn.b, end: true });
+  await expect(page.locator('.tile.is-flip')).toHaveCount(0);
+  await page.waitForTimeout(200);
+  expect(sent, 'лише позначка й відкриття').toEqual(['mark', 'reveal']);
+  await expect(page.locator('.tile[data-i="4"]')).not.toHaveClass(/\bis-mine\b/);
+  expect((await page.evaluate(turnState)).chip).toBe(S.cnTurn.b);
+  // плитка лягла: дошка й E знову діють
+  await page.locator('.tile[data-i="4"]').click();
+  await expect(page.locator('.tile[data-i="4"]')).toHaveClass(/\bis-mine\b/);
+  await page.keyboard.press('e');
+  await expect.poll(() => sent).toEqual(['mark', 'reveal', 'mark', 'endTurn']);
+  await ctx.close();
+});
+
+test('нова підказка посеред перевороту: відкриття й хід оголошено, коли плитка лягла', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  const mid = await revealMid(page, NEUTRAL, "window.give('море', 2)");
+  expect(mid).toMatchObject({ flip: true, say: '', chip: S.cnTurn.b, word: 'птах' });
+  await expect(page.locator('.cn-say')).toHaveText(missed);
+  await expect(page.locator('.clue__word')).toHaveText('море');
+  // наступний знімок знову з хвоста логу: нова підказка подій для скрінрідера не має
+  await page.evaluate(() => (window as unknown as W).give('ліс', 1));
+  await expect(page.locator('.cn-say')).toHaveText('');
+  await ctx.close();
+});
+
+test('свою плитку відкрили, хід завершили й дали підказку посеред перевороту: оголошення не губиться', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  const mid = await revealMid(page, 2, "window.pass(); window.give('море', 2)");
+  expect(mid).toMatchObject({ flip: true, say: '' });
+  await expect(page.locator('.cn-say')).toHaveText(`${S.cnSay('Хмара', S.cnKey.b, 'Іван')}. ${S.cnTurn.a}`);
+  await expect(page.locator('.clue__word')).toHaveText('море');
+  await ctx.close();
+});

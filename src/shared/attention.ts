@@ -1,7 +1,7 @@
 // «Твій хід» (spec v1 4.7 п. 15, 4.8, 5.6; v2 В13): стук і вібрація раз на хід, мітка прихованої вкладки, екран не гасне під час сесії.
 // Стежить оболонка кімнати за знімком сесії, а не екран гри: «← Кімната» посеред партії гру демонтує, а хід іде далі.
 // Гра дає лише чисту функцію з view (реєстр у room/games.ts); заголовок і favicon пише один ефект Room.tsx (useTab).
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { play } from './audio.ts';
 
 /** Що оболонці треба знати про знімок гри: номер ходу (росте в межах сесії), чи чекають на мене, чи партія скінчилась. */
@@ -66,24 +66,65 @@ export function useTab(): Flag {
 // пам’ять сигналу живе поза React: оболонка одна на сторінку, а сесія переживає і «← Кімната», і перепідключення
 let seen: Seen | null = null;
 
+/** Стук, що чекає, доки плитка ляже: хід, за який він винен, і чи ще винні звук з вібрацією (чи лише світіння). */
+export type Owed = { now: Now; buzz: boolean } | null;
+/** Чистий крок воріт стуку. Поки екран гри їх тримає (плитка перевертається), стук чекає, інакше вібрація й світіння
+ *  випередили б колір плитки. Борг живе, лише доки знімок той самий хід тієї самої сесії й сокета, мій і не кінчений:
+ *  новий знімок інакше його знімає, свіжий стук заміняє. Прихована вкладка звук, вібрацію й мітку не тримає (перевороту
+ *  не видно), а світіння чекає: повернення у вкладку посеред перевороту інакше показало б його раніше за колір плитки. */
+export function gateStep(owed: Owed, now: Now | null, knock: boolean, gate: { held: boolean; hidden: boolean }): { owed: Owed; buzz: boolean; glow: boolean } {
+  let o = owed && now && now.mine && !now.over && owed.now.sid === now.sid && owed.now.epoch === now.epoch && owed.now.turn === now.turn ? owed : null;
+  if (knock && now) o = { now, buzz: true };
+  if (!o) return { owed: null, buzz: false, glow: false };
+  if (!gate.held) return { owed: null, buzz: o.buzz, glow: true };
+  if (gate.hidden && o.buzz) return { owed: { ...o, buzz: false }, buzz: true, glow: false };
+  return { owed: o, buzz: false, glow: false };
+}
+let held = false, owed: Owed = null;
+function hold(on: boolean) {
+  if (held === on) return;
+  held = on;
+  emit();
+}
+/** Ворота для оболонки: 0 відчинені, 1 зачинені, 2 зачинені в прихованій вкладці. Зміна перезапускає ефект сигналу. */
+const gateNow = () => (!held ? 0 : document.hidden ? 2 : 1);
+/** Для екрана гри: поки on, стук оболонки чекає; on=false чи демонтаж екрана його відпускають. Layout-ефект дитини
+ *  спрацьовує раніше за ефект оболонки в тому самому коміті, тож знімок, що почав переворот, уже стукає в зачинені ворота.
+ *  Відпущені ворота лише будять оболонку: борг перевіряє її ефект уже з останнім знімком. */
+export function useCueHold(on: boolean) {
+  useLayoutEffect(() => {
+    if (!on) return;
+    hold(true);
+    return () => hold(false);
+  }, [on]);
+}
+
 /** Для оболонки: стук, вібрація, мітка й світіння за знімком живої сесії, що б не було на екрані. */
 export function useTurnSignal(sid: string | null, t: Turn | null) {
   const e = epoch;
+  const g = useSyncExternalStore(subscribe, gateNow);
   useEffect(() => {
-    const live = sid !== null && t !== null;
-    if (live) {
-      const r = cue(seen, { ...t, sid, epoch: e });
+    const now = sid !== null && t !== null ? { ...t, sid, epoch: e } : null;
+    let knock = false;
+    if (now) {
+      const r = cue(seen, now);   // той самий знімок удруге не стукає, тож ефект можна перезапускати воротами
       seen = r.seen;
-      if (r.knock) {
-        play('knock');
-        navigator.vibrate?.(30);
-        glowN++;
-        if (document.hidden) setFlag('turn');
-        emit();
-      } else if (r.ended && document.hidden) setFlag('over');
+      knock = r.knock;
+      if (r.ended && document.hidden) setFlag('over');
     }
-    setFlag(keep(flag, live ? t : null));
-  }, [sid, t?.turn, t?.mine, t?.over, e]);
+    const s = gateStep(owed, now, knock, { held, hidden: document.hidden });
+    owed = s.owed;
+    if (s.buzz) {
+      play('knock');
+      navigator.vibrate?.(30);
+      if (document.hidden) setFlag('turn');
+    }
+    if (s.glow) {
+      glowN++;
+      emit();
+    }
+    setFlag(keep(flag, now ? t : null));
+  }, [sid, t?.turn, t?.mine, t?.over, e, g]);
 }
 
 /** Для екрана гри: номер імпульсу на 1.5 с після стуку (світіння смуги), інакше 0. Номер новий на кожен стук,

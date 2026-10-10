@@ -1,16 +1,18 @@
 // Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
 // ?f=lobby-host | lobby-guest | lobby-words | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | clue-promote | guess | guess-captain
-//    | guess-long | guess-similar | guess-similar-short | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | own-wide | end | end-guest | end-none | end-black
+//    | guess-rival | guess-long | guess-similar | guess-similar-short | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | own-wide | end | end-guest | end-none | end-black
 //    | end-long
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { ownEm, wordEm } from '../../shared/fit.ts';
 import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol.ts';
-import { rebase } from '../../shared/attention.ts';
+import { rebase, useTurnSignal } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import Game from './Game.tsx';
 import { MAX_EM } from './own.ts';
+import { turn } from './signal.ts';
 import type { Action, Blocker, Key, LogEntry, Seat, Team, View } from './types.ts';
 
 const M = (id: string, name: string, c: AvatarColor, s: AvatarShape, p: AvatarPattern, wins: number): MemberView =>
@@ -122,6 +124,8 @@ const FIXTURES: Record<string, () => Fixture> = {
   'clue-left': () => ({ me: 'ivan', room: room(FIVE.filter((m) => m.id !== 'olia')), view: play('ivan', NO_OLIA, { phase: 'clue', clues: 6, reveals: 9 }) }),
   guess: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, GUESS) }),
   'guess-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { ...GUESS, keys: true }) }),
+  // хід синіх, а дивиться той, хто підказує в помаранчевих: після промаху синіх (window.reveal) композер його
+  'guess-rival': () => ({ me: 'marko', room: room(FIVE), view: play('marko', SEATS5, { ...GUESS, keys: true }) }),
   // згода: обидва, хто відгадує в синіх, на одній плитці (кільце і стос на «Відкрити»)
   // спірна підказка: поточна схожа на слово поля, одна з попередніх теж
   // ?n=0..9: число підказки (спроби n + 1), щоб перевірити позначку поруч із піпами
@@ -229,10 +233,15 @@ const root = createRoot(document.getElementById('root')!);
 // window.seal(): оболонка запечатує гру (офлайн чи рестарт сервера), як Room.tsx через проп sealed
 let sealed = false;
 (window as unknown as { seal: () => void }).seal = () => { sealed = true; draw(); };
+/** Оболонка, як Room.tsx: стук, вібрація й світіння «твій хід» за знімком (сесія стенду одна). */
+function Shell({ view, children }: { view: View; children: ReactNode }) {
+  useTurnSignal('fixture', turn(view));
+  return children;
+}
 // мітка й відкриття змінюють знімок прямо тут, щоб на стенді було видно переліт чипа, згоду й переворот плитки (ключ береться з BOARD)
 function draw() {
   root.render(f
-    ? <div className="app"><Bar {...f} /><Game {...f} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></div>
+    ? <div className="app"><Bar {...f} /><Shell view={f.view}><Game {...f} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></Shell></div>
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 // хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає
@@ -251,7 +260,21 @@ function give(word: string, number: number) {
     log: [...v.log, { n: v.log.length + 1, kind: 'clue', team: v.team, word, number }] };
   draw();
 }
-Object.assign(window, { pass, give, rebase, redraw: () => draw() });
+// window.reveal(3): відкриття плитки тим, хто відгадує в команді, чий хід (так само «Відкрити» на стенді). Як на сервері, чужа
+// чи нейтральна плитка або остання спроба передають хід тим самим знімком; чорна тут партії не кінчає
+function reveal(card: number, by?: UserId) {
+  if (!f || f.view.board[card].by !== null) return;
+  const v = f.view, key = BOARD[card][1], marks = { ...v.marks };
+  const who = by ?? v.order.find((p) => v.seats[p]?.team === v.team && v.seats[p]?.role === 'guesser') ?? f.me;
+  for (const p of Object.keys(marks)) if (marks[p] === card) delete marks[p];
+  const found = key === 'a' || key === 'b' ? { ...v.found, [key]: v.found[key] + 1 } : v.found;
+  const left = key === v.team && v.guessesLeft !== null ? v.guessesLeft - 1 : v.guessesLeft;
+  f.view = { ...v, marks, found, guessesLeft: left, guessesMade: v.guessesMade + 1, board: v.board.map((t, i) => (i === card ? { ...t, key, by: who } : t)),
+    log: [...v.log, { n: v.log.length + 1, kind: 'reveal', card, by: who }] };
+  if ((key !== v.team && key !== 'x') || left === 0) return pass();
+  draw();
+}
+Object.assign(window, { pass, give, reveal: (card: number) => reveal(card), rebase, redraw: () => draw() });
 function apply(a: Action) {
   if (a.type === 'endTurn') return pass();
   if (a.type === 'clue' && typeof a.number === 'number') return give(a.word, a.number);
@@ -271,19 +294,12 @@ function apply(a: Action) {
     f.view = { ...f.view, words: f.view.words.filter((x) => x !== a.word) };
     return draw();
   }
-  if (!f || (a.type !== 'mark' && a.type !== 'reveal')) return;
-  const v = f.view, marks = { ...v.marks };
-  if (a.type === 'mark') {
-    if (a.card === null) delete marks[f.me];
-    else marks[f.me] = a.card;
-    f.view = { ...v, marks };
-  } else {
-    const key = BOARD[a.card][1];
-    for (const p of Object.keys(marks)) if (marks[p] === a.card) delete marks[p];
-    const found = key === 'a' || key === 'b' ? { ...v.found, [key]: v.found[key] + 1 } : v.found;
-    f.view = { ...v, marks, found, board: v.board.map((t, i) => (i === a.card ? { ...t, key, by: f.me } : t)),
-      log: [...v.log, { n: v.log.length + 1, kind: 'reveal', card: a.card, by: f.me }] };
-  }
+  if (f && a.type === 'reveal') return reveal(a.card, f.me);
+  if (!f || a.type !== 'mark') return;
+  const marks = { ...f.view.marks };
+  if (a.card === null) delete marks[f.me];
+  else marks[f.me] = a.card;
+  f.view = { ...f.view, marks };
   draw();
 }
 draw();
