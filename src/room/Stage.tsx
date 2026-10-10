@@ -72,11 +72,11 @@ export function Cta({ room, me, offline, restarting, fresh, dock }: Ctx & { dock
   }
   // тап у перші 500 мс після появи доку чи після попередньої дії (подвійний тап «Запросити», а на тому місці вже «Грати») не рахується
   const early = () => (dock && performance.now() - born.current < 500) || performance.now() - tapped.current < 500;
-  if (offline) return <button className="btn btn--primary btn--lg" type="button" disabled>{S.offline}</button>;
+  // без зв’язку підпис той самий, кнопка вимкнена: причину вже каже смуга зв’язку (і кімната під inert)
   // поки людей бракує, головна дія кличе їх: те саме посилання, що «Запросити» в шапці; скільки бракує, кажуть місця
   if (need > 0) {
     return <>
-      <button className="btn btn--primary btn--lg" type="button" onClick={() => { if (!early()) void sh.click(); tapped.current = performance.now(); }}>{sh.icon}{S.invite}</button>
+      <button className="btn btn--primary btn--lg" type="button" disabled={offline} onClick={() => { if (!early()) void sh.click(); tapped.current = performance.now(); }}>{sh.icon}{S.invite}</button>
       {sh.status}
     </>;
   }
@@ -91,7 +91,7 @@ export function Cta({ room, me, offline, restarting, fresh, dock }: Ctx & { dock
   };
   // Відмова стає підписом кнопки, доки її не натиснуть знову: ні тосту, ні рядка, що зсуває сцену
   return (
-    <button className={cls('btn btn--primary btn--lg', ready && 'is-ready')} type="button" disabled={restarting} aria-busy={busy || undefined}
+    <button className={cls('btn btn--primary btn--lg', ready && 'is-ready')} type="button" disabled={restarting || offline} aria-busy={busy || undefined}
       onPointerEnter={warm} onPointerDown={warm} onClick={launch}>
       {fail || <><i className="i i-play" />{S.play}</>}
     </button>

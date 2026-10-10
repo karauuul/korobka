@@ -29,13 +29,21 @@ function backToRoom() {
 }
 
 const Wait = ({ now }: { now?: boolean }) => <div className={cls('wait', now && 'wait--now')}><i className="spark spark--load" aria-hidden="true" /></div>;
-/** Чанк гри не завантажився і автоматичне перезавантаження вже було (чи сховище його не дає): повтор лише жестом людини. */
-const Retry = () => (
-  <div className="wait wait--now wait--retry">
-    <i className="spark spark--load" aria-hidden="true" />
-    <button className="btn btn--secondary btn--lg btn--icon" type="button" aria-label={S.retry} onClick={() => location.reload()}><i className="i i-retry" /></button>
-  </div>
-);
+/** Чанк гри не завантажився і автоматичне перезавантаження вже було (чи сховище його не дає): повтор лише жестом людини.
+ *  Кнопка, з якої запустили з клавіатури, зникла разом з кімнатою: фокус з body переходить на повтор, а не губиться. */
+function Retry() {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const a = document.activeElement;
+    if (!a || a === document.body) ref.current?.focus();
+  }, []);
+  return (
+    <div className="wait wait--now wait--retry">
+      <i className="spark spark--load" aria-hidden="true" />
+      <button className="btn btn--secondary btn--lg btn--icon" type="button" aria-label={S.retry} ref={ref} onClick={() => location.reload()}><i className="i i-retry" /></button>
+    </div>
+  );
+}
 /** Чанк гри: після тапу «Грати» знак одразу; рішення фіксується при появі, тож повторний рендер не ховає знак знову на 300 мс. */
 function Loading() {
   const [now] = useState(() => sinceTap() < 5000);
@@ -79,6 +87,25 @@ export function App() {
     });
     return () => cancelAnimationFrame(t);
   }, [inGame, !room]);
+  // Без зв’язку (і під час рестарту для гри) екран під inert, і браузер скидає фокус на body. Коли печатка знята, фокус
+  // повертається туди, де був, а якщо того елемента вже немає чи він досі запечатаний, на заголовок екрана
+  const last = useRef<HTMLElement | null>(null), sealed = s.offline || s.restarting, wasSealed = useRef(false);
+  useEffect(() => {
+    const f = (e: FocusEvent) => { if (e.target instanceof HTMLElement) last.current = e.target; };
+    addEventListener('focusin', f);
+    return () => removeEventListener('focusin', f);
+  }, []);
+  useEffect(() => {
+    if (sealed) return void (wasSealed.current = true);
+    if (!wasSealed.current) return;
+    wasSealed.current = false;
+    const t = requestAnimationFrame(() => {
+      const a = document.activeElement, l = last.current;
+      if (a && a !== document.body) return;
+      (l?.isConnected && !l.closest('[inert]') && !(l as HTMLButtonElement).disabled ? l : document.querySelector<HTMLElement>('main.room h1, .play h1'))?.focus();
+    });
+    return () => cancelAnimationFrame(t);
+  }, [sealed]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (keyAction(e) === 'sound') setMuted(!isMuted()); };
     addEventListener('keydown', key);
@@ -94,14 +121,14 @@ export function App() {
     );
   }
   if (!me || s.landing) return <ProfileStep />;
-  // 4430 до першого знімка: шапки з рядком зв’язку ще немає, тож причина тут, а net пробує знову за хвилину
-  if (!room) return <div className="app"><header className="bar"><Logo />{s.limited && <p className="conn" role="status">{S.codeTooMany}</p>}</header>{!s.limited && <Wait />}</div>;
+  // 4430 до першого знімка: шапки зі смугою зв’язку ще немає, тож причина тут, а net пробує знову за хвилину
+  if (!room) return <div className="app"><header className="bar"><Logo />{s.limited && <p className="conn conn--off is-on" role="status">{S.codeTooMany}</p>}</header>{!s.limited && <Wait />}</div>;
 
   const online = room.members.filter((m) => m.online);
   const pick = room.hostId === me.id ? setMenu : undefined;   // меню гравця лише в того, хто керує
   const picked = menu ? online.find((m) => m.id === menu) : undefined;
   const fresh = s.arrived;
-  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, back: backToRoom, openProfile: () => setProfile(true), pick, fresh };
+  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, fresh };
   const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh };
   const side = { room, me, online, pick, fresh };
   // права колонка за станом (01-room): поки вечір порожній і ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги»
@@ -118,7 +145,7 @@ export function App() {
           ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Loading />}>
               <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} />
             </Suspense></Guard> : <Wait />}</div>
-          : <main className="room">
+          : <main className="room" inert={s.offline}>
               <Stage {...stage} phone={phone} />
               {phone
                 ? <><Players {...side} />{room.evening.length > 0 && <LastGame room={room} />}</>

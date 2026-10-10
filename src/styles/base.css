@@ -103,7 +103,8 @@ html{-webkit-tap-highlight-color:transparent}
 @media (max-width:767px){.app{padding-top:0;padding-bottom:16px}}
 /* телефон: [← Кімната, лише в грі] знак · код · посилання · я */
 .mbar{gap:8px}
-.mbar>.logo{margin:0 4px 0 0}
+.mbar .logo--mark{margin:0 4px 0 0}
+.mbar__id{position:relative;display:flex;align-items:center;gap:8px;min-width:0}
 .mbar .code-inline{font-size:20px;letter-spacing:.1em}
 .mbar .btn--icon{flex:none}
 .mbar .back{margin-left:-6px;margin-right:6px}

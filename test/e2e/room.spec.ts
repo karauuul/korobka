@@ -1,9 +1,10 @@
-import { expect, test, type Browser, type BrowserContextOptions } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { start } from '../../src/server/main.ts';
+import { S } from '../../src/shared/strings/index.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -162,11 +163,18 @@ async function bot(baseURL: string, code: string, name: string) {
 
 async function hostRoom(browser: Browser, opts: BrowserContextOptions, clock = false) {
   const page = await (await browser.newContext(opts)).newPage();
-  if (clock) await page.clock.install();
   await page.goto('/');
   await page.fill('#nick', 'Іван');
   await page.getByRole('button', { name: 'Створити' }).first().click();
   await page.waitForURL(/\/r\/\d{4}$/);
+  // годинник після входу: вхід чекає профіль не довше 2 с (wait(2000)), а годинник у реальному режимі після завислого рендерера
+  // перескакує весь розрив одразу, тож таймер спрацьовував миттєво, і кімната відкривалась кроком профілю.
+  // Кімната перезавантажується вже з ним: performance.now після install починається з нуля, і мітки, взяті до нього
+  // (поява доку, захист від подвійного тапу), інакше лишались у «майбутньому», і тап «Грати» не рахувався
+  if (clock) {
+    await page.clock.install();
+    await page.reload();
+  }
   return { page, code: page.url().slice(-4) };
 }
 
@@ -374,4 +382,192 @@ test.describe('прогрів чанка гри', () => {
       }
     });
   }
+  // Рев’ю PR #15: «Грати» з клавіатури зникла разом з кімнатою, а гри немає: фокус не лишається на body, а йде на повтор
+  test('чанк не вантажиться після запуску з клавіатури: фокус на повторі', async ({ browser }) => {
+    const { page, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base });
+    await page.route(/\/assets\/Game-[^/]+\.css$/, (route) => route.abort());
+    await page.evaluate((b) => sessionStorage.setItem('kb_reload', b), readFileSync('dist/build.txt', 'utf8').trim());
+    const socks: WebSocket[] = [];
+    try {
+      for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
+      const cta = page.locator('.hero__cta .btn--primary');
+      await expect(cta).toHaveText('Грати');
+      await cta.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('button', { name: S.retry })).toBeFocused();
+    } finally {
+      socks.forEach((s) => s.close());
+    }
+  });
+});
+
+// Смуга зв’язку (UX PR 3): шар під шапкою, місця не займає. Свій сервер: рестарт і ліміт кімнат спільного не чіпають
+test.describe('смуга зв’язку', () => {
+  let srv: Awaited<ReturnType<typeof start>>, dataDir = '', base = '';
+  test.beforeEach(async () => {
+    dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-conn-'));
+    srv = await start({ port: 0, dataDir });
+    base = `http://127.0.0.1:${srv.port}`;
+  });
+  test.afterEach(async () => {
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  type Box = { x: number; y: number; width: number; height: number };
+  const boxes = (page: Page, qs: string[]) => Promise.all(qs.map((q) => page.locator(q).boundingBox()));
+  // кінцева opacity переходу: дограємо переходи самого елемента, щоб не залежати від кадрів під стоячим годинником
+  const opacity = (l: Locator) => () => l.evaluate((e) => {
+    for (const a of e.getAnimations()) a.finish();
+    return getComputedStyle(e).opacity;
+  });
+  /** Що видиме смуга накриває: кнопки, посилання, код, учасники, чіп, заголовки й уміст екрана. Сховане під нею (знак, а без
+   *  зв’язку на телефоні код і посилання) не рахується; переходи дограються, тож рахуємо кінцевий стан. */
+  const covered = (page: Page) => page.evaluate(() => {
+    const settle = (e: Element) => { for (const a of e.getAnimations()) try { a.finish(); } catch { /* нескінченна */ } };
+    const c = document.querySelector('.conn')!;
+    if (!c.classList.contains('is-on')) return ['смуга схована'];
+    settle(c);
+    const r = c.getBoundingClientRect();
+    const seen = (e: Element) => {
+      settle(e);
+      if (getComputedStyle(e).visibility === 'hidden') return false;
+      for (let x: Element | null = e; x; x = x.parentElement) { settle(x); if (getComputedStyle(x).opacity === '0') return false; }
+      return true;
+    };
+    return [...document.querySelectorAll('button, a, input, h1, .code-inline, .logo, .member, .me-chip, main > *, .play > * > *')]
+      .filter((e) => !c.contains(e) && seen(e))
+      .filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom; })
+      .map((e) => `${e.tagName.toLowerCase()}.${e.className}`);
+  });
+
+  // Годинник сторінки стоїть: 1.5 с до «Немає зв’язку» і 1.2 с м’ятної смуги відміряні точно; сокет повертає подія online без таймерів
+  test('телефон 320, гра: без зв’язку смуга й запечатана гра, повернення м’ятне 1.2 с; розкладка й «←» не зачеплені', async ({ browser }) => {
+    const { page, code } = await hostRoom(browser, { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, baseURL: base }, true);
+    const socks: WebSocket[] = [];
+    try {
+      for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
+      await expect(page.locator('.dock .btn--primary')).toHaveText('Грати');
+      await page.locator('.dock .btn--primary').click();
+      await expect(page.locator('main.launch')).toBeVisible();
+      await page.clock.runFor(600);   // «Почати» на тому самому місці не бере тап у перші 500 мс лобі
+      await page.getByRole('button', { name: S.cnStart }).click();
+      await expect(page.locator('.cn-board .tile')).toHaveCount(25);
+      await page.evaluate(() => document.fonts.ready);
+
+      const qs = ['.mbar', '.mbar .back', '.cn-board', '.m-clue'];
+      const before = await boxes(page, qs);
+      const conn = page.locator('.conn'), game = page.locator('.play > *').first();
+      await expect(conn).not.toHaveClass(/\bis-on\b/);
+      expect(await opacity(conn)()).toBe('0');
+
+      await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
+      await page.context().setOffline(true);
+      await page.clock.runFor(1400);
+      await expect(conn).not.toHaveClass(/\bis-on\b/);   // швидкий обрив не блимає
+      await page.clock.runFor(200);
+      await expect(conn).toHaveClass(/\bis-on\b.*\bconn--off\b/);
+      await expect(conn).toHaveText(S.offline);
+      await expect(conn.locator('.spark--load')).toHaveCount(1);
+      await expect.poll(opacity(conn)).toBe('1');
+      await expect(page.locator('.play')).toHaveAttribute('inert', '');
+      await expect(page.locator('.app')).toHaveClass(/\bis-offline\b/);
+      await expect.poll(opacity(game)).toBe('0.7');
+      expect(await boxes(page, qs), 'розкладка не рухається').toEqual(before);
+      expect(await covered(page), 'смуга на видимому').toEqual([]);
+      const [strip, bar] = (await boxes(page, ['.conn', '.mbar'])) as Box[];
+      expect(strip.y).toBeGreaterThanOrEqual(bar.y);
+      expect(strip.y + strip.height).toBeLessThanOrEqual(bar.y + bar.height);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+      await page.context().setOffline(false);
+      await expect(conn).toHaveClass(/\bis-on\b.*\bconn--back\b/);
+      await expect(conn.getByRole('img', { name: S.online })).toBeVisible();
+      await expect(conn).toHaveText('');
+      await expect(page.locator('.play')).not.toHaveAttribute('inert', '');
+      await expect.poll(opacity(game)).toBe('1');
+      expect(await covered(page), 'м’ятна смуга на видимому').toEqual([]);
+      expect(await boxes(page, qs), 'розкладка не рухається').toEqual(before);
+      await page.clock.runFor(1100);
+      await expect(conn).toHaveClass(/\bis-on\b.*\bconn--back\b/);
+      await page.clock.runFor(150);
+      await expect(conn).not.toHaveClass(/\bis-on\b/);
+      await expect.poll(opacity(conn)).toBe('0');
+      expect(await boxes(page, qs)).toEqual(before);
+    } finally {
+      socks.forEach((s) => s.close());
+    }
+  });
+
+  // Кімната теж запечатана й приглушена; тихий рестарт сервера: та сама смуга з самим знаком, без тексту, і без м’ятної після
+  test('десктоп, кімната: без зв’язку inert і приглушена; рестарт лише знаком, без м’ятної', async ({ browser }) => {
+    const { page } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base });
+    const conn = page.locator('.conn'), room = page.locator('main.room');
+    const qs = ['.bar', '.capsule', '.hero'];
+    const cta = page.locator('.hero__cta .btn--primary');
+    await expect(cta).toHaveText('Запросити');
+    await page.evaluate(() => document.fonts.ready);
+    const before = await boxes(page, qs);
+    await cta.focus();
+
+    await page.context().setOffline(true);
+    await expect(conn).toHaveText(S.offline);
+    await expect(room).toHaveAttribute('inert', '');
+    await expect.poll(opacity(room)).toBe('0.7');
+    // причину каже смуга: кнопка лишається «Запросити», лише вимкнена
+    await expect(cta).toHaveText('Запросити');
+    await expect(cta).toBeDisabled();
+    expect(await boxes(page, qs)).toEqual(before);
+    expect(await covered(page), 'смуга на видимому').toEqual([]);
+    const [strip, bar] = (await boxes(page, ['.conn', '.bar'])) as Box[];
+    expect(strip.y + strip.height).toBeLessThanOrEqual(bar.y + bar.height);
+    await page.context().setOffline(false);
+    await expect(conn).toHaveClass(/\bis-on\b.*\bconn--back\b/);
+    expect(await covered(page), 'м’ятна смуга на видимому').toEqual([]);
+    await expect(room).not.toHaveAttribute('inert', '');
+    await expect(cta).toBeFocused();   // inert скинув фокус на body; печатку знято, і він там, де був
+    await expect(conn).not.toHaveClass(/\bis-on\b/);
+
+    // рестарт: 1012 після bye, сервер повертається на тому самому порту
+    const port = srv.port;
+    let back = false;
+    await page.exposeFunction('sawBack', () => { back = true; });
+    await page.evaluate(() => new MutationObserver(() => {
+      if (document.querySelector('.conn--back.is-on')) (window as unknown as { sawBack: () => void }).sawBack();
+    }).observe(document.querySelector('.conn')!, { attributes: true }));
+    await srv.close();
+    await expect(conn).toHaveClass(/\bis-on\b.*\bconn--wait\b/);
+    await expect(conn.locator('.spark--load')).toHaveCount(1);
+    await expect(conn).toHaveText('');
+    await expect(room).not.toHaveAttribute('inert', '');
+    srv = await start({ port, dataDir });
+    await expect(conn).not.toHaveClass(/\bis-on\b/);
+    await expect(page.locator('.hero__cta .btn--primary')).toBeEnabled();
+    expect(back, 'після рестарту м’ятної смуги немає').toBe(false);
+    expect(await boxes(page, qs)).toEqual(before);
+  });
+
+  // Зв’язок рветься знову посеред м’ятної смуги: вона ховається одразу, а «Немає зв’язку» рівно через 1.5 с від нового обриву
+  test('обрив посеред м’ятної смуги: м’ятна ховається, «Немає зв’язку» через 1.5 с', async ({ browser }) => {
+    const { page } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base }, true);
+    const conn = page.locator('.conn'), room = page.locator('main.room');
+    await expect(page.locator('.hero__cta .btn--primary')).toHaveText('Запросити');
+    await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
+    await page.context().setOffline(true);
+    await page.clock.runFor(1600);
+    await expect(conn).toHaveClass(/\bis-on\b.*\bconn--off\b/);
+    await page.context().setOffline(false);
+    await expect(conn).toHaveClass(/\bis-on\b.*\bconn--back\b/);
+    await expect(room).not.toHaveAttribute('inert', '');
+    await page.clock.runFor(500);
+    await page.context().setOffline(true);
+    await expect(conn).not.toHaveClass(/\bis-on\b/);
+    await page.clock.runFor(1400);
+    await expect(conn).not.toHaveClass(/\bis-on\b/);
+    await expect(room).not.toHaveAttribute('inert', '');
+    await page.clock.runFor(100);
+    await expect(conn).toHaveClass(/\bis-on\b.*\bconn--off\b/);
+    await expect(conn).toHaveText(S.offline);
+    await expect(room).toHaveAttribute('inert', '');
+  });
 });

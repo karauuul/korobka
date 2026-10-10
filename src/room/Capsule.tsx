@@ -1,5 +1,5 @@
 // Шапка кімнати (system.md «Сітка», «Ідея»): десктоп = локап · капсула (учасники, код, «Запросити») · чіп профілю;
-// телефон = [←] знак · код · посилання · мій аватар. У грі першим «← Кімната».
+// телефон = [←] знак · код · посилання · мій аватар. У грі першим «← Кімната». Смуга зв’язку поверх знака.
 import { useEffect, useRef, useState } from 'react';
 import type { View as CnView } from '../games/codenames/types.ts';
 import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
@@ -9,15 +9,26 @@ import { send } from './net.ts';
 import { Av, Invite, Who, cls, lightDismiss, menuable, useMedia } from './ui.tsx';
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. */
-type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; restarting: boolean; back: () => void; openProfile: () => void;
+type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; restarting: boolean; regained: boolean; back: () => void; openProfile: () => void;
   pick?: (id: UserId) => void; fresh: readonly UserId[] };
 
-/** Рядок зв’язку: живе в шапці, нічого не перекриває. Сервер перезапускається: лише іскра завантаження, без тривоги. */
-const Conn = ({ offline, restarting }: { offline: boolean; restarting: boolean }) => (
-  <p className={cls('conn', restarting && !offline && 'conn--wait')} role="status">
-    {offline ? S.offline : restarting ? <i className="spark spark--load" aria-hidden="true" /> : ''}
-  </p>
-);
+/** Смуга зв’язку в шапці поверх знака (на телефоні без зв’язку ще й коду з посиланням; absolute, місця не займає): без зв’язку храповик і «Немає зв’язку»; сервер перезапускається: лише знак,
+ *  без тривоги; зв’язок повернувся: 1.2 с м’ятна з галочкою. Елемент живе завжди: ховається translate й opacity, рядок статусу не зникає. */
+function Conn({ offline, restarting, back }: { offline: boolean; restarting: boolean; back: boolean }) {
+  const now = offline ? 'off' : restarting ? 'wait' : back ? 'back' : null;
+  // знак лишається на час виходу: смуга ховається з тим, що показувала (текст «Немає зв’язку» сам до виходу не доходить)
+  const [last, setLast] = useState<'wait' | 'back' | null>(null);
+  const keep = now === 'wait' || now === 'back' ? now : now === 'off' ? null : last;
+  if (keep !== last) setLast(keep);
+  const k = now ?? keep;
+  return (
+    <p className={cls('conn', now && 'is-on', k && `conn--${k}`)} role="status">
+      {k === 'off' || k === 'wait' ? <i className="spark spark--load" aria-hidden="true" /> : null}
+      {k === 'back' && <i className="i i-check" role="img" aria-label={S.online} />}
+      {k === 'off' && <span className="conn__t">{S.offline}</span>}
+    </p>
+  );
+}
 
 /** Підпис чіпа: у кімнаті перемоги, у Кодових іменах моя команда кольором команди (system.md «Чіп профілю»). */
 function sub(room: RoomView, me: Profile, inGame: boolean) {
@@ -26,7 +37,7 @@ function sub(room: RoomView, me: Profile, inGame: boolean) {
   return <span>{S.winsN(room.members.find((m) => m.id === me.id)?.wins ?? 0)}</span>;
 }
 
-export function Bar({ room, me, online, inGame, offline, restarting, back, openProfile, pick, fresh }: Props) {
+export function Bar({ room, me, online, inGame, offline, restarting, regained, back, openProfile, pick, fresh }: Props) {
   // ponytail: стеля аватарів у капсулі за шириною шапки; решта лічильником «+N», що відкриває список схованих (меню гравця звідти ж:
   // поки перемог немає, «Перемог» на сторінці немає, а стіл і місця лише картинка).
   // 10 і 8 влазять поруч із чіпом 232 px лише від 1440; на 1280 капсула з 10 давала горизонтальний скрол
@@ -36,7 +47,6 @@ export function Bar({ room, me, online, inGame, offline, restarting, back, openP
   return (
     <header className="bar">
       <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>
-      <Conn offline={offline} restarting={restarting} />
       <div className="capsule glass" role="group" aria-label={S.roomAria(room.code)}>
         {inGame && <>
           <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>
@@ -61,18 +71,22 @@ export function Bar({ room, me, online, inGame, offline, restarting, back, openP
         <span className="me-chip__t"><b>{me.name}</b>{sub(room, me, inGame)}</span>
         <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.profile} onClick={openProfile}><i className="i i-edit" /></button>
       </div>
+      <Conn offline={offline} restarting={restarting} back={regained} />
     </header>
   );
 }
 
-export function MBar({ room, me, inGame, offline, restarting, back, openProfile }: Props) {
+export function MBar({ room, me, inGame, offline, restarting, regained, back, openProfile }: Props) {
   return (
     <header className="bar mbar">
       {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /></button>}
-      <span className="logo logo--mark" role="img" aria-label="коробка"><i className="spark" aria-hidden="true" /></span>
-      <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
-      <Invite code={room.code} icon />
-      <Conn offline={offline} restarting={restarting} />
+      {/* знак · код · посилання: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
+      <span className="mbar__id">
+        <span className="logo logo--mark" role="img" aria-label="коробка"><i className="spark" aria-hidden="true" /></span>
+        <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
+        <Invite code={room.code} icon />
+        <Conn offline={offline} restarting={restarting} back={regained} />
+      </span>
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>
     </header>
   );

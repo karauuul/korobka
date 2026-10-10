@@ -15,7 +15,8 @@ const BACKOFF = [300, 1000, 2000, 4000];
 const RESTART = 500;          // 1012: сервер перезапускається
 const WATCHDOG = 60_000;      // без жодного повідомлення: half-open після сну телефона
 const STALE = 30_000;         // повернення у вкладку з таким мовчанням перепідключає одразу
-const OFFLINE_AFTER = 1500;   // рядок зв’язку
+const OFFLINE_AFTER = 1500;   // смуга зв’язку
+const BACK = 1200;            // м’ятна смуга після повернення зв’язку
 const RESTART_AFTER = 10_000; // після bye: заміна контейнера займає 2–3 с, тривога лише якщо сервер не повернувся
 const ACK_TIMEOUT = 5000;
 const LIMIT_RETRY = 60_000;   // 4430: вікно ліміту кодів сервера
@@ -25,7 +26,7 @@ let ws: WebSocket | null = null;
 let tries = 0, seq = 0, heard = 0, stopped = true, stale = false, first = true;
 let fresh = false;   // welcome нового сокета: його перший знімок «твій хід» не сигналить
 let retry: ReturnType<typeof setTimeout> | undefined, dog: ReturnType<typeof setTimeout> | undefined, dark: ReturnType<typeof setTimeout> | undefined;
-let calm: ReturnType<typeof setTimeout> | undefined;
+let calm: ReturnType<typeof setTimeout> | undefined, mint: ReturnType<typeof setTimeout> | undefined;
 const pending = new Map<string, { done: (a: Ack) => void; timer: ReturnType<typeof setTimeout> }>();
 const afterRev: { rev: number; done: (a: Ack) => void }[] = [];
 
@@ -34,6 +35,7 @@ export function connect() {
   stopped = false;
   clearTimeout(retry);
   drop();
+  if (get().back) set(noBack());   // зв’язок знову рветься посеред м’ятної смуги: вона ховається одразу
   first = true;   // перший знімок нового сокета без руху: хто прийшов, поки зв’язку не було, просто вже сидить
   const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${get().code}`);
   ws = s;
@@ -55,13 +57,19 @@ function drop() {
   for (const w of afterRev.splice(0)) w.done({ ok: true });
 }
 
-/** Рядок «Немає зв’язку» і запечатані кнопки лише після 1.5 с без знімка, щоб швидкий reconnect не блимав;
+/** Смуга «Немає зв’язку» і запечатані кнопки лише після 1.5 с без знімка, щоб швидкий reconnect не блимав;
  *  під час рестарту (bye) лише після 10 с, а доти тиха іскра. */
 function soonOffline() {
   if (dark === undefined && !get().offline) {
-    dark = setTimeout(() => { dark = undefined; set({ offline: true, restarting: false }); }, get().restarting ? RESTART_AFTER : OFFLINE_AFTER);
+    dark = setTimeout(() => { dark = undefined; set({ offline: true, restarting: false, ...noBack() }); }, get().restarting ? RESTART_AFTER : OFFLINE_AFTER);
   }
 }
+/** Зв’язок знову пропав чи сервер прощається: м’ятна смуга не дограє поверх. */
+function noBack() {
+  clearTimeout(mint);
+  return { back: false };
+}
+
 function backOnline() {
   clearTimeout(dark);
   dark = undefined;
@@ -93,7 +101,13 @@ function onMessage(m: ServerMsg) {
       if (came.length) calm = setTimeout(() => set({ arrived: [] }), 1500);
       const arrived = first ? [] : [...get().arrived.filter((id) => !came.includes(id)), ...came];   // останній у кінці: його колір на плитці
       first = false;
-      set({ ...track(get().room, m.room), room: m.room, offline: false, ...(renew ? { arrived } : {}) });
+      // повернення після «Немає зв’язку» (не тихий рестарт): смуга 1.2 с м’ятна з галочкою й ховається
+      const back = get().offline;
+      if (back) {
+        clearTimeout(mint);
+        mint = setTimeout(() => set({ back: false }), BACK);
+      }
+      set({ ...track(get().room, m.room), room: m.room, offline: false, ...(back ? { back } : {}), ...(renew ? { arrived } : {}) });
       for (let i = afterRev.length - 1; i >= 0; i--) if (m.room.rev >= afterRev[i].rev) afterRev.splice(i, 1)[0].done({ ok: true });
       maybeReload();
       break;
@@ -115,7 +129,7 @@ function onMessage(m: ServerMsg) {
     case 'bye':
       clearTimeout(dark);   // таймер 1.5 с від можливого попереднього обриву поступається запасу рестарту
       dark = undefined;
-      set({ restarting: true });
+      set({ restarting: true, ...noBack() });
       // дедлайн 10 с і перепідключення не чекають close: без нього (напіввідкрите з’єднання) інакше лише watchdog за 60 с.
       // Звичайно далі 1012, і onClose ставить ту саму спробу за 500 мс замість цієї
       soonOffline();
@@ -128,6 +142,7 @@ function onMessage(m: ServerMsg) {
 function onClose(code: number) {
   ws = null;
   drop();
+  if (get().back) set(noBack());
   if (code === CLOSE.LIMIT) {   // ліміт кодів до welcome: не ламаний клієнт, а чужий перебір з тієї самої IP
     backOnline();
     set({ limited: true });
@@ -145,7 +160,7 @@ function onClose(code: number) {
     // посадку теж скасовує; кешована кімната йде разом із профілем, інакше крок профілю тримав би увагу сесії й Wake Lock
     if (code === CLOSE.NO_PROFILE) return set({ me: null, room: null, peek: null, arrived: [], landing: false, offline: false });
     if (code === CLOSE.FULL) return set({ full: true });
-    return set({ offline: true });   // 4400, 4429: клієнт зламаний, не перепідключаємось (v1 3.4)
+    return set({ offline: true, ...noBack() });   // 4400, 4429: клієнт зламаний, не перепідключаємось (v1 3.4)
   }
   soonOffline();
   clearTimeout(retry);
