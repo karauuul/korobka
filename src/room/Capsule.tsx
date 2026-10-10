@@ -1,6 +1,7 @@
 // Шапка кімнати (system.md «Сітка», «Ідея»): десктоп = локап · капсула (учасники, код, «Запросити») · чіп профілю;
 // телефон = [←] знак · код · посилання · [корона] · мій аватар. У грі першим «← Кімната», поверх кімнати під час сесії на його
-// місці пігулка живої гри (тап повертає в гру). Смуга зв’язку поверх знака.
+// місці пігулка живої гри (тап повертає в гру). У грі капсула без тих, кого показує сама гра (рейки, місця лобі): лише ті,
+// хто дивиться партію. Смуга зв’язку поверх знака.
 // Корона (меню «Керування») лише в того, хто керує, поки йде сесія: завершити партію й дії гри (host.ts гри).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { View as CnView } from '../games/codenames/types.ts';
@@ -8,7 +9,7 @@ import type { GameId } from '../games/meta.ts';
 import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
-import { hostActionsOf } from './games.ts';
+import { hostActionsOf, shownOf } from './games.ts';
 import type { GameStatus, HostAction } from './game-props.ts';
 import { send } from './net.ts';
 import { Av, Invite, Live, Who, anchorOf, cls, lightDismiss, menuable, useMedia, useMenu, type Anchor } from './ui.tsx';
@@ -56,7 +57,10 @@ export function Bar({ room, me, online, inGame, offline, restarting, regained, b
   // корона (36) бере місце одного аватара: на 1280 у грі без цього капсула виходила за край на 27 px. Пігулка живої гри (до 200)
   // ширша за «← Кімната» (~110) ще на один аватар: на 1280 з повною кімнатою й довгим станом без цього скрол на 19 px
   const cap = (useMedia('(min-width: 1440px)') ? (inGame || live ? 8 : 10) : 6) - (crown ? 1 : 0) - (live ? 1 : 0);
-  const shown = online.length > cap ? online.slice(0, cap - 1) : online;
+  // у грі людина вже на екрані гри (рейка, місце в лобі): у капсулі її немає, лишаються ті, кого гра не показує
+  const seen = inGame && room.session ? shownOf(room.session.game, room.session.view) : [];
+  const people = seen === 'all' ? [] : online.filter((m) => !seen.includes(m.id));
+  const shown = people.length > cap ? people.slice(0, cap - 1) : people;
   const [more, setMore] = useState<Anchor | null>(null);
   return (
     <header className="bar">
@@ -66,20 +70,20 @@ export function Bar({ room, me, online, inGame, offline, restarting, regained, b
         {live && <Live status={live} onClick={ret} />}
         {crown && <Crown open={crown} />}
         {(inGame || live || crown) && <span className="capsule__sep" />}
-        {shown.map((m) => {
+        {people.length > 0 && <>{shown.map((m) => {
           const inner = <><Who a={m.id === me.id ? me.avatar : m.avatar} host={m.id === room.hostId} name={m.name} /><span className="member__n">{m.name}</span></>;
           const c = cls('member', m.id === me.id && 'is-me', fresh.includes(m.id) && 'is-new');
           return pick && menuable(room, me.id, m.id)
             ? <button className={c} type="button" key={m.id} aria-haspopup="dialog" onClick={(e) => pick(m.id, anchorOf(e.currentTarget))}>{inner}</button>
             : <span className={c} key={m.id}>{inner}</span>;
         })}
-        {shown.length < online.length && <button className="count member__more" type="button" aria-haspopup="dialog"
-          aria-label={S.morePlayersAria(online.length - shown.length)} onClick={(e) => setMore(anchorOf(e.currentTarget))}>+{online.length - shown.length}</button>}
-        <span className="capsule__sep" />
+        {shown.length < people.length && <button className="count member__more" type="button" aria-haspopup="dialog"
+          aria-label={S.morePlayersAria(people.length - shown.length)} onClick={(e) => setMore(anchorOf(e.currentTarget))}>+{people.length - shown.length}</button>}
+        <span className="capsule__sep" /></>}
         <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
         <Invite code={room.code} />
       </div>
-      {more && <MoreMenu room={room} me={me.id} rest={online.slice(shown.length)} pick={pick} at={more} onClose={() => setMore(null)} />}
+      {more && <MoreMenu room={room} me={me.id} rest={people.slice(shown.length)} pick={pick} at={more} onClose={() => setMore(null)} />}
       <div className="me-chip glass">
         <Av a={me.avatar} />
         <span className="me-chip__t"><b>{me.name}</b>{sub(room, me, inGame)}</span>

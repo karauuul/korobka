@@ -175,46 +175,50 @@ button.who:hover{background:rgb(255 255 255/.08)}
 
 /* ================= 06 гра ================= */
 .app:has(.cn){height:100dvh;min-height:800px}
-.cn{flex:1;min-height:0;display:grid;grid-template-columns:272px minmax(0,1fr) 272px;gap:16px}
+/* рейки команд 200–220 (не 272 з макета): рахунок числом 44, склад рядками, історія; звільнену ширину бере поле */
+.cn{flex:1;min-height:0;display:grid;grid-template-columns:clamp(200px,15vw,220px) minmax(0,1fr) clamp(200px,15vw,220px);gap:16px}
 
 /* панель команди */
-.cn .team{display:flex;flex-direction:column;justify-content:flex-start;gap:22px;padding:22px}
+.cn .team{display:flex;flex-direction:column;justify-content:flex-start;gap:20px;padding:20px 18px}
 .cn .team::before{content:none}
 .cn .team::after{background:radial-gradient(130% 46% at 50% 0%,color-mix(in srgb,var(--tc) 17%,transparent),transparent 72%)}
-.cn .team__head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:32px}
+.cn .team__head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:24px}
 .cn .team__name,.m-team .team__name{gap:10px;font:600 18px/1 var(--font-body);letter-spacing:-.01em}
 .cn .team__name::before,.m-team .team__name::before{width:12px;height:12px;border-radius:4px}
-.score{display:flex;flex-direction:column;gap:18px}
+.score{display:flex;flex-direction:column;gap:14px}
 /* «з 8» завжди Onest: в Unbounded «з» схоже на «3» */
 .score__n{display:flex;align-items:baseline;gap:10px;font:600 112px/.8 var(--font-display);letter-spacing:-.05em;color:var(--tc);font-variant-numeric:tabular-nums;margin-left:-.04em}
 .score__n small{font:500 22px/1 var(--font-body);letter-spacing:0;color:var(--t2);margin-left:6px}
-.pips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.pips i{height:34px;border-radius:8px;background:linear-gradient(170deg,color-mix(in srgb,var(--tc),#fff 16%),var(--tc) 60%);
-  box-shadow:inset 0 1px 0 rgb(255 255 255/.35),0 3px 0 color-mix(in srgb,var(--tc),#000 50%)}
-.pips i.off{background:none;transform:translateY(3px);box-shadow:inset 0 0 0 1.5px var(--line-2)}
-
-.roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:22px;border-top:1px solid var(--line)}
-.roster li{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;font:600 15px/1.2 var(--font-body)}
-.roster .av-wrap{margin-bottom:16px}
-.roster .av{--size:64px}
-.roster .host{box-shadow:0 0 0 3px #16161c}
-.roster__n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* свіжа підказка внизу; column-reverse тримає прокрутку біля неї, коли підказок забагато. Порожня лишає місце, тож склад не стрибає */
-.history{display:flex;flex-direction:column-reverse;padding-top:22px;border-top:1px solid var(--line);min-height:0;overflow-y:auto;scrollbar-width:none}
-/* рахунок і склад стоять на тих самих y в обох панелях усю партію (ритм 06-codenames на 900); униз притиснута лише історія */
 @media (min-width:1280px){
-  .cn .score{margin-top:41px}
-  .cn .roster{margin-top:39px}
-  .cn .history{margin-top:auto}
+  .cn .score__n{font-size:var(--fs-num);gap:8px}
+  .cn .score__n small{font-size:15px;margin-left:0}
 }
+.pips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.pips i{height:22px;border-radius:6px;background:linear-gradient(170deg,color-mix(in srgb,var(--tc),#fff 16%),var(--tc) 60%);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.35),0 2px 0 color-mix(in srgb,var(--tc),#000 50%)}
+.pips i.off{background:none;transform:translateY(2px);box-shadow:inset 0 0 0 1.5px var(--line-2)}
+
+/* склад рядками: аватар 36 з короною й оком, нік */
+.roster{display:flex;flex-direction:column;gap:8px;padding-top:18px;border-top:1px solid var(--line)}
+.roster li{display:flex;align-items:center;gap:12px;min-width:0;min-height:40px;font:600 15px/1.2 var(--font-body)}
+.roster .av{--size:36px}
+.roster .host{width:18px;height:18px;border-radius:6px;right:-5px;top:-5px;box-shadow:0 0 0 2px #16161c}
+.roster .host .i{--s:11px}
+.roster .capt{--ring:#16161c}
+.roster__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* свіжа підказка внизу; column-reverse тримає прокрутку біля неї, коли підказок забагато. Порожня лишає місце, тож склад не стрибає */
+.history{display:flex;flex-direction:column-reverse;padding-top:18px;border-top:1px solid var(--line);min-height:0;overflow-y:auto;scrollbar-width:none}
+/* рейка за вмістом, а не порожня колона на всю висоту: росте з історією до висоти столу, далі історія гортається (свіжа внизу).
+   Рахунок і склад стоять на тих самих y в обох рейках усю партію */
+@media (min-width:1280px){.cn .team{align-self:start;max-height:100%}}
 .history:not(:has(li)){border-top-color:transparent}
-.history ol{display:flex;flex-direction:column;gap:20px}
+.history ol{display:flex;flex-direction:column;gap:16px}
 .history li{display:flex;flex-direction:column;gap:8px}
-.history__c{display:flex;align-items:baseline;gap:8px;font:700 15px/1 var(--font-body);letter-spacing:.06em;text-transform:uppercase}
+.history__c{display:flex;align-items:baseline;gap:8px;min-width:0;font:700 14px/1.15 var(--font-body);letter-spacing:.06em;text-transform:uppercase;overflow-wrap:anywhere}
 .history__c span{font:600 14px/1 var(--font-display);color:var(--t2);letter-spacing:0}
 .words{display:flex;flex-wrap:wrap;gap:5px}
-.w{height:24px;padding:0 9px;border-radius:7px;display:inline-flex;align-items:center;font:700 12px/1 var(--font-body);letter-spacing:.05em;text-transform:uppercase;
-  background:var(--tc);color:var(--on-tc)}
+.w{height:24px;max-width:100%;padding:0 9px;border-radius:7px;display:inline-block;font:700 12px/24px var(--font-body);letter-spacing:.05em;text-transform:uppercase;
+  background:var(--tc);color:var(--on-tc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .w.is-n{background:var(--cn-paper);color:var(--ink)}
 .w.is-x{background:var(--cn-black);color:var(--t1);box-shadow:inset 0 0 0 1px rgb(243 241 236/.6)}
 
@@ -432,22 +436,19 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .cn .team--a{grid-column:1;grid-row:1}
   .cn .team--b{grid-column:2;grid-row:1}
   .table{grid-column:1/-1;grid-row:2}
-  /* назва команди тримає свою ширину; склад праворуч ховає тих, хто не влазить, рядком нижче (капітан першим, тож його видно) */
+  /* назва й рахунок рядком; склад окремим рядком під ними, видно всіх (капсула в грі без аватарів, system.md «Ідея») */
   .cn .team{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px 16px;padding:16px 20px}
   .cn .team__head{grid-area:1/1;min-height:0}
   .score{display:contents}
   .score__n{grid-area:1/3;font-size:48px;gap:0;white-space:nowrap}
   .score__n small{font-size:15px}
-  .cn .pips{grid-area:2/1/3/4;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+  .cn .pips{grid-area:3/1/4/4;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
   .cn .pips i{height:10px;border-radius:3px;box-shadow:inset 0 1px 0 rgb(255 255 255/.35)}
   .cn .pips i.off{transform:none;box-shadow:inset 0 0 0 1.5px var(--line-2)}
-  .roster{grid-area:1/2;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0;height:48px;margin:-6px;padding:6px;overflow:hidden;border-top:0}
-  .roster li{font-size:0}
-  .roster .av-wrap{margin-bottom:0}
+  .roster{grid-area:2/1/3/4;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:6px;min-width:0;margin:-6px -6px 0;padding:6px;border-top:0}
+  .roster li{gap:0;min-height:0;font-size:0}
   .roster .av{--size:36px}
   .roster .av.is-me{outline-offset:2px}
-  .roster .host{width:18px;height:18px;border-radius:6px;right:-5px;top:-5px;box-shadow:0 0 0 2px #16161c}
-  .roster .host .i{--s:11px}
   .roster .capt{width:16px;height:16px;left:-4px;bottom:-4px;box-shadow:0 0 0 2px #16161c}
   .roster .capt .i{--s:12px}
   .history{grid-column:1/-1;padding-top:12px;overflow:visible}
@@ -458,11 +459,6 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .clue{--cap:36px}
   .cn-board{flex:none;grid-template-rows:repeat(5,84px)}
   .marks .av{--size:18px}
-}
-/* 768–1023 (планшет, ландшафт телефона): поруч з назвою й рахунком місця на 1–2 аватари, тож склад окремим рядком, видно всіх */
-@media (min-width:768px) and (max-width:1023px){
-  .roster{grid-area:2/1/3/4;justify-content:flex-start;height:auto;margin:-6px -6px 0;overflow:visible}
-  .cn .pips{grid-area:3/1/4/4}
 }
 /* ландшафт телефона бере розкладку від 768: рядки дошки за висотою екрана, доки немає бічної колонки v1 4.8 */
 @media (min-width:768px) and (max-height:500px){

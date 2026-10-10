@@ -439,7 +439,11 @@ test('меню корони: іде за джерелом, у вікні при 
     await expect(menu).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { mixes: number }).mixes)).toBe(1);
 
-    // меню корони так само за короною: прийшов шостий, капсула росте ліворуч разом з короною
+    // меню корони так само за короною: поверх кімнати (у лобі капсула без аватарів, усі на місцях) прийшов шостий,
+    // капсула росте ліворуч разом з короною
+    await page.locator('.capsule__back').click();
+    await expect(page.locator('.capsule .live')).toBeVisible();
+    await page.waitForFunction(() => !document.documentElement.classList.contains('is-vt'));
     await crown.click();
     const crownCx = async () => { const b = (await crown.boundingBox())!; return b.x + b.width / 2; };
     const c0 = await crownCx();
@@ -447,6 +451,9 @@ test('меню корони: іде за джерелом, у вікні при 
     await expect.poll(crownCx).not.toBeCloseTo(c0, 0);
     await expect.poll(async () => Math.abs((await rect()).cx - (await crownCx())), { timeout: 10_000 }).toBeLessThan(1);
     await page.keyboard.press('Escape');
+    await page.locator('.capsule .live').click();
+    await expect(page.locator('main.launch')).toBeVisible();
+    await page.waitForFunction(() => !document.documentElement.classList.contains('is-vt'));
 
     // невисоке вікно: меню під короною, сторінку під ним прокрутили колесом, меню лишається цілим у вікні
     await page.setViewportSize({ width: 1440, height: 500 });
@@ -677,8 +684,9 @@ test('підгляд не липкий: «←» не закриває сесію
 });
 
 // Рев’ю #25: пігулка живої гри ширша за «← Кімната»; той, хто керує, дивиться на кімнату поверх партії з повною кімнатою (12) і
-// довгим станом («Підказує» + нік на 15 знаків): на 1280 і 1440 шапка без горизонтального скролу, чіп профілю цілий у вікні
-test('шапка поверх партії з повною кімнатою й довгим станом: 1280 і 1440 без скролу', async ({ browser }) => {
+// довгим станом («Підказує» + нік на 15 знаків): на 1280 і 1440 шапка без горизонтального скролу, чіп профілю цілий у вікні.
+// У самій грі капсула без аватарів (усі дванадцятеро в рейках): «← Кімната», корона, код, «Запросити» влазять від 1024
+test('шапка в партії й поверх неї з повною кімнатою й довгим станом: без скролу від 1024', async ({ browser }) => {
   test.setTimeout(90_000);
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-wide-'));
   const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
@@ -695,9 +703,7 @@ test('шапка поверх партії з повною кімнатою й �
     await page.getByRole('button', { name: 'Грати' }).click();
     await page.getByRole('button', { name: S.cnStart }).click();
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
-    await page.locator('.capsule__back').click();
-    await expect(page.locator('.capsule .live')).toHaveAttribute('aria-label', /^Повернутися: Підказує Широкоплечий\d{3}$/);
-    for (const width of [1280, 1440]) {
+    const fits = async (width: number) => {
       await page.setViewportSize({ width, height: 800 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}: скрол`).toBe(0);
       const r = await page.evaluate(() => {
@@ -706,7 +712,17 @@ test('шапка поверх партії з повною кімнатою й �
       });
       expect(r.capsule, `${width}: капсула до чіпа`).toBeLessThanOrEqual(r.chip);
       expect(r.edit, `${width}: кнопка профілю у вікні`).toBeLessThanOrEqual(r.w);
+    };
+    for (const width of [1024, 1280, 1440]) {
+      await fits(width);
+      await expect(page.locator('.capsule .member, .capsule .member__more')).toHaveCount(0);
+      await expect(page.locator('.capsule .crown-btn')).toBeVisible();
+      await expect(page.locator('.cn .roster li')).toHaveCount(12);
     }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator('.capsule__back').click();
+    await expect(page.locator('.capsule .live')).toHaveAttribute('aria-label', /^Повернутися: Підказує Широкоплечий\d{3}$/);
+    for (const width of [1280, 1440]) await fits(width);
   } finally {
     socks.forEach((s) => s.close());
     await page.context().close();

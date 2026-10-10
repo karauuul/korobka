@@ -12,6 +12,7 @@ import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import Game from './Game.tsx';
 import { MAX_EM } from './own.ts';
+import { shown } from './shown.ts';
 import { turn } from './signal.ts';
 import type { Action, Blocker, Key, LogEntry, Seat, Team, View } from './types.ts';
 
@@ -188,6 +189,8 @@ function Av({ m, me }: { m: MemberView; me?: boolean }) {
 }
 function Bar({ room: r, me, view }: { room: RoomView; me: UserId; view: View }) {
   const mine = r.members.find((m) => m.id === me) ?? r.members[0];
+  const seen = shown(view);
+  const watching = seen === 'all' ? [] : r.members.filter((m) => m.online && !seen.includes(m.id));
   if (matchMedia('(max-width: 767px)').matches) {
     return (
       <header className="bar mbar">
@@ -205,12 +208,12 @@ function Bar({ room: r, me, view }: { room: RoomView; me: UserId; view: View }) 
       <div className="capsule glass">
         <button className="btn btn--secondary btn--sm capsule__back" type="button"><i className="i i-back" />{S.room}</button>
         <span className="capsule__sep" />
-        {r.members.filter((m) => m.online).slice(0, 6).map((m) => (
+        {/* у грі капсула лише з тими, кого гра не показує (shown.ts): ті, хто дивиться партію */}
+        {watching.length > 0 && <>{watching.slice(0, 6).map((m) => (
           <span key={m.id} className={m.id === me ? 'member is-me' : 'member'}>
             <span className="av-wrap"><Av m={m} />{m.id === r.hostId && <span className="host"><i className="i i-crown" /></span>}</span>{m.name.slice(0, 6)}
           </span>
-        ))}
-        <span className="capsule__sep" />
+        ))}<span className="capsule__sep" /></>}
         <span className="code-inline">{r.code}</span>
         <button className="btn btn--secondary btn--sm" type="button"><i className="i i-link" />Запросити</button>
       </div>

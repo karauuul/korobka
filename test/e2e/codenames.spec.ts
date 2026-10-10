@@ -305,10 +305,10 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await tile(g2, t2[3]).click();   // мітка до рестарту живе в стані сесії
     await expect(tile(cap2, t2[3]).locator('.marks .av')).toHaveCount(1);
 
-    // тихий рестарт (bye): ні «Немає зв’язку», ні тьмяної кімнати, ні «не на зв’язку», склад капсули не скорочується;
-    // лише іскра в рядку зв’язку і запечатана гра, поки сокет повертається
+    // тихий рестарт (bye): ні «Немає зв’язку», ні тьмяної кімнати, ні «не на зв’язку», склад на екрані не скорочується
+    // (у грі люди в рейках чи картках команд, капсула лише з тими, хто дивиться); лише іскра в рядку зв’язку і запечатана гра
     for (const p of all) await p.page.evaluate(() => {
-      const n = () => document.querySelectorAll('.capsule .member').length;
+      const n = () => document.querySelectorAll('.capsule .member, .roster li, .m-team .ppl .av').length;
       const seen = { offline: false, dim: false, away: 0, members: n() };
       (window as unknown as { seen: typeof seen }).seen = seen;
       new MutationObserver(() => {

@@ -100,6 +100,11 @@ export function statusOf(id: GameId, view: unknown, room: RoomView): GameStatus 
   return f ? f(view, (u) => room.members.find((m) => m.id === u)?.name) : { text: S.title(id) };
 }
 
+// Капсула в грі: кого екран гри вже показує (src/games/<id>/shown.ts), у капсулі без аватара, тож кожен на екрані один раз.
+// Гра без неї: капсула з усіма, як у кімнаті
+const SHOWN = import.meta.glob<(v: any) => readonly UserId[] | 'all'>('../games/*/shown.ts', { eager: true, import: 'shown' });
+export const shownOf = (id: GameId, view: unknown): readonly UserId[] | 'all' => SHOWN[`../games/${id}/shown.ts`]?.(view) ?? [];
+
 // Меню корони: так само чиста функція з view (src/games/<id>/host.ts). Гра без неї має одне «Завершити партію»: game.end закриває сесію
 const HOSTS = import.meta.glob<(v: any) => HostAction[]>('../games/*/host.ts', { eager: true, import: 'hostActions' });
 const END: HostAction = { key: 'end', label: S.endGame, icon: 'i-close', sure: S.endGameSure, msg: { t: 'game.end' } };

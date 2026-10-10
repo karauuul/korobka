@@ -18,7 +18,7 @@ test.afterAll(async () => {
   await server?.close();
 });
 
-const SIZES: [number, number][] = [[320, 640], [360, 780], [375, 553], [390, 844], [768, 1024], [1440, 900]];
+const SIZES: [number, number][] = [[320, 640], [360, 780], [375, 553], [390, 844], [768, 1024], [1024, 768], [1280, 800], [1440, 900]];
 for (const f of ['wide', 'own-wide', 'guess', 'guess-captain', 'guess-tight', 'guess-all', 'clue-captain']) {
   for (const [width, height] of SIZES) {
     test(`${f} ${width}x${height}`, async ({ browser }) => {
