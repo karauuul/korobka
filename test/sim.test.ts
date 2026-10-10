@@ -362,7 +362,8 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
 
 test('справжні Кодові імена через рушій: запуск, чорна картка, перемоги', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  const srv = await start({ port: 0, dataDir });   // реєстр GAME_DEFS сервера
+  const clock = fakeClock();   // хвилини партії: старт і кінець рівно там, куди годинник посунули
+  const srv = await start({ port: 0, dataDir, clock });   // реєстр GAME_DEFS сервера
   port = srv.port;
   const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
   const cn = (b: Bot) => b.room!.session!.view as unknown as CnView;
@@ -379,10 +380,10 @@ test('справжні Кодові імена через рушій: запус
     const ses = () => bots[0].room!.session!;
     const launched = ses().matchStartedAt;
     assert.deepEqual([ses().match, ses().matchEndedAt], [0, null]);
-    await new Promise((r) => setTimeout(r, 15));
+    clock.advance(5_000);
     ok(await bots[0].send({ t: 'game.action', a: { type: 'start' } }));
     await all((v) => v.phase === 'clue');
-    assert.ok(ses().matchStartedAt > launched, 'старт партії, а не запуск сесії');
+    assert.equal(ses().matchStartedAt, launched + 5_000, 'старт партії, а не запуск сесії');
     assert.deepEqual([ses().match, ses().matchEndedAt], [0, null], 'старт з лобі не нова партія');
     const team = cn(bots[0]).team;
     const seat = (b: Bot) => cn(b).me;
@@ -391,6 +392,7 @@ test('справжні Кодові імена через рушій: запус
     caps.push(...bots.filter((b) => seat(b)?.role === 'captain'));
     for (const b of bots) assert.equal(cn(b).board.every((t) => t.key !== null), seat(b)?.role === 'captain', `${b.name}: ключ лише капітанам`);
     const black = cn(cap).board.findIndex((t) => t.key === 'x');
+    clock.advance(7_000);
     ok(await cap.send({ t: 'game.action', a: { type: 'clue', word: 'тирлимбом', number: 1, targets: [] } }));
     await all((v) => v.phase === 'guess');
     ok(await guesser.send({ t: 'game.action', a: { type: 'reveal', card: black, turn: cn(guesser).turn } }));
@@ -405,14 +407,15 @@ test('справжні Кодові імена через рушій: запус
     assert.ok(!('log' in ev[0]), 'лог партії лишається в matches');
     // кінець партії стоїть у сесії (хвилини пігулки на підсумках не ростуть), партія вечора від старту, не від запуску
     const over = ses();
-    assert.ok(over.matchEndedAt !== null && over.matchEndedAt >= over.matchStartedAt);
+    assert.equal(over.matchEndedAt, over.matchStartedAt + 7_000);
     assert.equal(ev[0].startedAt, over.matchStartedAt);
     // з підсумків у лобі (toSetup, як «Ще раз» без валідної розсадки): нова партія, номер +1, кінця ще немає. rematch тут не
     // беремо: він садить нових капітанів, а нижче перевіряється пам’ять тих, хто підказував
+    clock.advance(2_000);
     ok(await bots[0].send({ t: 'game.action', a: { type: 'toSetup' } }));
     await all((v) => v.phase === 'setup');
     assert.deepEqual([ses().match, ses().matchEndedAt], [1, null]);
-    assert.ok(ses().matchStartedAt >= over.matchEndedAt!);
+    assert.equal(ses().matchStartedAt, over.matchEndedAt! + 2_000);
     ok(await bots[0].send({ t: 'game.end' }));
     const r = await bots[0].until((x) => x.session === null);
     for (const m of r.members) assert.deepEqual([m.wins, m.plays], [winners.includes(m.id) ? 1 : 0, 1], m.name);
@@ -482,28 +485,38 @@ test('стара сесія Кодових імен в over без captained: «
 // дія кімнати, і пишеться одразу (хвилини пігулки на підсумках не ростуть після рестарту)
 test('стара сесія в over без matchEndedAt: кінець з matches, без рядка остання дія кімнати', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  let srv = await start({ port: 0, dataDir });
+  let clock = fakeClock();
+  let srv = await start({ port: 0, dataDir, clock });
   port = srv.port;
   const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
-  /** Сесія без нових полів, як її писала стара збірка; started: інший старт партії (рядка matches з ним немає). */
+  /** Сесія без нових полів, як її писала стара збірка, і остання дія кімнати через хвилину після кінця партії (тож кінець з
+   *  matches і запасний варіант різні); started: інший старт партії (рядка matches з ним немає). */
   const legacy = (started?: number) => {
     const db = openDb(dataDir);
     const row = db.room(code)!;
     const { match: _m, matchEndedAt: _e, ...old } = JSON.parse(row.session!) as Record<string, unknown>;
     if (started !== undefined) old.matchStartedAt = started;
-    db.saveRoom(row.owner, row.pick, JSON.stringify(old), row.memory, row.rev, row.updated_at, code);
-    const finished = db.played(code, 0).at(-1)!.finished_at, updated = row.updated_at;
+    const finished = db.played(code, 0).at(-1)!.finished_at, updated = finished + 60_000;
+    db.saveRoom(row.owner, row.pick, JSON.stringify(old), row.memory, row.rev, updated, code);
     db.close();
-    return { finished, updated };
+    return { finished, updated, rev: row.rev };
   };
+  /** Рестарт годиною пізніше: «зараз» сервера далеко і від кінця партії, і від останньої дії кімнати. */
   const restart = async () => {
     bots[0].ws?.close();
     await srv.close();
     return async () => {
-      srv = await start({ port, dataDir });
+      clock = fakeClock(clock.now() + 3600_000);
+      srv = await start({ port, dataDir, clock });
       await bots[0].connect();
       return bots[0].until((x) => x.session !== null);
     };
+  };
+  const saved = () => {
+    const db = openDb(dataDir);
+    const row = db.room(code)!;
+    db.close();
+    return { end: JSON.parse(row.session!).matchEndedAt as unknown, rev: row.rev };
   };
   try {
     for (const b of bots) assert.equal((await b.profile()).status, 200);
@@ -521,14 +534,13 @@ test('стара сесія в over без matchEndedAt: кінець з matches
     const a = legacy();
     let r = await up();
     assert.deepEqual([r.session!.match, r.session!.matchEndedAt], [0, a.finished], 'кінець з рядка matches тієї самої партії');
-    const db = openDb(dataDir);
-    assert.equal(JSON.parse(db.room(code)!.session!).matchEndedAt, a.finished, 'записано одразу');
-    db.close();
+    assert.deepEqual(saved(), { end: a.finished, rev: a.rev }, 'записано одразу, без rev++');
 
     up = await restart();
     const b = legacy(1);
     r = await up();
-    assert.equal(r.session!.matchEndedAt, b.updated, 'без рядка matches: остання дія кімнати');
+    assert.equal(r.session!.matchEndedAt, b.updated, 'без рядка matches: остання дія кімнати, а не «зараз»');
+    assert.deepEqual(saved(), { end: b.updated, rev: b.rev });
   } finally {
     bots.forEach((b) => b.ws?.close());
     await srv.close();
