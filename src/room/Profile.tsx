@@ -11,7 +11,7 @@ import { cleanText } from '../shared/text.ts';
 import { PLAYABLE, SOON } from './games.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
-import { Art, Av, PHONE, Ring, SoonTile, Who, cls, lightDismiss, useMedia } from './ui.tsx';
+import { Art, Av, PHONE, Ring, SoonTile, Who, cls, lightDismiss, useMedia, useMinutes } from './ui.tsx';
 
 /** POST /api/profile (В17): один шлях для створення і зміни. */
 async function save(p: ProfileUpdate): Promise<Profile> {
@@ -70,25 +70,6 @@ function NameBar({ id, name, setName, dice, onEnter }: { id: string; name: strin
 // ---------- перший вхід за посиланням (01-entry-invite): профіль, далі сокет ----------
 const FINE = '(hover: hover) and (pointer: fine)';   // як поле коду на головній: на телефоні клавіатура сама не вискакує
 const LAND = 600;   // посадка аватара: екран кімнати чекає на неї, але не довше
-
-/** Номер хвилини гри, що йде (перша хвилина = 1), від since у годиннику клієнта, зведеному до серверного. */
-const minuteOf = (since: number, now: number) => Math.floor(Math.max(0, now - since) / 60_000) + 1;
-
-/** Хвилини гри від since; наступний тік на найближчій межі хвилини від since (+50 мс, щоб таймер не спрацював на мить раніше). */
-function useMinutes(since: number | null) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (since === null) return;
-    let t: ReturnType<typeof setTimeout>;
-    const next = () => {
-      const into = Math.max(0, Date.now() - since) % 60_000;
-      t = setTimeout(() => { tick((n) => n + 1); next(); }, 60_000 - into + 50);
-    };
-    next();
-    return () => clearTimeout(t);
-  }, [since]);
-  return since === null ? 0 : minuteOf(since, Date.now());
-}
 
 /** «Увійти» прилипає над клавіатурою телефона (spec v2 3.2): висота клавіатури з visualViewport у --kb. */
 function useKeyboardInset() {

@@ -22,7 +22,8 @@ export type RoomView = {
   hostId: UserId; ownerId: UserId | null; pick: GameId;
   members: MemberView[];                            // усі учасники, клієнт фільтрує за online; name уже з суфіксом «2»
   ready: number;                                    // скільки сяде за стіл при запуску: після рестарту online показує й тих, хто ще перепідключається
-  session: { id: string; game: GameId; view: Projected<unknown> } | null;
+  // matchStartedAt: початок поточної партії в годиннику сервера («Ще раз» починає нову): хвилини пігулки живої гри й скидання підгляду
+  session: { id: string; game: GameId; matchStartedAt: number; view: Projected<unknown> } | null;
   evening: Played[];                                // партії вечора від найдавнішої: «Вечір», «Остання гра», +N і серії
 };
 

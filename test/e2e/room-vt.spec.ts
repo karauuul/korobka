@@ -139,7 +139,7 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       await hop(page, 2);
       expect(await idle()).toBe(0);
 
-      // гра → кімната (підгляд), повільно: «Повернутися» посеред переходу доходить і вертає в гру
+      // гра → кімната (підгляд), повільно: пігулка живої гри на місці головної дії посеред переходу доходить і вертає в гру
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Animation.enable');
       await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
@@ -150,9 +150,9 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       const flying = await groups();
       expect(flying.some((p) => p.startsWith('::view-transition-group(av-'))).toBe(true);
       // у точці кнопки під шаром переходу сама кнопка, натиск ловить вона, а не <html>
-      const back = page.getByRole('button', { name: 'Повернутися' });
+      const back = page.locator(phone ? '.dock .live' : '.hero__cta .live');
       const b = (await back.boundingBox())!;
-      expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [b.x + b.width / 2, b.y + b.height / 2])).toBe('Повернутися');
+      expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.matches('.live--lg'), [b.x + b.width / 2, b.y + b.height / 2])).toBe(true);
       await page.evaluate(() => addEventListener('pointerdown', () => { (window as unknown as { downVt: boolean }).downVt = document.documentElement.classList.contains('is-vt'); }, { capture: true, once: true }));
       await back.click();
       // новий екран прибирає те, що летіло, і браузер сам обриває перехід: старий шар не висить над грою

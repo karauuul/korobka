@@ -241,7 +241,7 @@ function Shell({ view, children }: { view: View; children: ReactNode }) {
 // мітка й відкриття змінюють знімок прямо тут, щоб на стенді було видно переліт чипа, згоду й переворот плитки (ключ береться з BOARD)
 function draw() {
   root.render(f
-    ? <div className="app"><Bar {...f} /><Shell view={f.view}><Game {...f} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></Shell></div>
+    ? <div className="app"><Bar {...f} /><Shell view={f.view}><Game {...f} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 // хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає

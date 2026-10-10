@@ -19,7 +19,7 @@ if (!boot) location.replace(`/?gone=${code}`);
 else {
   // startedAt у годиннику сервера: різниця з boot.now не залежить від того, наскільки годинник телефона відстає
   const game = boot.game && boot.startedAt !== null ? { id: boot.game, since: Date.now() - (boot.now - boot.startedAt) } : null;
-  init({ code: boot.code, me: boot.me, present: boot.present, game, landing: false, room: null, offline: false, restarting: false, back: false, full: false, limited: false, peek: null, arrived: [] });
+  init({ code: boot.code, me: boot.me, present: boot.present, game, landing: false, room: null, offline: false, restarting: false, back: false, full: false, limited: false, peek: null, arrived: [], skew: Date.now() - boot.now });
   try { localStorage.removeItem(`kb_last_${boot.code}`); } catch { /* «Остання гра» тепер з сервера: прибираємо старий запис */ }
   // екран гри, чий чанк ще в дорозі, перехід чекає (store.ts)
   gate((s) => (s.room?.session ? pending(s.room.session.game) : null));

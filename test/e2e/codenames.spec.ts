@@ -261,6 +261,10 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // cap2 дивиться на кімнату («← Кімната» посеред партії): екран гри демонтовано, а хід однаково його кличе
     await cap2.page.locator('.capsule__back, button.back').click();
     await expect(cap2.page.locator('main.room')).toBeVisible();
+    // пігулка живої гри на місці «←» і головної дії: стан партії від гри, хвилини партії поруч
+    const live = cap2.page.locator('.live--lg');
+    await expect(live).toHaveText(new RegExp(`^${first === 'a' ? 'Хід помаранчевих' : 'Хід синіх'} · \\d+ хв$`));
+    await expect(cap2.page.locator('.live:not(.live--lg)')).toHaveAttribute('data-tone', first);
     await hide(cap2, true);
     await hide(g2, true);
     await g1.page.keyboard.press('e');   // E: «Завершити хід» (spec 4.9)
@@ -272,6 +276,10 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await hide(cap2, false);
     await expect(cap2.page).toHaveTitle(/^коробка \d{4}$/);
     expect(await icon(cap2)).toBe('/favicon.svg');
+    // хід перейшов до команди cap2: пігулка каже, хто підказує, кольором його команди
+    await expect(live).toHaveText(new RegExp(`^Підказує ${cap2.name} · \\d+ хв$`));
+    await expect(live).toHaveAttribute('data-tone', second);
+    await expect(live).toHaveAttribute('aria-label', new RegExp(`^Повернутися: Підказує ${cap2.name} · \\d+ хв$`));
     await cap2.page.getByRole('button', { name: 'Повернутися' }).first().click();
     await expect(cap2.page.locator('.cmp__word')).toBeVisible();
     await expect(cap2.page).toHaveTitle(GAME_TITLE);
@@ -384,7 +392,8 @@ test('Кодові імена: повна партія на 4, обрив, ре�
 
     // ---------- «У кімнату»: гість лише дивиться на кімнату, той, хто керує, закриває сесію для всіх ----------
     await marko.page.getByRole('button', { name: 'У кімнату' }).click();
-    await expect(marko.page.getByRole('button', { name: 'Повернутися' })).toBeVisible();
+    await expect(marko.page.locator('.live--lg')).toHaveText(/^Підсумки · \d+ хв$/);
+    await expect(host.page.locator('dialog.res[open]')).toBeVisible();   // гість лише дивиться: підсумки в решти лишаються
     await host.page.getByRole('button', { name: 'У кімнату' }).click();
     // сесію закрито: мітка «Кінець» схованої вкладки йде разом із нею
     await expect(den.page).toHaveTitle(`коробка ${url.slice(-4)}`);
@@ -397,7 +406,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
         await expect(row.locator('.lb__w, .player__w > span:last-child')).toHaveText('1');
       }
     }
-    await expect(marko.page.getByRole('button', { name: 'Повернутися' })).toHaveCount(0);
+    for (const p of all) await expect(p.page.locator('.live')).toHaveCount(0);
     // «Вечір»: остання партія і стрічка з однією плиткою кольору переможців
     for (const p of [host, olia]) {
       await expect(p.page.locator('.last')).toContainText('Кодові імена');

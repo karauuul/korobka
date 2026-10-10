@@ -540,19 +540,137 @@ test('меню корони: іде за джерелом, у вікні при 
     await expect(page.getByText(S.tryAgain)).toHaveCount(0);
     await expect(menu).toHaveCount(0);
 
-    // завершення, що не дійшло, поки той, хто керує, дивиться на кімнату поверх партії: відмову бере підпис «Повернутися»
-    await page.evaluate(() => { (window as unknown as { cut: string }).cut = 'send'; });
-    await page.locator('.capsule__back').click();
-    await expect(page.locator('main.room')).toBeVisible();
-    await crown.click();
-    await menu.getByRole('button', { name: S.endGame }).click();
-    await page.waitForTimeout(600);
-    await menu.getByRole('button', { name: S.endGameSure }).click();
-    await expect(page.locator('.hero__cta .btn--primary')).toHaveText(S.tryAgain, { timeout: 10_000 });
-    await expect(menu).toHaveCount(0);
+    // завершення, що не дійшло, поки той, хто керує, дивиться на кімнату поверх партії: відмова окремим рядком, а пігулка
+    // живої гри на місці головної дії лишається підписом своєї дії (повернутися в гру). На 320 обидва в межах доку й вікна
+    for (const [w, h, cta] of [[1440, 900, '.hero__cta'], [320, 568, '.dock']] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate(() => { (window as unknown as { cut: string }).cut = 'send'; });
+      await page.locator('.capsule__back, .mbar .back').click();
+      await expect(page.locator('main.room')).toBeVisible();
+      await crown.click();
+      await menu.getByRole('button', { name: S.endGame }).click();
+      await page.waitForTimeout(600);
+      await menu.getByRole('button', { name: S.endGameSure }).click();
+      await expect(page.locator(`${cta} .cta__msg`)).toHaveText(S.tryAgain, { timeout: 10_000 });
+      await expect(menu).toHaveCount(0);
+      const pill = page.locator(`${cta} .live--lg`);
+      await expect(pill).toHaveText(/^(Підказує .+|Хід (синіх|помаранчевих)) · \d+ хв$/);
+      if (w === 320) {
+        const box = (sel: string) => page.locator(sel).evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+        const p = await box('.dock .live--lg'), rules = await box('.dock .btn--icon'), msg = await box('.dock .cta__msg'), dock = await box('.dock__in');
+        expect(p.r).toBeLessThanOrEqual(rules.l);
+        expect(await pill.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+        expect(msg.l).toBeGreaterThanOrEqual(0);
+        expect(msg.r).toBeLessThanOrEqual(320);
+        expect(msg.b).toBeLessThanOrEqual(dock.t);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      }
+      // тап по пігулці повертає в гру, відмова з нею не їде
+      await pill.click();
+      await expect(page.locator('.cn-board .tile')).toHaveCount(25);
+      await page.evaluate(() => { (window as unknown as { cut: string }).cut = ''; });
+    }
   } finally {
     socks.forEach((s) => s.close());
     await page.context().close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// UX PR 6: «← Кімната» лише підглядає в кожного, і в того, хто керує (сесію закривають меню корони й «У кімнату» його підсумків);
+// поверх кімнати пігулка живої гри в шапці й на місці головної дії; «Ще раз» і нова сесія повертають у гру тих, хто підглядав
+test('підгляд не липкий: «←» не закриває сесію, пігулка живої гри, «Ще раз» і нова сесія повертають у гру', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-peek-'));
+  const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
+  const { page: host, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base });
+  const gctx = await browser.newContext({ viewport: { width: 375, height: 553 }, isMobile: true, hasTouch: true, baseURL: base });
+  const socks: WebSocket[] = [];
+  try {
+    for (const name of ['Оля', 'Марко']) socks.push((await bot(base, code, name))());
+    const guest = await gctx.newPage();
+    await guest.goto(`/r/${code}`);
+    await guest.fill('#nick', 'Денис');
+    await guest.getByRole('button', { name: 'Увійти' }).click();
+    await expect(host.locator('.fit__n')).toContainText('4');
+    const room = (p: Page) => p.locator('main.room'), lobby = (p: Page) => p.locator('main.launch'), board = (p: Page) => p.locator('.cn-board .tile');
+    const hostPill = host.locator('.capsule .live'), hostCta = host.locator('.hero__cta .live'), guestPill = guest.locator('.mbar .live'), guestCta = guest.locator('.dock .live');
+    await expect(host.locator('.live')).toHaveCount(0);   // без сесії пігулки немає
+    await host.getByRole('button', { name: 'Грати' }).click();
+    await expect(lobby(host)).toBeVisible();
+    await expect(lobby(guest)).toBeVisible();
+
+    // лобі: «←» того, хто керує, лише підглядає, у решти лобі лишається; пігулка «Розсадка» в шапці й на місці «Грати» з хвилинами
+    await host.locator('.capsule__back').click();
+    await expect(room(host)).toBeVisible();
+    await expect(hostPill).toHaveText('Розсадка');
+    await expect(hostPill).toHaveAttribute('aria-label', 'Повернутися: Розсадка');
+    await expect(hostCta).toHaveText(/^Розсадка · \d+ хв$/);
+    await expect(host.locator('.capsule .crown-btn')).toHaveCount(1);   // завершити можна звідси ж, з корони
+    await expect(lobby(guest)).toBeVisible();
+    await hostPill.click();
+    await expect(lobby(host)).toBeVisible();
+
+    // гість підглядає з телефона: у шапці крапка (стан чує скрінрідер), у доці стан і хвилини; «Почати» його не забирає
+    await guest.locator('.mbar .back').click();
+    await expect(room(guest)).toBeVisible();
+    await expect(guestPill).toHaveAttribute('aria-label', 'Повернутися: Розсадка');
+    await expect(guestCta).toHaveText(/^Розсадка · \d+ хв$/);
+    await host.getByRole('button', { name: 'Почати' }).click();
+    await expect(board(host)).toHaveCount(25);
+    const turn = /^(Підказує (Іван|Оля|Марко|Денис)|Хід (синіх|помаранчевих)) · \d+ хв$/;
+    await expect(guestCta).toHaveText(turn);
+    await expect(guestCta).toHaveAttribute('data-tone', /^[ab]$/);
+    await expect(room(guest)).toBeVisible();
+
+    // посеред партії «←» того, хто керує, так само лише підглядає; тап по пігулці на місці головної дії повертає
+    await host.locator('.capsule__back').click();
+    await expect(room(host)).toBeVisible();
+    await expect(hostCta).toHaveText(turn);
+    await hostCta.click();
+    await expect(board(host)).toHaveCount(25);
+
+    // кінець партії (меню корони): хто підглядав, лишається в кімнаті з «Підсумки»; тап відкриває підсумки, «У кімнату» гостя знову підглядає
+    await host.getByRole('button', { name: S.hostMenu }).click();
+    const menu = host.getByRole('dialog', { name: S.hostMenu });
+    await menu.getByRole('button', { name: S.endGame }).click();
+    await host.waitForTimeout(600);
+    await menu.getByRole('button', { name: S.endGameSure }).click();
+    await expect(host.locator('dialog.res[open]')).toBeVisible();
+    await expect(guestCta).toHaveText(/^Підсумки · \d+ хв$/);
+    await expect(room(guest)).toBeVisible();
+    await guestCta.click();
+    await expect(guest.locator('dialog.res[open]')).toBeVisible();
+    await expect(guest.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
+    await guest.getByRole('button', { name: 'У кімнату' }).click();
+    await expect(room(guest)).toBeVisible();
+    await expect(host.locator('dialog.res[open]')).toBeVisible();
+
+    // «Ще раз»: нова партія повертає в гру й того, хто підглядав
+    await host.getByRole('button', { name: 'Ще раз' }).click();
+    await expect(board(guest)).toHaveCount(25);
+    await expect(room(guest)).toHaveCount(0);
+    await expect(guest.locator('.live')).toHaveCount(0);
+
+    // нова сесія: підгляд у лобі, той, хто керує, закриває сесію «У кімнату» підсумків і запускає знову; гість у новому лобі сам
+    await guest.locator('.mbar .back').click();
+    await expect(room(guest)).toBeVisible();
+    await host.getByRole('button', { name: S.hostMenu }).click();
+    await menu.getByRole('button', { name: S.endGame }).click();
+    await host.waitForTimeout(600);
+    await menu.getByRole('button', { name: S.endGameSure }).click();
+    await host.getByRole('button', { name: 'У кімнату' }).click();
+    await expect(room(host)).toBeVisible();
+    await expect(host.locator('.live')).toHaveCount(0);
+    await expect(guest.locator('.live')).toHaveCount(0);
+    await host.getByRole('button', { name: 'Грати' }).click();
+    await expect(lobby(guest)).toBeVisible();
+    await expect(lobby(host)).toBeVisible();
+  } finally {
+    socks.forEach((s) => s.close());
+    await host.context().close();
+    await gctx.close();
     await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }

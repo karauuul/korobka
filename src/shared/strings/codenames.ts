@@ -98,5 +98,9 @@ export const codenames = {
   cnReason: { black: 'Чорна картка', gift: 'Останнє слово відкрили суперники' },
   cnClueAria: (name: string, word: string, n: string) => `Підказка ${name}: ${word} ${n}`,
   cnToRoom: 'У кімнату',
+  // пігулка живої гри (status.ts): поверх кімнати, у шапці й на місці головної дії
+  cnSeating: 'Розсадка',
+  cnGivesBy: (name: string) => `Підказує ${name}`,
+  cnResults: 'Підсумки',
   cnAgain: 'Ще раз',
 } as const;

@@ -1,5 +1,6 @@
 // Оболонка кімнати (spec v2 1.5, 2.6–2.9, 3.1): шапка з капсулою завжди, під нею кімната або гра поточної сесії.
-// Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії.
+// Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії
+// (у кожного, і в того, хто керує), а нова сесія, нова партія чи вихід з підсумків повертають у гру (store.ts unpeek).
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { UserId } from '../shared/protocol.ts';
@@ -10,7 +11,7 @@ import { S } from '../shared/strings/index.ts';
 import { Bar, HostMenu, MBar, PlayerMenu } from './Capsule.tsx';
 import type { HostAction } from './game-props.ts';
 import { endKey, latch } from './end-notice.ts';
-import { endScope, gameView, sinceTap, turnOf } from './games.ts';
+import { endScope, gameView, sinceTap, statusOf, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { LastGame, Players, Table, Wins } from './Side.tsx';
@@ -20,19 +21,16 @@ import { PHONE, cls, useMedia, type Anchor } from './ui.tsx';
 
 const sendGame = (a: unknown) => send({ t: 'game.action', a });
 
-/** «← Кімната» і «У кімнату» гри. Той, хто керує, закриває сесію для всіх (game.end дозволено будь-коли, v2 1.5),
- *  але посеред партії лише дивиться на кімнату, щоб не зірвати гру. Решта завжди лише дивиться: сесія триває.
- *  ponytail: «посеред партії» = view.phase не 'setup' і не 'over'; так мають обидві гри, інша форма view потребує поля в контракті. */
+/** «← Кімната» гри й «У кімнату» гостя в підсумках: лише подивитися на кімнату, сесія триває в усіх. Закриває сесію той, хто керує,
+ *  меню корони чи «У кімнату» своїх підсумків (endSession), а не ця стрілка: випадковий тап у лобі не розганяє всіх. */
 function backToRoom() {
-  const { room, me } = get(), s = room?.session;
-  if (!room || !s) return;
-  const phase = (s.view as { phase?: unknown }).phase;
-  if (room.hostId === me?.id && (phase === undefined || phase === 'setup' || phase === 'over')) void send({ t: 'game.end' });
-  else set({ peek: s.id });
+  const s = get().room?.session;
+  if (s) set({ peek: s.id });
 }
+const toGame = () => set({ peek: null });
 
-/** Завершення з меню корони: меню на ту мить уже закрите, тож відмову (без зв’язку, без ack за 5 с, від’ємний ack) гра показує
- *  своїм рядком стану, як відмови власних дій (GameProps.notice), а поверх кімнати її бере підпис «Повернутися» (Cta).
+/** Завершення з меню корони чи «У кімнату» підсумків: меню на ту мить уже закрите, тож відмову (без зв’язку, без ack за 5 с, від’ємний
+ *  ack) гра показує своїм рядком стану, як відмови власних дій (GameProps.notice), а поверх кімнати рядок під пігулкою живої гри (Cta).
  *  Відмова прив’язана до контексту в мить надсилання (end-notice.ts): лише останній запит, і перша ж зміна сесії, фази, того, хто
  *  керує, чи scope пункту завершення (хід, партія) гасить її назавжди; кожен стан стору, не лише показаний. Живе 3 с, як відмова
  *  дії в грі. Жодного діалогу з асинхронного колбека. */
@@ -167,8 +165,11 @@ export function App() {
   const pick = host ? (id: UserId, at: Anchor) => setMenu({ id, at }) : undefined;   // меню гравця лише в того, хто керує
   const picked = menu ? online.find((m) => m.id === menu.id) : undefined;
   const fresh = s.arrived;
-  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? setCrown : undefined, fresh };
-  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh, notice: ended };
+  // поверх кімнати під час сесії: пігулка живої гри (стан від гри, status.ts) у шапці й на місці головної дії, з хвилинами партії
+  const live = session && !inGame ? statusOf(session.game, session.view, room) : undefined;
+  const since = session && !inGame ? session.matchStartedAt + s.skew : undefined;
+  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? setCrown : undefined, fresh, live, ret: toGame };
+  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh, notice: ended, live, since, ret: toGame };
   const side = { room, me, online, pick, fresh };
   // права колонка за станом (01-room): поки вечір порожній і ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги»
   // й «Вечір». Новий вечір у тих, хто вже вигравав: «Перемоги» і стіл під ними, доки не скінчиться перша партія
@@ -182,7 +183,7 @@ export function App() {
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         {inGame
           ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Loading />}>
-              <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} notice={ended} />
+              <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} endSession={() => endSession({ t: 'game.end' })} sealed={s.offline || s.restarting} notice={ended} />
             </Suspense></Guard> : <Wait />}</div>
           : <main className="room" inert={s.offline}>
               <Stage {...stage} phone={phone} />

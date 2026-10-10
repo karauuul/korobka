@@ -3,7 +3,7 @@
 import { rebase } from '../shared/attention.ts';
 import { CLOSE, type ClientMsg, type RoomView, type ServerMsg } from '../shared/protocol.ts';
 import { arrivals } from './presence.ts';
-import { get, set, type State } from './store.ts';
+import { get, set, unpeek, type State } from './store.ts';
 
 declare const __BUILD__: string;
 
@@ -183,9 +183,11 @@ export function send(m: NoId<Out>): Promise<Ack> {
 }
 
 // ---------- поверх сесії ----------
-/** Нова сесія чи кінець сесії скидають «дивлюсь на кімнату». «Остання гра», +N і серії тепер з RoomView.evening (сервер). */
+/** Нова сесія, кінець сесії, нова партія чи вихід з підсумків скидають «дивлюсь на кімнату» (store.ts unpeek).
+ *  Зсув годинника лише коли змінився більш як на секунду: інакше кожен знімок перезаводив би таймер хвилин пігулки. */
 function track(prev: RoomView | null, next: RoomView): Partial<State> {
-  return next.session?.id !== prev?.session?.id ? { peek: null } : {};
+  const skew = Date.now() - next.now;
+  return { ...(unpeek(prev, next) ? { peek: null } : {}), ...(Math.abs(skew - get().skew) > 1000 ? { skew } : {}) };
 }
 
 // ---------- версія і повернення у вкладку ----------

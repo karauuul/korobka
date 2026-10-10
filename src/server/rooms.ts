@@ -244,7 +244,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const s = r.session, def = s && defs[s.game];
     for (const c of r.clients) {
       let session: RoomView['session'] = null;
-      if (s && def) try { session = { id: s.id, game: s.game, view: project(def, s.state, c.user) }; } catch (e) {
+      if (s && def) try { session = { id: s.id, game: s.game, matchStartedAt: s.matchStartedAt, view: project(def, s.state, c.user) }; } catch (e) {
         log('game_error', { room: r.code, msg: (e as Error).message, stack: (e as Error).stack, ring: r.ring });
         continue;
       }
