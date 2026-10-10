@@ -9,12 +9,13 @@ import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
 import { Bar, HostMenu, MBar, PlayerMenu } from './Capsule.tsx';
 import type { HostAction } from './game-props.ts';
-import { gameView, sinceTap, turnOf } from './games.ts';
+import { endKey, latch } from './end-notice.ts';
+import { endScope, gameView, sinceTap, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { LastGame, Players, Table, Wins } from './Side.tsx';
 import { Cta, Rules, Stage } from './Stage.tsx';
-import { get, set, useStore } from './store.ts';
+import { get, set, useStore, watch, type State } from './store.ts';
 import { PHONE, cls, useMedia, type Anchor } from './ui.tsx';
 
 const sendGame = (a: unknown) => send({ t: 'game.action', a });
@@ -30,34 +31,37 @@ function backToRoom() {
   else set({ peek: s.id });
 }
 
-const phaseOf = (v: unknown) => (v as { phase?: unknown }).phase;
-type Ended = { n: number; sid: string; phase: unknown; text: string };
 /** Завершення з меню корони: меню на ту мить уже закрите, тож відмову (без зв’язку, без ack за 5 с, від’ємний ack) гра показує
- *  своїм рядком стану, як відмови власних дій (GameProps.notice). Відмова прив’язана до запиту: лише останнього, і лише поки сесія,
- *  її фаза й те, що я керую, ті самі, що в мить надсилання; знімок, що закрив сесію чи зрушив фазу (успіх без ack), її ховає.
- *  Живе 3 с, як відмова дії в грі. Жодного діалогу з асинхронного колбека. */
+ *  своїм рядком стану, як відмови власних дій (GameProps.notice), а поверх кімнати її бере підпис «Повернутися» (Cta).
+ *  Відмова прив’язана до контексту в мить надсилання (end-notice.ts): лише останній запит, і перша ж зміна сесії, фази, того, хто
+ *  керує, чи scope пункту завершення (хід, партія) гасить її назавжди; кожен стан стору, не лише показаний. Живе 3 с, як відмова
+ *  дії в грі. Жодного діалогу з асинхронного колбека. */
 function useEndNotice(): [string | null, (msg: HostAction['msg']) => void] {
-  const s = useStore(), n = useRef(0);
-  const [e, setE] = useState<Ended | null>(null);
+  const [text, setText] = useState<string | null>(null);
+  const cur = useRef<ReturnType<typeof latch> | null>(null);
+  const keyOf = (st: State) => endKey(st, endScope);
+  useEffect(() => watch((st) => {
+    if (cur.current && !cur.current.see(keyOf(st))) {
+      cur.current = null;
+      setText(null);
+    }
+  }), []);
   useEffect(() => {
-    if (!e) return;
-    const t = setTimeout(() => setE((x) => (x === e ? null : x)), 3000);
+    if (!text) return;
+    const t = setTimeout(() => { setText(null); cur.current = null; }, 3000);
     return () => clearTimeout(t);
-  }, [e]);
+  }, [text]);
   const end = async (msg: HostAction['msg']) => {
-    const ses = get().room?.session;
-    if (!ses) return;
-    const me = ++n.current, at = { sid: ses.id, phase: phaseOf(ses.view) };
-    setE(null);
+    const k = keyOf(get());
+    if (!k) return;
+    const l = (cur.current = latch(k));
+    setText(null);
     const a = await send(msg);
-    if (a.ok || a.code === 'PHASE' || a.code === 'STALE' || me !== n.current) return;
-    const { room, me: who } = get(), now = room?.session;
-    if (!now || now.id !== at.sid || phaseOf(now.view) !== at.phase || room.hostId !== who?.id) return;
-    setE({ n: me, ...at, text: a.code === 'OFFLINE' ? S.offline : S.tryAgain });
+    if (cur.current !== l || !l.open) return;
+    if (a.ok || a.code === 'PHASE' || a.code === 'STALE') return void (cur.current = null);
+    setText(a.code === 'OFFLINE' ? S.offline : S.tryAgain);   // засувка лишається: зміна контексту погасить і показану відмову
   };
-  const ses = s.room?.session;
-  const live = e && ses && ses.id === e.sid && phaseOf(ses.view) === e.phase && s.room?.hostId === s.me?.id && e.n === n.current;
-  return [live ? e.text : null, end];
+  return [text, end];
 }
 
 const Wait = ({ now }: { now?: boolean }) => <div className={cls('wait', now && 'wait--now')}><i className="spark spark--load" aria-hidden="true" /></div>;
@@ -164,7 +168,7 @@ export function App() {
   const picked = menu ? online.find((m) => m.id === menu.id) : undefined;
   const fresh = s.arrived;
   const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? setCrown : undefined, fresh };
-  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh };
+  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh, notice: ended };
   const side = { room, me, online, pick, fresh };
   // права колонка за станом (01-room): поки вечір порожній і ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги»
   // й «Вечір». Новий вечір у тих, хто вже вигравав: «Перемоги» і стіл під ними, доки не скінчиться перша партія

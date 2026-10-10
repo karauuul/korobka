@@ -10,7 +10,8 @@ import { hopTile } from './presence.ts';
 import { set } from './store.ts';
 import { Art, Av, SoonTile, Who, cls, useShare } from './ui.tsx';
 
-type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean; restarting: boolean; fresh: readonly UserId[] };
+/** notice: відмова завершення з меню корони, поки той, хто керує, дивиться на кімнату поверх сесії (Room.tsx useEndNotice). */
+type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean; restarting: boolean; fresh: readonly UserId[]; notice?: string | null };
 
 /** Місця: присутні, далі порожні до максимуму гри; бракуючі до мінімуму підсвічені (system.md «Місця»).
  *  Хто прийшов, сідає на місце, а число прокручується (новий key: рух лише раз). */
@@ -38,7 +39,7 @@ function Fit({ game, online, ready, fresh }: { game: GameId; online: MemberView[
  *  «Повернутися» поверх живої сесії. Коли людей стає досить, «Грати» один раз підстрибує й відблискує.
  *  dock: у доці телефона кнопка стоїть там само, де «У кімнату» підсумків і «Почати» лобі, тож тап у перші 500 мс після появи
  *  вважаємо другим тапом попереднього жесту (подвійний тап інакше запускав гру одразу після кінця партії). */
-export function Cta({ room, me, offline, restarting, fresh, dock }: Ctx & { dock?: boolean }) {
+export function Cta({ room, me, offline, restarting, fresh, dock, notice }: Ctx & { dock?: boolean }) {
   const [busy, setBusy] = useState(false), [fail, setFail] = useState(''), [ready, setReady] = useState(false);
   const born = useRef(performance.now()), tapped = useRef(-Infinity);
   const sh = useShare(room.code);
@@ -63,7 +64,8 @@ export function Cta({ room, me, offline, restarting, fresh, dock }: Ctx & { dock
     return () => clearTimeout(t);
   }, [ready]);
   const host = room.members.find((m) => m.id === room.hostId);
-  if (room.session) return <button className="btn btn--primary btn--lg" type="button" onClick={() => set({ peek: null })}>{S.goBack}</button>;
+  // поверх сесії відмова завершення з меню корони стає підписом «Повернутися», як відмова «Грати» нижче
+  if (room.session) return <button className="btn btn--primary btn--lg" type="button" onClick={() => set({ peek: null })}>{notice || S.goBack}</button>;
   if (room.hostId !== me) {
     return (
       <div className="hold" role="status">

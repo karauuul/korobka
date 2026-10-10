@@ -342,10 +342,18 @@ test('меню корони й меню гравця: поповер від ав
     const cb = (await crown.boundingBox())!;
     g = await geo();
     expect(g.top).toBeCloseTo(cb.y + cb.height + 8, 0);
+    // перемішування випадкове й може дати ту саму розсадку: пробуємо ще раз через те саме меню
     const before = await page.locator('.place__n').allTextContents();
     await menu.getByRole('button', { name: S.cnShuffle }).click();
     await expect(menu).toHaveCount(0);
-    await expect.poll(() => page.locator('.place__n').allTextContents()).not.toEqual(before);
+    await expect(async () => {
+      if (await menu.count() === 0 && (await page.locator('.place__n').allTextContents()).join() === before.join()) {
+        await crown.click();
+        await menu.getByRole('button', { name: S.cnShuffle }).click();
+        await expect(menu).toHaveCount(0);
+      }
+      expect(await page.locator('.place__n').allTextContents()).not.toEqual(before);
+    }).toPass({ intervals: [500, 1000] });
 
     // завершити з лобі: другий тап за 400–4000 мс закриває сесію для всіх
     await crown.click();
@@ -385,7 +393,7 @@ test('меню корони й меню гравця: поповер від ав
 // озброєне «Так, завершити» скидається, коли партію почали з іншої вкладки того, хто керує, а фокус лишається на пункті;
 // завершення, що не дійшло, каже рядок стану гри; успіх без ack хибної відмови не дає
 test('меню корони: іде за джерелом, у вікні при прокрутці, одна дія на подвійний тап, підтвердження не переживає нової партії', async ({ browser }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-crown2-'));
   const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
   const { page, code } = await hostRoom(browser, { viewport: { width: 1440, height: 900 }, baseURL: base });
@@ -525,8 +533,22 @@ test('меню корони: іде за джерелом, у вікні при 
     await page.waitForTimeout(600);
     await menu.getByRole('button', { name: S.endGameSure }).click();
     await expect(page.locator('dialog.res[open]')).toBeVisible();
+    // і «Ще раз» до таймауту: нова партія в тій самій сесії знову у фазі clue, але засувку закрила вже перша зміна (підсумки)
+    await page.getByRole('button', { name: 'Ще раз' }).click();
+    await expect(page.locator('.res')).toHaveCount(0);
     await page.waitForTimeout(6000);
     await expect(page.getByText(S.tryAgain)).toHaveCount(0);
+    await expect(menu).toHaveCount(0);
+
+    // завершення, що не дійшло, поки той, хто керує, дивиться на кімнату поверх партії: відмову бере підпис «Повернутися»
+    await page.evaluate(() => { (window as unknown as { cut: string }).cut = 'send'; });
+    await page.locator('.capsule__back').click();
+    await expect(page.locator('main.room')).toBeVisible();
+    await crown.click();
+    await menu.getByRole('button', { name: S.endGame }).click();
+    await page.waitForTimeout(600);
+    await menu.getByRole('button', { name: S.endGameSure }).click();
+    await expect(page.locator('.hero__cta .btn--primary')).toHaveText(S.tryAgain, { timeout: 10_000 });
     await expect(menu).toHaveCount(0);
   } finally {
     socks.forEach((s) => s.close());

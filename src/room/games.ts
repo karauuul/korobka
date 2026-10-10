@@ -96,3 +96,5 @@ export const turnOf = (id: GameId, view: unknown): Turn | null => TURNS[`../game
 const HOSTS = import.meta.glob<(v: any) => HostAction[]>('../games/*/host.ts', { eager: true, import: 'hostActions' });
 const END: HostAction = { key: 'end', label: S.endGame, icon: 'i-close', sure: S.endGameSure, msg: { t: 'game.end' } };
 export const hostActionsOf = (id: GameId, view: unknown): HostAction[] => HOSTS[`../games/${id}/host.ts`]?.(view) ?? [END];
+/** scope пункту завершення (хід, партія): його зміна гасить відмову завершення, що ще в дорозі (end-notice.ts). */
+export const endScope = (id: string, view: unknown) => hostActionsOf(id as GameId, view).find((h) => h.sure)?.scope;
