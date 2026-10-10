@@ -174,9 +174,9 @@ test('Кодові імена: повна партія на 4, обрив, ре�
 
     // ---------- вибір гри і запуск ----------
     const [olia, marko] = [all[1], all[2]];
-    // гри без екрана й правил на сервері (Детектив клуб) у виборі немає (аудит F04)
-    await expect(host.page.getByRole('button', { name: /Детектив клуб/ })).toHaveCount(0);
-    await expect(host.page.locator('.switcher')).toHaveCount(0);   // гра з екраном одна: рядка «Ігри» немає
+    // гру без екрана й правил на сервері (Детектив клуб) не обрати (аудит F04): у виборі вона лише «скоро»
+    await expect(host.page.getByRole('button', { name: /Детектив клуб/ })).toBeDisabled();
+    await expect(host.page.locator('.switch.is-soon')).toContainText('скоро');
     for (const p of all) await expect(p.page.locator('.hero__title')).toContainText('Кодові');
     await expect(marko.page.locator('.hold')).toContainText('Обирає Іван');
     await shot(host, '03-room-host');

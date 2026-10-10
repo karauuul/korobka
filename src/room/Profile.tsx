@@ -8,10 +8,10 @@ import type { Profile, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
 import { cleanText } from '../shared/text.ts';
-import { PLAYABLE } from './games.ts';
+import { PLAYABLE, SOON } from './games.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
-import { Art, Av, PHONE, Ring, Who, cls, lightDismiss, useMedia } from './ui.tsx';
+import { Art, Av, PHONE, Ring, SoonTile, Who, cls, lightDismiss, useMedia } from './ui.tsx';
 
 /** POST /api/profile (В17): один шлях для створення і зміни. */
 async function save(p: ProfileUpdate): Promise<Profile> {
@@ -170,6 +170,7 @@ export function ProfileStep() {
               {PLAYABLE.map((id) => (
                 <div className="switch" key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
               ))}
+              {SOON.map((id) => <SoonTile key={id} game={id} />)}
             </div>
           </div>
         </section>

@@ -57,15 +57,21 @@ function paintMe() {
   }
 }
 
-async function push() {
+// Збереження, що вже в дорозі (з debounce): перехід у кімнату чекає саме його, а не обриває навігацією
+let saving: Promise<void> = Promise.resolve();
+function push() {
   clearTimeout(saveTimer);
   const name = cleanText(me.name);
-  if (synced || !name) return;
+  if (synced || !name) return saving;
   synced = true;
+  return (saving = save(name));
+}
+
+async function save(name: string) {
   try {
     const r = await fetch('/api/profile', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, avatar: me.avatar } satisfies ProfileUpdate), signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ name, avatar: me.avatar } satisfies ProfileUpdate), signal: AbortSignal.timeout(8000), keepalive: true,   // переживе й перехід у кімнату після 2 с
     });
     // ponytail: 404 мовчки, поки сервер без маршруту; профіль лишається в localStorage
     if (!r.ok && r.status !== 404) throw new Error(String(r.status));

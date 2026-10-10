@@ -38,6 +38,15 @@ export function Art({ game, className, hop, live }: { game: GameId; className?: 
     : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;
 }
 
+/** Плитка гри з реєстру без екрана: приглушена, з чипом «скоро», без дії (system.md «Плитка гри в перемикачі»).
+ *  button: у перемикачі того, хто керує, вимкнена кнопка (без фокуса, скрінрідер чує «недоступно»); деінде просто плитка.
+ *  Кома для скрінрідера: інакше назва склеюється в «45 хвскоро». */
+export function SoonTile({ game, button }: { game: GameId; button?: boolean }) {
+  const inner = <><Art game={game} /><span className="switch__l"><b>{S.title(game)}</b><span>{S.gameMeta(game)}</span></span>
+    <span className="sr-only">, </span><span className="switch__soon">{S.soon}</span></>;
+  return button ? <button type="button" className="switch is-soon" disabled>{inner}</button> : <div className="switch is-soon">{inner}</div>;
+}
+
 const SEATS = [0, 2, 3, 5, 1, 4, 6, 8, 9, 10, 11];
 const seat = (n: number) => ({ '--k': n }) as CSSProperties;
 /** Коло з 12 місць (door.css, 01-entry-invite): світле місце 7 моє, хто ще тут, на інших. Крок профілю і стіл кімнати.
