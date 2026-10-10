@@ -17,7 +17,7 @@ import type { Action, Team, View } from './types.ts';
 import type { Beat } from './ui.ts';
 import {
   MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, beatAt, beatStep, blockerTeam, callClass, captainOf, clueNumber, currentClue, decisive, flipOn, gridStep, history, lastReveal, marksOn,
-  matchOf, needs, news, other, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
+  matchOf, needs, news, other, revealNews, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
 } from './ui.ts';
 import './codenames.css';
 
@@ -131,6 +131,9 @@ function useBeat(key: string | number, era: string | null, ms: number): Beat {
  *  Під prefers-reduced-motion класу немає: затримки з fill backwards інакше блимали б навіть з анімацією в 1 мс (base.css). */
 const beat = ({ n, on }: Beat, c: string) => (!on || calm() ? '' : n % 2 ? ` ${c}` : ` ${c} ${c}2`);
 const PASS_MS = 1400, DROP_MS = 600;   // передача ходу (заливка 420 + згасання 1260) і нова підказка (240 + затримки)
+/** Переворот відкриття: n з useBeat відкриттів, card плитка, from знімок до відкриття (вигляд ходу, поки turned: відкриття
+ *  закінчило хід), done плитка лягла чи руху немає, upto n останнього запису логу в ту мить (що прийшло за переворот, чекало на неї). */
+type Flip = { n: number; card: number | null; sock: number; match: string; from: View; turned: boolean; done: boolean; upto: number };
 
 const Pips = ({ n, total }: { n: number; total: number }) => (
   <span className="pips" role="img" aria-label={S.cnFound(n, total)}>
@@ -438,21 +441,47 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
 function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const { v, room, me, act, phone, err, who } = c;
   const coarse = useCoarse();
-  const team = v.team;
   const isHost = room.hostId === me;
   const over = v.phase === 'over';
-  const guessing = v.phase === 'guess' && v.me?.team === team && v.me.role === 'guesser';
-  const composing = v.phase === 'clue' && v.me?.team === team && v.me.role === 'captain';
   const last = lastReveal(v);
-  const clue = currentClue(v);
-  const capM = who(captainOf(v, team));
+  const match = matchOf(v), era = over ? null : match;
+
+  // переворот відкриття (Flip): подія рахується вже в рендері зі знімком відкриття, а не в ефекті, тож перший же коміт має
+  // і переворот, і вигляд ходу до відкриття (інакше передача ходу встигла б рушити на кадр). Лише нове відкриття під час гри
+  // того самого сокета; без руху (reduced motion) переворот одразу закінчений
+  const reveals = v.log.reduce((n, e) => n + Number(e.kind === 'reveal'), 0);
+  const flipBeat = useBeat(reveals, match, Infinity).n;
+  const sock = epochNow();
+  const reduce = useReduced();
+  const before = useRef(v);   // знімок попереднього коміту: вигляд ходу до відкриття
+  useLayoutEffect(() => { before.current = v; });
+  const tail = v.log.at(-1)?.n ?? 0, tailRef = useRef(tail);
+  tailRef.current = tail;
+  const [flipRun, setFlipRun] = useState<Flip>(() => ({ n: flipBeat, card: null, sock, match, from: v, turned: false, done: true, upto: tail }));
+  let fr = flipRun;
+  if (flipRun.n !== flipBeat) {
+    const was = before.current;
+    fr = { n: flipBeat, card: last, sock, match, from: was, turned: !over && was.team !== v.team, done: last === null || reduce, upto: tail };
+    setFlipRun(fr);
+  }
+  const flipLive = !fr.done && fr.sock === sock && fr.match === match;
+  const flipping = flipLive ? fr.card : null;
+  const unflip = (n?: number) => setFlipRun((x) => (x.done || (n !== undefined && x.n !== n) ? x : { ...x, done: true, upto: tailRef.current }));
+  // відкриття закінчило хід (чужа чи нейтральна плитка, останню спробу): доки плитка не лягла, хід видно таким, як до відкриття
+  // (чип, смуга, рейка, «Хід …», підказка й кнопки), інакше помилку видно раніше за колір плитки. Дошка, рахунок і дії живуть
+  // знімком: натиски на час перевороту ніде не діють, композер того, хто підказує далі, з’являється, коли плитка лягла
+  const d = flipLive && fr.turned ? fr.from : v;
+  const team = d.team;
+  const guessing = d.phase === 'guess' && d.me?.team === team && d.me.role === 'guesser';
+  const composing = d.phase === 'clue' && d.me?.team === team && d.me.role === 'captain';
+  const clue = currentClue(d);
+  const capM = who(captainOf(d, team));
   // хто з цієї команди на зв’язку й відгадує: без них хід стоїть (v1 5.10 «Нікому відгадувати»)
-  const guessersOf = (t: Team) => teamOf(v, t).filter((p) => v.seats[p]?.role === 'guesser' && who(p)?.online);
+  const guessersOf = (t: Team) => teamOf(d, t).filter((p) => d.seats[p]?.role === 'guesser' && who(p)?.online);
   const guessers = guessersOf(team);
   const noGuesser = !over && guessers.length === 0;
   // рух від подій: хід перейшов (смуга заливається кольором нової команди, рейка тих, чий хід, світлішає), нова підказка падає на смугу
-  const match = matchOf(v), era = over ? null : match;
-  const fx = `${beat(useBeat(team, era, PASS_MS), 'is-pass')}${beat(useBeat(v.clues.length, era, DROP_MS), 'is-drop')}`;
+  const fx = `${beat(useBeat(team, era, PASS_MS), 'is-pass')}${beat(useBeat(d.clues.length, era, DROP_MS), 'is-drop')}`;
 
   // мій чип одразу, до знімка з сервера; живе, доки знімок його не наздожене (знімок попереднього тапу чип не скидає)
   const [pend, setPend] = useState<number | null | undefined>(undefined);
@@ -470,9 +499,9 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   else if (guessing && mine !== null) marks[me] = mine;
   const agreed = agreedOn(v, guessers, marks);
   // вигляд вимкненої, але без disabled: фокус клавіатури лишається на кнопці після «Відкрити» (disabled скидав його на body)
-  const endOff = v.guessesMade === 0 || busy, revOff = mine === null || busy;
-  const doEnd = () => !endOff && run({ type: 'endTurn', turn: v.turn });
-  const doReveal = () => !revOff && mine !== null && run({ type: 'reveal', card: mine, turn: v.turn });
+  const endOff = d.guessesMade === 0 || busy, revOff = mine === null || busy;
+  const doEnd = () => !endOff && d === v && run({ type: 'endTurn', turn: v.turn });
+  const doReveal = () => !revOff && mine !== null && d === v && run({ type: 'reveal', card: mine, turn: v.turn });
   // E: «Завершити хід» (spec 4.9); keyAction не ловить у полях вводу і з модифікаторами
   const endKey = useRef(doEnd);
   endKey.current = () => guessing && doEnd();
@@ -531,7 +560,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   // в цій команді, із зайвих у суперників або з тих, хто дивиться. Останнього, хто відгадує, з команди не беремо:
   // інакше хід перейшов би в «Нікому відгадувати». Підказувати можна й тому, хто вже бачив ключ
   const capAway = !capM || !capM.online;
-  const promote = isHost && v.phase === 'clue' && capAway && pills([
+  const promote = isHost && d.phase === 'clue' && capAway && pills([
     ...guessers.length > 1 ? guessers.flatMap((p) => who(p) ?? []) : [],
     ...spare ? guessersOf(other(team)).flatMap((p) => who(p) ?? []) : [],
     ...room.members.filter((m) => m.online && v.seats[m.id] === null && seatedCount(v) < MAX),
@@ -555,7 +584,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   }, [room.hostId]);
 
   const onTile = (i: number) => {
-    if (v.board[i].by !== null) return;
+    if (v.board[i].by !== null || d !== v) return;
     if (composing) {
       setTargets((ts) => (ts.includes(i) ? ts.filter((x) => x !== i) : ts.length < MAX_TARGETS ? [...ts, i] : ts));
     } else if (guessing) {
@@ -626,12 +655,8 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   // відкриття як подія: плитка перевертається (CSS, .is-flip), на десктопі очко летить у панель команди. Доки плитка не лягла
   // (і очко не долетіло), обидві команди показують рахунок і точки до відкриття, тож колір ключа не видно наперед; далі новий
   // рахунок прокручується (як .roll кімнати), а нова точка сідає з перельотом (--ease-pop). Лише нове відкриття під час гри того
-  // самого сокета: перший знімок, перезавантаження, перепідключення й нова партія не анімуються
-  const reveals = v.log.reduce((n, e) => n + Number(e.kind === 'reveal'), 0);
-  const flipBeat = useBeat(reveals, match, Infinity).n;
-  const sock = epochNow();
+  // самого сокета: перший знімок, перезавантаження, перепідключення й нова партія не анімуються (сам переворот: flipRun угорі)
   const seen = useRef({ n: reveals, beat: flipBeat, found: v.found, sock, match });
-  const [flipping, setFlipping] = useState<number | null>(null);
   const [held, setHeld] = useState<View['found'] | null>(null);
   const [landed, setLanded] = useState<{ key: Team; n: number } | null>(null);
   const flight = useRef<{ anims: Animation[]; fly: HTMLElement | null; timers: ReturnType<typeof setTimeout>[] }>({ anims: [], fly: null, timers: [] });
@@ -647,10 +672,9 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
     stopRun();
     setHeld(null);
     setLanded(null);
-    setFlipping(null);
+    unflip();
   };
   useEffect(() => stopRun, []);
-  const reduce = useReduced();
   const env = useRef({ phone, reduce });
   useLayoutEffect(() => {
     if (env.current.phone === phone && env.current.reduce === reduce) return;
@@ -669,11 +693,10 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
     const key = v.board[last].key, tileEl = tileAt(last);
     // без руху (reduced motion) плитка не перевертається: ключ і рахунок одразу
     if (!tileEl || reduce || !motion(1)) return settle();
-    setFlipping(last);
     const r = flight.current;
-    // запобіжник: кінець перевороту приходить подією animationend (прихована вкладка її затримує), а ключ у тексті чекає на нього
+    // запобіжник: кінець перевороту приходить подією animationend (прихована вкладка її затримує), а ключ у тексті й хід чекають на нього
     const hero = parseFloat(cssVar('--d-hero')) || 640;
-    r.timers.push(setTimeout(() => setFlipping((f) => (f === last ? null : f)), hero + 200));
+    r.timers.push(setTimeout(() => unflip(flipBeat), hero + 200));
     if (key !== 'a' && key !== 'b') return setHeld(null);
     setHeld(was.found);
     const LAND = 560, FLY = 520;   // LAND: плитка лягла (.is-flip у codenames.css)
@@ -746,7 +769,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
           <button key={i} type="button" className={`${tileClass(v, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}`}
             aria-disabled={t.by !== null || !(composing || guessing) || undefined} onClick={() => onTile(i)}
             data-i={i} tabIndex={i === stop ? 0 : -1} onFocus={() => setCur(i)}
-            data-w={i === flip ? tileWord(t.word) : undefined} onAnimationEnd={(e) => e.animationName === 'cn-flip' && setFlipping(null)}
+            data-w={i === flip ? tileWord(t.word) : undefined} onAnimationEnd={(e) => e.animationName === 'cn-flip' && i === flipping && unflip(fr.n)}
             aria-pressed={composing ? targets.includes(i) : guessing ? mine === i : undefined}
             aria-label={`${tileWord(t.word)}, ${state}${marks.length ? `, ${S.cnPropose}: ${marks.map((m) => m.name).join(', ')}` : ''}`}>
             <span className="tile__w">{tileWord(t.word)}</span>
@@ -766,10 +789,12 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const lastBy = last !== null ? who(v.board[last].by ?? undefined) : undefined;
   // скрінрідер (spec 4.10: команди не лише кольором): події (чия плитка, чий тепер хід) окремою live-ділянкою cn-say,
   // а останнє відкриття лишається читабельним рядком логу з ключем, хоч би що потім казала смуга
-  const nw = news(v);
+  // ключ плитки, що ще перевертається, і хід після неї текст не називає (як і рахунок): скрінрідер чує їх, коли вона лягла,
+  // навіть коли за переворот лог пішов далі (нова підказка): відкриття, побачене тут, і останній хід після нього (revealNews).
+  // Наступний знімок після того, як плитка лягла, знову з хвоста логу (news): нова підказка подій для скрінрідера не має
+  const nw = fr.card !== null && fr.card === last && fr.match === match && tail <= fr.upto ? revealNews(v, last) : news(v);
   const nwBy = nw.card !== null ? who(v.board[nw.card].by ?? undefined) : undefined;
-  // ключ плитки, що ще перевертається, текст не називає (як і рахунок): скрінрідер чує його, коли вона лягла
-  const say = over || (flip !== null && flip === nw.card) ? '' : [
+  const say = over || flipLive ? '' : [
     nw.card !== null && S.cnSay(tileWord(v.board[nw.card].word), S.cnKey[v.board[nw.card].key ?? 'n'], nwBy?.name),
     nw.turn && S.cnTurn[nw.turn],
   ].filter(Boolean).join('. ');
@@ -819,7 +844,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   );
 
   const triesEl = (() => {
-    const tr = tries(v);
+    const tr = tries(d);
     return (
       <span className="tries">
         <span className="t-label">{S.cnTries}</span>
@@ -844,7 +869,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const clueN = clue && <span className="clue__n" role="img" aria-label={clue.number === 'inf' ? '∞' : S.cnWords(clue.number)}>{num(clue.number)}</span>;
   const chip = <span className={`chip chip--solid-${team}`}>{S.cnTurn[team]}</span>;
   const sim = clue && <Sim w={clue.similar} />;
-  const past = history(v);
+  const past = history(d);
 
   if (phone) {
     const dock = composing ? sendBtn : guessing ? <>{endTurn}{reveal}</> : null;
@@ -897,7 +922,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
       <main className={`cn${fx}`} {...root} inert={over} ref={mainRef}>
         <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
         {sayEl}
-        <Panel t="a" {...c} found={found} />
+        <Panel t="a" {...c} v={d} found={found} />
         <section className="table">
           <div className={`clue is-${team}${wrap ? ' is-wrap' : ''}${callClass(c.glow)}`} aria-live="polite" ref={clueRef}>
             {chip}
@@ -911,7 +936,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
             {composing ? sendBtn : guessing && <>{endTurn}{reveal}</>}
           </div>
         </section>
-        <Panel t="b" {...c} found={found} />
+        <Panel t="b" {...c} v={d} found={found} />
       </main>
       {over && <Results {...c} />}
     </>

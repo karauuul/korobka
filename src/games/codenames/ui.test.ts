@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Ctx } from '../types.ts';
 import { codenames } from './rules.ts';
 import type { Action, State, Team, View } from './types.ts';
-import { agreedOn, beatAt, beatStep, blockerTeam, callClass, flipOn, clueNumber, decisive, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
+import { agreedOn, beatAt, beatStep, blockerTeam, callClass, flipOn, clueNumber, decisive, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, revealNews, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
 import { waitingOnMe } from './signal.ts';
 
 // справжні правила: p0 капітан помаранчевих, p1 і p4 відгадують; p2 капітан синіх, p3 відгадує
@@ -88,6 +88,15 @@ test('скрінрідер: відкриття і зміна ходу з хво�
   assert.deepEqual(at([{ n: 1, kind: 'reveal', card: 4, by: 'p3' }, { n: 2, kind: 'turn', team: 'a' }]), { card: 4, turn: 'a' });
   assert.deepEqual(at([{ n: 1, kind: 'clue', team: 'b', word: 'ріка', number: 1 }, { n: 2, kind: 'turn', team: 'a' }]), { card: null, turn: 'a' });
   assert.deepEqual(at([]), { card: null, turn: null });
+});
+
+test('скрінрідер: відкриття, що лягло після нової підказки, кажемо з ходом після нього', () => {
+  const v = view('p1');
+  const at = (log: View['log']) => revealNews({ ...v, log }, 4);
+  const rev = { n: 2, kind: 'reveal', card: 4, by: 'p3' } as const;
+  assert.deepEqual(at([{ n: 1, kind: 'turn', team: 'b' }, rev]), { card: 4, turn: null }, 'хід до відкриття не рахується');
+  assert.deepEqual(at([rev, { n: 3, kind: 'turn', team: 'a' }, { n: 4, kind: 'clue', team: 'a', word: 'ліс', number: 1 }]), { card: 4, turn: 'a' });
+  assert.deepEqual(at([rev, { n: 3, kind: 'turn', team: 'a' }, { n: 4, kind: 'turn', team: 'b' }, { n: 5, kind: 'clue', team: 'b', word: 'ліс', number: 1 }]), { card: 4, turn: 'b' });
 });
 
 test('згода: усі, хто відгадує на зв’язку, від двох, на одній невідкритій плитці', () => {

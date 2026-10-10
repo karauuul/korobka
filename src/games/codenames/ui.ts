@@ -117,6 +117,15 @@ export function news(v: View): { card: number | null; turn: Team | null } {
   return { card: null, turn: null };
 }
 
+/** Відкриття, яке цей екран бачив наживо, коли плитка лягла: плитка й останній хід після неї, хоч би що лог мав далі
+ *  (за переворот могла прийти нова підказка, і news її вже не бачить). */
+export function revealNews(v: View, card: number): { card: number; turn: Team | null } {
+  const at = v.log.findLast((e) => e.kind === 'reveal' && e.card === card)?.n ?? Infinity;
+  let turn: Team | null = null;
+  for (const e of v.log) if (e.kind === 'turn' && e.n > at) turn = e.team;
+  return { card, turn };
+}
+
 /** Класи плитки: відкрита (is-*), ключ капітана чи кінця (k-*), чипи (is-pick, is-mine), задумана капітаном (is-target), згода команди (is-all). */
 export function tileClass(v: View, card: number, me: UserId, o: { mine: number | null; targets: readonly number[]; last: number | null; all?: number | null }): string {
   const t = v.board[card];
