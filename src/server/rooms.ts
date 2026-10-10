@@ -318,8 +318,9 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string, hostGrace
       // Передає й прибирає власника лише сам власник: той, хто керує замість нього, не забирає кімнату собі (spec 2.8, decisions-log)
       case 'room.crown':
         if (by !== r.ownerId) return 'NOT_HOST';
-        // адресат мусить мати живий сокет: щойно від’єднаний у межах grace ще «онлайн», але корону вже не візьме
-        if (!r.members.has(m.user) || !hasSocket(r, m.user)) return 'BAD_ACTION';
+        // адресат мусить мати живий сокет: щойно від’єднаний у межах grace ще «онлайн», але корону вже не візьме.
+        // Сокет, що вже отримав close-кадр (CLOSING), не живий, хоч close-подія ще не прибрала його з clients
+        if (!r.members.has(m.user) || ![...r.clients].some((c) => c.user === m.user && c.ws.readyState === c.ws.OPEN)) return 'BAD_ACTION';
         r.ownerId = m.user;
         ownerMoved(r);
         break;

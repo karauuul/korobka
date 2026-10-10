@@ -771,7 +771,11 @@ test('тихий рестарт: ті, хто не повернувся, не с
 
 test('корона не йде тому, хто щойно від’єднався; новий власник без сокета передає керування заступнику за запасом', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: 1000 });
+  // Корона за правильної логіки переходить через grace від від’єднання S (~2050 мс), за помилкової (від зміни власника) не раніше
+  // pause + grace. Межа між ними рівно pause + grace, а запас близько 1 с з обох боків витримує паузи планувальника під навантаженням
+  const grace = 2000, pause = 1000;
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: grace });
+  const booted = Date.now();
   port = srv.port;
   const [O, S, G] = ['Власник', 'Наступник', 'Гість'].map((n) => new Bot(n));
   try {
@@ -779,6 +783,9 @@ test('корона не йде тому, хто щойно від’єднавс
     code = (await O.http('POST', '/api/rooms')).body.code;
     for (const b of [O, S, G]) await b.connect();
     await G.until((x) => x.members.filter((m) => m.online).length === 3);
+    // Сервер розсилає стан через grace + 50 мс після старту. Якби S від’єднався одразу, ця розсилка збіглася б з кінцем запасу S
+    // і передала б корону замість таймера, який тут перевіряємо; через 500 мс вона приходить, поки S ще в запасі, і нічого не змінює
+    await new Promise((done) => setTimeout(done, Math.max(0, booted + 500 - Date.now())));
     // S закрив вкладку: у межах grace ще «онлайн», але живого сокета немає
     S.ws!.close();
     await S.closeCode();
@@ -786,12 +793,12 @@ test('корона не йде тому, хто щойно від’єднавс
     fail(await O.send({ t: 'room.crown', user: S.me }), 'BAD_ACTION');
     // власник вийшов посеред запасу S: власником стає найдавніший, тобто S без сокета. Корону бере G, коли мине запас
     // від від’єднання S, а не від зміни власника, і без жодної нової події
-    await new Promise((done) => setTimeout(done, 600));
+    await new Promise((done) => setTimeout(done, pause));
     ok(await O.send({ t: 'room.leave' }));
     const r = await G.until((x) => x.ownerId === S.me);
     assert.equal(r.hostId, S.me);
     await G.until((x) => x.hostId === G.me, 'корона в заступника');
-    assert.ok(Date.now() - awayAt < 1500, `перехід через ${Date.now() - awayAt} мс від від’єднання`);
+    assert.ok(Date.now() - awayAt < pause + grace, `перехід через ${Date.now() - awayAt} мс від від’єднання`);
   } finally {
     [O, S, G].forEach((b) => b.ws?.close());
     await srv.close();
