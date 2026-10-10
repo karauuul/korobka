@@ -61,7 +61,7 @@ const seat = (n: number) => ({ '--k': n }) as CSSProperties;
 export function Ring({ me, others, fresh }: { me: Avatar; others: { id: string; a: Avatar }[]; fresh?: readonly string[] }) {
   return (
     <div className="door__art" aria-hidden="true">
-      <div className="ring">
+      <div className="door__table"><div className="ring">
         <i className="ring__floor" /><i className="ring__pool ambient" />
         {Array.from({ length: 12 }, (_, n) => <i key={n} className={cls('ring__seat', n === 7 && 'ring__seat--lit')} style={seat(n)} />)}
         {others.slice(0, SEATS.length).map((o, i) => <Fragment key={o.id}>
@@ -69,7 +69,7 @@ export function Ring({ me, others, fresh }: { me: Avatar; others: { id: string; 
           <Av a={o.a} className={cls('ring__av', fresh?.includes(o.id) && 'is-new')} style={seat(SEATS[i])} />
         </Fragment>)}
         <i className="ring__sh" style={seat(7)} /><Av a={me} className="ring__av ring__av--me" style={seat(7)} />
-      </div>
+      </div></div>
     </div>
   );
 }

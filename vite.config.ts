@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { renderIndex } from './src/server/boot.ts';
+import { VT_HUSH, VT_OPT_IN } from './src/server/vt-hush.ts';
 import { S } from './src/shared/strings/index.ts';
 import { nb } from './src/shared/text.ts';
 
@@ -42,6 +43,9 @@ const strings = (): Plugin => ({
   }),
 });
 
+// <!--vt--> у <head> до CSS: згода на перехід між сторінками і скрипт, що глушить проміси пропущеного переходу (src/server/vt-hush.ts)
+const vtHush = (): Plugin => ({ name: 'korobka-vt-hush', transformIndexHtml: (html) => html.replace('<!--vt-->', `<style>${VT_OPT_IN}</style><script>${VT_HUSH}</script>`) });
+
 // Той самий BUILD для клієнта (__BUILD__) і сервера (dist/build.txt).
 const buildId = (): Plugin => ({
   name: 'korobka-build-id',
@@ -52,7 +56,7 @@ const buildId = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [react(), strings(), devPages(), buildId()],
+  plugins: [react(), strings(), vtHush(), devPages(), buildId()],
   define: { __BUILD__: JSON.stringify(BUILD) },
   server: {
     // Об’єктна форма зберігає Host (рядкова вмикає changeOrigin), тож перевірка Origin бачить той самий origin, що й браузер.

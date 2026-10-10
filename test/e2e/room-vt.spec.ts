@@ -71,6 +71,8 @@ async function table(browser: Browser, opts: BrowserContextOptions) {
   await page.fill('#nick', 'Іван');
   await page.getByRole('button', { name: 'Створити' }).first().click();
   await page.waitForURL(/\/r\/\d{4}$/);
+  // перехід між сторінками з головної (стіл з ім’ям під html.is-nav-vt) уже скінчився; self.kbVt пише src/server/vt-hush.ts
+  await page.waitForFunction(() => ['done', 'none', 'aborted'].includes((self as unknown as { kbVt?: string }).kbVt ?? ''));
   const code = page.url().slice(-4);
   const socks = [await bot(base, code, 'Оля'), await bot(base, code, 'Марко'), await bot(base, code, 'Денис')];
   await expect(page.locator('.fit__n')).toContainText('4');

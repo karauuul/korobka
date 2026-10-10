@@ -14,6 +14,7 @@ import { S } from '../shared/strings/index.ts';
 import { ProfileBody, newUserId, readSid, sidCookie } from './auth.ts';
 import { injectBoot, renderRoom } from './boot.ts';
 import { openDb } from './db.ts';
+import { VT_HUSH_CSP } from './vt-hush.ts';
 import { createHub, type Defs } from './rooms.ts';
 
 const DIST = resolve(import.meta.dirname, '../../dist');
@@ -28,7 +29,7 @@ const TYPES: Record<string, string> = {
   '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
 };
 const SECURITY = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; img-src 'self' data: https://cdn.discordapp.com; " +
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' " + VT_HUSH_CSP + "; img-src 'self' data: https://cdn.discordapp.com; " +
     "connect-src 'self' wss://korobka.katr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; " +
     "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff',

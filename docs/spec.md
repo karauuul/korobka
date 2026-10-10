@@ -982,9 +982,10 @@ CREATE TABLE IF NOT EXISTS matches(
 **Заголовки:**
 
 ```
-Content-Security-Policy: default-src 'self'; script-src 'self'; img-src 'self' data: https://cdn.discordapp.com;
+Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-…'; img-src 'self' data: https://cdn.discordapp.com;
   connect-src 'self' wss://korobka.katr.net; style-src 'self' 'unsafe-inline'; font-src 'self';
   frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  ('sha256-…': хеш єдиного вбудованого скрипта в <head>, src/server/vt-hush.ts, рахує сервер)
 X-Content-Type-Options: nosniff
 Referrer-Policy: same-origin
 ```

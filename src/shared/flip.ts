@@ -34,12 +34,3 @@ export function flyBy(el: Element, [dx, dy]: [number, number], o: { ms: number; 
   ], { duration: o.ms, delay: o.delay, easing: o.ease, fill: 'backwards' });
 }
 
-// Перехід між сторінками (@view-transition) браузер пропускає, коли вкладка прихована або клік швидкий,
-// і тоді його проміси падають у консоль як uncaught. Глушимо лише їх.
-export function quietPageTransitions() {
-  const hush = (e: Event) => {
-    const t = (e as Event & { viewTransition?: ViewTransition | null }).viewTransition;
-    t?.ready.catch(() => {}); t?.finished.catch(() => {}); t?.updateCallbackDone.catch(() => {});
-  };
-  addEventListener('pageswap', hush); addEventListener('pagereveal', hush);
-}
