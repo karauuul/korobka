@@ -54,7 +54,7 @@ const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
 type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined };
 
-export default function Game({ view: v, room, me, send, backToRoom, endSession, sealed = false, notice = null }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null }: GameProps<View, Action>) {
   const phone = usePhone();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -73,7 +73,7 @@ export default function Game({ view: v, room, me, send, backToRoom, endSession, 
   // notice: відмова дії, яку послала оболонка (завершити партію з меню корони), тим самим рядком, що й відмова своєї дії
   const ctx: Ctx = { v, room, me, act, phone, err, notice, sealed, who };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
-  return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} backToRoom={backToRoom} endSession={endSession} glow={glow} />;
+  return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} endSession={endSession} glow={glow} />;
 }
 
 /* ---------- дрібне ---------- */
@@ -134,6 +134,10 @@ const PASS_MS = 1400, DROP_MS = 600;   // передача ходу (залив�
 /** Переворот відкриття: n з useBeat відкриттів, card плитка, from знімок до відкриття (вигляд ходу, поки turned: відкриття
  *  закінчило хід), done плитка лягла чи руху немає, upto n останнього запису логу в ту мить (що прийшло за переворот, чекало на неї). */
 type Flip = { n: number; card: number | null; sock: number; match: string; from: View; turned: boolean; done: boolean; upto: number };
+/** Кінець партії: хвиля ключа рушає, коли вирішальна плитка лягла (LAND нижче, 85% від --d-hero), крок 80 мс на діагональ
+ *  (codenames.css .is-wave); аркуш підсумків виїжджає посеред хвилі; END_MS: доки йдуть усі ці рухи. */
+const WAVE_AT = 560, SHEET_AT = 400, END_MS = 3200;
+const inVt = busy;   // у Play ім’я busy зайняте станом дій
 
 const Pips = ({ n, total }: { n: number; total: number }) => (
   <span className="pips" role="img" aria-label={S.cnFound(n, total)}>
@@ -438,7 +442,7 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
 
 /* ---------- 06 гра і 08 підсумки ---------- */
 
-function Play(c: Ctx & { backToRoom: () => void; endSession: () => void; glow: number }) {
+function Play(c: Ctx & { endSession: () => void; glow: number }) {
   const { v, room, me, act, phone, err, who } = c;
   const coarse = useCoarse();
   const isHost = room.hostId === me;
@@ -467,6 +471,20 @@ function Play(c: Ctx & { backToRoom: () => void; endSession: () => void; glow: n
   const flipLive = !fr.done && fr.sock === sock && fr.match === match;
   const flipping = flipLive ? fr.card : null;
   useCueHold(flipLive);   // стук і світіння «твій хід» чекають, доки плитка ляже (attention.ts)
+  // кінець партії як подія (той самий сокет і партія): вирішальна плитка перевертається (flipRun), ключ невідкритих плиток, якого
+  // цей екран не бачив, проявляється діагональною хвилею, коли вона лягла, далі виїжджає аркуш підсумків. Коли зміну екрана несе
+  // перехід (shared/vt.ts), аркуш стоїть одразу, а аватари перелітають у нього з рейок: це і є їхня поява. Перший знімок після
+  // входу чи перепідключення й reduced motion одразу в кінцевому стані
+  const endBeat = useBeat(Number(over), match, END_MS);
+  const [waveRun, setWaveRun] = useState(() => ({ n: endBeat.n, tiles: [] as number[], at: 0, vt: false }));
+  let wv = waveRun;
+  if (waveRun.n !== endBeat.n) {
+    const was = before.current;
+    wv = { n: endBeat.n, tiles: over ? v.board.flatMap((t, i) => (t.by === null && t.key && !was.board[i]?.key ? [i] : [])) : [], at: flipLive ? WAVE_AT : 0, vt: inVt() };
+    setWaveRun(wv);
+  }
+  const ending = over && endBeat.on && !calm();
+  const wave = ending ? wv.tiles : [];
   const unflip = (n?: number) => setFlipRun((x) => (x.done || (n !== undefined && x.n !== n) ? x : { ...x, done: true, upto: tailRef.current }));
   // відкриття закінчило хід (чужа чи нейтральна плитка, останню спробу): доки плитка не лягла, хід видно таким, як до відкриття
   // (чип, смуга, рейка, «Хід …», підказка й кнопки), інакше помилку видно раніше за колір плитки. Дошка, рахунок і дії живуть
@@ -507,7 +525,7 @@ function Play(c: Ctx & { backToRoom: () => void; endSession: () => void; glow: n
   const endKey = useRef(doEnd);
   endKey.current = () => guessing && doEnd();
   useEffect(() => {
-    // не за модальним діалогом (профіль, підсумки) і не в грі під inert: слухач на window inert не зупиняє
+    // не за модальним діалогом (профіль, меню) і не в грі під inert: слухач на window inert не зупиняє
     const k = (e: KeyboardEvent) => {
       if (e.repeat || e.defaultPrevented || keyAction(e) !== 'endTurn') return;
       if (document.querySelector('dialog:modal') || mainRef.current?.closest('[inert]')) return;
@@ -639,7 +657,7 @@ function Play(c: Ctx & { backToRoom: () => void; endSession: () => void; glow: n
     const ro = new ResizeObserver(() => fitWrap.current());
     ro.observe(clueRef.current);
     return () => ro.disconnect();
-  }, [phone]);
+  }, [phone, over]);   // у підсумках смуги немає, «Ще раз» ставить нову
 
   // чип перелітає на нову плитку, коли гравець передумав: React ставить новий вузол в іншу плитку, тож FLIP від колишнього прямокутника
   const chips = useRef(new Map<string, { i: number; r: DOMRect }>());
@@ -759,18 +777,20 @@ function Play(c: Ctx & { backToRoom: () => void; endSession: () => void; glow: n
 
   const board = (
     <div className={`cn-board is-${team}${row !== null && row < ROW_TIGHT ? ' is-tight' : ''}`} role="group" aria-label={S.cnBoard} ref={boardRef}
-      style={{ '--max-em': String(v.maxEm || 1), ...(row !== null && { '--row-fit': `${row}px` }) } as CSSProperties} onKeyDown={onBoardKey}>
+      style={{ '--max-em': String(v.maxEm || 1), ...(row !== null && { '--row-fit': `${row}px` }), ...(wave.length > 0 && { '--wave-at': `${wv.at}ms` }) } as CSSProperties} onKeyDown={onBoardKey}>
       {v.board.map((t, i) => {
         const marks = marksOn(v, i, me).map(who).filter((m) => m !== undefined);
         const cap = phone ? 2 : 3;   // до 3 чипів (на телефоні 2), а коли більше, останнє місце бере «+N»
         const shown = marks.length > cap ? marks.slice(0, cap - 1) : marks;
+        const waving = wave.includes(i);
         const state = i === flip ? S.cnOpen : t.by !== null ? `${S.cnOpen}, ${S.cnKey[t.key ?? 'n']}` : t.key ? `${S.cnClosed}, ${S.cnKey[t.key]}` : S.cnClosed;
         return (
           // aria-disabled, а не disabled: вимкнена кнопка випадає з фокуса, і стрілки спотикались би об відкриті плитки
-          <button key={i} type="button" className={`${tileClass(v, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}`}
+          <button key={i} type="button" className={`${tileClass(v, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}${waving ? ' is-wave' : ''}`}
+            style={waving ? { '--d': Math.floor(i / 5) + (i % 5) } as CSSProperties : undefined}
             aria-disabled={t.by !== null || !(composing || guessing) || undefined} onClick={() => onTile(i)}
             data-i={i} tabIndex={i === stop ? 0 : -1} onFocus={() => setCur(i)}
-            data-w={i === flip ? tileWord(t.word) : undefined} onAnimationEnd={(e) => e.animationName === 'cn-flip' && i === flipping && unflip(fr.n)}
+            data-w={i === flip || waving ? tileWord(t.word) : undefined} onAnimationEnd={(e) => e.animationName === 'cn-flip' && i === flipping && unflip(fr.n)}
             aria-pressed={composing ? targets.includes(i) : guessing ? mine === i : undefined}
             aria-label={`${tileWord(t.word)}, ${state}${marks.length ? `, ${S.cnPropose}: ${marks.map((m) => m.name).join(', ')}` : ''}`}>
             <span className="tile__w">{tileWord(t.word)}</span>
@@ -802,7 +822,8 @@ function Play(c: Ctx & { backToRoom: () => void; endSession: () => void; glow: n
   const sayEl = <p className="sr-only cn-say" role="status">{say}</p>;
   // на телефоні й дотиковому екрані повідомлення композера живе під полем підказки, над клавіатурою; тут лише лог і відмови.
   // Відмови й композер оголошує свій role=status; лог стоїть поза ним, тож не перечитується з кожним знімком
-  const text = c.notice ?? (composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null);
+  // у підсумках відмови (свої й оболонки) живуть в аркуші, біля кнопок, що їх дали
+  const text = over ? null : c.notice ?? (composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null);
   const line: ReactNode = <>
     {text === null && last !== null && (
       <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b>{last !== flip && <span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span>} · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>
@@ -876,15 +897,15 @@ function Play(c: Ctx & { backToRoom: () => void; endSession: () => void; glow: n
     const dock = composing ? sendBtn : guessing ? <>{endTurn}{reveal}</> : null;
     return (
       <>
-        <main className={`cn-m${dock ? ' has-dock' : ''}${fx}`} {...root} inert={over} ref={mainRef}>
+        <main className={`cn-m${dock ? ' has-dock' : ''}${fx}`} {...root} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
-          <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
+          {!over && <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
             <div className="m-clue__top">{chip}{composing ? stepper : from(false)}</div>
             {composing ? <span className="m-clue__main">{wordInput}</span>
               : clue ? <><span className="m-clue__main">{clueWord}{clueN}</span>{lack || triesEl}{sim}{fill}</>
-              : <span className="m-clue__main">{lack || promote || fill ? <>{lack}{promote}{fill}</> : !over && !capAway && <i className="spark spark--load" aria-hidden="true" />}</span>}
+              : <span className="m-clue__main">{lack || promote || fill ? <>{lack}{promote}{fill}</> : !capAway && <i className="spark spark--load" aria-hidden="true" />}</span>}
             {composing && <>{msg}{fill}</>}
-          </section>
+          </section>}
           {past.length > 0 && (
             <ol className="m-hist" aria-label={S.cnPrevClues}>
               {[...past].reverse().map((p, i) => <li key={i} className={`is-${p.team}`}>{p.word}<b>{num(p.number)}</b><Sim w={p.similar} /></li>)}
@@ -913,24 +934,24 @@ function Play(c: Ctx & { backToRoom: () => void; endSession: () => void; glow: n
           </div>
           {dock && <div className="dock cn-dock" ref={dockRef}>{dock}</div>}
         </main>
-        {over && <Results {...c} />}
+        {over && <Results {...c} live={ending} rise={ending && !wv.vt} at={wv.vt ? 0 : wv.at + SHEET_AT} />}
       </>
     );
   }
 
   return (
     <>
-      <main className={`cn${fx}`} {...root} inert={over} ref={mainRef}>
+      <main className={`cn${fx}`} {...root} ref={mainRef}>
         <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
         {sayEl}
         <Panel t="a" {...c} v={d} found={found} />
         <section className="table">
-          <div className={`clue is-${team}${wrap ? ' is-wrap' : ''}${callClass(c.glow)}`} aria-live="polite" ref={clueRef}>
+          {!over && <div className={`clue is-${team}${wrap ? ' is-wrap' : ''}${callClass(c.glow)}`} aria-live="polite" ref={clueRef}>
             {chip}
             {composing ? <>{wordInput}{stepper}{coarse && msg}{fill}</>
               : clue ? <>{clueWord}{clueN}{sim}<span className="clue__side">{from(false)}{lack || triesEl}</span>{fill}</>
-              : !over && <>{from(true)}{promote}{lack}{fill}</>}
-          </div>
+              : <>{from(true)}{promote}{lack}{fill}</>}
+          </div>}
           {board}
           <div className="foot">
             <span className={`foot__log${composing && !coarse && cmpBad ? ' is-bad' : ''}`}>{line}</span>
@@ -939,7 +960,7 @@ function Play(c: Ctx & { backToRoom: () => void; endSession: () => void; glow: n
         </section>
         <Panel t="b" {...c} v={d} found={found} />
       </main>
-      {over && <Results {...c} />}
+      {over && <Results {...c} live={ending} rise={ending && !wv.vt} at={wv.vt ? 0 : wv.at + SHEET_AT} />}
     </>
   );
 }
@@ -974,10 +995,15 @@ function Panel({ t, v, me, room, who, found }: Ctx & { t: Team; found: View['fou
   );
 }
 
-function Results({ v, room, me, act, who, sealed, backToRoom, endSession }: Ctx & { backToRoom: () => void; endSession: () => void }) {
-  // модальний dialog: фокус на «У кімнату», капсула під ним inert. Escape підсумків не ховає: вони і є стан партії
-  const ref = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
+/** Підсумки (08) аркушем знизу над живою дошкою: не модальні, тож дошку з ключем видно й читається; ручка згортає аркуш до рядка
+ *  «Перемога · Сині · 9 з 9» і розгортає назад. Дії лише в того, хто керує (spec 2.7): «Ще раз» головна, «У кімнату» закриває
+ *  сесію для всіх; решта бачить, хто вирішує, а на кімнату дивиться через «←» шапки. live: кінець прийшов наживо (рух у Play);
+ *  rise: аркуш виїжджає й переможці сідають самі (без переходу між екранами, що несе аватари); at: коли аркуш на місці. */
+function Results({ v, room, me, act, who, sealed, err, notice, endSession, live, rise, at }: Ctx & { endSession: () => void; live: boolean; rise: boolean; at: number }) {
+  // фокус на заголовок аркуша й далі в порядку сторінки: модальності немає, дошка під аркушем жива
+  const head = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
+  const [folded, setFolded] = useState(false);
   // підсумки це знімок кінця партії: хто вийшов з кімнати після нього, лишається тут з тим, що було видно
   const seen = useRef(new Map<UserId, MemberView>());
   for (const m of room.members) seen.current.set(m.id, m);
@@ -985,6 +1011,7 @@ function Results({ v, room, me, act, who, sealed, backToRoom, endSession }: Ctx 
   const o = v.over;
   if (!o) return null;
   const w = o.winner;
+  const isHost = room.hostId === me, host = who(room.hostId);
   // лише ті, хто грав партію: хто прийшов на підсумки, уже сидить до «Ще раз», але +1 не має.
   // Команда з o.teams, а не з місць: місце того, хто вийшов, прибирає leave. Старі сесії без players і teams беруть місця
   const team = (p: UserId) => o.teams?.[p] ?? v.seats[p]?.team;
@@ -995,8 +1022,10 @@ function Results({ v, room, me, act, who, sealed, backToRoom, endSession }: Ctx 
   // рахунок команди не рветься між рядками на 320: «Сині 0 з» і «9» окремо
   const seg = (t: Team) => <span className="nw">{S.cnTeam[t]} {score(t)}</span>;
   const reason = o.reason === 'black' || o.reason === 'gift' ? `${S.cnReason[o.reason]} · ` : '';
-  // відкриття, що закінчило партію, приходить тим самим знімком, що й over: гра вже inert, тож слово, ключ і хто відкрив живуть тут.
-  // Вирішальний хід над переможцями показує те саме з підказкою; для скрінрідера все це один опис діалогу, а сам рядок прихований
+  // згорнутий аркуш: один рядок над дошкою; він же ім’я ручки для скрінрідера (стан у aria-expanded)
+  const line = w ? `${S.cnWin} · ${S.cnTeam[w]} · ${score(w)}` : `${S.cnOver} · ${S.cnTeam.a} ${score('a')} · ${S.cnTeam.b} ${score('b')}`;
+  // відкриття, що закінчило партію: слово, ключ і хто відкрив для скрінрідера одним описом аркуша (на дошці воно щойно перевернулось).
+  // Вирішальний хід над переможцями показує те саме з підказкою; сам рядок прихований
   const fin = o.reason === 'ended' ? null : lastReveal(v);
   const finTile = fin === null ? null : v.board[fin];
   const move = decisive(v), clue = move?.clue;
@@ -1004,54 +1033,69 @@ function Results({ v, room, me, act, who, sealed, backToRoom, endSession }: Ctx 
     S.cnSay(tileWord(finTile.word), S.cnKey[finTile.key ?? 'n'], whom(finTile.by ?? '')?.name)].filter(Boolean).join('. ');
   // серія з історії вечора: партія, що щойно скінчилась, у ній уже є (сервер пише її в мить over)
   const streak = streaks(room.evening);
+  // sealed: аркуш у дереві гри, тож inert предка його вже запечатує; атрибут тут для певності, як у панелі слів
   return (
-    <>
-      <div className={`scrim scrim--${w ?? 'n'}`} />
-      <dialog className="res glass" ref={ref} inert={sealed} aria-labelledby="cn-res" aria-describedby={finSay ? 'cn-res-fin' : undefined} onCancel={(e) => e.preventDefault()} onClose={(e) => e.currentTarget.showModal()}>
-        <div className="res__top">
-          <span className="t-label">{w ? S.cnWin : S.cnOver}</span>
-          <h1 className={`res__t${w ? ` is-${w}` : ''}`} id="cn-res">{w ? S.cnTeam[w] : S.cnNoWinner}</h1>
-          {finSay && <p className="sr-only" id="cn-res-fin">{finSay}</p>}
-          <p className="res__s">{w
-            ? <>{reason}<b className="nw">{score(w)}</b> · {seg(other(w))}</>
-            : <>{seg('a')} · {seg('b')}</>}</p>
-        </div>
-        {move && <Decisive move={move} v={v} whom={whom} />}
-        {w && winners.length > 0 && (
-          <ul className={`res__win is-${w}`} aria-label={S.cnTeam[w]}>
-            {winners.map((p) => {
-              const m = whom(p);
-              return m && (
-                <li key={p}>
-                  {(streak[p] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[p])}><i className="i i-flame" />{streak[p]}</span>}
-                  <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt />
-                  <span className="res__n">{m.name}</span>
-                  <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" />{m.wins}</span></span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {rest.length > 0 && (
-          <div className="res__rest">
-            {rest.map((p) => {
-              const m = whom(p);
-              return m && <span key={p} className="who"><Av m={m} me={p === me} vt /><span className="who__n">{m.name}</span><span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></span>;
-            })}
+    <dialog open className={`res glass${folded ? ' is-folded' : ''}${live ? ' is-live' : ''}${rise ? ' is-rise' : ''}`} style={{ '--res-at': `${at}ms` } as CSSProperties} inert={sealed}
+      aria-labelledby="cn-res" aria-describedby={finSay ? 'cn-res-fin' : undefined}>
+      <button className="res__handle" type="button" aria-expanded={!folded} aria-controls="cn-res-in" onClick={() => setFolded((f) => !f)}>
+        <i className="res__grip" aria-hidden="true" />
+        <span className="t-label res__lab" aria-hidden="true">{w ? S.cnWin : S.cnOver}</span>
+        <span className="res__line">{line}</span>
+      </button>
+      <div className="res__in" id="cn-res-in" inert={folded}>
+        <div className="res__body">
+          <div className="res__top">
+            <h1 className={`res__t${w ? ` is-${w}` : ''}`} id="cn-res" tabIndex={-1} ref={head}>{w ? S.cnTeam[w] : S.cnNoWinner}</h1>
+            {finSay && <p className="sr-only" id="cn-res-fin">{finSay}</p>}
+            <p className="res__s">{w
+              ? <>{reason}<b className="nw">{score(w)}</b> · {seg(other(w))}</>
+              : <>{seg('a')} · {seg('b')}</>}</p>
           </div>
-        )}
-        <div className="res__cta">
-          {/* той, хто керує, закриває сесію для всіх; решта лише дивиться на кімнату, поки він не вирішить */}
-          <button className="btn btn--primary btn--lg" type="button" onClick={room.hostId === me ? endSession : backToRoom}>{S.cnToRoom}</button>
-          {room.hostId === me && <button className="btn btn--secondary btn--lg" type="button" onClick={() => act({ type: 'rematch' })}><i className="i i-play" />{S.cnAgain}</button>}
+          {move && <Decisive move={move} v={v} whom={whom} />}
+          {w && winners.length > 0 && (
+            <ul className={`res__win is-${w}`} aria-label={S.cnTeam[w]}>
+              {winners.map((p, i) => {
+                const m = whom(p);
+                return m && (
+                  <li key={p} style={{ '--i': i } as CSSProperties}>
+                    {(streak[p] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[p])}><i className="i i-flame" />{streak[p]}</span>}
+                    <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt />
+                    <span className="res__n">{m.name}</span>
+                    <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" /><span className="res__cn">{m.wins}</span></span></span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {rest.length > 0 && (
+            <div className="res__rest">
+              {rest.map((p) => {
+                const m = whom(p);
+                return m && <span key={p} className="who"><Av m={m} me={p === me} vt /><span className="who__n">{m.name}</span><span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></span>;
+              })}
+            </div>
+          )}
         </div>
-      </dialog>
-    </>
+        <div className="res__foot">
+          {/* відмова «Ще раз» чи «У кімнату» (без зв’язку, без відповіді): тут, біля кнопок, а не під аркушем */}
+          <p className="res__msg" role="status">{err ?? notice}</p>
+          <div className="res__cta">
+            {isHost
+              ? <>
+                  {/* місця ті самі, що в 08 і доці гри: другорядна ліворуч, головна праворуч */}
+                  <button className="btn btn--secondary btn--lg" type="button" onClick={endSession}>{S.cnToRoom}</button>
+                  <button className="btn btn--primary btn--lg" type="button" onClick={() => act({ type: 'rematch' })}><i className="i i-play" />{S.cnAgain}</button>
+                </>
+              : host && <span className="hold res__hold"><Badged m={host} host /><span className="hold__t">{S.cnDecides(host.name)}</span></span>}
+          </div>
+        </div>
+      </div>
+    </dialog>
   );
 }
 
 /** Вирішальний хід над переможцями: підказка з аватаром того, хто її дав, плитка останнього відкриття, що перевертається
- *  в колір ключа (чорна, якщо програш через чорну картку), і хто відкрив. Лише картинка: скрінрідер чує це в описі діалогу (finSay). */
+ *  в колір ключа (чорна, якщо програш через чорну картку), і хто відкрив. Лише картинка: скрінрідер чує це в описі аркуша (finSay). */
 function Decisive({ move, v, whom }: { move: NonNullable<ReturnType<typeof decisive>>; v: View; whom: (p: UserId) => MemberView | undefined }) {
   const tile = v.board[move.card], key = tile.key ?? 'n', c = move.clue, capt = c && whom(c.by), by = whom(move.by);
   return (

@@ -1,6 +1,6 @@
 // Повна партія Кодових імен (spec v2 етап 4): 4 контексти через UI, справжній сервер і сокети.
 // Кімната, профілі, вибір гри, запуск, лобі, дві підказки, мітки й відкриття, обрив одного гравця, рестарт сервера,
-// перемога, підсумки з +1, «У кімнату» для всіх, перемоги в кімнаті. Ключ бачить лише сторінка того, хто підказує.
+// перемога, підсумки аркушем над дошкою з ключем і +1, «У кімнату» того, хто керує, перемоги в кімнаті. Ключ бачить лише сторінка того, хто підказує.
 // Знімки потоку: E2E_SHOTS=<тека> npx playwright test codenames.spec (1440x900 і 390x844).
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -365,6 +365,9 @@ test('Кодові імена: повна партія на 4, обрив, ре�
       // для скрінрідера вирішальний хід лише в описі діалогу (підказка, слово, ключ, хто відкрив), сам рядок прихований
       await expect(move).toHaveAttribute('aria-hidden', 'true');
       await expect(p.page.locator('dialog.res')).toHaveAccessibleDescription(new RegExp(`^Підказка ${cap2.name}: велосипедист 8\\. .+: ${second === 'a' ? 'помаранчеві' : 'сині'}\\. ${g2.name}$`));
+      // дошка лишається під аркушем живою: ключ невідкритих плиток тепер у кожного, гра не під inert
+      await expect(p.page.locator('main[data-phase="over"]')).not.toHaveAttribute('inert');
+      expect((await keys(p)).every((k) => k !== null), p.name).toBe(true);
     }
     await expect(host.page.getByRole('button', { name: 'Ще раз' })).toBeVisible();
     // кінець у прихованій вкладці: мітка без стуку
@@ -377,10 +380,16 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     }
     await shot(host, '10-results-host');
     const guest = [olia, marko, all[3]].find((p) => winners.includes(p.name))!;
-    await expect(guest.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
+    // гість без кнопок: замість них чип з короною того, хто вирішує (spec 2.7)
+    for (const p of all.filter((x) => x !== host)) {
+      await expect(p.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
+      await expect(p.page.getByRole('button', { name: 'У кімнату' })).toHaveCount(0);
+      await expect(p.page.locator('.res__hold')).toHaveText(`Вирішує ${host.name}`);
+    }
+    await expect(host.page.locator('.res__hold')).toHaveCount(0);
     await shot(guest, '10-results-guest');
 
-    // рестарт на підсумках: модальний dialog виходить з-під inert предка, тож «Ще раз» і «У кімнату» запечатує він сам
+    // рестарт на підсумках: аркуш у дереві гри, тож його запечатує inert предка; атрибут і на ньому самому
     await srv.close();
     for (const p of all) await expect(p.page.locator('dialog.res')).toHaveAttribute('inert', '');
     srv = await start({ port, dataDir });
@@ -390,8 +399,8 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await olia.page.reload();
     await expect(olia.page.locator('.res')).toBeVisible();
 
-    // ---------- «У кімнату»: гість лише дивиться на кімнату, той, хто керує, закриває сесію для всіх ----------
-    await marko.page.getByRole('button', { name: 'У кімнату' }).click();
+    // ---------- «←» гостя лише підглядає в кімнату, «У кімнату» того, хто керує, закриває сесію для всіх ----------
+    await marko.page.locator('.capsule__back, .mbar .back').click();
     await expect(marko.page.locator('.live--lg')).toHaveText(/^Підсумки · \d+ хв$/);
     await expect(host.page.locator('dialog.res[open]')).toBeVisible();   // гість лише дивиться: підсумки в решти лишаються
     await host.page.getByRole('button', { name: 'У кімнату' }).click();
@@ -613,7 +622,8 @@ test('Кодові імена: той, хто підказує, і ті, хто 
     for (const p of all) await expect(p.page.locator('.res')).toContainText('Без переможця');
     await expect(host.page.locator('dialog.res')).toHaveAttribute('open', '');
     await expect(menu).toHaveCount(0);
-    expect(await host.page.evaluate(() => document.activeElement?.textContent)).toBe('У кімнату');
+    // аркуш не модальний: фокус на його заголовку, далі в порядку сторінки
+    await expect(host.page.locator('#cn-res')).toBeFocused();
     // у решти корони немає: це меню лише того, хто керує
     for (const p of all.filter((x) => x !== host)) await expect(p.page.getByRole('button', { name: 'Керування' })).toHaveCount(0);
 
