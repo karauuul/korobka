@@ -383,7 +383,7 @@ test('меню корони й меню гравця: поповер від ав
 // Рев’ю PR #21: поповер іде за джерелом, коли капсула зсувається (прийшов новий), і лишається у вікні, коли сторінку під ним прокрутили;
 // «Перемішати» подвійним тапом з повільною мережею шле одну дію; після зміни ширини Escape вертає фокус на нову корону;
 // озброєне «Так, завершити» скидається, коли партію почали з іншої вкладки того, хто керує, а фокус лишається на пункті;
-// завершення, що не дійшло, відкриває меню знову з причиною
+// завершення, що не дійшло, каже рядок стану гри; успіх без ack хибної відмови не дає
 test('меню корони: іде за джерелом, у вікні при прокрутці, одна дія на подвійний тап, підтвердження не переживає нової партії', async ({ browser }) => {
   test.setTimeout(60_000);
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-crown2-'));
@@ -482,20 +482,52 @@ test('меню корони: іде за джерелом, у вікні при 
     await expect(menu.getByRole('button', { name: S.endGameSure })).toBeVisible();
     await tab.close();
 
-    // підтверджене завершення не дійшло (сокет сторінки ковтає endGame, ack немає 5 с): меню відкривається знову з причиною,
-    // партія йде, пункт знову доступний і не озброєний
+    // підтверджене завершення не дійшло (сокет сторінки ковтає endGame, ack немає 5 с): відмову каже рядок стану гри, як відмову
+    // своєї дії; меню само не відкривається, партія йде
     await page.evaluate(() => {
       type Send = (this: unknown, d: unknown) => void;
-      const proto = (window as unknown as { WebSocket: { prototype: { send: Send } } }).WebSocket.prototype, orig = proto.send;
-      proto.send = function (d) { if (!(typeof d === 'string' && d.includes('"endGame"'))) orig.call(this, d); };
+      const w = window as unknown as { WebSocket: { prototype: { send: Send } }; cut: 'send' | 'ack' | null; endId: string | null };
+      const proto = w.WebSocket.prototype, orig = proto.send;
+      w.cut = 'send';
+      w.endId = null;
+      proto.send = function (d) {
+        if (typeof d === 'string' && d.includes('"endGame"')) {
+          w.endId = (JSON.parse(d) as { id: string }).id;
+          if (w.cut === 'send') return;
+        }
+        orig.call(this, d);
+      };
+      // ack на endGame не доходить до сторінки: знімок з підсумками приходить, а send чекає до TIMEOUT
+      const data = Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'data')!;
+      Object.defineProperty(MessageEvent.prototype, 'data', {
+        configurable: true,
+        get(this: MessageEvent) {
+          const v = data.get!.call(this) as unknown;
+          if (w.cut === 'ack' && typeof v === 'string' && v.includes('"ack"') && w.endId && (JSON.parse(v) as { id?: string }).id === w.endId) {
+            return JSON.stringify({ t: 'hb', now: Date.now() });
+          }
+          return v;
+        },
+      });
     });
     await page.waitForTimeout(600);
     await menu.getByRole('button', { name: S.endGameSure }).click();
     await expect(menu).toHaveCount(0);
-    await expect(menu.locator('.pm__msg')).toHaveText(S.tryAgain, { timeout: 10_000 });
-    await expect(menu.getByRole('button', { name: S.endGame })).toBeFocused();
+    await expect(page.locator('.log__live')).toHaveText(S.tryAgain, { timeout: 10_000 });
+    await expect(menu).toHaveCount(0);
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
     await expect(page.locator('.res')).toHaveCount(0);
+
+    // знімок з підсумками прийшов, а ack ні (send упаде TIMEOUT за 5 с): фаза вже інша, тож хибного «Не вийшло» немає
+    await page.evaluate(() => { (window as unknown as { cut: string }).cut = 'ack'; });
+    await crown.click();
+    await menu.getByRole('button', { name: S.endGame }).click();
+    await page.waitForTimeout(600);
+    await menu.getByRole('button', { name: S.endGameSure }).click();
+    await expect(page.locator('dialog.res[open]')).toBeVisible();
+    await page.waitForTimeout(6000);
+    await expect(page.getByText(S.tryAgain)).toHaveCount(0);
+    await expect(menu).toHaveCount(0);
   } finally {
     socks.forEach((s) => s.close());
     await page.context().close();

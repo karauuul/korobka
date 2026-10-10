@@ -44,9 +44,9 @@ const num = (n: Num) => (n === 'inf' ? '∞' : String(n));
 const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn-sim" role="img" aria-label={`${S.cnSimilar} ${w}`}>≈ {upper(w)}</span> : null;
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
-type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined };
+type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined };
 
-export default function Game({ view: v, room, me, send, backToRoom, sealed = false }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, backToRoom, sealed = false, notice = null }: GameProps<View, Action>) {
   const phone = usePhone();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -62,7 +62,8 @@ export default function Game({ view: v, room, me, send, backToRoom, sealed = fal
     return r.code;
   };
   const who = (id: UserId | undefined) => room.members.find((m) => m.id === id);
-  const ctx: Ctx = { v, room, me, act, phone, err, sealed, who };
+  // notice: відмова дії, яку послала оболонка (завершити партію з меню корони), тим самим рядком, що й відмова своєї дії
+  const ctx: Ctx = { v, room, me, act, phone, err, notice, sealed, who };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
   return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} backToRoom={backToRoom} glow={glow} />;
 }
@@ -228,7 +229,7 @@ function Lobby(c: Ctx) {
             {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
             {own.length > 0 && <span className="cn-own-n"><i className="i i-words" />{S.cnOwnN(own.length)}</span>}
           </div>
-          {err && <p className="cn-err" role="status">{err}</p>}
+          {(err ?? c.notice) && <p className="cn-err" role="status">{err ?? c.notice}</p>}
         </div>
         {!phone && (isHost ? <>{start}{shuffle}{words}</> : <>
           {mine && <div className={`role${v.me ? ` is-${v.me.team}` : ''}`}>
@@ -679,7 +680,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const sayEl = <p className="sr-only cn-say" role="status">{say}</p>;
   // на телефоні й дотиковому екрані повідомлення композера живе під полем підказки, над клавіатурою; тут лише лог і відмови.
   // Відмови й композер оголошує свій role=status; лог стоїть поза ним, тож не перечитується з кожним знімком
-  const text = composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null;
+  const text = c.notice ?? (composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null);
   const line: ReactNode = <>
     {text === null && last !== null && (
       <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b><span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span> · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>

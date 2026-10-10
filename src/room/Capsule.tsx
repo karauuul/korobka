@@ -151,10 +151,9 @@ export function PlayerMenu({ m, crown, at, onClose }: { m: MemberView; crown: bo
 }
 
 /** Меню корони «Керування» (spec v2 1.5, 2.6): пункти дає гра чистою функцією з view (host.ts), «Правила» завжди.
- *  failed: підтверджене завершення не дійшло (без зв’язку, немає ack, відмова), і меню відкрилось знову з причиною; пункт знову доступний.
- *  fail: що робити з відмовою, коли меню вже закрите (власник стану корони в Room.tsx відкриває його знову). */
-export function HostMenu({ game, sid, view, at, failed, fail, onClose }: { game: GameId; sid: string; view: unknown; at: Anchor; failed?: string;
-  fail: (err: string) => void; onClose: () => void }) {
+ *  end: підтверджене завершення; шле й показує відмову власник (Room.tsx), бо меню на ту мить уже закрите. */
+export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; sid: string; view: unknown; at: Anchor; end: (msg: HostAction['msg']) => void;
+  onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useMenu(ref, at, onClose);
   const acts = hostActionsOf(game, view);
@@ -165,37 +164,31 @@ export function HostMenu({ game, sid, view, at, failed, fail, onClose }: { game:
   });
   return (
     <dialog className="pm glass pm--host" ref={ref} onClose={onClose} onClick={lightDismiss} aria-label={S.hostMenu}>
-      <HostActs acts={acts} sid={sid} failed={failed} fail={fail} close={() => ref.current?.close()} />
+      <HostActs acts={acts} sid={sid} end={end} close={() => ref.current?.close()} />
       <a className="pm__act" href={`/rules/${game}`} target="_blank" rel="noopener" onClick={() => ref.current?.close()}><i className="i i-rules" />{S.rules}</a>
     </dialog>
   );
 }
 
-const why = (code: string) => (code === 'OFFLINE' ? S.offline : S.tryAgain);
-
-/** Пункти меню корони. Підтверджене завершення спершу закриває меню, потім шле: dialog не лишається у верхньому шарі, коли знімок
+/** Пункти меню корони. Підтверджене завершення спершу закриває меню, потім іде до end: dialog не лишається у верхньому шарі, коли знімок
  *  міняє екран переходом (shared/vt.ts), а повторний тап нікуди не дійде, бо підтвердження приймається лише через 400 мс після озброєння.
- *  Відмову (крім PHASE і STALE: знімок уже новіший, партія й так не та) отримує fail, бо цього меню вже немає.
- *  Решта (перемішати) чекає ack зі знімком (net.ts) з відкритим меню, і поки дія в дорозі, другий тап нічого не шле.
+ *  Решта (перемішати) чекає ack зі знімком (net.ts) з відкритим меню, і поки дія в дорозі, другий тап нічого не шле; відмова в рядку меню.
  *  Озброєння скидає нова сесія чи scope пункту (хід, партія); кнопки лишаються тими самими вузлами, тож фокус не губиться.
  *  ponytail: одне озброєння на меню, бо пункт із sure поки один (завершити). */
-function HostActs({ acts, sid, failed, fail, close }: { acts: HostAction[]; sid: string; failed?: string; fail: (err: string) => void; close: () => void }) {
+function HostActs({ acts, sid, end, close }: { acts: HostAction[]; sid: string; end: (msg: HostAction['msg']) => void; close: () => void }) {
   const [sure, tap] = useSure(`${sid}:${acts.map((h) => `${h.key}=${h.scope ?? ''}`).join()}`);
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  useEffect(() => { if (failed) setErr(failed); }, []);   // після появи: live-ділянка, що з’явилась уже з текстом, його не оголошує
   const go = async (h: HostAction) => {
     if (busy) return;
     if (h.sure) {
       close();
-      const a = await send(h.msg);
-      if (!a.ok && a.code !== 'PHASE' && a.code !== 'STALE') fail(why(a.code));
-      return;
+      return end(h.msg);
     }
     setBusy(true);
     const a = await send(h.msg);
     setBusy(false);
     if (a.ok) close();
-    else setErr(why(a.code));
+    else setErr(a.code === 'OFFLINE' ? S.offline : S.tryAgain);
   };
   return (
     <>

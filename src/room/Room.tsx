@@ -8,6 +8,7 @@ import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
 import { Bar, HostMenu, MBar, PlayerMenu } from './Capsule.tsx';
+import type { HostAction } from './game-props.ts';
 import { gameView, sinceTap, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
@@ -27,6 +28,36 @@ function backToRoom() {
   const phase = (s.view as { phase?: unknown }).phase;
   if (room.hostId === me?.id && (phase === undefined || phase === 'setup' || phase === 'over')) void send({ t: 'game.end' });
   else set({ peek: s.id });
+}
+
+const phaseOf = (v: unknown) => (v as { phase?: unknown }).phase;
+type Ended = { n: number; sid: string; phase: unknown; text: string };
+/** Завершення з меню корони: меню на ту мить уже закрите, тож відмову (без зв’язку, без ack за 5 с, від’ємний ack) гра показує
+ *  своїм рядком стану, як відмови власних дій (GameProps.notice). Відмова прив’язана до запиту: лише останнього, і лише поки сесія,
+ *  її фаза й те, що я керую, ті самі, що в мить надсилання; знімок, що закрив сесію чи зрушив фазу (успіх без ack), її ховає.
+ *  Живе 3 с, як відмова дії в грі. Жодного діалогу з асинхронного колбека. */
+function useEndNotice(): [string | null, (msg: HostAction['msg']) => void] {
+  const s = useStore(), n = useRef(0);
+  const [e, setE] = useState<Ended | null>(null);
+  useEffect(() => {
+    if (!e) return;
+    const t = setTimeout(() => setE((x) => (x === e ? null : x)), 3000);
+    return () => clearTimeout(t);
+  }, [e]);
+  const end = async (msg: HostAction['msg']) => {
+    const ses = get().room?.session;
+    if (!ses) return;
+    const me = ++n.current, at = { sid: ses.id, phase: phaseOf(ses.view) };
+    setE(null);
+    const a = await send(msg);
+    if (a.ok || a.code === 'PHASE' || a.code === 'STALE' || me !== n.current) return;
+    const { room, me: who } = get(), now = room?.session;
+    if (!now || now.id !== at.sid || phaseOf(now.view) !== at.phase || room.hostId !== who?.id) return;
+    setE({ n: me, ...at, text: a.code === 'OFFLINE' ? S.offline : S.tryAgain });
+  };
+  const ses = s.room?.session;
+  const live = e && ses && ses.id === e.sid && phaseOf(ses.view) === e.phase && s.room?.hostId === s.me?.id && e.n === n.current;
+  return [live ? e.text : null, end];
 }
 
 const Wait = ({ now }: { now?: boolean }) => <div className={cls('wait', now && 'wait--now')}><i className="spark spark--load" aria-hidden="true" /></div>;
@@ -63,8 +94,8 @@ const Logo = () => <span className="logo"><i className="spark" aria-hidden="true
 export function App() {
   const s = useStore(), phone = useMedia(PHONE);
   const [profile, setProfile] = useState(false), [menu, setMenu] = useState<{ id: UserId; at: Anchor } | null>(null);
-  // меню корони: звідки відкрите і, якщо підтверджене завершення не дійшло, чому (меню відкривається знову з причиною)
-  const [crown, setCrown] = useState<{ at: Anchor; failed?: string } | null>(null), crownAt = useRef<Anchor | null>(null);
+  const [crown, setCrown] = useState<Anchor | null>(null);   // меню корони: звідки відкрите
+  const [ended, endSession] = useEndNotice();
   const { room, me } = s, session = (me && room?.session) || null;   // сесія лише з профілем: 4001 вимикає увагу й Wake Lock
   const inGame = !!session && s.peek !== session.id;
 
@@ -132,7 +163,7 @@ export function App() {
   const pick = host ? (id: UserId, at: Anchor) => setMenu({ id, at }) : undefined;   // меню гравця лише в того, хто керує
   const picked = menu ? online.find((m) => m.id === menu.id) : undefined;
   const fresh = s.arrived;
-  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? (at: Anchor) => setCrown({ at: (crownAt.current = at) }) : undefined, fresh };
+  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? setCrown : undefined, fresh };
   const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh };
   const side = { room, me, online, pick, fresh };
   // права колонка за станом (01-room): поки вечір порожній і ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги»
@@ -147,7 +178,7 @@ export function App() {
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         {inGame
           ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Loading />}>
-              <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} />
+              <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} notice={ended} />
             </Suspense></Guard> : <Wait />}</div>
           : <main className="room" inert={s.offline}>
               <Stage {...stage} phone={phone} />
@@ -163,8 +194,7 @@ export function App() {
       </div>
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
       {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id && picked.online} at={menu?.at} onClose={() => setMenu(null)} />}
-      {crown && host && session && <HostMenu key={crown.failed ? 'failed' : 'menu'} game={session.game} sid={session.id} view={session.view} at={crown.at} failed={crown.failed}
-        fail={(failed) => setCrown((c) => ({ at: c?.at ?? crownAt.current!, failed }))} onClose={() => setCrown(null)} />}
+      {crown && host && session && <HostMenu game={session.game} sid={session.id} view={session.view} at={crown} end={endSession} onClose={() => setCrown(null)} />}
     </>
   );
 }
