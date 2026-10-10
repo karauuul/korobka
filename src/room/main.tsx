@@ -4,10 +4,10 @@ import { createRoot } from 'react-dom/client';
 import { unlock, unlocked } from '../shared/audio.ts';
 import { watchHidden } from '../shared/hidden.ts';
 import type { RoomBoot } from '../shared/protocol.ts';
-import { onPreloadError, preloadGame } from './games.ts';
+import { onPreloadError, pending, preloadGame } from './games.ts';
 import { connect } from './net.ts';
 import { App } from './Room.tsx';
-import { init } from './store.ts';
+import { gate, init } from './store.ts';
 
 const code = location.pathname.match(/^\/r\/(\d{4})$/)?.[1] ?? '';
 const tag = document.getElementById('boot');
@@ -21,6 +21,8 @@ else {
   const game = boot.game && boot.startedAt !== null ? { id: boot.game, since: Date.now() - (boot.now - boot.startedAt) } : null;
   init({ code: boot.code, me: boot.me, present: boot.present, game, landing: false, room: null, offline: false, restarting: false, back: false, full: false, limited: false, peek: null, arrived: [] });
   try { localStorage.removeItem(`kb_last_${boot.code}`); } catch { /* «Остання гра» тепер з сервера: прибираємо старий запис */ }
+  // екран гри, чий чанк ще в дорозі, перехід чекає (store.ts)
+  gate((s) => (s.room?.session ? pending(s.room.session.game) : null));
   if (boot.game) preloadGame(boot.game);   // сесія вже йде: чанк гри паралельно з сокетом, а не після першого знімка
   if (boot.me) connect();   // без профілю сокет відкриває крок профілю після POST /api/profile
   // Safari дає AudioContext лише з жесту. Гість може ввійти самою клавіатурою (автофокус ніка, Enter), тож і keydown;

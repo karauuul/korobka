@@ -34,6 +34,13 @@ export function preloadGame(id: GameId) {
   if (`../games/${id}/Game.tsx` in MODULES) load(id).catch(() => {});
 }
 
+/** Чанк гри ще в дорозі: проміс до кінця завантаження (успіх чи невдача), інакше null (готовий, гри без екрана, прогрів
+ *  зіпсовано). Перехід на екран гри чекає його (store.ts), щоб у новому знімку було лобі, а не знак очікування. */
+export function pending(id: GameId): Promise<unknown> | null {
+  if (!(`../games/${id}/Game.tsx` in MODULES) || DONE.has(id) || spoiled) return null;
+  return load(id).then(() => {}, () => {});
+}
+
 /** Перезавантаження раз на збірку: чанк, що не вантажиться й після нього, сторінку не зациклює. */
 let reloading = false;
 function reloadOnce() {

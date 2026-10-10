@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Profile, RoomView } from '../shared/protocol.ts';
-import { get, init, screen, set, type State } from './store.ts';
+import { CHUNK_WAIT, gate, get, init, screen, set, type State } from './store.ts';
 
 // Документ з переходом: колбек браузер кличе пізніше, тут вручну
 const pending: (() => void)[] = [];
@@ -10,14 +10,17 @@ Object.assign(globalThis, {
   document: {
     hidden: false,
     documentElement: { classList: { add() {}, remove() {} } },
+    querySelectorAll: () => [],
+    getAnimations: () => [],
     startViewTransition: (update: () => void) => {
       let end = () => {};
       const finished = new Promise<void>((r) => { end = r; });
       pending.push(() => { update(); end(); });
-      return { ready: Promise.resolve(), updateCallbackDone: Promise.resolve(), finished };
+      return { ready: Promise.resolve(), updateCallbackDone: Promise.resolve(), finished, skipTransition() {} };
     },
   },
-  matchMedia: () => ({ matches: reduce }),
+  matchMedia: () => ({ matches: reduce, addEventListener() {}, removeEventListener() {} }),
+  innerHeight: 800,
 });
 
 const me: Profile = { id: 'a', name: 'a', avatar: { c: 1, s: 'ring', p: 'solid' } } as Profile;
@@ -67,4 +70,48 @@ test('set: зміна екрана через перехід (state одразу
   set({ peek: null });
   assert.equal(pending.length, 0, 'reduced motion');
   reduce = false;
+});
+
+test('екран гри, чий чанк ще в дорозі: перехід чекає чанк; не прийшов за CHUNK_WAIT чи перший знімок сокета: без переходу', async () => {
+  let ok = () => {};
+  let chunk: Promise<void> | null = null;
+  gate(() => chunk);
+  const fresh = () => { chunk = new Promise<void>((r) => { ok = r; }); };
+  init({ ...base, room: room() });
+
+  fresh();
+  set({ room: room('setup') });
+  assert.equal(pending.length, 0, 'чекає чанк');
+  ok();
+  await tick();
+  assert.equal(pending.length, 1, 'чанк прийшов: перехід');
+  pending.shift()!();
+  await tick();
+
+  fresh();
+  set({ room: room() });   // у кімнату чанк не потрібен
+  assert.equal(pending.length, 1);
+  pending.shift()!();
+  await tick();
+
+  fresh();
+  set({ room: room('setup') });
+  await new Promise((r) => setTimeout(r, CHUNK_WAIT + 30));
+  assert.equal(pending.length, 0, 'чанк запізнився: без переходу');
+  assert.equal(screen(get()), 'setup');
+  ok();
+  await tick();
+  assert.equal(pending.length, 0, 'запізнілий чанк перехід не запускає');
+
+  chunk = null;
+  set({ room: room() });
+  pending.shift()!();
+  await tick();
+  fresh();
+  set({ room: room('setup') });
+  set({ room: room('clue') }, true);   // перепідключення посеред очікування
+  ok();
+  await tick();
+  assert.equal(pending.length, 0, 'перший знімок сокета показано одразу');
+  gate(() => null);
 });

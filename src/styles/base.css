@@ -473,6 +473,8 @@ html{-webkit-tap-highlight-color:transparent}
 ::view-transition-old(table):only-child{animation-duration:0s}
 @media (prefers-reduced-motion:reduce){
   @view-transition{navigation:none}
+  /* псевдоелементи переходу правило нижче не ловить: перехід, що вже йде, коли ввімкнули reduced motion, теж без руху */
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
   *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
   .eve__p{animation:none}   /* затримка по черзі лишилась би й без руху */
 }
