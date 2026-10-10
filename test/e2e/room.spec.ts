@@ -1021,8 +1021,12 @@ test.describe('смуга зв’язку', () => {
     try {
       for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
       await expect(page.locator('.dock .btn--primary')).toHaveText('Грати');
-      await page.locator('.dock .btn--primary').click();
-      await expect(page.locator('main.launch')).toBeVisible();
+      // док щойно з’явився: перші 500 мс (за performance.now сторінки, тобто за її годинником) «Грати» тапів не бере.
+      // Годинник проводимо за межу явно, і тап один: повтор міг би влучити в «Почати» лобі на тому самому місці.
+      // На завантаженому CI кадри йдуть із секундними паузами, тож перехід у лобі чекаємо довше за типові 5 с
+      await page.clock.runFor(600);
+      await page.locator('main.room .dock').getByRole('button', { name: 'Грати', exact: true }).click();
+      await expect(page.locator('main.launch')).toBeVisible({ timeout: 15_000 });
       await page.clock.runFor(600);   // «Почати» на тому самому місці не бере тап у перші 500 мс лобі
       await page.getByRole('button', { name: S.cnStart }).click();
       await expect(page.locator('.cn-board .tile')).toHaveCount(25);

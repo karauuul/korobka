@@ -125,7 +125,8 @@ class Bot {
 }
 
 /** Керований годинник кімнат (start({ clock })): час рухає лише advance, таймери спрацьовують у свій час, рівні в порядку
- *  створення. Межі запасів тоді не залежать від пауз планувальника під навантаженням. */
+ *  створення. Межі запасів тоді не залежать від пауз планувальника під навантаженням. Час лише вперед: advance з таймера
+ *  (вкладений) може забігти далі за зовнішній, і зовнішній його вже не повертає. */
 function fakeClock(t = Date.now()) {
   const timers: { at: number; seq: number; fn: () => void }[] = [];
   let seq = 0;
@@ -136,13 +137,26 @@ function fakeClock(t = Date.now()) {
       const end = t + ms;
       for (let next; (next = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at || a.seq - b.seq)[0]);) {
         timers.splice(timers.indexOf(next), 1);
-        t = next.at;
+        t = Math.max(t, next.at);
         next.fn();
       }
-      t = end;
+      t = Math.max(t, end);
     },
   };
 }
+test('керований годинник: вкладений advance не повертає час назад, таймери в порядку', () => {
+  const c = fakeClock(0), log: [string, number][] = [];
+  c.after(10, () => { log.push(['a', c.now()]); c.advance(100); log.push(['a2', c.now()]); });
+  c.after(15, () => log.push(['b', c.now()]));
+  c.after(15, () => log.push(['c', c.now()]));
+  c.after(150, () => log.push(['d', c.now()]));
+  c.advance(20);
+  assert.deepEqual(log, [['a', 10], ['b', 15], ['c', 15], ['a2', 110]]);
+  assert.equal(c.now(), 110);
+  c.advance(40);
+  assert.equal(c.now(), 150);
+  assert.deepEqual(log.at(-1), ['d', 150]);
+});
 type Srv = Awaited<ReturnType<typeof start>>;
 /** Сокети бота на сервері: close-подія прибирає сокет звідси, і лише тоді йде відлік grace. */
 const sockets = (srv: Srv, b: Bot) => [...srv.hub.live.get(code)!.clients].filter((c) => c.user === b.me).map((c) => c.ws);

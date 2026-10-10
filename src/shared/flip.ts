@@ -1,5 +1,18 @@
 // FLIP-перестановки з кривими з CSS-змінних (system.md «Рух»).
 export const cssVar = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/** CSS-час у мілісекундах: `640ms`, `.64s` (так його пише мініфікований білд), список через кому дає найдовший;
+ *  нерозібране чи від’ємне дає null (animate() з від’ємною тривалістю кидає виняток). */
+export function cssMs(v: string): number | null {
+  let best: number | null = null;
+  for (const part of v.split(',')) {
+    const m = /^\s*([-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?)(ms|s)\s*$/i.exec(part);
+    if (!m) return null;
+    const n = Number(m[1]) * (m[2].toLowerCase() === 's' ? 1000 : 1);
+    if (!Number.isFinite(n) || n < 0) return null;
+    best = best === null ? n : Math.max(best, n);
+  }
+  return best;
+}
 /** Тривалість руху для el.animate(): з prefers-reduced-motion нуль (CSS-правило base.css Web Animations не зачіпає). */
 export const motion = (ms: number) => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms);
 export function flip(el: Element, mutate: () => void, ms = 320, ease = cssVar('--ease-spring')) {
