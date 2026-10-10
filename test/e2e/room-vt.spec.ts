@@ -127,7 +127,9 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       expect(await idle()).toBe(0);
       expect(await recs(page)).toEqual([]);   // перший знімок кімнати без переходу
 
-      // кімната → лобі
+      // кімната → лобі. Гості щойно прийшли й ще сідають (.is-new, перші кадри з opacity 0): цілком прозорий аватар не летить
+      // (shared/vt.ts seen), тож чекаємо, доки вони сіли, і тоді летять усі четверо
+      await page.waitForFunction(() => !document.getAnimations().some((a) => ((a.effect as KeyframeEffect).target as Element | null)?.matches?.('.seats .is-new')));
       await page.getByRole('button', { name: 'Грати' }).click();
       await expect(page.locator('main.launch')).toBeVisible();
       await hop(page, 1);

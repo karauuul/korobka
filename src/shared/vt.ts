@@ -94,45 +94,72 @@ function unseen() {
   }
 }
 
-function seen(el: HTMLElement, bottom: number) {
+/** Аватар на виду, коли половина його рамки (getBoundingClientRect) у вікні вище за bottom і в межах кожного предка з overflow;
+ *  fixed-предок теж ріже своїм краєм (прокручені підсумки), далі вгору не йдемо. Менше половини на виду: без імені.
+ *  Прозорість: схований лише цілком прозорий (opacity 0 на ньому чи предку, checkVisibility), тож аватар, що саме сідає
+ *  (.is-new, перші кадри з opacity 0), летіти не буде, а той, що вже напівпроявився, летить. */
+export function seen(el: HTMLElement, bottom: number) {
   if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
   const r = el.getBoundingClientRect(), area = r.width * r.height;
   if (!area) return false;
   let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rr = Math.min(r.right, innerWidth), b = Math.min(r.bottom, bottom);
   for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
     const s = getComputedStyle(p);
-    if (s.position === 'fixed') break;
     const x = s.overflowX !== 'visible', y = s.overflowY !== 'visible';
-    if (!x && !y) continue;
-    const q = p.getBoundingClientRect();
-    if (x) { l = Math.max(l, q.left); rr = Math.min(rr, q.right); }
-    if (y) { t = Math.max(t, q.top); b = Math.min(b, q.bottom); }
+    if (x || y) {
+      const q = p.getBoundingClientRect();
+      if (x) { l = Math.max(l, q.left); rr = Math.min(rr, q.right); }
+      if (y) { t = Math.max(t, q.top); b = Math.min(b, q.bottom); }
+    }
+    if (s.position === 'fixed') break;
   }
   return rr > l && b > t && (rr - l) * (b - t) >= area / 2;
 }
 
+/** Розмір із ключового кадру групи: лише скінченні додатні px, інакше null (Safari 18.0–18.2 віддає `auto`, WebKit 285277). */
+const px = (v: unknown) => {
+  const m = /^(-?\d*\.?\d+(?:e[-+]?\d+)?)px$/.exec(String(v));
+  const n = m ? Number(m[1]) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+};
+type Fx = Pick<KeyframeEffect, 'pseudoElement' | 'getKeyframes' | 'setKeyframes'>;
+type Mx = { translate(x: number, y: number): Mx; multiply(m: Mx): Mx; scale(x: number, y: number): Mx; toFloat64Array(): Float64Array | number[]; toString(): string };
+
 /** Рамки летять лише transform: стандартні ключові кадри групи міняють width/height, і браузер рахує розкладку щокадру.
  *  Розмір групи лишається кінцевим, а старий бере масштаб: знімки в групі на всю ширину з auto-висотою, тож картинка та сама,
- *  що й зі стандартними кадрами, але рух на композиторі. Масштаб рівний (за шириною), висоту знімок бере сам. */
-export function flat() {
-  for (const a of document.getAnimations()) {
-    const fx = a.effect as KeyframeEffect | null;
-    if (!fx?.pseudoElement?.startsWith('::view-transition-group(')) continue;
+ *  що й зі стандартними кадрами, але рух на композиторі. Масштаб рівний (за шириною), висоту знімок бере сам.
+ *  Хоч одна група з розміром чи матрицею, що не читається (не px, NaN, auto), і жодну не чіпаємо: стандартні кадри браузера
+ *  повільніші, але правильні, а ключовим кадрам такого браузера не віримо. */
+export function flat(
+  list: Fx[] = document.getAnimations().map((a) => a.effect as KeyframeEffect | null).filter((e): e is KeyframeEffect => !!e),
+  M = (globalThis as { DOMMatrix?: unknown }).DOMMatrix as (new (init?: string) => Mx) | undefined,
+) {
+  if (!M) return;
+  const plan: [Fx, Keyframe[]][] = [];
+  for (const fx of list) {
+    if (!fx.pseudoElement?.startsWith('::view-transition-group(')) continue;
     const k = fx.getKeyframes();
-    if (k.length < 2 || !('width' in k[0])) continue;
+    if (k.length < 2 || !k.some((x) => 'width' in x || 'height' in x)) continue;
     const from = k[0], to = k[k.length - 1];
-    const w0 = parseFloat(String(from.width)), h0 = parseFloat(String(from.height));
-    const w1 = parseFloat(String(to.width)), h1 = parseFloat(String(to.height));
-    if (!(w0 > 0 && w1 > 0 && h0 > 0 && h1 > 0)) continue;
+    const w0 = px(from.width), h0 = px(from.height), w1 = px(to.width), h1 = px(to.height);
+    if (w0 === null || h0 === null || w1 === null || h1 === null) return;
+    let m0: Mx, m1: Mx;
+    try {
+      m0 = new M(String(from.transform ?? 'none'));
+      m1 = new M(String(to.transform ?? 'none'));
+    } catch {
+      return;
+    }
     // transform групи діє від її центру (transform-origin 50% 50%): старий вигляд у системі кінцевого розміру
-    const m0 = new DOMMatrix(String(from.transform ?? 'none')), m1 = new DOMMatrix(String(to.transform ?? 'none'));
     const s = w0 / w1;
-    const eff = new DOMMatrix().translate(w0 / 2, h0 / 2).multiply(m0).translate(-w0 / 2, -h0 / 2).scale(s, s);
-    const start = new DOMMatrix().translate(-w1 / 2, -h1 / 2).multiply(eff).translate(w1 / 2, h1 / 2);
-    fx.setKeyframes([
+    const eff = new M().translate(w0 / 2, h0 / 2).multiply(m0).translate(-w0 / 2, -h0 / 2).scale(s, s);
+    const start = new M().translate(-w1 / 2, -h1 / 2).multiply(eff).translate(w1 / 2, h1 / 2);
+    if (![...start.toFloat64Array(), ...m1.toFloat64Array()].every(Number.isFinite)) return;
+    plan.push([fx, [
       // крива переходу в CSS-анімації живе в ключовому кадрі (animation-timing-function), не в таймінгу ефекту
       { transform: start.toString(), offset: 0, easing: from.easing ?? 'linear' },
       { transform: m1.toString(), offset: 1 },
-    ]);
+    ]]);
   }
+  for (const [fx, kf] of plan) fx.setKeyframes(kf);
 }
