@@ -64,7 +64,9 @@ const seat = (p: P) => p.page.evaluate(() => ({
 /** Підказка в смузі кожного, хто не підказує: слово ціле, слово, число й «Спроби» не налазять одне на одне, без горизонтального скролу. */
 async function clueFits(p: P, word: string) {
   await expect(p.page.locator('.clue__word')).toHaveText(word);
-  const r = await p.page.evaluate(() => {
+  // нова підказка падає на смугу (scale 1.15 → 1): міряємо кінцеву розкладку, коли рух смуги скінчився
+  const r = await p.page.evaluate(async () => {
+    await Promise.allSettled(document.querySelector('.clue, .m-clue')!.getAnimations({ subtree: true }).map((a) => a.finished));
     const w = document.querySelector<HTMLElement>('.clue__word')!;
     const [a, b, c] = [w, w.nextElementSibling!, document.querySelector('.tries')!].map((e) => e.getBoundingClientRect());
     const hit = (x: DOMRect, y: DOMRect) => x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;

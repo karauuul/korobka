@@ -180,7 +180,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 /* панель команди */
 .cn .team{display:flex;flex-direction:column;justify-content:flex-start;gap:22px;padding:22px}
 .cn .team::before{content:none}
-.team.is-turn{border-color:var(--tc-rim);background:radial-gradient(130% 46% at 50% 0%,color-mix(in srgb,var(--tc) 17%,transparent),transparent 72%),var(--block-bg)}
+.cn .team::after{background:radial-gradient(130% 46% at 50% 0%,color-mix(in srgb,var(--tc) 17%,transparent),transparent 72%)}
 .cn .team__head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:32px}
 .cn .team__name,.m-team .team__name{gap:10px;font:600 18px/1 var(--font-body);letter-spacing:-.01em}
 .cn .team__name::before,.m-team .team__name::before{width:12px;height:12px;border-radius:4px}
@@ -224,7 +224,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
     radial-gradient(40% 36% at 50% -6%,rgb(91 130 255/.14),transparent 70%),var(--s-hero);
   display:flex;flex-direction:column;gap:18px;padding:20px 22px 22px;min-height:0;min-width:0}
 
-.clue{position:relative;display:flex;align-items:center;gap:16px;min-height:60px;min-width:0}
+.clue{position:relative;isolation:isolate;container-type:inline-size;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;min-height:60px;min-width:0}
 /* «твій хід»: смуга раз коротко світиться кольором команди. Тінь стоїть, анімується лише opacity псевдоелемента;
    reduced-motion зводить анімацію до 1 мс (base.css), тож світіння просто немає */
 .clue::after,.m-clue::after{content:"";position:absolute;pointer-events:none;opacity:0;
@@ -235,6 +235,38 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .is-call2::after{animation-name:cn-call2}   /* наступний стук за 1.5 с: нове ім’я, анімація з початку (callClass) */
 @keyframes cn-call{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
 @keyframes cn-call2{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+/* рух від подій (Game.tsx, useBeat: клас лише на час руху, перший знімок після входу чи перепідключення без нього), лише transform і opacity.
+   Передача ходу (is-pass): смуга заливається кольором нової команди зліва (scale псевдоелемента, --d-slow) і заливка гасне;
+   рейка тих, чий хід, світлішає, а щойно чия гасне (opacity шару). Нова підказка (is-drop)
+   падає на смугу: слово й число з 1.15, спроби проявляються. Пари ключових кадрів (…2): наступна подія посеред руху починає його знову */
+.clue::before,.m-clue::before{content:"";position:absolute;z-index:-1;pointer-events:none;opacity:0;transform-origin:0 50%;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 26%,transparent),color-mix(in srgb,var(--tc) 9%,transparent) 55%,transparent)}
+.clue::before{inset:-8px -12px;border-radius:var(--r-3)}
+.m-clue{isolation:isolate}
+.m-clue::before{inset:0;border-radius:inherit}
+.is-pass :is(.clue,.m-clue)::before{animation:cn-sweep var(--d-slow) var(--ease-out),cn-wash calc(3 * var(--d-slow)) var(--ease-in-out)}
+.is-pass2 :is(.clue,.m-clue)::before{animation-name:cn-sweep2,cn-wash2}
+.cn .team,.m-team{isolation:isolate}
+.cn .team::after,.m-team::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;--lit:1;
+  box-shadow:inset 0 0 0 1px var(--tc-rim)}
+.team.is-turn::after{opacity:1;--lit:0}
+.is-pass .team::after{animation:cn-lit var(--d-slow) var(--ease-out)}
+.is-pass2 .team::after{animation-name:cn-lit2}
+.is-drop .clue__word{animation:cn-drop var(--d-base) var(--ease-out) backwards}
+.is-drop .clue__word+.clue__n{animation:cn-drop var(--d-base) var(--ease-out) 70ms backwards}
+.is-drop .tries,.is-drop .clue>.cn-sim,.is-drop .m-clue>.cn-sim{animation:cn-in var(--d-base) var(--ease-out) 140ms backwards}
+.is-drop2 .clue__word,.is-drop2 .clue__word+.clue__n{animation-name:cn-drop2}
+.is-drop2 .tries,.is-drop2 .clue>.cn-sim,.is-drop2 .m-clue>.cn-sim{animation-name:cn-in2}
+@keyframes cn-sweep{from{scale:0 1}}
+@keyframes cn-sweep2{from{scale:0 1}}
+@keyframes cn-wash{0%,40%{opacity:1}}
+@keyframes cn-wash2{0%,40%{opacity:1}}
+@keyframes cn-lit{from{opacity:var(--lit)}}
+@keyframes cn-lit2{from{opacity:var(--lit)}}
+@keyframes cn-drop{from{scale:1.15;opacity:0}}
+@keyframes cn-drop2{from{scale:1.15;opacity:0}}
+@keyframes cn-in{from{opacity:0}}
+@keyframes cn-in2{from{opacity:0}}
 .clue>.chip{flex:none}
 /* overflow: стиснутий блок ріже свій вміст, а не кладе аватар на «Спроби»; «Підказує» (56 px) лишається цілим, нік стискається першим */
 .clue__from{display:flex;align-items:center;gap:10px;min-width:0;overflow:hidden;font:600 15px/1.2 var(--font-body)}
@@ -242,20 +274,20 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .clue__from>span:not(.av){min-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .clue__from small{display:block;font:500 13px/1.2 var(--font-body);color:var(--t2)}
 .clue__from .spark{--s:24px;margin-right:4px}
-.clue__sep{width:1px;height:40px;background:var(--line-2);margin:0 4px;flex:none}
-/* довга підказка тоншає, але лишається одним рядком */
-.clue__word{font:600 clamp(24px,calc(352px / var(--len,4)),44px)/1 var(--font-display);letter-spacing:-.02em;text-transform:uppercase;white-space:nowrap}
-/* від 1440 кегль від ширини смуги: решта рядка (чип, число, «Підказує» з ніком, «Спроби») ~530 px, слово бере, що лишилось, а не витискає нік.
-   ponytail: середня літера Unbounded 600 великими .87 em, чип «Хід помаранчевих» ширший за «Хід синіх», тоді довгий нік стискається */
+.clue__side{flex:1 1 auto;position:relative;display:flex;align-items:center;gap:16px;min-width:0}
+/* роздільник у проміжку перед «хто · спроби»; коли вони перейшли рядком нижче (is-wrap, Game.tsx), його немає */
+.clue__side::before{content:"";position:absolute;left:-8.5px;top:50%;width:1px;height:40px;margin-top:-20px;background:var(--line-2)}
+.clue.is-wrap .clue__side::before{content:none}
+/* смуга одна для композера й читання: чип · слово · число · хто · спроби, рядок 60 px. Довга підказка тоншає (--fit), але лишається
+   цілою; «хто · спроби», що не влізли поруч зі словом, переходять рядком нижче (flex-wrap бере справжні ширини, тож «Спроби» ніколи
+   не ріже край столу). Слово ділить рядок щонайменше з чипом і числом (~230 px), тож найдовша підказка (24 літери) тоншає далі.
+   ponytail: середня літера Unbounded 600 великими .87 em, найширші .95 */
+.clue__word{--fit:calc(352px / var(--len,4));white-space:nowrap;transform-origin:0 60%;letter-spacing:-.02em;text-transform:uppercase;
+  font:600 clamp(14px,min(max(24px,var(--fit)),(100cqi - 230px) / var(--len,4) / .95),var(--cap,44px))/1 var(--font-display)}
+/* від 1440 кегль від ширини смуги: решта рядка (чип, число, «Підказує» з ніком, «Спроби») ~530 px, слово бере, що лишилось, а не витискає нік */
 @media (min-width:1440px){
-  .clue{container-type:inline-size}
-  .clue__word{font-size:clamp(24px,calc((100cqi - 530px) / var(--len,4) / .87),44px)}
-  .clue:has(.cn-sim) .clue__word{font-size:clamp(24px,calc((100cqi - 640px) / var(--len,4) / .87),44px)}   /* позначка спірної ~110 px */
-}
-/* 1280–1439: усього в один рядок не влазить (смуга 578 px), тож «Підказує» і «Спроби» переходять рядком нижче, коли довге слово чи нік */
-@media (min-width:1280px) and (max-width:1439px){
-  .clue{flex-wrap:wrap;row-gap:10px}
-  .clue__sep{display:none}
+  .clue__word{--fit:calc((100cqi - 530px) / var(--len,4) / .87)}
+  .clue:has(.cn-sim) .clue__word{--fit:calc((100cqi - 640px) / var(--len,4) / .87)}   /* позначка спірної ~110 px */
 }
 .clue__n{width:52px;height:52px;flex:none;border-radius:14px;display:grid;place-items:center;font:600 28px/1 var(--font-display);
   background:var(--tc);color:var(--on-tc);box-shadow:inset 0 1px 0 rgb(255 255 255/.35),0 3px 0 var(--tc-deep),0 12px 28px -10px color-mix(in srgb,var(--tc) 60%,transparent)}
@@ -365,7 +397,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
   box-shadow:0 0 24px color-mix(in srgb,var(--tc) 70%,transparent)}
 .cn-fly.is-a{--tc:var(--team-a)}
 .cn-fly.is-b{--tc:var(--team-b)}
-.score__n{transform-origin:0 100%}
+.score__d{display:inline-block}   /* рахунок прокручується (Game.tsx, як .roll кімнати) */
 
 .foot{display:flex;align-items:center;gap:12px;min-height:48px}
 .foot__log{display:flex;align-items:center;gap:8px;margin-right:auto;min-width:0;font:500 14px/1.2 var(--font-body);color:var(--t2)}
@@ -423,8 +455,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
   .history ol{flex-direction:row;flex-wrap:wrap;gap:8px 18px}
   .history li{flex-direction:row}
   .history .words{display:none}
-  .clue{flex-wrap:wrap;row-gap:10px}
-  .clue__word{font-size:min(36px,clamp(24px,calc(352px / var(--len,4)),44px))}
+  .clue{--cap:36px}
   .cn-board{flex:none;grid-template-rows:repeat(5,84px)}
   .marks .av{--size:18px}
 }
@@ -474,6 +505,8 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .m-clue__main .spark{--s:28px}
 .m-clue .cmp__word{height:52px;font-size:24px}
 .m-clue .cmp__num .clue__n{width:44px;height:44px;border-radius:12px;font-size:24px}
+/* степер у верхньому рядку 44 px під палець, але рядок не вищий за «Підказує»: композер і читання однієї висоти, смуга не стрибає */
+.m-clue__top>.cmp__num{margin-block:-5px}
 .m-hist{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:-4px calc(-1*var(--page-pad)) 0;padding:0 var(--page-pad);
   -webkit-mask-image:linear-gradient(90deg,#000 80%,transparent);mask-image:linear-gradient(90deg,#000 80%,transparent)}
 .m-hist::-webkit-scrollbar{display:none}
@@ -499,7 +532,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
 .m-team .ppl .count{margin-left:2px;height:28px;border-radius:9px}
 .m-team .score__n{grid-area:1/3/3/4;font-size:40px;gap:5px;white-space:nowrap}
 .m-team .score__n small{font-size:14px}
-.m-team.is-turn{background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--tc) 16%,transparent),transparent 72%),var(--block-bg)}
+.m-team::after{background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--tc) 16%,transparent),transparent 72%)}
 .dock.cn-dock{display:flex;gap:8px;padding-top:20px;padding-bottom:calc(14px + env(safe-area-inset-bottom));
   background:linear-gradient(180deg,rgb(10 10 13/0),var(--bg) 20px)}   /* суцільне тло там, де починаються кнопки (system.md «Док») */
 /* 320: три аватари й «Помаранчеві» поруч не влазять, тож аватари менші, а проміжки вужчі */

@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { ownEm, wordEm } from '../../shared/fit.ts';
 import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol.ts';
+import { rebase } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import Game from './Game.tsx';
@@ -218,8 +219,12 @@ function Bar({ room: r, me, view }: { room: RoomView; me: UserId; view: View }) 
   );
 }
 
-const name = new URLSearchParams(location.search).get('f') ?? '';
+const q = new URLSearchParams(location.search);
+const name = q.get('f') ?? '';
 const f = FIXTURES[name]?.();
+// ?w=слово: поточна підказка іншим словом (довга підказка в смузі на будь-якій фікстурі гри)
+const w = q.get('w');
+if (f && w && f.view.clues.length) f.view.clues[f.view.clues.length - 1] = { ...f.view.clues[f.view.clues.length - 1], word: w };
 const root = createRoot(document.getElementById('root')!);
 // window.seal(): оболонка запечатує гру (офлайн чи рестарт сервера), як Room.tsx через проп sealed
 let sealed = false;
@@ -230,7 +235,26 @@ function draw() {
     ? <div className="app"><Bar {...f} /><Game {...f} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} /></div>
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
+// хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає
+// підказку від того, хто підказує в команді, чий хід (так само «Надіслати» в композері); window.rebase(): наступний знімок як
+// перший після перепідключення; window.redraw(): той самий знімок ще раз
+function pass() {
+  if (!f) return;
+  const v = f.view, team: Team = v.team === 'a' ? 'b' : 'a';
+  f.view = { ...v, team, phase: 'clue', turn: v.turn + 1, guessesLeft: null, guessesMade: 0, marks: {}, log: [...v.log, { n: v.log.length + 1, kind: 'turn', team }] };
+  draw();
+}
+function give(word: string, number: number) {
+  if (!f) return;
+  const v = f.view, by = v.order.find((p) => v.seats[p]?.team === v.team && v.seats[p]?.role === 'captain') ?? f.me;
+  f.view = { ...v, phase: 'guess', guessesLeft: number + 1, guessesMade: 0, clues: [...v.clues, { team: v.team, word, number, by, similar: null, targets: null }],
+    log: [...v.log, { n: v.log.length + 1, kind: 'clue', team: v.team, word, number }] };
+  draw();
+}
+Object.assign(window, { pass, give, rebase, redraw: () => draw() });
 function apply(a: Action) {
+  if (a.type === 'endTurn') return pass();
+  if (a.type === 'clue' && typeof a.number === 'number') return give(a.word, a.number);
   // «Перемішати» в лобі тут справді пересаджує (по колу на одне місце), щоб було видно переліт карток
   if (f && a.type === 'shuffle') {
     const v = f.view, ids = v.order.filter((p) => v.seats[p]), seats = { ...v.seats };

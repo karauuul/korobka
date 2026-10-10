@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Ctx } from '../types.ts';
 import { codenames } from './rules.ts';
 import type { Action, State, Team, View } from './types.ts';
-import { agreedOn, blockerTeam, callClass, flipOn, clueNumber, decisive, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
+import { agreedOn, beatAt, beatStep, blockerTeam, callClass, flipOn, clueNumber, decisive, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
 import { waitingOnMe } from './signal.ts';
 
 // справжні правила: p0 капітан помаранчевих, p1 і p4 відгадують; p2 капітан синіх, p3 відгадує
@@ -162,4 +162,27 @@ test('світіння смуги: кожен імпульс міняє ім’�
   assert.match(a, /\bis-call\b/);
   assert.notEqual(a, b, 'два стуки поспіль: інший клас, інша @keyframes, анімація стартує заново');
   assert.notEqual(b, c);
+});
+
+test('рух від подій: подія лише в тій самій партії й на тому самому сокеті; перепідключення й нова партія гасять рух, що йде', () => {
+  let b = beatAt(0, 'm1', 0);
+  b = beatStep(b, 0, 'm1', 0);
+  assert.deepEqual([b.n, b.on], [0, false], 'той самий знімок');
+  b = beatStep(b, 1, 'm1', 0);
+  assert.deepEqual([b.n, b.on], [1, true], 'нова підказка');
+  const same = beatStep(b, 1, 'm1', 0);
+  assert.equal(same, b, 'знімок без зміни не міняє стан');
+  // перепідключення посеред руху: перший знімок нового сокета без руху, навіть із новою підказкою
+  b = beatStep(b, 2, 'm1', 1);
+  assert.deepEqual([b.n, b.on], [1, false]);
+  b = beatStep(b, 3, 'm1', 1);
+  assert.deepEqual([b.n, b.on], [2, true], 'далі на новому сокеті подія знову рух');
+  // кінець партії (era null) гасить, підсумки подій не дають, нова партія лише запам’ятовується
+  b = beatStep(b, 3, null, 1);
+  assert.deepEqual([b.n, b.on], [2, false]);
+  b = beatStep(b, 0, 'm2', 1);
+  assert.deepEqual([b.n, b.on], [2, false], 'реванш');
+  // реванш одразу посеред руху, без знімка підсумків: інша партія, рух гасне
+  b = beatStep(beatStep(b, 1, 'm2', 1), 0, 'm3', 1);
+  assert.deepEqual([b.n, b.on], [3, false]);
 });

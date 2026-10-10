@@ -8,15 +8,16 @@ import { busy } from '../../shared/vt.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { lightDismiss, vtAv } from '../../room/ui.tsx';
-import { useGlow } from '../../shared/attention.ts';
+import { epochNow, useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { ADD_CHARS, ownCheck } from './own.ts';
 import type { Action, Team, View } from './types.ts';
+import type { Beat } from './ui.ts';
 import {
-  MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, blockerTeam, callClass, captainOf, clueNumber, currentClue, decisive, flipOn, gridStep, history, lastReveal, marksOn,
-  needs, news, other, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
+  MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, beatAt, beatStep, blockerTeam, callClass, captainOf, clueNumber, currentClue, decisive, flipOn, gridStep, history, lastReveal, marksOn,
+  matchOf, needs, news, other, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
 } from './ui.ts';
 import './codenames.css';
 
@@ -33,6 +34,13 @@ const onCoarse = (f: () => void) => {
   return () => COARSE?.removeEventListener('change', f);
 };
 const useCoarse = () => useSyncExternalStore(onCoarse, () => COARSE?.matches ?? false);
+// reduced motion посеред руху: відкриття доходить до кінця одразу
+const REDUCED = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const onReduced = (f: () => void) => {
+  REDUCED?.addEventListener('change', f);
+  return () => REDUCED?.removeEventListener('change', f);
+};
+const useReduced = () => useSyncExternalStore(onReduced, () => REDUCED?.matches ?? false);
 
 // Рядок дошки на телефоні: менше за 52 px чипи меншають (is-tight), нижче 46 px слово й чип уже не розійдуться
 const ROW_TIGHT = 52, ROW_FLOOR = 46;
@@ -100,6 +108,29 @@ const Art = () => (
     <div className="art-cn"><div className="art__vt"><div className="board">{ART.map((c, i) => <i key={i} className={c || undefined} />)}</div></div></div>
   </div>
 );
+
+/**
+ * Подія зі знімків для руху (system.md «Рух», крок beatStep в ui.ts): n росте, коли key змінився між двома знімками того самого
+ * сокета в тій самій партії (era); on тримається ms, стільки ж, скільки рух, тож смуга, змонтована пізніше (телефон ↔ десктоп),
+ * не рухається (Infinity: лише лічильник). Перший знімок після входу чи перепідключення й нова партія рух гасять.
+ */
+function useBeat(key: string | number, era: string | null, ms: number): Beat {
+  const e = epochNow();
+  const [s, setS] = useState(() => beatAt(key, era, e));
+  const b = beatStep(s, key, era, e);
+  if (b !== s) setS(b);
+  // кінець руху гасить лише свою подію; перепідключення чи нова партія гасять рух одразу (beatStep), і таймер тоді знімається
+  useEffect(() => {
+    if (!b.on || ms === Infinity) return;
+    const t = setTimeout(() => setS((x) => (x.n === b.n ? { ...x, on: false } : x)), ms);
+    return () => clearTimeout(t);
+  }, [b.n, b.on]);
+  return b;
+}
+/** Клас руху: наступна подія посеред попередньої міняє ім’я анімації (codenames.css має пари ключових кадрів), тож рух з початку.
+ *  Під prefers-reduced-motion класу немає: затримки з fill backwards інакше блимали б навіть з анімацією в 1 мс (base.css). */
+const beat = ({ n, on }: Beat, c: string) => (!on || calm() ? '' : n % 2 ? ` ${c}` : ` ${c} ${c}2`);
+const PASS_MS = 1400, DROP_MS = 600;   // передача ходу (заливка 420 + згасання 1260) і нова підказка (240 + затримки)
 
 const Pips = ({ n, total }: { n: number; total: number }) => (
   <span className="pips" role="img" aria-label={S.cnFound(n, total)}>
@@ -419,6 +450,9 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const guessersOf = (t: Team) => teamOf(v, t).filter((p) => v.seats[p]?.role === 'guesser' && who(p)?.online);
   const guessers = guessersOf(team);
   const noGuesser = !over && guessers.length === 0;
+  // рух від подій: хід перейшов (смуга заливається кольором нової команди, рейка тих, чий хід, світлішає), нова підказка падає на смугу
+  const match = matchOf(v), era = over ? null : match;
+  const fx = `${beat(useBeat(team, era, PASS_MS), 'is-pass')}${beat(useBeat(v.clues.length, era, DROP_MS), 'is-drop')}`;
 
   // мій чип одразу, до знімка з сервера; живе, доки знімок його не наздожене (знімок попереднього тапу чип не скидає)
   const [pend, setPend] = useState<number | null | undefined>(undefined);
@@ -559,6 +593,24 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
     return () => { ro.disconnect(); removeEventListener('resize', fit); };
   }, [docked]);
 
+  // смуга десктопа одна для композера й читання: чип · слово · число · хто · спроби. Хто підказує й «Спроби», що не влізли поруч
+  // зі словом, переходять рядком нижче (flex-wrap, codenames.css); роздільник перед ними тоді зайвий. Роздільник абсолютний
+  // і місця не займає, тож is-wrap розкладки не міняє і вимір не ходить по колу
+  const clueRef = useRef<HTMLDivElement>(null);
+  const [wrap, setWrap] = useState(false);
+  const fitWrap = useRef(() => {});
+  fitWrap.current = () => {
+    const el = clueRef.current, side = el?.querySelector<HTMLElement>('.clue__side'), first = el?.firstElementChild as HTMLElement | null;
+    setWrap(!!side && !!first && side.offsetTop >= first.offsetTop + first.offsetHeight);
+  };
+  useLayoutEffect(() => fitWrap.current());
+  useLayoutEffect(() => {
+    if (!clueRef.current) return;
+    const ro = new ResizeObserver(() => fitWrap.current());
+    ro.observe(clueRef.current);
+    return () => ro.disconnect();
+  }, [phone]);
+
   // чип перелітає на нову плитку, коли гравець передумав: React ставить новий вузол в іншу плитку, тож FLIP від колишнього прямокутника
   const chips = useRef(new Map<string, { i: number; r: DOMRect }>());
   useLayoutEffect(() => {
@@ -571,48 +623,91 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
     chips.current = next;
   });
 
-  // відкриття як подія: плитка перевертається (CSS, .is-flip), на десктопі очко летить у панель команди, піп і лічильник коротко більшають.
-  // Лише нове відкриття під час гри: перший знімок, перезавантаження й нова партія не анімуються
+  // відкриття як подія: плитка перевертається (CSS, .is-flip), на десктопі очко летить у панель команди. Доки плитка не лягла
+  // (і очко не долетіло), обидві команди показують рахунок і точки до відкриття, тож колір ключа не видно наперед; далі новий
+  // рахунок прокручується (як .roll кімнати), а нова точка сідає з перельотом (--ease-pop). Лише нове відкриття під час гри того
+  // самого сокета: перший знімок, перезавантаження, перепідключення й нова партія не анімуються
   const reveals = v.log.reduce((n, e) => n + Number(e.kind === 'reveal'), 0);
-  const seen = useRef(reveals);
+  const flipBeat = useBeat(reveals, match, Infinity).n;
+  const sock = epochNow();
+  const seen = useRef({ n: reveals, beat: flipBeat, found: v.found, sock, match });
   const [flipping, setFlipping] = useState<number | null>(null);
+  const [held, setHeld] = useState<View['found'] | null>(null);
+  const [landed, setLanded] = useState<{ key: Team; n: number } | null>(null);
+  const flight = useRef<{ anims: Animation[]; fly: HTMLElement | null; timers: ReturnType<typeof setTimeout>[] }>({ anims: [], fly: null, timers: [] });
+  const stopRun = () => {
+    const r = flight.current;
+    for (const a of r.anims) a.cancel();
+    r.fly?.remove();
+    for (const t of r.timers) clearTimeout(t);
+    flight.current = { anims: [], fly: null, timers: [] };
+  };
+  // відкриття одразу в кінцевому стані: інша ширина перебудувала дошку й рахунок, увімкнули reduced motion, реванш чи перепідключення
+  const settle = () => {
+    stopRun();
+    setHeld(null);
+    setLanded(null);
+    setFlipping(null);
+  };
+  useEffect(() => stopRun, []);
+  const reduce = useReduced();
+  const env = useRef({ phone, reduce });
+  useLayoutEffect(() => {
+    if (env.current.phone === phone && env.current.reduce === reduce) return;
+    env.current = { phone, reduce };
+    settle();
+  }, [phone, reduce]);
   useLayoutEffect(() => {
     const was = seen.current;
-    seen.current = reveals;
-    if (reveals < was) setFlipping(null);   // реванш до кінця перевороту: лог скинуто
-    if (reveals <= was || last === null) return;
-    setFlipping(last);
+    seen.current = { n: reveals, beat: flipBeat, found: v.found, sock, match };
+    // перепідключення чи нова партія посеред відкриття: кінцевий стан одразу, навіть коли відкриттів стільки ж
+    if (sock !== was.sock || match !== was.match) return settle();
+    if (reveals === was.n) return;
+    if (reveals < was.n || last === null || flipBeat === was.beat) return settle();
+    stopRun();
+    setLanded(null);
     const key = v.board[last].key, tileEl = tileAt(last);
-    if ((key !== 'a' && key !== 'b') || !tileEl || !motion(1)) return;
-    const panel = mainRef.current?.querySelector(`.team--${key}`);
-    const pip = panel?.querySelector<HTMLElement>(`.pips i:nth-child(${v.found[key]})`), score = panel?.querySelector<HTMLElement>('.score__n');
-    if (!pip || !score) return;
-    const LAND = 560, FLY = 520, spring = cssVar('--ease-spring');   // LAND: плитка лягла (.is-flip у codenames.css)
+    // без руху (reduced motion) плитка не перевертається: ключ і рахунок одразу
+    if (!tileEl || reduce || !motion(1)) return settle();
+    setFlipping(last);
+    const r = flight.current;
+    // запобіжник: кінець перевороту приходить подією animationend (прихована вкладка її затримує), а ключ у тексті чекає на нього
+    const hero = parseFloat(cssVar('--d-hero')) || 640;
+    r.timers.push(setTimeout(() => setFlipping((f) => (f === last ? null : f)), hero + 200));
+    if (key !== 'a' && key !== 'b') return setHeld(null);
+    setHeld(was.found);
+    const LAND = 560, FLY = 520;   // LAND: плитка лягла (.is-flip у codenames.css)
     const at = phone ? LAND : LAND + FLY;
-    const anims = [
-      pip.animate([{ opacity: 0 }, { opacity: 0 }], { duration: at }),
-      pip.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 420, delay: at, easing: spring }),
-      score.animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 420, delay: at, easing: spring }),
-    ];
-    // на телефоні рахунок унизу, під дошкою: летіти нема куди, піп просто наповнюється
-    let fly: HTMLElement | null = null;
-    if (!phone) {
-      const a = tileEl.getBoundingClientRect(), b = pip.getBoundingClientRect();
-      fly = document.createElement('i');
-      fly.className = `cn-fly is-${key}`;
-      Object.assign(fly.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
-      document.body.append(fly);
-      const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
-      const f = fly.animate([
-        { transform: `translate(${dx}px,${dy}px) scale(1.6)`, opacity: 0 },
-        { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 60}px) scale(1.2)`, opacity: 1, offset: 0.45 },
-        { transform: 'none', opacity: 1 },
-      ], { duration: FLY, delay: LAND, easing: cssVar('--ease-in-out'), fill: 'backwards' });
-      f.onfinish = () => fly?.remove();
-      anims.push(f);
-    }
-    return () => { for (const x of anims) x.cancel(); fly?.remove(); };
-  }, [reveals]);
+    r.timers.push(setTimeout(() => {
+      setHeld(null);
+      setLanded({ key, n: v.found[key] });
+    }, at));
+    // на телефоні рахунок унизу, під дошкою: летіти нема куди, піп просто наповнюється. Ціль: порожня точка, що зараз наповниться
+    const pip = !phone && mainRef.current?.querySelector<HTMLElement>(`.team--${key} .pips i:nth-child(${v.found[key]})`);
+    if (!pip) return;
+    const a = tileEl.getBoundingClientRect(), b = pip.getBoundingClientRect();
+    const fly = r.fly = document.createElement('i');
+    fly.className = `cn-fly is-${key}`;
+    Object.assign(fly.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+    document.body.append(fly);
+    const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
+    const f = fly.animate([
+      { transform: `translate(${dx}px,${dy}px) scale(1.6)`, opacity: 0 },
+      { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 60}px) scale(1.2)`, opacity: 1, offset: 0.45 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: FLY, delay: LAND, easing: cssVar('--ease-in-out'), fill: 'backwards' });
+    f.onfinish = () => fly.remove();
+    r.anims.push(f);
+  }, [reveals, sock, match]);
+  // плитка лягла: новий рахунок прокручується, нова точка сідає
+  useLayoutEffect(() => {
+    if (!landed) return;
+    const panel = mainRef.current?.querySelector(`.team--${landed.key}`), slow = parseFloat(cssVar('--d-slow')) || 420;
+    const pip = panel?.querySelector(`.pips i:nth-child(${landed.n})`), score = panel?.querySelector('.score__d');
+    if (pip) flight.current.anims.push(pip.animate([{ opacity: 0, scale: '.4' }, { opacity: 1, scale: '1' }], { duration: slow, easing: cssVar('--ease-pop') }));
+    if (score) flight.current.anims.push(score.animate([{ opacity: 0, translate: '0 .7em' }, { opacity: 1, translate: '0 0' }], { duration: slow, easing: cssVar('--ease-out') }));
+  }, [landed]);
+  const found = held ?? v.found;
 
   // дошка одним Tab-зупином (spec 4.10): roving tabindex, стрілки по сітці, Space ставить чип чи задумує (рідний click кнопки),
   // Enter на своїй позначеній плитці відкриває її
@@ -645,7 +740,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
         const marks = marksOn(v, i, me).map(who).filter((m) => m !== undefined);
         const cap = phone ? 2 : 3;   // до 3 чипів (на телефоні 2), а коли більше, останнє місце бере «+N»
         const shown = marks.length > cap ? marks.slice(0, cap - 1) : marks;
-        const state = t.by !== null ? `${S.cnOpen}, ${S.cnKey[t.key ?? 'n']}` : t.key ? `${S.cnClosed}, ${S.cnKey[t.key]}` : S.cnClosed;
+        const state = i === flip ? S.cnOpen : t.by !== null ? `${S.cnOpen}, ${S.cnKey[t.key ?? 'n']}` : t.key ? `${S.cnClosed}, ${S.cnKey[t.key]}` : S.cnClosed;
         return (
           // aria-disabled, а не disabled: вимкнена кнопка випадає з фокуса, і стрілки спотикались би об відкриті плитки
           <button key={i} type="button" className={`${tileClass(v, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}`}
@@ -673,7 +768,8 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   // а останнє відкриття лишається читабельним рядком логу з ключем, хоч би що потім казала смуга
   const nw = news(v);
   const nwBy = nw.card !== null ? who(v.board[nw.card].by ?? undefined) : undefined;
-  const say = over ? '' : [
+  // ключ плитки, що ще перевертається, текст не називає (як і рахунок): скрінрідер чує його, коли вона лягла
+  const say = over || (flip !== null && flip === nw.card) ? '' : [
     nw.card !== null && S.cnSay(tileWord(v.board[nw.card].word), S.cnKey[v.board[nw.card].key ?? 'n'], nwBy?.name),
     nw.turn && S.cnTurn[nw.turn],
   ].filter(Boolean).join('. ');
@@ -683,7 +779,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const text = c.notice ?? (composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null);
   const line: ReactNode = <>
     {text === null && last !== null && (
-      <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b><span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span> · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>
+      <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b>{last !== flip && <span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span>} · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>
     )}
     <span className="log__live" role="status">{text}</span>
   </>;
@@ -754,7 +850,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
     const dock = composing ? sendBtn : guessing ? <>{endTurn}{reveal}</> : null;
     return (
       <>
-        <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over} ref={mainRef}>
+        <main className={`cn-m${dock ? ' has-dock' : ''}${fx}`} {...root} inert={over} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
           <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
             <div className="m-clue__top">{chip}{composing ? stepper : from(false)}</div>
@@ -779,12 +875,12 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
               return (
                 <section key={t} className={`block team team--${t} m-team${!over && t === team ? ' is-turn' : ''}`} aria-label={S.cnTeam[t]}>
                   <span className="team__name"><span>{S.cnTeam[t]}</span></span>
-                  <span className="score__n">{v.found[t]}<small>{S.cnOf(v.total[t])}</small></span>
+                  <span className="score__n"><span className="score__d">{found[t]}</span><small>{S.cnOf(v.total[t])}</small></span>
                   <span className="ppl">
                     {shown.map((p) => { const m = who(p); return m && <Badged key={p} m={m} me={p === me} capt={v.seats[p]?.role === 'captain'} sm label vt={!over} />; })}
                     {shown.length < ids.length && <span className="count">+{ids.length - shown.length}</span>}
                   </span>
-                  <Pips n={v.found[t]} total={v.total[t]} />
+                  <Pips n={found[t]} total={v.total[t]} />
                 </section>
               );
             })}
@@ -798,15 +894,15 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
 
   return (
     <>
-      <main className="cn" {...root} inert={over} ref={mainRef}>
+      <main className={`cn${fx}`} {...root} inert={over} ref={mainRef}>
         <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
         {sayEl}
-        <Panel t="a" {...c} />
+        <Panel t="a" {...c} found={found} />
         <section className="table">
-          <div className={`clue is-${team}${callClass(c.glow)}`} aria-live="polite">
+          <div className={`clue is-${team}${wrap ? ' is-wrap' : ''}${callClass(c.glow)}`} aria-live="polite" ref={clueRef}>
             {chip}
             {composing ? <>{wordInput}{stepper}{coarse && msg}{fill}</>
-              : clue ? <>{clueWord}{clueN}{sim}<span className="clue__sep" />{from(false)}{lack || triesEl}{fill}</>
+              : clue ? <>{clueWord}{clueN}{sim}<span className="clue__side">{from(false)}{lack || triesEl}</span>{fill}</>
               : !over && <>{from(true)}{promote}{lack}{fill}</>}
           </div>
           {board}
@@ -815,22 +911,22 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
             {composing ? sendBtn : guessing && <>{endTurn}{reveal}</>}
           </div>
         </section>
-        <Panel t="b" {...c} />
+        <Panel t="b" {...c} found={found} />
       </main>
       {over && <Results {...c} />}
     </>
   );
 }
 
-function Panel({ t, v, me, room, who }: Ctx & { t: Team }) {
+function Panel({ t, v, me, room, who, found }: Ctx & { t: Team; found: View['found'] }) {
   const ids = teamOf(v, t);
   const past = history(v).filter((p) => p.team === t);
   return (
     <aside className={`block team team--${t}${v.phase !== 'over' && v.team === t ? ' is-turn' : ''}`} aria-label={S.cnTeam[t]}>
       <div className="team__head"><span className="team__name">{S.cnTeam[t]}</span></div>
       <div className="score">
-        <span className="score__n">{v.found[t]}<small>{S.cnOf(v.total[t])}</small></span>
-        <Pips n={v.found[t]} total={v.total[t]} />
+        <span className="score__n"><span className="score__d">{found[t]}</span><small>{S.cnOf(v.total[t])}</small></span>
+        <Pips n={found[t]} total={v.total[t]} />
       </div>
       <ul className="roster" aria-label={S.cnRoster}>
         {ids.map((p) => {
