@@ -771,7 +771,16 @@ test('тихий рестарт: ті, хто не повернувся, не с
 
 test('корона не йде тому, хто щойно від’єднався; новий власник без сокета передає керування заступнику за запасом', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: 1000 });
+  // Корона за правильної логіки переходить через grace від від’єднання S (~2050 мс), за помилкової (від зміни власника) не раніше
+  // pause + grace. Межа між ними рівно pause + grace, а запас близько 1 с з обох боків витримує паузи планувальника під навантаженням
+  const grace = 2000, pause = 1000;
+  // Сервер сам розсилає стан через hostGrace + 50 і resume + 50 мс після старту. Якби така розсилка прийшла після кінця запасу S,
+  // вона передала б корону замість таймера, який тут перевіряємо, навіть із затримкою циклу подій. Тому resume = grace, а S
+  // від’єднується лише після нашого таймера на ту саму тривалість, поставленого вже після старту: таймери Node з однаковою
+  // тривалістю спрацьовують у порядку створення, тож обидві розсилки гарантовано вже минули, хоч би як цикл подій затримався.
+  // На клієнті цих розсилок не видно: незмінений знімок сервер не шле. Інших розсилок без події до межі немає (grace S це 5 с)
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: grace, resume: grace });
+  const booted = new Promise((done) => setTimeout(done, grace + 50));
   port = srv.port;
   const [O, S, G] = ['Власник', 'Наступник', 'Гість'].map((n) => new Bot(n));
   try {
@@ -779,6 +788,7 @@ test('корона не йде тому, хто щойно від’єднавс
     code = (await O.http('POST', '/api/rooms')).body.code;
     for (const b of [O, S, G]) await b.connect();
     await G.until((x) => x.members.filter((m) => m.online).length === 3);
+    await booted;
     // S закрив вкладку: у межах grace ще «онлайн», але живого сокета немає
     S.ws!.close();
     await S.closeCode();
@@ -786,12 +796,12 @@ test('корона не йде тому, хто щойно від’єднавс
     fail(await O.send({ t: 'room.crown', user: S.me }), 'BAD_ACTION');
     // власник вийшов посеред запасу S: власником стає найдавніший, тобто S без сокета. Корону бере G, коли мине запас
     // від від’єднання S, а не від зміни власника, і без жодної нової події
-    await new Promise((done) => setTimeout(done, 600));
+    await new Promise((done) => setTimeout(done, pause));
     ok(await O.send({ t: 'room.leave' }));
     const r = await G.until((x) => x.ownerId === S.me);
     assert.equal(r.hostId, S.me);
     await G.until((x) => x.hostId === G.me, 'корона в заступника');
-    assert.ok(Date.now() - awayAt < 1500, `перехід через ${Date.now() - awayAt} мс від від’єднання`);
+    assert.ok(Date.now() - awayAt < pause + grace, `перехід через ${Date.now() - awayAt} мс від від’єднання`);
   } finally {
     [O, S, G].forEach((b) => b.ws?.close());
     await srv.close();
