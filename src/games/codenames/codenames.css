@@ -595,7 +595,7 @@ button.who:hover{background:rgb(255 255 255/.08)}
    аркуш їде вниз (translate) і лишає над краєм лише ручку, 56 px; решта під inert. Висота не більше 60% екрана, список прокручується
    всередині, дії завжди видно */
 .res{position:fixed;inset:auto 0 0;z-index:41;margin:0 auto;width:min(720px,calc(100% - 2 * var(--page-pad)));max-width:none;height:auto;
-  max-height:max(60dvh,280px);padding:0;display:flex;flex-direction:column;border-radius:var(--r-5) var(--r-5) 0 0;border-bottom-width:0;
+  max-height:60dvh;padding:0;display:flex;flex-direction:column;border-radius:var(--r-5) var(--r-5) 0 0;border-bottom-width:0;
   box-shadow:inset 0 1px 0 rgb(255 255 255/.08),0 -30px 80px -24px rgb(0 0 0/.9),0 0 0 1px rgb(0 0 0/.4);color:var(--t1);
   transition:translate var(--d-slow) var(--ease-in-out)}
 .res:not([open]){display:none}

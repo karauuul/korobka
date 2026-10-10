@@ -711,6 +711,20 @@ test('підсумки аркушем: «Вирішує» за короною, �
     await expect(host.locator('.res__cta .btn--primary')).toHaveText(S.cnAgain);
     await expect(host.locator('.res__cta .btn--secondary')).toHaveText(S.cnToRoom);
     await expect(host.locator('.res__hold')).toHaveCount(0);
+    // низький ландшафт 812×375: аркуш теж не вищий за 60%, обидві кнопки в межах вікна, вміст прокручується всередині; ручка згортає
+    await host.setViewportSize({ width: 812, height: 375 });
+    const hostBox = () => sheet(host).evaluate((e) => { const r = e.getBoundingClientRect(); return { h: r.height, top: r.top }; });
+    await expect.poll(async () => (await hostBox()).h).toBeLessThanOrEqual(375 * 0.6 + 1);
+    for (const b of await host.locator('.res__cta button').all()) {
+      const r = (await b.boundingBox())!;
+      expect(r.y).toBeGreaterThanOrEqual(375 - 375 * 0.6 - 1);
+      expect(r.y + r.height).toBeLessThanOrEqual(375);
+    }
+    await host.locator('.res__handle').click();
+    await expect.poll(async () => Math.round((await hostBox()).top)).toBe(375 - 56);
+    await host.locator('.res__handle').click();
+    await expect(host.locator('.res__handle')).toHaveAttribute('aria-expanded', 'true');
+    await host.setViewportSize({ width: 1440, height: 900 });
     await expect(guest.locator('.res__cta button')).toHaveCount(0);
     await expect(guest.locator('.res__hold')).toHaveText('Вирішує Іван');
     // телефон 375×553: розгорнутий аркуш не вищий за 60% екрана, згорнутий лишає над краєм лише ручку в 56 px
