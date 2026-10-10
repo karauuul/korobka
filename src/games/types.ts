@@ -27,5 +27,6 @@ export interface GameDef<S, A, V> {
   join?(s: S, p: PlayerId, ctx: Ctx): void;         // новий учасник кімнати під час сесії
   leave?(s: S, p: PlayerId, ctx: Ctx): void;        // room.leave або room.kick
   result?(s: S): Outcome | null;                    // не null лише в 'over'; rematch знову дає null
+  playing?(s: S): boolean;                          // партія йде (не лобі й не підсумки): перехід у true = старт партії (matchStartedAt)
   restore?(s: S, memory: Memory): void;           // сесія піднялась з БД: дотягнути пам’ять вечора зі станом старішого формату
 }

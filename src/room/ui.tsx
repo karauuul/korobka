@@ -1,9 +1,10 @@
 // Дрібні спільні шматки кімнати: аватар, корона, арт ігор, медіазапит, «Запросити».
-import { Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type RefObject } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { Avatar } from '../shared/avatar.ts';
 import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
+import type { GameStatus } from './game-props.ts';
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
 
@@ -192,5 +193,40 @@ export function Invite({ code, icon }: { code: string; icon?: boolean }) {
       </button>
       {sh.status}
     </>
+  );
+}
+
+/** Номер хвилини гри, що йде (перша хвилина = 1), від since у годиннику клієнта, зведеному до серверного. */
+const minuteOf = (since: number, now: number) => Math.floor(Math.max(0, now - since) / 60_000) + 1;
+
+/** Хвилини гри від since; наступний тік на найближчій межі хвилини від since (+50 мс, щоб таймер не спрацював на мить раніше). */
+export function useMinutes(since: number | null) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (since === null) return;
+    let t: ReturnType<typeof setTimeout>;
+    const next = () => {
+      const into = Math.max(0, Date.now() - since) % 60_000;
+      t = setTimeout(() => { tick((n) => n + 1); next(); }, 60_000 - into + 50);
+    };
+    next();
+    return () => clearTimeout(t);
+  }, [since]);
+  return since === null ? 0 : minuteOf(since, Date.now());
+}
+
+/** Пігулка живої гри (system.md «Навігація»): поверх кімнати, поки йде сесія, у шапці замість «←» і на місці головної дії.
+ *  Крапка кольору команди (tone) пульсує, поруч стан гри; тап повертає в гру. since: хвилини партії після стану (головна дія);
+ *  until: партія скінчилась, хвилини стоять на її тривалості (той самий годинник, що since). Стан ріжеться трикрапкою, хвилини ні;
+ *  скрінрідер чує ще й дію. */
+export function Live({ status, since, until, lg, onClick }: { status: GameStatus; since?: number; until?: number; lg?: boolean; onClick: () => void }) {
+  const tick = useMinutes(since === undefined || until !== undefined ? null : since);
+  const m = since === undefined ? '' : S.minutesN(until === undefined ? tick : minuteOf(since, until));
+  return (
+    <button className={cls('btn live', lg ? 'btn--primary btn--lg live--lg' : 'btn--secondary btn--sm')} type="button" data-tone={status.tone}
+      aria-label={S.liveAria(m ? `${status.text} · ${m}` : status.text)} title={lg ? undefined : status.text} onClick={onClick}>
+      <i className="live__dot" aria-hidden="true" />
+      <span className="live__l"><span className="live__t">{status.text}</span>{m && <span className="live__m">{` · ${m}`}</span>}</span>
+    </button>
   );
 }

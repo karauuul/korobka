@@ -5,13 +5,15 @@ import { GAMES, type GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { PLAYABLE, SOON, preloadGame, tapPlay } from './games.ts';
+import type { GameStatus } from './game-props.ts';
 import { send } from './net.ts';
 import { hopTile } from './presence.ts';
-import { set } from './store.ts';
-import { Art, Av, SoonTile, Who, cls, useShare } from './ui.tsx';
+import { Art, Av, Live, SoonTile, Who, cls, useShare } from './ui.tsx';
 
-/** notice: відмова завершення з меню корони, поки той, хто керує, дивиться на кімнату поверх сесії (Room.tsx useEndNotice). */
-type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean; restarting: boolean; fresh: readonly UserId[]; notice?: string | null };
+/** Поверх сесії: live стан гри, since початок партії й until її кінець (годинник клієнта), ret повертає в гру; notice відмова завершення з меню корони,
+ *  поки той, хто керує, дивиться на кімнату (Room.tsx useEndNotice). */
+type Ctx = { room: RoomView; me: UserId; online: MemberView[]; offline: boolean; restarting: boolean; fresh: readonly UserId[]; notice?: string | null;
+  live?: GameStatus; since?: number; until?: number; ret?: () => void };
 
 /** Місця: присутні, далі порожні до максимуму гри; бракуючі до мінімуму підсвічені (system.md «Місця»).
  *  Хто прийшов, сідає на місце, а число прокручується (новий key: рух лише раз). */
@@ -36,10 +38,10 @@ function Fit({ game, online, ready, fresh }: { game: GameId; online: MemberView[
 }
 
 /** Головна дія: «Грати» для того, хто керує («Запросити», поки людей менше за мінімум гри), стан того, хто керує, для решти,
- *  «Повернутися» поверх живої сесії. Коли людей стає досить, «Грати» один раз підстрибує й відблискує.
+ *  пігулка живої гри поверх сесії («Хід синіх · 7 хв», тап повертає в гру). Коли людей стає досить, «Грати» один раз підстрибує й відблискує.
  *  dock: у доці телефона кнопка стоїть там само, де «У кімнату» підсумків і «Почати» лобі, тож тап у перші 500 мс після появи
  *  вважаємо другим тапом попереднього жесту (подвійний тап інакше запускав гру одразу після кінця партії). */
-export function Cta({ room, me, offline, restarting, fresh, dock, notice }: Ctx & { dock?: boolean }) {
+export function Cta({ room, me, offline, restarting, fresh, dock, notice, live, since, until, ret }: Ctx & { dock?: boolean }) {
   const [busy, setBusy] = useState(false), [fail, setFail] = useState(''), [ready, setReady] = useState(false);
   const born = useRef(performance.now()), tapped = useRef(-Infinity);
   const sh = useShare(room.code);
@@ -64,8 +66,14 @@ export function Cta({ room, me, offline, restarting, fresh, dock, notice }: Ctx 
     return () => clearTimeout(t);
   }, [ready]);
   const host = room.members.find((m) => m.id === room.hostId);
-  // поверх сесії відмова завершення з меню корони стає підписом «Повернутися», як відмова «Грати» нижче
-  if (room.session) return <button className="btn btn--primary btn--lg" type="button" onClick={() => set({ peek: null })}>{notice || S.goBack}</button>;
+  // поверх сесії відмова завершення з меню корони окремим рядком під пігулкою (absolute, місця не займає): підпис пігулки
+  // лишається її дією, а на 320 довга відмова не розпирає кнопку. Live-ділянка в DOM завжди, щоб скрінрідер почув відмову
+  if (room.session) {
+    return <>
+      <Live status={live ?? { text: S.title(game) }} since={since} until={until} lg onClick={ret ?? (() => {})} />
+      <p className="cta__msg" role="status">{notice}</p>
+    </>;
+  }
   if (room.hostId !== me) {
     return (
       <div className="hold" role="status">

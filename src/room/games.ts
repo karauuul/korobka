@@ -4,7 +4,8 @@ import { lazy, type ComponentType } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
 import type { Turn } from '../shared/attention.ts';
 import { S } from '../shared/strings/index.ts';
-import type { GameProps, HostAction } from './game-props.ts';
+import type { RoomView, UserId } from '../shared/protocol.ts';
+import type { GameProps, GameStatus, HostAction } from './game-props.ts';
 
 type GameView = ComponentType<GameProps<any, any>>;
 const MODULES = import.meta.glob<{ default: GameView }>('../games/*/Game.tsx');
@@ -91,6 +92,13 @@ export const SOON = (Object.keys(GAMES) as GameId[]).filter((id) => !PLAYABLE.in
 // «Твій хід»: чиста функція з view (src/games/<id>/signal.ts), не екран: оболонка стежить за ходом і тоді, коли гру не показано
 const TURNS = import.meta.glob<(v: any) => Turn>('../games/*/signal.ts', { eager: true, import: 'turn' });
 export const turnOf = (id: GameId, view: unknown): Turn | null => TURNS[`../games/${id}/signal.ts`]?.(view) ?? null;
+
+// Пігулка живої гри поверх кімнати: так само чиста функція з view (src/games/<id>/status.ts). Гра без неї показує свою назву
+const STATUS = import.meta.glob<(v: any, name: (id: UserId) => string | undefined) => GameStatus>('../games/*/status.ts', { eager: true, import: 'status' });
+export function statusOf(id: GameId, view: unknown, room: RoomView): GameStatus {
+  const f = STATUS[`../games/${id}/status.ts`];
+  return f ? f(view, (u) => room.members.find((m) => m.id === u)?.name) : { text: S.title(id) };
+}
 
 // Меню корони: так само чиста функція з view (src/games/<id>/host.ts). Гра без неї має одне «Завершити партію»: game.end закриває сесію
 const HOSTS = import.meta.glob<(v: any) => HostAction[]>('../games/*/host.ts', { eager: true, import: 'hostActions' });

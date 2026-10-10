@@ -54,7 +54,7 @@ const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
 type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined };
 
-export default function Game({ view: v, room, me, send, backToRoom, sealed = false, notice = null }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, backToRoom, endSession, sealed = false, notice = null }: GameProps<View, Action>) {
   const phone = usePhone();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -73,7 +73,7 @@ export default function Game({ view: v, room, me, send, backToRoom, sealed = fal
   // notice: відмова дії, яку послала оболонка (завершити партію з меню корони), тим самим рядком, що й відмова своєї дії
   const ctx: Ctx = { v, room, me, act, phone, err, notice, sealed, who };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
-  return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} backToRoom={backToRoom} glow={glow} />;
+  return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} backToRoom={backToRoom} endSession={endSession} glow={glow} />;
 }
 
 /* ---------- дрібне ---------- */
@@ -438,7 +438,7 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
 
 /* ---------- 06 гра і 08 підсумки ---------- */
 
-function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
+function Play(c: Ctx & { backToRoom: () => void; endSession: () => void; glow: number }) {
   const { v, room, me, act, phone, err, who } = c;
   const coarse = useCoarse();
   const isHost = room.hostId === me;
@@ -974,7 +974,7 @@ function Panel({ t, v, me, room, who, found }: Ctx & { t: Team; found: View['fou
   );
 }
 
-function Results({ v, room, me, act, who, sealed, backToRoom }: Ctx & { backToRoom: () => void }) {
+function Results({ v, room, me, act, who, sealed, backToRoom, endSession }: Ctx & { backToRoom: () => void; endSession: () => void }) {
   // модальний dialog: фокус на «У кімнату», капсула під ним inert. Escape підсумків не ховає: вони і є стан партії
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
@@ -1041,7 +1041,8 @@ function Results({ v, room, me, act, who, sealed, backToRoom }: Ctx & { backToRo
           </div>
         )}
         <div className="res__cta">
-          <button className="btn btn--primary btn--lg" type="button" onClick={backToRoom}>{S.cnToRoom}</button>
+          {/* той, хто керує, закриває сесію для всіх; решта лише дивиться на кімнату, поки він не вирішить */}
+          <button className="btn btn--primary btn--lg" type="button" onClick={room.hostId === me ? endSession : backToRoom}>{S.cnToRoom}</button>
           {room.hostId === me && <button className="btn btn--secondary btn--lg" type="button" onClick={() => act({ type: 'rematch' })}><i className="i i-play" />{S.cnAgain}</button>}
         </div>
       </dialog>

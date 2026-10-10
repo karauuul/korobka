@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Profile, RoomView } from '../shared/protocol.ts';
-import { CHUNK_WAIT, gate, get, init, screen, set, type State } from './store.ts';
+import { CHUNK_WAIT, gate, get, init, screen, set, unpeek, type State } from './store.ts';
 
 // Документ з переходом: колбек браузер кличе пізніше, тут вручну
 const pending: (() => void)[] = [];
@@ -30,7 +30,7 @@ const room = (phase?: string): RoomView => ({
 } as unknown as RoomView);
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const base: State = { code: '4821', me, present: [], game: null, landing: false, room: null, offline: false, restarting: false, back: false,
-  full: false, limited: false, peek: null, arrived: [] };
+  full: false, limited: false, peek: null, arrived: [], skew: 0 };
 
 test('ключ екрана: кімната, лобі, гра, підсумки, підгляд; до кімнати null', () => {
   assert.equal(screen(base), null);
@@ -114,4 +114,18 @@ test('екран гри, чий чанк ще в дорозі: перехід ч
   await tick();
   assert.equal(pending.length, 0, 'перший знімок сокета показано одразу');
   gate(() => null);
+});
+
+test('підгляд не липкий: нова сесія, нова партія, вихід з підсумків; хід посеред партії його не скидає', () => {
+  const r = (id: string, phase: string | null, match = 0, at = 1): RoomView =>
+    ({ ...room(), session: phase === null ? null : { id, game: 'codenames', match, matchStartedAt: at, matchEndedAt: null, view: { phase } } } as unknown as RoomView);
+  assert.equal(unpeek(r('s1', 'clue'), r('s1', 'guess')), false);
+  assert.equal(unpeek(r('s1', 'setup'), r('s1', 'clue', 0, 2)), false, 'лобі → партія (новий matchStartedAt): хто дивиться на кімнату, дивиться далі');
+  assert.equal(unpeek(r('s1', 'guess'), r('s1', 'over')), false);
+  assert.equal(unpeek(r('s1', 'over'), r('s1', 'clue')), true, '«Ще раз»');
+  assert.equal(unpeek(r('s1', 'over'), r('s1', 'setup')), true, '«Ще раз» без валідної розсадки веде в лобі');
+  assert.equal(unpeek(r('s1', 'guess'), r('s1', 'clue', 1, 2)), true, 'нова партія, а підсумків цей сокет не бачив (офлайн)');
+  assert.equal(unpeek(r('s1', 'clue'), r('s2', 'setup')), true, 'нова сесія');
+  assert.equal(unpeek(r('s1', 'clue'), r('s1', null)), true, 'сесію закрито');
+  assert.equal(unpeek(null, r('s1', 'clue')), true);
 });

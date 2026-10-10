@@ -362,7 +362,8 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
 
 test('справжні Кодові імена через рушій: запуск, чорна картка, перемоги', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  const srv = await start({ port: 0, dataDir });   // реєстр GAME_DEFS сервера
+  const clock = fakeClock();   // хвилини партії: старт і кінець рівно там, куди годинник посунули
+  const srv = await start({ port: 0, dataDir, clock });   // реєстр GAME_DEFS сервера
   port = srv.port;
   const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
   const cn = (b: Bot) => b.room!.session!.view as unknown as CnView;
@@ -375,8 +376,15 @@ test('справжні Кодові імена через рушій: запус
     await bots[0].until((x) => x.members.filter((m) => m.online).length === 4);
     ok(await bots[0].send({ t: 'game.launch' }));
     await all((v) => v.phase === 'setup' && v.startBlockers.length === 0);
+    // хвилини партії (spec 4.1 matchStartedAt: start або rematch): лобі першої партії в них не входить
+    const ses = () => bots[0].room!.session!;
+    const launched = ses().matchStartedAt!;
+    assert.deepEqual([ses().match, ses().matchEndedAt], [0, null]);
+    clock.advance(5_000);
     ok(await bots[0].send({ t: 'game.action', a: { type: 'start' } }));
     await all((v) => v.phase === 'clue');
+    assert.equal(ses().matchStartedAt, launched + 5_000, 'старт партії, а не запуск сесії');
+    assert.deepEqual([ses().match, ses().matchEndedAt], [0, null], 'старт з лобі не нова партія');
     const team = cn(bots[0]).team;
     const seat = (b: Bot) => cn(b).me;
     const cap = bots.find((b) => seat(b)?.team === team && seat(b)?.role === 'captain')!;
@@ -384,6 +392,7 @@ test('справжні Кодові імена через рушій: запус
     caps.push(...bots.filter((b) => seat(b)?.role === 'captain'));
     for (const b of bots) assert.equal(cn(b).board.every((t) => t.key !== null), seat(b)?.role === 'captain', `${b.name}: ключ лише капітанам`);
     const black = cn(cap).board.findIndex((t) => t.key === 'x');
+    clock.advance(7_000);
     ok(await cap.send({ t: 'game.action', a: { type: 'clue', word: 'тирлимбом', number: 1, targets: [] } }));
     await all((v) => v.phase === 'guess');
     ok(await guesser.send({ t: 'game.action', a: { type: 'reveal', card: black, turn: cn(guesser).turn } }));
@@ -396,6 +405,17 @@ test('справжні Кодові імена через рушій: запус
       ['codenames', team === 'a' ? 'b' : 'a', 'black', cn(bots[0]).found, [...winners].sort()]);
     assert.deepEqual(ev[0].total, cn(bots[0]).total);
     assert.ok(!('log' in ev[0]), 'лог партії лишається в matches');
+    // кінець партії стоїть у сесії (хвилини пігулки на підсумках не ростуть), партія вечора від старту, не від запуску
+    const over = ses();
+    assert.equal(over.matchEndedAt, over.matchStartedAt! + 7_000);
+    assert.equal(ev[0].startedAt, over.matchStartedAt);
+    // з підсумків у лобі (toSetup, як «Ще раз» без валідної розсадки): нова партія, номер +1, кінця ще немає. rematch тут не
+    // беремо: він садить нових капітанів, а нижче перевіряється пам’ять тих, хто підказував
+    clock.advance(2_000);
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'toSetup' } }));
+    await all((v) => v.phase === 'setup');
+    assert.deepEqual([ses().match, ses().matchEndedAt], [1, null]);
+    assert.equal(ses().matchStartedAt, over.matchEndedAt! + 2_000);
     ok(await bots[0].send({ t: 'game.end' }));
     const r = await bots[0].until((x) => x.session === null);
     for (const m of r.members) assert.deepEqual([m.wins, m.plays], [winners.includes(m.id) ? 1 : 0, 1], m.name);
@@ -457,6 +477,107 @@ test('стара сесія Кодових імен в over без captained: «
     db.close();
     assert.deepEqual(JSON.parse(row.memory).captained, caps);
   } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Рев’ю #25: сесія, записана до match і matchEndedAt, стояла посеред партії чи в підсумках під час деплою. Її matchStartedAt тоді
+// був запуском лобі, тож старт невідомий (хвилин немає) до наступного старту; у підсумках кінець партії з matches, інакше остання
+// дія кімнати, і все пишеться одразу (хвилини пігулки не ростуть і не беруть лобі після рестарту). Нова сесія старою не стає
+test('стара сесія без match і matchEndedAt: посеред партії старт невідомий, у підсумках кінець з matches чи остання дія', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  let clock = fakeClock();
+  let srv = await start({ port: 0, dataDir, clock });
+  port = srv.port;
+  const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
+  /** Сесія без нових полів, як її писала стара збірка, і остання дія кімнати через хвилину після кінця партії (тож кінець з
+   *  matches і запасний варіант різні); started: matchStartedAt старої збірки (запуск лобі; в підсумках інший старт, рядка matches
+   *  з ним немає). */
+  const legacy = (started?: number) => {
+    const db = openDb(dataDir);
+    const row = db.room(code)!;
+    const { match: _m, matchEndedAt: _e, startUnknown: _u, ...old } = JSON.parse(row.session!) as Record<string, unknown>;
+    if (started !== undefined) old.matchStartedAt = started;
+    const finished = db.played(code, 0).at(-1)?.finished_at, updated = (finished ?? row.updated_at) + 60_000;
+    db.saveRoom(row.owner, row.pick, JSON.stringify(old), row.memory, row.rev, updated, code);
+    db.close();
+    return { finished, updated, rev: row.rev };
+  };
+  /** Рестарт годиною пізніше: «зараз» сервера далеко і від кінця партії, і від останньої дії кімнати. */
+  const restart = async () => {
+    bots[0].ws?.close();
+    await srv.close();
+    return async () => {
+      clock = fakeClock(clock.now() + 3600_000);
+      srv = await start({ port, dataDir, clock });
+      await bots[0].connect();
+      return bots[0].until((x) => x.session !== null);
+    };
+  };
+  const saved = () => {
+    const db = openDb(dataDir);
+    const row = db.room(code)!;
+    db.close();
+    const s = JSON.parse(row.session!) as { match?: unknown; matchEndedAt?: unknown; startUnknown?: unknown };
+    return { match: s.match, end: s.matchEndedAt, unknown: s.startUnknown ?? false, rev: row.rev };
+  };
+  const ses = () => bots[0].room!.session!;
+  const phase = () => (ses().view as unknown as CnView).phase;
+  try {
+    for (const b of bots) assert.equal((await b.profile()).status, 200);
+    code = (await bots[0].http('POST', '/api/rooms')).body.code;
+    for (const b of bots) await b.connect();
+    await bots[0].until((x) => x.members.filter((m) => m.online).length === 4);
+    ok(await bots[0].send({ t: 'game.launch' }));
+    await bots[0].until((x) => (x.session?.view as unknown as CnView | undefined)?.startBlockers.length === 0);
+    const launched = ses().matchStartedAt!;
+    clock.advance(50_000);   // лобі
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'start' } }));
+    await bots[0].until(() => phase() === 'clue');
+    const started = ses().matchStartedAt!;
+    assert.equal(started, launched + 50_000);
+    clock.advance(20_000);
+    bots.slice(1).forEach((b) => b.ws?.close());
+
+    // нова сесія посеред партії: match і matchEndedAt записані з запуску, тож після рестарту старт той самий
+    const { rev: _rev, ...fresh } = saved();
+    assert.deepEqual(fresh, { match: 0, end: null, unknown: false });
+    let up = await restart();
+    let r = await up();
+    assert.deepEqual([r.session!.match, r.session!.matchStartedAt, r.session!.matchEndedAt], [0, started, null], 'нова сесія не стара');
+
+    // стара посеред партії: її matchStartedAt був запуском лобі, тож хвилин немає (а не лобі + партія)
+    up = await restart();
+    const m = legacy(launched);
+    r = await up();
+    assert.deepEqual([r.session!.match, r.session!.matchStartedAt, r.session!.matchEndedAt], [0, null, null], 'старт невідомий');
+    assert.deepEqual(saved(), { match: 0, end: null, unknown: true, rev: m.rev }, 'записано одразу, без rev++');
+    clock.advance(30_000);
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'endGame' } }));
+    await bots[0].until(() => phase() === 'over');
+    assert.deepEqual([ses().matchStartedAt, ses().matchEndedAt], [null, clock.now()], 'кінець є, старт так само невідомий');
+
+    // стара в підсумках
+    up = await restart();
+    const a = legacy();
+    r = await up();
+    assert.deepEqual([r.session!.match, r.session!.matchStartedAt, r.session!.matchEndedAt], [0, null, a.finished], 'кінець з рядка matches тієї самої партії');
+    assert.deepEqual(saved(), { match: 0, end: a.finished, unknown: true, rev: a.rev }, 'записано одразу, без rev++');
+
+    up = await restart();
+    const b = legacy(1);
+    r = await up();
+    assert.equal(r.session!.matchEndedAt, b.updated, 'без рядка matches: остання дія кімнати, а не «зараз»');
+    assert.deepEqual(saved(), { match: 0, end: b.updated, unknown: true, rev: b.rev });
+
+    // наступна партія (з підсумків у лобі): номер +1 (підгляд скидається), старт знову відомий
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'toSetup' } }));
+    await bots[0].until(() => phase() === 'setup');
+    assert.deepEqual([ses().match, ses().matchStartedAt, ses().matchEndedAt], [1, clock.now(), null]);
+    assert.equal(saved().unknown, false);
+  } finally {
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }
 });

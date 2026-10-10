@@ -1,0 +1,19 @@
+// Пігулка живої гри Кодових імен: оболонка кімнати бере status() з реєстру (room/games.ts) і тримає його в головному чанку,
+// як turn() з signal.ts, тож тут лише чиста функція з view, без екрана гри.
+import type { GameStatus } from '../../room/game-props.ts';
+import { S } from '../../shared/strings/index.ts';
+import type { PlayerId } from '../types.ts';
+import type { View } from './types.ts';
+
+/** Лобі: розсадка; підказка: хто підказує за команду ходу (немає його чи ніка: просто хід команди); відгадування: хід команди;
+ *  кінець: підсумки кольором переможців. name: нік учасника кімнати за id. */
+export function status(v: View, name: (id: PlayerId) => string | undefined): GameStatus {
+  if (v.phase === 'setup') return { text: S.cnSeating };
+  if (v.phase === 'over') return { text: S.cnResults, tone: v.over?.winner ?? undefined };
+  if (v.phase === 'clue') {
+    const capt = Object.entries(v.seats).find(([, s]) => s?.team === v.team && s.role === 'captain')?.[0];
+    const n = capt && name(capt);
+    if (n) return { text: S.cnGivesBy(n), tone: v.team };
+  }
+  return { text: S.cnTurn[v.team], tone: v.team };
+}

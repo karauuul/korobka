@@ -1,5 +1,6 @@
 // Шапка кімнати (system.md «Сітка», «Ідея»): десктоп = локап · капсула (учасники, код, «Запросити») · чіп профілю;
-// телефон = [←] знак · код · посилання · [корона] · мій аватар. У грі першим «← Кімната». Смуга зв’язку поверх знака.
+// телефон = [←] знак · код · посилання · [корона] · мій аватар. У грі першим «← Кімната», поверх кімнати під час сесії на його
+// місці пігулка живої гри (тап повертає в гру). Смуга зв’язку поверх знака.
 // Корона (меню «Керування») лише в того, хто керує, поки йде сесія: завершити партію й дії гри (host.ts гри).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { View as CnView } from '../games/codenames/types.ts';
@@ -8,13 +9,14 @@ import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.t
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
 import { hostActionsOf } from './games.ts';
-import type { HostAction } from './game-props.ts';
+import type { GameStatus, HostAction } from './game-props.ts';
 import { send } from './net.ts';
-import { Av, Invite, Who, anchorOf, cls, lightDismiss, menuable, useMedia, useMenu, type Anchor } from './ui.tsx';
+import { Av, Invite, Live, Who, anchorOf, cls, lightDismiss, menuable, useMedia, useMenu, type Anchor } from './ui.tsx';
 
-/** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. crown: лише в того, хто керує, поки йде сесія. */
+/** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. crown: лише в того, хто керує, поки йде сесія.
+ *  live: стан сесії, поверх якої людина дивиться на кімнату (пігулка замість «←», ret повертає в гру). */
 type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; restarting: boolean; regained: boolean; back: () => void; openProfile: () => void;
-  pick?: (id: UserId, at: Anchor) => void; crown?: (at: Anchor) => void; fresh: readonly UserId[] };
+  pick?: (id: UserId, at: Anchor) => void; crown?: (at: Anchor) => void; fresh: readonly UserId[]; live?: GameStatus; ret: () => void };
 
 /** Корона в шапці: відкриває меню «Керування» від себе. */
 const Crown = ({ open }: { open: (at: Anchor) => void }) => (
@@ -47,23 +49,23 @@ function sub(room: RoomView, me: Profile, inGame: boolean) {
   return <span>{S.winsN(room.members.find((m) => m.id === me.id)?.wins ?? 0)}</span>;
 }
 
-export function Bar({ room, me, online, inGame, offline, restarting, regained, back, openProfile, pick, crown, fresh }: Props) {
+export function Bar({ room, me, online, inGame, offline, restarting, regained, back, openProfile, pick, crown, fresh, live, ret }: Props) {
   // ponytail: стеля аватарів у капсулі за шириною шапки; решта лічильником «+N», що відкриває список схованих (меню гравця звідти ж:
   // поки перемог немає, «Перемог» на сторінці немає, а стіл і місця лише картинка).
   // 10 і 8 влазять поруч із чіпом 232 px лише від 1440; на 1280 капсула з 10 давала горизонтальний скрол
-  // корона (36) бере місце одного аватара: на 1280 у грі без цього капсула виходила за край на 27 px
-  const cap = (useMedia('(min-width: 1440px)') ? (inGame ? 8 : 10) : 6) - (crown ? 1 : 0);
+  // корона (36) бере місце одного аватара: на 1280 у грі без цього капсула виходила за край на 27 px. Пігулка живої гри (до 200)
+  // ширша за «← Кімната» (~110) ще на один аватар: на 1280 з повною кімнатою й довгим станом без цього скрол на 19 px
+  const cap = (useMedia('(min-width: 1440px)') ? (inGame || live ? 8 : 10) : 6) - (crown ? 1 : 0) - (live ? 1 : 0);
   const shown = online.length > cap ? online.slice(0, cap - 1) : online;
   const [more, setMore] = useState<Anchor | null>(null);
   return (
     <header className="bar">
       <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>
       <div className="capsule glass" role="group" aria-label={S.roomAria(room.code)}>
-        {inGame && <>
-          <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>
-        </>}
+        {inGame && <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>}
+        {live && <Live status={live} onClick={ret} />}
         {crown && <Crown open={crown} />}
-        {(inGame || crown) && <span className="capsule__sep" />}
+        {(inGame || live || crown) && <span className="capsule__sep" />}
         {shown.map((m) => {
           const inner = <><Who a={m.id === me.id ? me.avatar : m.avatar} host={m.id === room.hostId} name={m.name} /><span className="member__n">{m.name}</span></>;
           const c = cls('member', m.id === me.id && 'is-me', fresh.includes(m.id) && 'is-new');
@@ -88,10 +90,11 @@ export function Bar({ room, me, online, inGame, offline, restarting, regained, b
   );
 }
 
-export function MBar({ room, me, inGame, offline, restarting, regained, back, openProfile, crown }: Props) {
+export function MBar({ room, me, inGame, offline, restarting, regained, back, openProfile, crown, live, ret }: Props) {
   return (
     <header className="bar mbar">
       {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /></button>}
+      {live && <Live status={live} onClick={ret} />}
       {/* знак · код · посилання: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
       <span className="mbar__id">
         <span className="logo logo--mark" role="img" aria-label="коробка"><i className="spark" aria-hidden="true" /></span>
