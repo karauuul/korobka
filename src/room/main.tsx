@@ -1,6 +1,7 @@
 // Вхід сторінки кімнати /r/:code (spec v2 етап 3): boot, стор, сокет-синглтон, React.
 import { createRoot } from 'react-dom/client';
 import { unlock, unlocked } from '../shared/audio.ts';
+import { watchHidden } from '../shared/hidden.ts';
 import type { RoomBoot } from '../shared/protocol.ts';
 import { onPreloadError, preloadGame } from './games.ts';
 import { connect } from './net.ts';
@@ -28,5 +29,6 @@ else {
   };
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, wake, true);
   addEventListener('vite:preloadError', onPreloadError);
+  watchHidden();
   createRoot(document.getElementById('root')!).render(<App />);
 }

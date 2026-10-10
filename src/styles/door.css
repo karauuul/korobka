@@ -50,6 +50,12 @@
   mask:radial-gradient(closest-side,#000 35%,transparent)}
 .ring__pool{left:-18em;top:-18em;width:36em;height:36em;border-radius:50%;
   background:radial-gradient(closest-side,rgb(255 138 95/.5),rgb(255 107 61/.14) 55%,transparent)}
+.ring__pool.ambient{animation:breathe 7s var(--ease-in-out) infinite alternate}
+@keyframes breathe{to{opacity:.62}}
+/* тло (.ambient, тут і в room.css) стоїть у прихованій вкладці й без зв’язку (затемнена кімната інакше перемальовується щокадру);
+   room.css з шарами (.x.ambient) іде пізніше, тож специфічність вища (html): інакше їхній shorthand animation перебив би паузу */
+html.is-hidden .ambient,html .is-offline .ambient{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){html:root .ambient{animation:none}}
 /* місце: та сама мова, що плитки дошки; товщина вниз по екрану */
 .ring__seat{--a:calc(var(--k)*30deg);left:-2.4em;top:-2.4em;width:4.8em;height:4.8em;border-radius:1.3em;
   transform:rotate(var(--a)) translateY(-15em) rotate(calc(-1*var(--a)));

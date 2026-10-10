@@ -3,8 +3,11 @@ import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import type { IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
+import { watchHidden } from '../shared/hidden.ts';
 import { keyAction } from '../shared/keys.ts';
 import { cleanText, roomCode } from '../shared/text.ts';
+
+watchHidden();
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 // У dev HTML віддає Vite без boot, тож той самий JSON беремо з GET /api/boot

@@ -177,8 +177,14 @@ button.lb__row:hover{background:rgb(255 255 255/.04)}
 .hero__art .board i.hop::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--av);opacity:0;animation:tint 900ms var(--ease-out)}
 @keyframes hop{35%{transform:translateZ(5em)}}
 @keyframes tint{30%{opacity:.85}}
-/* ambient: піднята плитка повільно колишеться; лише на сцені, мініатюри стоять */
-.hero__art .board .up{animation:float 6s var(--ease-in-out) infinite}
+/* ambient (system.md «Рух»): лише арт сцени й столу, від 4 с, три шари, лише transform/opacity на композиторі.
+   Світло дрейфує над артом, піднята плитка колишеться, басейн столу дихає (door.css, там і пауза та reduced motion).
+   Шар світла завбільшки з градієнт (пам’ять шару), центр там, де був у шарі inset:-12%: (bx·1.24 − 12%) */
+.art__light{position:absolute;left:calc(var(--bx,55%)*1.24 - 12%);top:calc(var(--by,50%)*1.24 - 12%);width:42em;height:32em;margin:-16em 0 0 -21em;pointer-events:none;
+  background:radial-gradient(22em 17em at 50% 50%,rgb(150 178 255/.36),rgb(91 130 255/.12) 55%,transparent 75%)}
+.art__light.ambient{animation:drift 11s var(--ease-in-out) infinite alternate;will-change:translate}
+@keyframes drift{from{translate:-7em -4em}to{translate:7em 4.5em}}
+.up.ambient{animation:float 6s var(--ease-in-out) infinite}
 @keyframes float{50%{transform:translateZ(5.6em)}}
 /* «Ще N» стала «Грати»: один раз підстрибує, по ній пробігає відблиск */
 .btn.is-ready{position:relative;overflow:hidden;animation:ready 520ms var(--ease-pop)}

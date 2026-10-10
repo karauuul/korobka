@@ -27,12 +27,14 @@ export function Who({ a, host, me, name }: { a: Avatar; host: boolean; me?: bool
 
 const TILES = ['', 'b', 'n', 'a', '', 'a', '', 'b', '', 'n', 'b', 'n', 'b up', 'a', '', '', 'a', 'k', '', 'b', 'n', '', 'a', 'b', 'n'];
 /** Арт гри лише CSS (system.md «Арт ігор»): ізометрична дошка або віяло карт.
- *  hop: порожня плитка k підскакує кольором аватара того, хто щойно прийшов; новий id дає новий key, тож рух повторюється. */
-export function Art({ game, className, hop }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number } }) {
+ *  hop: порожня плитка k підскакує кольором аватара того, хто щойно прийшов; новий id дає новий key, тож рух повторюється.
+ *  live: арт сцени Кодових імен, тло (`.ambient`) рухається само: світло дрейфує, піднята плитка колишеться. Мініатюри стоять. */
+export function Art({ game, className, hop, live }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
   return game === 'codenames'
     ? <div className={cls(className, 'art-cn')} aria-hidden="true"><div className="board">{TILES.map((t, i) => (hop?.k === i
         ? <i key={`${i}-${hop.id}`} className="hop" data-c={hop.c} />
-        : <i key={i} className={t || undefined} />))}</div></div>
+        : <i key={i} className={cls(t, live && t.includes('up') && 'ambient') || undefined} />))}</div>
+        {live && <i className="art__light ambient" />}</div>
     : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;
 }
 
@@ -44,7 +46,7 @@ export function Ring({ me, others, fresh }: { me: Avatar; others: { id: string; 
   return (
     <div className="door__art" aria-hidden="true">
       <div className="ring">
-        <i className="ring__floor" /><i className="ring__pool" />
+        <i className="ring__floor" /><i className="ring__pool ambient" />
         {Array.from({ length: 12 }, (_, n) => <i key={n} className={cls('ring__seat', n === 7 && 'ring__seat--lit')} style={seat(n)} />)}
         {others.slice(0, SEATS.length).map((o, i) => <Fragment key={o.id}>
           <i className={cls('ring__sh', fresh?.includes(o.id) && 'is-new')} style={seat(SEATS[i])} />
