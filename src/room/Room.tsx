@@ -63,7 +63,8 @@ const Logo = () => <span className="logo"><i className="spark" aria-hidden="true
 export function App() {
   const s = useStore(), phone = useMedia(PHONE);
   const [profile, setProfile] = useState(false), [menu, setMenu] = useState<{ id: UserId; at: Anchor } | null>(null);
-  const [crown, setCrown] = useState<Anchor | null>(null);
+  // меню корони: звідки відкрите і, якщо підтверджене завершення не дійшло, чому (меню відкривається знову з причиною)
+  const [crown, setCrown] = useState<{ at: Anchor; failed?: string } | null>(null), crownAt = useRef<Anchor | null>(null);
   const { room, me } = s, session = (me && room?.session) || null;   // сесія лише з профілем: 4001 вимикає увагу й Wake Lock
   const inGame = !!session && s.peek !== session.id;
 
@@ -131,7 +132,7 @@ export function App() {
   const pick = host ? (id: UserId, at: Anchor) => setMenu({ id, at }) : undefined;   // меню гравця лише в того, хто керує
   const picked = menu ? online.find((m) => m.id === menu.id) : undefined;
   const fresh = s.arrived;
-  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? setCrown : undefined, fresh };
+  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? (at: Anchor) => setCrown({ at: (crownAt.current = at) }) : undefined, fresh };
   const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh };
   const side = { room, me, online, pick, fresh };
   // права колонка за станом (01-room): поки вечір порожній і ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги»
@@ -162,7 +163,8 @@ export function App() {
       </div>
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
       {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id && picked.online} at={menu?.at} onClose={() => setMenu(null)} />}
-      {crown && host && session && <HostMenu game={session.game} sid={session.id} view={session.view} at={crown} onClose={() => setCrown(null)} />}
+      {crown && host && session && <HostMenu key={crown.failed ? 'failed' : 'menu'} game={session.game} sid={session.id} view={session.view} at={crown.at} failed={crown.failed}
+        fail={(failed) => setCrown((c) => ({ at: c?.at ?? crownAt.current!, failed }))} onClose={() => setCrown(null)} />}
     </>
   );
 }

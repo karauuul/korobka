@@ -1,7 +1,7 @@
 // Шапка кімнати (system.md «Сітка», «Ідея»): десктоп = локап · капсула (учасники, код, «Запросити») · чіп профілю;
 // телефон = [←] знак · код · посилання · [корона] · мій аватар. У грі першим «← Кімната». Смуга зв’язку поверх знака.
 // Корона (меню «Керування») лише в того, хто керує, поки йде сесія: завершити партію й дії гри (host.ts гри).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { View as CnView } from '../games/codenames/types.ts';
 import type { GameId } from '../games/meta.ts';
 import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
@@ -150,43 +150,58 @@ export function PlayerMenu({ m, crown, at, onClose }: { m: MemberView; crown: bo
   );
 }
 
-/** Меню корони «Керування» (spec v2 1.5, 2.6): пункти дає гра чистою функцією з view (host.ts), «Правила» завжди. */
-export function HostMenu({ game, sid, view, at, onClose }: { game: GameId; sid: string; view: unknown; at: Anchor; onClose: () => void }) {
+/** Меню корони «Керування» (spec v2 1.5, 2.6): пункти дає гра чистою функцією з view (host.ts), «Правила» завжди.
+ *  failed: підтверджене завершення не дійшло (без зв’язку, немає ack, відмова), і меню відкрилось знову з причиною; пункт знову доступний.
+ *  fail: що робити з відмовою, коли меню вже закрите (власник стану корони в Room.tsx відкриває його знову). */
+export function HostMenu({ game, sid, view, at, failed, fail, onClose }: { game: GameId; sid: string; view: unknown; at: Anchor; failed?: string;
+  fail: (err: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useMenu(ref, at, onClose);
   const acts = hostActionsOf(game, view);
+  // пункт зник з-під фокуса (лобі стало партією, «Перемішати» більше немає): фокус на першому пункті, а не на body
+  useLayoutEffect(() => {
+    const d = ref.current, a = document.activeElement;
+    if (d?.open && (!a || a === document.body)) d.querySelector<HTMLElement>('.pm__act')?.focus();
+  });
   return (
     <dialog className="pm glass pm--host" ref={ref} onClose={onClose} onClick={lightDismiss} aria-label={S.hostMenu}>
-      {/* інша сесія, хід чи партія (ключі пунктів) скидають озброєне «Так, завершити»: старе підтвердження не закриває нову партію */}
-      <HostActs key={`${sid}:${acts.map((h) => h.key).join()}`} acts={acts} close={() => ref.current?.close()} />
+      <HostActs acts={acts} sid={sid} failed={failed} fail={fail} close={() => ref.current?.close()} />
       <a className="pm__act" href={`/rules/${game}`} target="_blank" rel="noopener" onClick={() => ref.current?.close()}><i className="i i-rules" />{S.rules}</a>
     </dialog>
   );
 }
 
+const why = (code: string) => (code === 'OFFLINE' ? S.offline : S.tryAgain);
+
 /** Пункти меню корони. Підтверджене завершення спершу закриває меню, потім шле: dialog не лишається у верхньому шарі, коли знімок
  *  міняє екран переходом (shared/vt.ts), а повторний тап нікуди не дійде, бо підтвердження приймається лише через 400 мс після озброєння.
+ *  Відмову (крім PHASE і STALE: знімок уже новіший, партія й так не та) отримує fail, бо цього меню вже немає.
  *  Решта (перемішати) чекає ack зі знімком (net.ts) з відкритим меню, і поки дія в дорозі, другий тап нічого не шле.
+ *  Озброєння скидає нова сесія чи scope пункту (хід, партія); кнопки лишаються тими самими вузлами, тож фокус не губиться.
  *  ponytail: одне озброєння на меню, бо пункт із sure поки один (завершити). */
-function HostActs({ acts, close }: { acts: HostAction[]; close: () => void }) {
-  const [sure, tap] = useSure(), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+function HostActs({ acts, sid, failed, fail, close }: { acts: HostAction[]; sid: string; failed?: string; fail: (err: string) => void; close: () => void }) {
+  const [sure, tap] = useSure(`${sid}:${acts.map((h) => `${h.key}=${h.scope ?? ''}`).join()}`);
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  useEffect(() => { if (failed) setErr(failed); }, []);   // після появи: live-ділянка, що з’явилась уже з текстом, його не оголошує
   const go = async (h: HostAction) => {
     if (busy) return;
     if (h.sure) {
       close();
-      return void send(h.msg);
+      const a = await send(h.msg);
+      if (!a.ok && a.code !== 'PHASE' && a.code !== 'STALE') fail(why(a.code));
+      return;
     }
     setBusy(true);
     const a = await send(h.msg);
     setBusy(false);
     if (a.ok) close();
-    else setErr(a.code === 'OFFLINE' ? S.offline : S.tryAgain);
+    else setErr(why(a.code));
   };
   return (
     <>
       {acts.map((h) => (
         <button key={h.key} className={cls('pm__act', h.sure && sure && 'is-sure')} type="button" aria-disabled={busy || undefined}
-          onClick={() => (h.sure ? tap(() => void go(h)) : void go(h))}>
+          onClick={() => { setErr(''); (h.sure ? tap(() => void go(h)) : void go(h)); }}>
           <i className={`i ${h.icon}`} />{h.sure && sure ? h.sure : h.label}
         </button>
       ))}

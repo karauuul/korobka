@@ -382,7 +382,8 @@ test('меню корони й меню гравця: поповер від ав
 
 // Рев’ю PR #21: поповер іде за джерелом, коли капсула зсувається (прийшов новий), і лишається у вікні, коли сторінку під ним прокрутили;
 // «Перемішати» подвійним тапом з повільною мережею шле одну дію; після зміни ширини Escape вертає фокус на нову корону;
-// озброєне «Так, завершити» скидається, коли партію почали з іншої вкладки того, хто керує
+// озброєне «Так, завершити» скидається, коли партію почали з іншої вкладки того, хто керує, а фокус лишається на пункті;
+// завершення, що не дійшло, відкриває меню знову з причиною
 test('меню корони: іде за джерелом, у вікні при прокрутці, одна дія на подвійний тап, підтвердження не переживає нової партії', async ({ browser }) => {
   test.setTimeout(60_000);
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-crown2-'));
@@ -472,12 +473,29 @@ test('меню корони: іде за джерелом, у вікні при 
     await tab.getByRole('button', { name: 'Почати' }).click();
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
     await expect(menu.locator('.pm__act')).toHaveText([S.endGame, S.rules]);
+    // кнопка та сама: фокус лишився на ній, а не впав на body, коли пункти змінились
+    await expect(menu.getByRole('button', { name: S.endGame })).toBeFocused();
     await page.waitForTimeout(600);
     await menu.getByRole('button', { name: S.endGame }).click();   // тап після скидання лише озброює
     await page.waitForTimeout(300);
     await expect(page.locator('.res')).toHaveCount(0);
     await expect(menu.getByRole('button', { name: S.endGameSure })).toBeVisible();
     await tab.close();
+
+    // підтверджене завершення не дійшло (сокет сторінки ковтає endGame, ack немає 5 с): меню відкривається знову з причиною,
+    // партія йде, пункт знову доступний і не озброєний
+    await page.evaluate(() => {
+      type Send = (this: unknown, d: unknown) => void;
+      const proto = (window as unknown as { WebSocket: { prototype: { send: Send } } }).WebSocket.prototype, orig = proto.send;
+      proto.send = function (d) { if (!(typeof d === 'string' && d.includes('"endGame"'))) orig.call(this, d); };
+    });
+    await page.waitForTimeout(600);
+    await menu.getByRole('button', { name: S.endGameSure }).click();
+    await expect(menu).toHaveCount(0);
+    await expect(menu.locator('.pm__msg')).toHaveText(S.tryAgain, { timeout: 10_000 });
+    await expect(menu.getByRole('button', { name: S.endGame })).toBeFocused();
+    await expect(page.locator('.cn-board .tile')).toHaveCount(25);
+    await expect(page.locator('.res')).toHaveCount(0);
   } finally {
     socks.forEach((s) => s.close());
     await page.context().close();

@@ -3,6 +3,7 @@ export type GameProps<V, A> = { view: V; room: RoomView; me: UserId; send: (a: A
   /** Немає зв’язку чи сервер перезапускається: модальні dialog гри (showModal) виходять з-під inert предка, тож гра запечатує їх сама. */
   sealed?: boolean };
 
-/** Пункт меню корони (src/games/<id>/host.ts): що шле оболонка, коли той, хто керує, його обирає. sure: підпис другого тапу,
- *  тоді перший лише озброює (shared/sure.ts). Дію гри перевіряє сервер (def.action), game.end дозволено будь-коли (v2 1.5). */
-export type HostAction = { key: string; label: string; icon: string; sure?: string; msg: { t: 'game.action'; a: unknown } | { t: 'game.end' } };
+/** Пункт меню корони (src/games/<id>/host.ts): що шле оболонка, коли той, хто керує, його обирає. key сталий (той самий вузол кнопки).
+ *  sure: підпис другого тапу, тоді перший лише озброює (shared/sure.ts); scope: озброєння скидається, коли він змінився (хід, партія).
+ *  Дію гри перевіряє сервер (def.action), game.end дозволено будь-коли (v2 1.5). */
+export type HostAction = { key: string; label: string; icon: string; sure?: string; scope?: string | number; msg: { t: 'game.action'; a: unknown } | { t: 'game.end' } };
