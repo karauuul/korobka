@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as KeyEv, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import { streaks } from '../../shared/evening.ts';
-import { calm, cssVar, flipFrom, flyBy, motion, pagePos } from '../../shared/flip.ts';
+import { calm, cssMs, cssVar, flipFrom, flyBy, motion, pagePos } from '../../shared/flip.ts';
 import { busy } from '../../shared/vt.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
@@ -696,7 +696,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
     if (!tileEl || reduce || !motion(1)) return settle();
     const r = flight.current;
     // запобіжник: кінець перевороту приходить подією animationend (прихована вкладка її затримує), а ключ у тексті й хід чекають на нього
-    const hero = parseFloat(cssVar('--d-hero')) || 640;
+    const hero = cssMs(cssVar('--d-hero')) ?? 640;
     r.timers.push(setTimeout(() => unflip(flipBeat), hero + 200));
     if (key !== 'a' && key !== 'b') return setHeld(null);
     setHeld(was.found);
@@ -726,7 +726,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   // плитка лягла: новий рахунок прокручується, нова точка сідає
   useLayoutEffect(() => {
     if (!landed) return;
-    const panel = mainRef.current?.querySelector(`.team--${landed.key}`), slow = parseFloat(cssVar('--d-slow')) || 420;
+    const panel = mainRef.current?.querySelector(`.team--${landed.key}`), slow = cssMs(cssVar('--d-slow')) ?? 420;
     const pip = panel?.querySelector(`.pips i:nth-child(${landed.n})`), score = panel?.querySelector('.score__d');
     if (pip) flight.current.anims.push(pip.animate([{ opacity: 0, scale: '.4' }, { opacity: 1, scale: '1' }], { duration: slow, easing: cssVar('--ease-pop') }));
     if (score) flight.current.anims.push(score.animate([{ opacity: 0, translate: '0 .7em' }, { opacity: 1, translate: '0 0' }], { duration: slow, easing: cssVar('--ease-out') }));

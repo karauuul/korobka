@@ -38,10 +38,21 @@ async function player(browser: Browser, name: string, phone: boolean): Promise<P
   // сигнал «твій хід» рахуємо за вібрацією: стук іде з тим самим викликом, але без жесту AudioContext мовчить
   await ctx.addInitScript(() => {
     Object.defineProperty(Navigator.prototype, 'vibrate', { configurable: true, value: () => { (window as { buzz?: number }).buzz = ((window as { buzz?: number }).buzz ?? 0) + 1; return true; } });
+    // переворот плитки: початок, кінець і обрив анімації cn-flip з часом сторінки
+    const w = window as { flips?: [string, number][] };
+    for (const t of ['animationstart', 'animationend', 'animationcancel']) {
+      document.addEventListener(t, (e) => { if ((e as AnimationEvent).animationName === 'cn-flip') (w.flips ??= []).push([t.slice(9), performance.now()]); });
+    }
   });
   return { name, ctx, page: await ctx.newPage() };
 }
 const buzz = (p: P) => p.page.evaluate(() => (window as { buzz?: number }).buzz ?? 0);
+/** Перевороти плиток на сторінці від минулого виклику: подія (start, end, cancel) і мілісекунди від початку. */
+const flips = (p: P) => p.page.evaluate(() => {
+  const w = window as { flips?: [string, number][] }, f = w.flips ?? [];
+  w.flips = [];
+  return f.map(([t, at]) => [t, Math.round(at - (f[0]?.[1] ?? at))] as const);
+});
 /** Вкладка схована чи видна: document.hidden і visibilityState з подією, як при перемиканні вкладок. */
 const hide = (p: P, hidden: boolean) => p.page.evaluate((h) => {
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
@@ -238,7 +249,12 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     expect(key1.filter((k) => k === first)).toHaveLength(9);
     const t1 = key1.flatMap((k, i) => (k === first ? [i] : [])).slice(0, 2);
     await giveClue(cap1, t1, 'кобзар', all, '05-clue-captain');
+    await flips(g1);
     await guess(g1, cap1, t1[0], all, '06-guess');
+    // прод-збірка пише --d-hero як `.64s`: запобіжник перевороту не обриває його раніше, переворот іде всю тривалість
+    const f1 = await flips(g1);
+    expect(f1.map(([t]) => t), 'переворот без обриву').toEqual(['start', 'end']);
+    expect(f1[1][1], 'переворот на всю тривалість --d-hero').toBeGreaterThanOrEqual(560);
 
     // обрив: сокет падає одразу, рядок зв’язку за 1.5 с, гра під inert; хід іде без нього
     await g2.ctx.setOffline(true);
