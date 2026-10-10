@@ -22,7 +22,8 @@ function Fit({ game, online, ready, fresh }: { game: GameId; online: MemberView[
   return (
     <div className="fit">
       <span className="seats" aria-hidden="true">
-        {shown.map((m, i) => <Av key={m.id} a={m.avatar} className={cls(fresh.includes(m.id) && 'is-new', i >= shown.length - wait && 'seat--need')} />)}
+        {/* місця: єдиний аватар людини в кімнаті з ім’ям переходу, звідси він летить на місце в лобі */}
+        {shown.map((m, i) => <Av key={m.id} a={m.avatar} vt={m.id} className={cls(fresh.includes(m.id) && 'is-new', i >= shown.length - wait && 'seat--need')} />)}
         {Array.from({ length: Math.max(0, max - n) }, (_, i) => <i key={i} className={cls('seat', i < need && 'seat--need')} />)}
       </span>
       <span className="fit__n" role="img" aria-label={`${S.outOf(Math.min(n, max), max)}${n > max ? `, ${S.watching(n - max)}` : ''}`}>

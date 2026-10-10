@@ -4,9 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import type { GameProps } from '../../room/game-props.ts';
 import { streaks } from '../../shared/evening.ts';
 import { calm, cssVar, flipFrom, flyBy, motion, pagePos } from '../../shared/flip.ts';
+import { busy } from '../../shared/vt.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
-import { lightDismiss } from '../../room/ui.tsx';
+import { lightDismiss, vtAv } from '../../room/ui.tsx';
 import { useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { useSure } from '../../shared/sure.ts';
@@ -69,18 +70,20 @@ export default function Game({ view: v, room, me, send, backToRoom, sealed = fal
 
 /* ---------- дрібне ---------- */
 
-function Av({ m, me, label, id }: { m: MemberView; me?: boolean; label?: boolean; id?: boolean }) {
+/** vt: єдиний аватар людини на цьому екрані, з ім’ям переходу між екранами (shared/vt.ts): місця лобі, рейки чи склад команд у грі,
+ *  підсумки. Решта (капсула, око капітана, чипи на плитках, лог, вирішальний хід) без імені: два однакові імена обривають перехід. */
+function Av({ m, me, label, id, vt }: { m: MemberView; me?: boolean; label?: boolean; id?: boolean; vt?: boolean }) {
   return (
     <span className={`av${me ? ' is-me' : ''}${m.online ? '' : ' is-away'}`} data-c={m.avatar.c} data-shape={m.avatar.s} data-id={id ? m.id : undefined}
-      data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} role={label ? 'img' : undefined} aria-label={label ? m.name : undefined} />
+      data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} role={label ? 'img' : undefined} aria-label={label ? m.name : undefined} {...(vt ? vtAv(m.id) : {})} />
   );
 }
 
 /** Аватар з короною того, хто керує, і оком того, хто підказує. label: нік для скрінрідера, де його не видно поруч. */
-function Badged({ m, me, host, capt, sm, label }: { m: MemberView; me?: boolean; host?: boolean; capt?: boolean; sm?: boolean; label?: boolean }) {
+function Badged({ m, me, host, capt, sm, label, vt }: { m: MemberView; me?: boolean; host?: boolean; capt?: boolean; sm?: boolean; label?: boolean; vt?: boolean }) {
   return (
     <span className="av-wrap">
-      <Av m={m} me={me} label={label} />
+      <Av m={m} me={me} label={label} vt={vt} />
       {host && <span className="host" role="img" aria-label={S.cnHostBy(m.name)} title={S.cnHostBy(m.name)}><i className="i i-crown" /></span>}
       {capt && <span className={sm ? 'capt capt--sm' : 'capt'} role="img" aria-label={S.cnGives} title={S.cnGives}><i className="i i-eye" /></span>}
     </span>
@@ -94,7 +97,7 @@ const Rules = () => (
 const ART = ['', 'b', 'n', 'a', '', 'a', '', 'b', '', 'n', 'b', 'n', 'b up', 'a', '', '', 'a', 'k', '', 'b', 'n', '', 'a', 'b', 'n'];
 const Art = () => (
   <div className="band__art" aria-hidden="true">
-    <div className="art-cn"><div className="board">{ART.map((c, i) => <i key={i} className={c || undefined} />)}</div></div>
+    <div className="art-cn"><div className="art__vt"><div className="board">{ART.map((c, i) => <i key={i} className={c || undefined} />)}</div></div></div>
   </div>
 );
 
@@ -147,7 +150,8 @@ function useSeatFlight(root: RefObject<HTMLElement | null>, v: View) {
     const now: Snap = { sig, at, caps: TEAMS.map((t) => captainOf(v, t)), mine: JSON.stringify(v.me) };
     const was = last.current;
     last.current = now;
-    if (!was || was.sig === sig || calm()) return;
+    // поверх переходу між екранами (shared/vt.ts) картки не летять: знімок уже з кінцевими місцями
+    if (!was || was.sig === sig || calm() || busy()) return;
     // спершу всі зсуви з двох знімків, потім анімації: між animate() жодного заміру
     const moves = items.flatMap((x) => {
       const from = was.at.get(x.dataset.fly!), to = at.get(x.dataset.fly!)!;
@@ -245,8 +249,8 @@ function Lobby(c: Ctx) {
           <ul className="watch__l">
             {watchers.map((m) => (
               <li key={m.id}>{isHost && seated < MAX
-                ? <button className="who" type="button" aria-label={S.cnSeatAria(m.name)} onClick={() => act({ type: 'setRole', player: m.id, team: smallerTeam(v), role: 'guesser' })}><Av m={m} me={m.id === me} /><span>{m.name}</span></button>
-                : <span className="who"><Av m={m} me={m.id === me} /><span>{m.name}</span></span>}
+                ? <button className="who" type="button" aria-label={S.cnSeatAria(m.name)} onClick={() => act({ type: 'setRole', player: m.id, team: smallerTeam(v), role: 'guesser' })}><Av m={m} me={m.id === me} vt /><span>{m.name}</span></button>
+                : <span className="who"><Av m={m} me={m.id === me} vt /><span>{m.name}</span></span>}
               </li>
             ))}
           </ul>
@@ -374,7 +378,7 @@ function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
           const m = who(p);
           if (!m) return null;
           const body = <>
-            <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} />
+            <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt />
             <span className="place__n">{m.name}</span>
             <span className="place__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
           </>;
@@ -668,6 +672,8 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
           </button>
         );
       })}
+      {/* рамка дошки для переходу між екранами: летить вона, а не плитки (ім’я на дошці відрізало б їх від натисків); останньою, бо tileAt рахує дітей */}
+      <i className="cn-board__vt" aria-hidden="true" />
     </div>
   );
 
@@ -784,7 +790,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
                   <span className="team__name"><span>{S.cnTeam[t]}</span></span>
                   <span className="score__n">{v.found[t]}<small>{S.cnOf(v.total[t])}</small></span>
                   <span className="ppl">
-                    {shown.map((p) => { const m = who(p); return m && <Badged key={p} m={m} me={p === me} capt={v.seats[p]?.role === 'captain'} sm label />; })}
+                    {shown.map((p) => { const m = who(p); return m && <Badged key={p} m={m} me={p === me} capt={v.seats[p]?.role === 'captain'} sm label vt={!over} />; })}
                     {shown.length < ids.length && <span className="count">+{ids.length - shown.length}</span>}
                   </span>
                   <Pips n={v.found[t]} total={v.total[t]} />
@@ -839,7 +845,7 @@ function Panel({ t, v, me, room, who }: Ctx & { t: Team }) {
       <ul className="roster" aria-label={S.cnRoster}>
         {ids.map((p) => {
           const m = who(p);
-          return m && <li key={p}><Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} /><span className="roster__n">{m.name}</span></li>;
+          return m && <li key={p}><Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={v.phase !== 'over'} /><span className="roster__n">{m.name}</span></li>;
         })}
       </ul>
       <div className="history">
@@ -906,7 +912,7 @@ function Results({ v, room, me, act, who, sealed, backToRoom }: Ctx & { backToRo
               return m && (
                 <li key={p}>
                   {(streak[p] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[p])}><i className="i i-flame" />{streak[p]}</span>}
-                  <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} />
+                  <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt />
                   <span className="res__n">{m.name}</span>
                   <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" />{m.wins}</span></span>
                 </li>
@@ -918,7 +924,7 @@ function Results({ v, room, me, act, who, sealed, backToRoom }: Ctx & { backToRo
           <div className="res__rest">
             {rest.map((p) => {
               const m = whom(p);
-              return m && <span key={p} className="who"><Av m={m} me={p === me} /><span className="who__n">{m.name}</span><span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></span>;
+              return m && <span key={p} className="who"><Av m={m} me={p === me} vt /><span className="who__n">{m.name}</span><span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></span>;
             })}
           </div>
         )}

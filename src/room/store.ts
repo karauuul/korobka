@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { Profile, RoomBoot, RoomView, UserId } from '../shared/protocol.ts';
+import { transition } from '../shared/vt.ts';
 
 export type State = {
   code: string;
@@ -20,16 +21,41 @@ export type State = {
 };
 
 let state: State;
+let shown: State;   // що бачить React: під час переходу на кадр відстає від state, доки браузер знімає старий екран
+let held = false;
 const subs = new Set<() => void>();
 
-export const get = () => state;
-export const init = (s: State) => { state = s; };
-export function set(patch: Partial<State>) {
-  state = { ...state, ...patch };
+/** Ключ екрана: кімната, лобі, гра, підсумки; null до кімнати (крок профілю, очікування першого знімка). */
+export function screen(s: State): 'room' | 'setup' | 'play' | 'over' | null {
+  if (!s.me || s.landing || !s.room || s.full) return null;
+  const ses = s.room.session;
+  if (!ses || s.peek === ses.id) return 'room';
+  const phase = (ses.view as { phase?: unknown }).phase;
+  return phase === 'setup' ? 'setup' : phase === 'over' ? 'over' : 'play';
+}
+
+const notify = () => {
+  held = false;
+  shown = state;
   for (const f of subs) f();
+};
+
+export const get = () => state;
+export const init = (s: State) => { state = shown = s; };
+/** Новий стан одразу (get() його бачить); екран, що змінився, React показує через перехід (shared/vt.ts).
+ *  still: перший знімок після (пере)підключення, без руху. Зміни, що прийшли, поки браузер знімає старий кадр, ідуть тим самим рендером. */
+export function set(patch: Partial<State>, still = false) {
+  const was = screen(state);
+  state = { ...state, ...patch };
+  if (held) return;
+  const now = screen(state);
+  if (!still && was && now && was !== now) {
+    held = true;
+    transition(notify);
+  } else notify();
 }
 const subscribe = (f: () => void) => {
   subs.add(f);
   return () => { subs.delete(f); };
 };
-export const useStore = () => useSyncExternalStore(subscribe, get);
+export const useStore = () => useSyncExternalStore(subscribe, () => shown);

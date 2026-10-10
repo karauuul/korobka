@@ -58,7 +58,7 @@
 .room .hero{grid-column:span 8;container-type:inline-size}
 /* «Детектив» (5.7 em) не влазить у сцену 1024 і телефон 360 на 112/52: кегль не більший за ширину сцени */
 .room .hero__title{font-size:min(var(--fs-hero),100cqi / 5.8)}
-.room .hero__art .art-cn{--u:16px;--bx:80%;--by:40%}
+.room .hero__art .art-cn{--u:16px;--bx:80cqw;--by:40cqh}
 .room .hero__art .art-dc{--u:15px;--fx:76%;--fy:52%}
 .room .hero__art::after{background:
   linear-gradient(90deg,var(--s-hero) 0%,rgb(11 12 18/.94) 36%,rgb(11 12 18/.82) 50%,rgb(11 12 18/.4) 62%,transparent 78%),
@@ -121,11 +121,11 @@ button.lb__row:hover{background:rgb(255 255 255/.04)}
 /* планшет: шапка вже стиснута в base.css; плитки ігор діляться навпіл */
 @media (max-width:1279px){
   .room .switch{width:calc(50% - 7px);flex:1 1 0}
-  .room .hero__art .art-cn{--u:12px;--bx:86%;--by:34%}   /* сцена вужча: дошка відходить від мети й місць */
+  .room .hero__art .art-cn{--u:12px;--bx:86cqw;--by:34cqh}   /* сцена вужча: дошка відходить від мети й місць */
   .room .hero__art .art-dc{--u:12px;--fx:84%}
 }
 @media (min-width:768px) and (max-width:1023px){
-  .room .hero__art .art-cn{--u:14px;--bx:80%;--by:36%}
+  .room .hero__art .art-cn{--u:14px;--bx:80cqw;--by:36cqh}
   .room .hero__art .art-dc{--u:14px;--fx:78%}
   .room .hero{grid-column:1/-1;min-height:620px}
   .side{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -140,7 +140,7 @@ button.lb__row:hover{background:rgb(255 255 255/.04)}
   .room{display:flex;flex-direction:column}
   .room .hero{--art-h:200px;padding-bottom:16px}
   .room .hero__art{height:calc(var(--art-h) + 40px)}
-  .room .hero__art .art-cn{--u:8.6px;--bx:50%;--by:47%}
+  .room .hero__art .art-cn{--u:8.6px;--bx:50cqw;--by:47cqh}
   .room .hero__art .art-dc{--u:7px;--fx:50%;--fy:62%}
   .room .hero__art::after{background:linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.75) 18%,transparent 46%)}
   .room .hero .meta{margin-top:14px;font-size:16px;gap:8px 20px}
@@ -324,3 +324,22 @@ div.pm__row:hover{background:none}
   .entry--invite .me__stage .av{--size:96px}
   .dock--kb{bottom:var(--kb,0px)}
 }
+
+/* ---------- перехід між екранами кімнати (shared/vt.ts, system.md «Рух») ----------
+   Кімната → лобі → гра → підсумки → кімната: дошка сцени розгортається в дошку гри, аватари перелітають на нові місця.
+   Імена лише під html.is-vt (від виклику до кінця переходу): поза ним дошка не сплющена й усе ловить натиски.
+   Корінь і все, на що тиснуть, імені не мають (названий елемент разом з нащадками натисків не ловить): нова сторінка
+   під перельотами жива одразу. Аватар з ім’ям усередині кнопки віддає натиск кнопці. */
+:root{view-transition-name:none}
+::view-transition{pointer-events:none}
+/* рамка дошки сцени й лобі: дошка ± 28em × 22em від її центру, обрізана краєм арту (знімок переходу краю предка не знає,
+   а так він і в польоті той самий, що на екрані). Центр дошки в cqw/cqh арту (.art-cn тут контейнер), тож рахується і всередині рамки */
+.hero__art .art-cn,.band__art>.art-cn{container-type:size}
+.art__vt{position:absolute;overflow:clip;left:max(0px,var(--bx) - 28em);right:max(0px,100cqw - var(--bx) - 28em);
+  top:max(0px,var(--by) - 22em);bottom:max(0px,100cqh - var(--by) - 22em)}
+.art__vt>.board{left:min(var(--bx),28em);top:min(var(--by),22em)}
+.is-vt .hero__art .art__vt{view-transition-name:art}
+.is-vt [data-vt]{view-transition-name:var(--vt)}
+.is-vt::view-transition-group(*){animation-duration:var(--d-hero);animation-timing-function:var(--ease-in-out)}
+/* хто є лише на одному з двох екранів, з’являється чи гасне на місці, коротко */
+.is-vt::view-transition-old(*):only-child,.is-vt::view-transition-new(*):only-child{animation-duration:var(--d-base)}

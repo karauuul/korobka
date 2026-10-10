@@ -96,7 +96,7 @@ function onMessage(m: ServerMsg) {
       backOnline();
       // хто прийшов, тримається 1.5 с: наступний знімок (зміна профілю, вибір гри) не обриває рух посередині,
       // а після паузи «← Кімната» поверх сесії не повторює його
-      const came = first ? [] : arrivals(get().room, m.room), renew = first || came.length > 0;
+      const still = first, came = first ? [] : arrivals(get().room, m.room), renew = first || came.length > 0;
       if (renew) clearTimeout(calm);
       if (came.length) calm = setTimeout(() => set({ arrived: [] }), 1500);
       const arrived = first ? [] : [...get().arrived.filter((id) => !came.includes(id)), ...came];   // останній у кінці: його колір на плитці
@@ -107,7 +107,8 @@ function onMessage(m: ServerMsg) {
         clearTimeout(mint);
         mint = setTimeout(() => set({ back: false }), BACK);
       }
-      set({ ...track(get().room, m.room), room: m.room, offline: false, ...(back ? { back } : {}), ...(renew ? { arrived } : {}) });
+      // перший знімок нового сокета міняє екран без переходу (гра скінчилась, поки зв’язку не було)
+      set({ ...track(get().room, m.room), room: m.room, offline: false, ...(back ? { back } : {}), ...(renew ? { arrived } : {}) }, still);
       for (let i = afterRev.length - 1; i >= 0; i--) if (m.room.rev >= afterRev[i].rev) afterRev.splice(i, 1)[0].done({ ok: true });
       maybeReload();
       break;
