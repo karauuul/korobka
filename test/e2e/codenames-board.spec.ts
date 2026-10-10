@@ -2,6 +2,7 @@
 // Кожна плитка: один кегль на дошку, ≥ 13 px від 360, слово в один рядок і всередині плитки, чипи й знак ключа не лягають на слово.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
+import { S } from '../../src/shared/strings/index.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -265,7 +266,7 @@ for (const width of [320, 375]) {
 }
 
 // Рух від подій (UX PR 8, рев’ю #24). Стенд застосовує reveal, window.give і window.rebase до знімка
-type W = Window & { give: (w: string, n: number) => void; rebase: () => void };
+type W = Window & { give: (w: string, n: number) => void; rebase: () => void; redraw: () => void };
 /** Рахунок і повні точки обох команд: «4 4». */
 const scores = (page: Page) => page.evaluate(() => (['a', 'b'] as const).map((t) => {
   const panel = document.querySelector(`main .team--${t}`)!;
@@ -300,6 +301,9 @@ for (const [width, height] of [[1440, 900], [375, 553]] as const) {
       await new Promise((r) => setTimeout(r, 120));
       return {
         flip: !!document.querySelector('.tile[data-i="2"].is-flip'),
+        // ключ у тексті: мітка плитки, оголошення cn-say і рядок логу
+        text: [document.querySelector('.tile[data-i="2"]')!.getAttribute('aria-label'), document.querySelector('.cn-say')!.textContent,
+          document.querySelector('.log')?.textContent ?? ''].join(' | '),
         s: (['a', 'b'] as const).map((t) => {
           const panel = document.querySelector(`main .team--${t}`)!;
           return `${panel.querySelector('.score__d')!.textContent} ${panel.querySelectorAll('.pips i:not(.off)').length}`;
@@ -308,7 +312,10 @@ for (const [width, height] of [[1440, 900], [375, 553]] as const) {
     });
     expect(mid.flip, 'плитка ще перевертається').toBe(true);
     expect(mid.s, 'колір ключа не видно до кінця перевороту').toEqual(before);
+    expect(mid.text, 'текст не називає ключ до кінця перевороту').not.toContain(S.cnKey.b);
     await expect.poll(() => scores(page)).toEqual([before[0], '5 5']);
+    await expect(page.locator('.tile[data-i="2"]')).toHaveAttribute('aria-label', new RegExp(`${S.cnOpen}, ${S.cnKey.b}`));
+    await expect(page.locator('.cn-say')).toContainText(S.cnKey.b);
     await ctx.close();
   });
 }
@@ -320,6 +327,19 @@ test('перепідключення посеред падіння підказ�
   await page.evaluate(() => { (window as unknown as W).rebase(); (window as unknown as W).give('море', 2); });
   await expect(page.locator('.clue__word')).toHaveText('море');
   await expect(page.locator('main.cn')).not.toHaveClass(/\bis-drop\b/, { timeout: 300 });
+  await ctx.close();
+});
+
+test('перепідключення посеред відкриття з тим самим знімком: відкриття одразу кінцеве', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  await revealBlue(page);
+  await page.evaluate(() => { (window as unknown as W).rebase(); (window as unknown as W).redraw(); });
+  await expect(page.locator('.tile.is-flip')).toHaveCount(0, { timeout: 300 });
+  await expect(page.locator('.cn-fly')).toHaveCount(0, { timeout: 300 });
+  await expect(page.locator('main .team--b .score__d')).toHaveText('5', { timeout: 300 });
+  expect((await scores(page))[1]).toBe('5 5');
+  expect(await shown(page, 'main .team--b .score__d')).toBe('1');
+  await expect(page.locator('.cn-say')).toContainText(S.cnKey.b);
   await ctx.close();
 });
 

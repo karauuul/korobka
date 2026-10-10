@@ -237,7 +237,7 @@ function draw() {
 }
 // хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає
 // підказку від того, хто підказує в команді, чий хід (так само «Надіслати» в композері); window.rebase(): наступний знімок як
-// перший після перепідключення
+// перший після перепідключення; window.redraw(): той самий знімок ще раз
 function pass() {
   if (!f) return;
   const v = f.view, team: Team = v.team === 'a' ? 'b' : 'a';
@@ -251,7 +251,7 @@ function give(word: string, number: number) {
     log: [...v.log, { n: v.log.length + 1, kind: 'clue', team: v.team, word, number }] };
   draw();
 }
-Object.assign(window, { pass, give, rebase });
+Object.assign(window, { pass, give, rebase, redraw: () => draw() });
 function apply(a: Action) {
   if (a.type === 'endTurn') return pass();
   if (a.type === 'clue' && typeof a.number === 'number') return give(a.word, a.number);

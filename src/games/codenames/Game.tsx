@@ -629,17 +629,18 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   // самого сокета: перший знімок, перезавантаження, перепідключення й нова партія не анімуються
   const reveals = v.log.reduce((n, e) => n + Number(e.kind === 'reveal'), 0);
   const flipBeat = useBeat(reveals, match, Infinity).n;
-  const seen = useRef({ n: reveals, beat: flipBeat, found: v.found });
+  const sock = epochNow();
+  const seen = useRef({ n: reveals, beat: flipBeat, found: v.found, sock, match });
   const [flipping, setFlipping] = useState<number | null>(null);
   const [held, setHeld] = useState<View['found'] | null>(null);
   const [landed, setLanded] = useState<{ key: Team; n: number } | null>(null);
-  const flight = useRef<{ anims: Animation[]; fly: HTMLElement | null; timer?: ReturnType<typeof setTimeout> }>({ anims: [], fly: null });
+  const flight = useRef<{ anims: Animation[]; fly: HTMLElement | null; timers: ReturnType<typeof setTimeout>[] }>({ anims: [], fly: null, timers: [] });
   const stopRun = () => {
     const r = flight.current;
     for (const a of r.anims) a.cancel();
     r.fly?.remove();
-    clearTimeout(r.timer);
-    flight.current = { anims: [], fly: null };
+    for (const t of r.timers) clearTimeout(t);
+    flight.current = { anims: [], fly: null, timers: [] };
   };
   // відкриття одразу в кінцевому стані: інша ширина перебудувала дошку й рахунок, увімкнули reduced motion, реванш чи перепідключення
   const settle = () => {
@@ -658,22 +659,29 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   }, [phone, reduce]);
   useLayoutEffect(() => {
     const was = seen.current;
-    seen.current = { n: reveals, beat: flipBeat, found: v.found };
+    seen.current = { n: reveals, beat: flipBeat, found: v.found, sock, match };
+    // перепідключення чи нова партія посеред відкриття: кінцевий стан одразу, навіть коли відкриттів стільки ж
+    if (sock !== was.sock || match !== was.match) return settle();
     if (reveals === was.n) return;
     if (reveals < was.n || last === null || flipBeat === was.beat) return settle();
     stopRun();
     setLanded(null);
-    setFlipping(last);
     const key = v.board[last].key, tileEl = tileAt(last);
-    if ((key !== 'a' && key !== 'b') || !tileEl || reduce || !motion(1)) return setHeld(null);
+    // без руху (reduced motion) плитка не перевертається: ключ і рахунок одразу
+    if (!tileEl || reduce || !motion(1)) return settle();
+    setFlipping(last);
+    const r = flight.current;
+    // запобіжник: кінець перевороту приходить подією animationend (прихована вкладка її затримує), а ключ у тексті чекає на нього
+    const hero = parseFloat(cssVar('--d-hero')) || 640;
+    r.timers.push(setTimeout(() => setFlipping((f) => (f === last ? null : f)), hero + 200));
+    if (key !== 'a' && key !== 'b') return setHeld(null);
     setHeld(was.found);
     const LAND = 560, FLY = 520;   // LAND: плитка лягла (.is-flip у codenames.css)
     const at = phone ? LAND : LAND + FLY;
-    const r = flight.current;
-    r.timer = setTimeout(() => {
+    r.timers.push(setTimeout(() => {
       setHeld(null);
       setLanded({ key, n: v.found[key] });
-    }, at);
+    }, at));
     // на телефоні рахунок унизу, під дошкою: летіти нема куди, піп просто наповнюється. Ціль: порожня точка, що зараз наповниться
     const pip = !phone && mainRef.current?.querySelector<HTMLElement>(`.team--${key} .pips i:nth-child(${v.found[key]})`);
     if (!pip) return;
@@ -690,7 +698,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
     ], { duration: FLY, delay: LAND, easing: cssVar('--ease-in-out'), fill: 'backwards' });
     f.onfinish = () => fly.remove();
     r.anims.push(f);
-  }, [reveals]);
+  }, [reveals, sock, match]);
   // плитка лягла: новий рахунок прокручується, нова точка сідає
   useLayoutEffect(() => {
     if (!landed) return;
@@ -732,7 +740,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
         const marks = marksOn(v, i, me).map(who).filter((m) => m !== undefined);
         const cap = phone ? 2 : 3;   // до 3 чипів (на телефоні 2), а коли більше, останнє місце бере «+N»
         const shown = marks.length > cap ? marks.slice(0, cap - 1) : marks;
-        const state = t.by !== null ? `${S.cnOpen}, ${S.cnKey[t.key ?? 'n']}` : t.key ? `${S.cnClosed}, ${S.cnKey[t.key]}` : S.cnClosed;
+        const state = i === flip ? S.cnOpen : t.by !== null ? `${S.cnOpen}, ${S.cnKey[t.key ?? 'n']}` : t.key ? `${S.cnClosed}, ${S.cnKey[t.key]}` : S.cnClosed;
         return (
           // aria-disabled, а не disabled: вимкнена кнопка випадає з фокуса, і стрілки спотикались би об відкриті плитки
           <button key={i} type="button" className={`${tileClass(v, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}`}
@@ -760,7 +768,8 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   // а останнє відкриття лишається читабельним рядком логу з ключем, хоч би що потім казала смуга
   const nw = news(v);
   const nwBy = nw.card !== null ? who(v.board[nw.card].by ?? undefined) : undefined;
-  const say = over ? '' : [
+  // ключ плитки, що ще перевертається, текст не називає (як і рахунок): скрінрідер чує його, коли вона лягла
+  const say = over || (flip !== null && flip === nw.card) ? '' : [
     nw.card !== null && S.cnSay(tileWord(v.board[nw.card].word), S.cnKey[v.board[nw.card].key ?? 'n'], nwBy?.name),
     nw.turn && S.cnTurn[nw.turn],
   ].filter(Boolean).join('. ');
@@ -770,7 +779,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const text = c.notice ?? (composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null);
   const line: ReactNode = <>
     {text === null && last !== null && (
-      <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b><span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span> · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>
+      <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b>{last !== flip && <span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span>} · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>
     )}
     <span className="log__live" role="status">{text}</span>
   </>;
