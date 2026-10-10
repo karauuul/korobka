@@ -749,17 +749,22 @@ test('шапка телефону того, хто керує, на 320 і 375: 
     await expect(page.locator('.fit__n')).toContainText('4');
     await check('кімната', 2);   // посилання, я
     await expect(page.locator('.dock .btn--primary')).toHaveText('Грати');   // ready, а не лише показані онлайн
-    await page.locator('.dock .btn--primary').click();
-    await expect(page.locator('main.launch')).toBeVisible();
+    // док перші 500 мс тапів не бере (на завантаженій машині малюється пізніше), тож повтор, як у тесті меню корони
+    await expect(async () => {
+      if (await page.locator('main.room').isVisible()) await page.locator('.dock .btn--primary').click();
+      await expect(page.locator('main.launch')).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await check('лобі', 4);   // «←», посилання, корона, я
     await page.locator('.mbar .back').click();
     await expect(page.locator('main.room')).toBeVisible();
     await check('підгляд', 4);   // пігулка замість «←»
     await page.locator('.dock .live').click();
     await expect(page.locator('main.launch')).toBeVisible();
-    await page.waitForTimeout(600);   // «Почати» на місці пігулки не бере тап у перші 500 мс доку
-    await page.getByRole('button', { name: S.cnStart }).click();
-    await expect(page.locator('.cn-board .tile')).toHaveCount(25);
+    // «Почати» на місці пігулки так само не бере тап у перші 500 мс доку
+    await expect(async () => {
+      if (await page.locator('main.launch').isVisible()) await page.getByRole('button', { name: S.cnStart }).click();
+      await expect(page.locator('.cn-board .tile')).toHaveCount(25, { timeout: 1000 });
+    }).toPass();
     await check('гра', 4);
     await page.getByRole('button', { name: S.hostMenu }).click();
     const menu = page.getByRole('dialog', { name: S.hostMenu });

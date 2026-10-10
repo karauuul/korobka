@@ -192,7 +192,7 @@ function track(prev: RoomView | null, next: RoomView): Partial<State> {
   return { ...(unpeek(prev, next) ? { peek: null } : {}), ...skew(next.now) };
 }
 
-/** Зсув годинника з now сервера (welcome, знімок, heartbeat): найменший зразок сокета (clock.ts). У стор лише зміна від 100 мс,
+/** Зсув годинника з now сервера (welcome, знімок, heartbeat): найменший зразок сокета за 2 хв (clock.ts). У стор лише зміна від 100 мс,
  *  інакше кожен трохи швидший знімок перезаводив би таймер хвилин пігулки. */
 function skew(now: number): Partial<State> {
   const k = clock.see(now);

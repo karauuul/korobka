@@ -478,6 +478,64 @@ test('стара сесія Кодових імен в over без captained: «
   }
 });
 
+// Рев’ю #25: сесія, записана до match і matchEndedAt, стояла в підсумках під час деплою: кінець партії з matches, інакше остання
+// дія кімнати, і пишеться одразу (хвилини пігулки на підсумках не ростуть після рестарту)
+test('стара сесія в over без matchEndedAt: кінець з matches, без рядка остання дія кімнати', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  let srv = await start({ port: 0, dataDir });
+  port = srv.port;
+  const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
+  /** Сесія без нових полів, як її писала стара збірка; started: інший старт партії (рядка matches з ним немає). */
+  const legacy = (started?: number) => {
+    const db = openDb(dataDir);
+    const row = db.room(code)!;
+    const { match: _m, matchEndedAt: _e, ...old } = JSON.parse(row.session!) as Record<string, unknown>;
+    if (started !== undefined) old.matchStartedAt = started;
+    db.saveRoom(row.owner, row.pick, JSON.stringify(old), row.memory, row.rev, row.updated_at, code);
+    const finished = db.played(code, 0).at(-1)!.finished_at, updated = row.updated_at;
+    db.close();
+    return { finished, updated };
+  };
+  const restart = async () => {
+    bots[0].ws?.close();
+    await srv.close();
+    return async () => {
+      srv = await start({ port, dataDir });
+      await bots[0].connect();
+      return bots[0].until((x) => x.session !== null);
+    };
+  };
+  try {
+    for (const b of bots) assert.equal((await b.profile()).status, 200);
+    code = (await bots[0].http('POST', '/api/rooms')).body.code;
+    for (const b of bots) await b.connect();
+    await bots[0].until((x) => x.members.filter((m) => m.online).length === 4);
+    ok(await bots[0].send({ t: 'game.launch' }));
+    await bots[0].until((x) => (x.session?.view as unknown as CnView | undefined)?.startBlockers.length === 0);
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'start' } }));
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'endGame' } }));
+    await bots[0].until((x) => (x.session?.view as unknown as CnView).phase === 'over');
+    bots.slice(1).forEach((b) => b.ws?.close());
+
+    let up = await restart();
+    const a = legacy();
+    let r = await up();
+    assert.deepEqual([r.session!.match, r.session!.matchEndedAt], [0, a.finished], 'кінець з рядка matches тієї самої партії');
+    const db = openDb(dataDir);
+    assert.equal(JSON.parse(db.room(code)!.session!).matchEndedAt, a.finished, 'записано одразу');
+    db.close();
+
+    up = await restart();
+    const b = legacy(1);
+    r = await up();
+    assert.equal(r.session!.matchEndedAt, b.updated, 'без рядка matches: остання дія кімнати');
+  } finally {
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('історія вечора: партії, +N, серії, рестарт, новий вечір після 6 год', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
   let srv = await start({ port: 0, dataDir, games: { codenames: fake } });

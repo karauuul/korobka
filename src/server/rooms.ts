@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { GAMES, type GameId } from '../games/meta.ts';
 import { GameError, type Ctx, type GameDef, type Memory, type Outcome } from '../games/types.ts';
 import { CLOSE, type ClientMsg, type MemberView, type Played, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
-import type { Db } from './db.ts';
+import type { Db, RoomRow } from './db.ts';
 
 export type Defs = Partial<Record<GameId, GameDef<unknown, unknown, unknown>>>;
 type Log = (ev: string, data?: object) => void;
@@ -146,6 +146,19 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     db.touchRoom(now, r.code);
   }
 
+  /** Сесія, записана до matchEndedAt, піднялась у підсумках: кінець з рядка matches тієї самої партії (started_at = matchStartedAt),
+   *  а без нього остання дія кімнати, але не «зараз» (хвилини пігулки на підсумках інакше росли б). Пишеться одразу, без rev++ і
+   *  без руху updated_at (від нього рахується новий вечір). */
+  function legacyEnd(r: Room, row: RoomRow) {
+    const s = r.session, def = s && defs[s.game];
+    if (!s || !def || s.matchEndedAt !== undefined) return;
+    let over = false;
+    try { over = !!def.result?.(s.state); } catch { /* код гри: без кінця, як і було */ }
+    s.match ??= 0;
+    s.matchEndedAt = over ? db.played(r.code, 0).findLast((m) => m.started_at === s.matchStartedAt)?.finished_at ?? row.updated_at : null;
+    db.saveRoom(r.ownerId, r.pick, JSON.stringify(s), row.memory, row.rev, row.updated_at, r.code);
+  }
+
   function load(code: string): Room | null {
     const hit = live.get(code);
     if (hit) return hit;
@@ -160,6 +173,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       eveningAt: row.evening_at, evening: db.played(code, row.evening_at).map(played),
       clients: new Set(), away: new Map(), resumed: resumedOf(code), kicked: new Set(), ring: [], emptyAt: clock.now(),
     };
+    legacyEnd(r, row);
     evening(r, clock.now());
     if (r.session) defs[r.session.game]?.restore?.(r.session.state, r.memory);
     live.set(code, r);
