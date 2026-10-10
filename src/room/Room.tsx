@@ -168,9 +168,9 @@ export function App() {
   // поверх кімнати під час сесії: пігулка живої гри (стан від гри, status.ts) у шапці й на місці головної дії, з хвилинами партії
   const live = session && !inGame ? statusOf(session.game, session.view, room) : undefined;
   // хвилини партії: від її старту (годинник сервера, зведений до клієнта); після кінця стоять на тривалості (matchEndedAt)
-  // підсумки без кінця партії (сервер старої збірки): без хвилин, а не число, що росте
+  // старт партії невідомий (сесія старої збірки до наступного старту) чи підсумки без кінця: без хвилин, а не число з лобі чи що росте
   const unknownEnd = !!session && session.matchEndedAt == null && (session.view as { phase?: unknown }).phase === 'over';
-  const since = session && !inGame && !unknownEnd ? session.matchStartedAt + s.skew : undefined;
+  const since = session && !inGame && !unknownEnd && session.matchStartedAt != null ? session.matchStartedAt + s.skew : undefined;
   const until = session && !inGame && session.matchEndedAt != null ? session.matchEndedAt + s.skew : undefined;
   const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? setCrown : undefined, fresh, live, ret: toGame };
   const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh, notice: ended, live, since, until, ret: toGame };

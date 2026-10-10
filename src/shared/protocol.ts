@@ -23,8 +23,9 @@ export type RoomView = {
   members: MemberView[];                            // усі учасники, клієнт фільтрує за online; name уже з суфіксом «2»
   ready: number;                                    // скільки сяде за стіл при запуску: після рестарту online показує й тих, хто ще перепідключається
   // match: номер партії в сесії («Ще раз» +1, скидає підгляд); matchStartedAt: старт поточної партії (start чи rematch, до того
-  // запуск чи кінець попередньої), matchEndedAt: її кінець (over) або null; обидва в годиннику сервера, для хвилин пігулки живої гри
-  session: { id: string; game: GameId; match: number; matchStartedAt: number; matchEndedAt: number | null; view: Projected<unknown> } | null;
+  // запуск чи кінець попередньої; null: невідомий, сесія старої збірки до наступного старту), matchEndedAt: її кінець (over) або null;
+  // обидва в годиннику сервера, для хвилин пігулки живої гри
+  session: { id: string; game: GameId; match: number; matchStartedAt: number | null; matchEndedAt: number | null; view: Projected<unknown> } | null;
   evening: Played[];                                // партії вечора від найдавнішої: «Вечір», «Остання гра», +N і серії
 };
 
