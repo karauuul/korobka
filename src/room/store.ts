@@ -25,6 +25,9 @@ let shown: State;   // що бачить React: під час переходу �
 let held = false;
 let wait = 0, seq = 0;   // номер переходу, що чекає чанк гри (0: ніхто не чекає)
 const subs = new Set<() => void>();
+const raw = new Set<(s: State) => void>();
+/** Кожен новий стан, і той, що React через перехід не показав окремим рендером (end-notice бачить кожну зміну контексту). */
+export const watch = (f: (s: State) => void) => { raw.add(f); return () => { raw.delete(f); }; };
 
 /** Ключ екрана: кімната, лобі, гра, підсумки; null до кімнати (крок профілю, очікування першого знімка). */
 export function screen(s: State): 'room' | 'setup' | 'play' | 'over' | null {
@@ -55,6 +58,7 @@ export const init = (s: State) => { state = shown = s; };
 export function set(patch: Partial<State>, still = false) {
   const was = screen(state);
   state = { ...state, ...patch };
+  for (const f of raw) f(state);
   // перший знімок після перепідключення не чекає чанка: показуємо одразу, без переходу
   if (held && still && wait) return notify();
   if (held) return;

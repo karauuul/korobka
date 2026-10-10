@@ -2,18 +2,21 @@
 // Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії.
 import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
+import type { UserId } from '../shared/protocol.ts';
 import { useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
-import { Bar, MBar, PlayerMenu } from './Capsule.tsx';
-import { gameView, sinceTap, turnOf } from './games.ts';
+import { Bar, HostMenu, MBar, PlayerMenu } from './Capsule.tsx';
+import type { HostAction } from './game-props.ts';
+import { endKey, latch } from './end-notice.ts';
+import { endScope, gameView, sinceTap, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { LastGame, Players, Table, Wins } from './Side.tsx';
 import { Cta, Rules, Stage } from './Stage.tsx';
-import { get, set, useStore } from './store.ts';
-import { PHONE, cls, useMedia } from './ui.tsx';
+import { get, set, useStore, watch, type State } from './store.ts';
+import { PHONE, cls, useMedia, type Anchor } from './ui.tsx';
 
 const sendGame = (a: unknown) => send({ t: 'game.action', a });
 
@@ -26,6 +29,39 @@ function backToRoom() {
   const phase = (s.view as { phase?: unknown }).phase;
   if (room.hostId === me?.id && (phase === undefined || phase === 'setup' || phase === 'over')) void send({ t: 'game.end' });
   else set({ peek: s.id });
+}
+
+/** Завершення з меню корони: меню на ту мить уже закрите, тож відмову (без зв’язку, без ack за 5 с, від’ємний ack) гра показує
+ *  своїм рядком стану, як відмови власних дій (GameProps.notice), а поверх кімнати її бере підпис «Повернутися» (Cta).
+ *  Відмова прив’язана до контексту в мить надсилання (end-notice.ts): лише останній запит, і перша ж зміна сесії, фази, того, хто
+ *  керує, чи scope пункту завершення (хід, партія) гасить її назавжди; кожен стан стору, не лише показаний. Живе 3 с, як відмова
+ *  дії в грі. Жодного діалогу з асинхронного колбека. */
+function useEndNotice(): [string | null, (msg: HostAction['msg']) => void] {
+  const [text, setText] = useState<string | null>(null);
+  const cur = useRef<ReturnType<typeof latch> | null>(null);
+  const keyOf = (st: State) => endKey(st, endScope);
+  useEffect(() => watch((st) => {
+    if (cur.current && !cur.current.see(keyOf(st))) {
+      cur.current = null;
+      setText(null);
+    }
+  }), []);
+  useEffect(() => {
+    if (!text) return;
+    const t = setTimeout(() => { setText(null); cur.current = null; }, 3000);
+    return () => clearTimeout(t);
+  }, [text]);
+  const end = async (msg: HostAction['msg']) => {
+    const k = keyOf(get());
+    if (!k) return;
+    const l = (cur.current = latch(k));
+    setText(null);
+    const a = await send(msg);
+    if (cur.current !== l || !l.open) return;
+    if (a.ok || a.code === 'PHASE' || a.code === 'STALE') return void (cur.current = null);
+    setText(a.code === 'OFFLINE' ? S.offline : S.tryAgain);   // засувка лишається: зміна контексту погасить і показану відмову
+  };
+  return [text, end];
 }
 
 const Wait = ({ now }: { now?: boolean }) => <div className={cls('wait', now && 'wait--now')}><i className="spark spark--load" aria-hidden="true" /></div>;
@@ -61,7 +97,9 @@ const Logo = () => <span className="logo"><i className="spark" aria-hidden="true
 
 export function App() {
   const s = useStore(), phone = useMedia(PHONE);
-  const [profile, setProfile] = useState(false), [menu, setMenu] = useState<string | null>(null);
+  const [profile, setProfile] = useState(false), [menu, setMenu] = useState<{ id: UserId; at: Anchor } | null>(null);
+  const [crown, setCrown] = useState<Anchor | null>(null);   // меню корони: звідки відкрите
+  const [ended, endSession] = useEndNotice();
   const { room, me } = s, session = (me && room?.session) || null;   // сесія лише з профілем: 4001 вимикає увагу й Wake Lock
   const inGame = !!session && s.peek !== session.id;
 
@@ -125,11 +163,12 @@ export function App() {
   if (!room) return <div className="app"><header className="bar"><Logo />{s.limited && <p className="conn conn--off is-on" role="status">{S.codeTooMany}</p>}</header>{!s.limited && <Wait />}</div>;
 
   const online = room.members.filter((m) => m.online);
-  const pick = room.hostId === me.id ? setMenu : undefined;   // меню гравця лише в того, хто керує
-  const picked = menu ? online.find((m) => m.id === menu) : undefined;
+  const host = room.hostId === me.id;
+  const pick = host ? (id: UserId, at: Anchor) => setMenu({ id, at }) : undefined;   // меню гравця лише в того, хто керує
+  const picked = menu ? online.find((m) => m.id === menu.id) : undefined;
   const fresh = s.arrived;
-  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, fresh };
-  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh };
+  const bar = { room, me, online, inGame, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true), pick, crown: host && session ? setCrown : undefined, fresh };
+  const stage = { room, me: me.id, online, offline: s.offline, restarting: s.restarting, fresh, notice: ended };
   const side = { room, me, online, pick, fresh };
   // права колонка за станом (01-room): поки вечір порожній і ні в кого з присутніх немає перемог, стіл на всю висоту; далі «Перемоги»
   // й «Вечір». Новий вечір у тих, хто вже вигравав: «Перемоги» і стіл під ними, доки не скінчиться перша партія
@@ -143,7 +182,7 @@ export function App() {
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         {inGame
           ? <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session!.id}><Suspense fallback={<Loading />}>
-              <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} />
+              <G view={session!.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} sealed={s.offline || s.restarting} notice={ended} />
             </Suspense></Guard> : <Wait />}</div>
           : <main className="room" inert={s.offline}>
               <Stage {...stage} phone={phone} />
@@ -158,7 +197,8 @@ export function App() {
             </main>}
       </div>
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
-      {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id && picked.online} onClose={() => setMenu(null)} />}
+      {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id && picked.online} at={menu?.at} onClose={() => setMenu(null)} />}
+      {crown && host && session && <HostMenu game={session.game} sid={session.id} view={session.view} at={crown} end={endSession} onClose={() => setCrown(null)} />}
     </>
   );
 }

@@ -1,5 +1,5 @@
 // Дрібні спільні шматки кімнати: аватар, корона, арт ігор, медіазапит, «Запросити».
-import { Fragment, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type RefObject } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { Avatar } from '../shared/avatar.ts';
 import type { RoomView, UserId } from '../shared/protocol.ts';
@@ -78,6 +78,69 @@ export function Ring({ me, others, fresh }: { me: Avatar; others: { id: string; 
 export function lightDismiss(e: MouseEvent<HTMLDialogElement>) {
   const r = e.currentTarget.getBoundingClientRect();
   if (e.target === e.currentTarget && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) e.currentTarget.close();
+}
+
+/** Звідки відкрили меню: джерело (учасник капсули з ніком, рядок «Перемог», «Гравці», корона, «+N») і аватар у ньому, якщо є.
+ *  Прямокутники беремо в мить тапу: рядок за «+N» живе в іншому меню, яке закривається раніше, ніж відкриється це.
+ *  find: як знайти джерело знову, коли того вузла вже немає (корона в іншій шапці після зміни ширини вікна). */
+export type Anchor = { el: Element; r: DOMRect; av: DOMRect; find?: () => Element | null };
+const avOf = (el: Element) => (el.querySelector('.av') ?? el).getBoundingClientRect();
+export const anchorOf = (el: Element, find?: () => Element | null): Anchor => ({ el, r: el.getBoundingClientRect(), av: avOf(el), find });
+const source = (at: Anchor) => (at.el.isConnected ? at.el : at.find?.() ?? null);
+
+const GAP = 8, EDGE = 16;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
+/** Меню на поверхні .pm: dialog через showModal (фокус усередині, Escape, тап повз закриває lightDismiss). Десктоп: поповер під джерелом
+ *  (над ним, якщо внизу не влазить) по центру аватара, і росте з аватара (transform-origin, scale .9 → 1, room.css); завжди цілий у вікні
+ *  з полем 16, навіть коли сторінку під ним прокрутили. Телефон: аркуш знизу, як був.
+ *  Місце рахується наново на кожен рендер меню (новий знімок кімнати: хтось прийшов чи пішов, капсула зсунулась), на вікно, прокрутку
+ *  й висоту меню; зникле джерело лишає останнє місце. Закрилось, а джерела вже немає: фокус на тому, що його замінило (find), а не на body.
+ *  Зникло без події close (корону передали, людина пішла): onClose усе одно, і меню не відкриється саме, коли вона повернеться. */
+export function useMenu(ref: RefObject<HTMLDialogElement | null>, at: Anchor | undefined, onClose: () => void) {
+  const place = useRef(() => {});
+  useLayoutEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    const phone = matchMedia(PHONE);
+    let r = at?.r, av = at?.av;
+    // під усім джерелом, а не під самим аватаром: нік учасника капсули лишається видно
+    place.current = () => {
+      d.classList.toggle('is-at', !!at && !phone.matches);
+      if (!at || !r || !av || phone.matches || !d.open) return;
+      const el = source(at), live = el?.getBoundingClientRect();
+      if (el && live?.width) [r, av] = [live, avOf(el)];
+      const w = d.offsetWidth, h = d.offsetHeight, cx = av.left + av.width / 2;
+      const x = Math.round(clamp(cx - w / 2, EDGE, innerWidth - w - EDGE));
+      const y = Math.round(clamp(r.bottom + GAP + h <= innerHeight - EDGE ? r.bottom + GAP : r.top - GAP - h, EDGE, innerHeight - h - EDGE));
+      d.style.setProperty('--pm-x', `${x}px`);
+      d.style.setProperty('--pm-y', `${y}px`);
+      d.style.setProperty('--pm-o', `${Math.round(cx - x)}px ${Math.round(av.top + av.height / 2 - y)}px`);
+    };
+    const place_ = () => place.current();
+    const back = () => {
+      const a = document.activeElement;
+      // джерела немає: фокус лишився на пункті закритого меню (до виправлення фокуса браузером) чи впав на body
+      if (at && (!a || a === document.body || d.contains(a))) (source(at) as HTMLElement | null)?.focus?.();
+    };
+    d.classList.toggle('is-at', !!at && !phone.matches);   // до showModal: поява одразу своя, а не аркуша
+    d.showModal();
+    place_();
+    const ro = new ResizeObserver(place_);
+    ro.observe(d);
+    addEventListener('resize', place_);
+    addEventListener('scroll', place_, { capture: true, passive: true });
+    phone.addEventListener('change', place_);
+    return () => {
+      ro.disconnect();
+      removeEventListener('resize', place_);
+      removeEventListener('scroll', place_, { capture: true });
+      phone.removeEventListener('change', place_);
+      back();   // не на події close: її слухач React уже демонтує меню, і наш до неї не дійде
+      onClose();
+    };
+  }, []);
+  // кожен рендер меню: знімок кімнати міг зсунути джерело (DOM уже новий, браузер ще не малював)
+  useLayoutEffect(() => place.current());
 }
 
 export function useMedia(q: string) {

@@ -3,7 +3,8 @@
 import { lazy, type ComponentType } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
 import type { Turn } from '../shared/attention.ts';
-import type { GameProps } from './game-props.ts';
+import { S } from '../shared/strings/index.ts';
+import type { GameProps, HostAction } from './game-props.ts';
 
 type GameView = ComponentType<GameProps<any, any>>;
 const MODULES = import.meta.glob<{ default: GameView }>('../games/*/Game.tsx');
@@ -90,3 +91,10 @@ export const SOON = (Object.keys(GAMES) as GameId[]).filter((id) => !PLAYABLE.in
 // «Твій хід»: чиста функція з view (src/games/<id>/signal.ts), не екран: оболонка стежить за ходом і тоді, коли гру не показано
 const TURNS = import.meta.glob<(v: any) => Turn>('../games/*/signal.ts', { eager: true, import: 'turn' });
 export const turnOf = (id: GameId, view: unknown): Turn | null => TURNS[`../games/${id}/signal.ts`]?.(view) ?? null;
+
+// Меню корони: так само чиста функція з view (src/games/<id>/host.ts). Гра без неї має одне «Завершити партію»: game.end закриває сесію
+const HOSTS = import.meta.glob<(v: any) => HostAction[]>('../games/*/host.ts', { eager: true, import: 'hostActions' });
+const END: HostAction = { key: 'end', label: S.endGame, icon: 'i-close', sure: S.endGameSure, msg: { t: 'game.end' } };
+export const hostActionsOf = (id: GameId, view: unknown): HostAction[] => HOSTS[`../games/${id}/host.ts`]?.(view) ?? [END];
+/** scope пункту завершення (хід, партія): його зміна гасить відмову завершення, що ще в дорозі (end-notice.ts). */
+export const endScope = (id: string, view: unknown) => hostActionsOf(id as GameId, view).find((h) => h.sure)?.scope;

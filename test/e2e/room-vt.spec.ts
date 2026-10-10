@@ -162,10 +162,12 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
       await hop(page, 3);
 
-      // гра → підсумки: «Завершити партію» двічі (підтвердження за 400–4000 мс)
-      await page.locator('.cn-end').click();
+      // гра → підсумки: «Завершити партію» в меню корони двічі (підтвердження за 400–4000 мс)
+      await page.getByRole('button', { name: 'Керування' }).click();
+      const end = page.getByRole('dialog', { name: 'Керування' }).getByRole('button', { name: /завершити/i });
+      await end.click();
       await page.waitForTimeout(600);
-      await page.locator('.cn-end').click();
+      await end.click();
       await expect(page.locator('dialog.res[open]')).toBeVisible();
       await hop(page, 4);
       // підсумки → кімната
@@ -182,10 +184,12 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       names(r[3].old, team); names(r[3].new, 4);
       names(r[4].old, 4); names(r[4].new, 4);
       // перехід додає лише паузу рендера до колбека (потік вільний, натиски йдуть); рендер нового екрана той самий, що й без переходу
-      for (const x of r) expect(x.wait, 'старий кадр до колбека').toBeLessThan(500);
+      // числа в звіті й тоді, коли перевірка нижче впаде: видно, який перехід чекав
+      test.info().annotations.push({ type: 'vt', description: r.map((x, i) => `r[${i}] ${x.wait.toFixed(0)}+${x.render.toFixed(0)} мс`).join(', ') });
+      const hops = ['кімната → лобі', 'лобі → гра', 'гра → кімната (підгляд)', 'гра → підсумки', 'підсумки → кімната'];
+      for (const [i, x] of r.entries()) expect(x.wait, `старий кадр до колбека, r[${i}] ${hops[i]}`).toBeLessThan(500);
       // групи летять лише transform: розмір кінцевий, розкладка щокадру не рахується
       for (const x of r) expect([x.groups > 0, x.wide], 'групи без width/height').toEqual([true, 0]);
-      test.info().annotations.push({ type: 'vt', description: r.map((x) => `${x.wait.toFixed(0)}+${x.render.toFixed(0)} мс`).join(', ') });
     } finally {
       await close();
     }

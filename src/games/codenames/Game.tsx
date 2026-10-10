@@ -10,7 +10,6 @@ import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { lightDismiss, vtAv } from '../../room/ui.tsx';
 import { useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
-import { useSure } from '../../shared/sure.ts';
 import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { ADD_CHARS, ownCheck } from './own.ts';
@@ -45,9 +44,9 @@ const num = (n: Num) => (n === 'inf' ? '∞' : String(n));
 const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn-sim" role="img" aria-label={`${S.cnSimilar} ${w}`}>≈ {upper(w)}</span> : null;
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
-type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined };
+type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined };
 
-export default function Game({ view: v, room, me, send, backToRoom, sealed = false }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, backToRoom, sealed = false, notice = null }: GameProps<View, Action>) {
   const phone = usePhone();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -63,7 +62,8 @@ export default function Game({ view: v, room, me, send, backToRoom, sealed = fal
     return r.code;
   };
   const who = (id: UserId | undefined) => room.members.find((m) => m.id === id);
-  const ctx: Ctx = { v, room, me, act, phone, err, sealed, who };
+  // notice: відмова дії, яку послала оболонка (завершити партію з меню корони), тим самим рядком, що й відмова своєї дії
+  const ctx: Ctx = { v, room, me, act, phone, err, notice, sealed, who };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
   return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} backToRoom={backToRoom} glow={glow} />;
 }
@@ -229,7 +229,7 @@ function Lobby(c: Ctx) {
             {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
             {own.length > 0 && <span className="cn-own-n"><i className="i i-words" />{S.cnOwnN(own.length)}</span>}
           </div>
-          {err && <p className="cn-err" role="status">{err}</p>}
+          {(err ?? c.notice) && <p className="cn-err" role="status">{err ?? c.notice}</p>}
         </div>
         {!phone && (isHost ? <>{start}{shuffle}{words}</> : <>
           {mine && <div className={`role${v.me ? ` is-${v.me.team}` : ''}`}>
@@ -481,15 +481,6 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const cmpMsg = clueErr ? S.cnErr[clueErr] ?? S.cnFail : local ? S.cnErr[local] : similar ? `${S.cnSimilar} ${upper(similar)}` : noGuesser ? S.cnNeedGuesser : '';
   const cmpBad = !!(clueErr || local || (similar && warned));
 
-  // той, хто керує: завершити партію (v2 1.5, дія гри endGame) з повторним тапом, як «Вийти з кімнати». Іконкою, доки не озброєна:
-  // на телефоні вона в смузі підказки, у рядку під дошкою на десктопі, і там, і там місце потрібне іншому
-  const [sure, tapEnd] = useSure();
-  const endGame = isHost && !over && (
-    <button className={`cn-end${sure ? ' is-sure' : ''}`} type="button" aria-label={sure ? undefined : S.cnEndGame} title={sure ? undefined : S.cnEndGame}
-      onClick={() => tapEnd(() => run({ type: 'endGame' }))}>
-      <i className="i i-close" />{sure && S.cnEndGameSure}
-    </button>
-  );
   const pills = (ms: MemberView[], icon: string, label: (n: string) => string, role: 'captain' | 'guesser') => ms.length > 0 && (
     <span className="cands">
       {ms.map((m) => (
@@ -689,7 +680,7 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
   const sayEl = <p className="sr-only cn-say" role="status">{say}</p>;
   // на телефоні й дотиковому екрані повідомлення композера живе під полем підказки, над клавіатурою; тут лише лог і відмови.
   // Відмови й композер оголошує свій role=status; лог стоїть поза ним, тож не перечитується з кожним знімком
-  const text = composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null;
+  const text = c.notice ?? (composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null);
   const line: ReactNode = <>
     {text === null && last !== null && (
       <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b><span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span> · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>
@@ -766,8 +757,8 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
         <main className={`cn-m${dock ? ' has-dock' : ''}`} {...root} inert={over} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
           <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
-            <div className="m-clue__top">{chip}{composing ? stepper : <>{from(false)}{endGame}</>}</div>
-            {composing ? <span className="m-clue__main">{wordInput}{endGame}</span>
+            <div className="m-clue__top">{chip}{composing ? stepper : from(false)}</div>
+            {composing ? <span className="m-clue__main">{wordInput}</span>
               : clue ? <><span className="m-clue__main">{clueWord}{clueN}</span>{lack || triesEl}{sim}{fill}</>
               : <span className="m-clue__main">{lack || promote || fill ? <>{lack}{promote}{fill}</> : !over && !capAway && <i className="spark spark--load" aria-hidden="true" />}</span>}
             {composing && <>{msg}{fill}</>}
@@ -820,7 +811,6 @@ function Play(c: Ctx & { backToRoom: () => void; glow: number }) {
           </div>
           {board}
           <div className="foot">
-            {endGame}
             <span className={`foot__log${composing && !coarse && cmpBad ? ' is-bad' : ''}`}>{line}</span>
             {composing ? sendBtn : guessing && <>{endTurn}{reveal}</>}
           </div>

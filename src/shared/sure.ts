@@ -4,8 +4,13 @@ import { useEffect, useState } from 'react';
 
 const ARM = 4000, SETTLE = 400;
 
-export function useSure(): [armed: boolean, tap: (confirm: () => void) => void] {
-  const [at, setAt] = useState(0);
+/** scope: поки той самий, озброєння живе; змінився (нова сесія, хід, партія): скидається, а кнопка лишається тим самим вузлом (фокус на ній). */
+export function useSure(scope?: unknown): [armed: boolean, tap: (confirm: () => void) => void] {
+  const [at, setAt] = useState(0), [was, setWas] = useState(scope);
+  if (!Object.is(was, scope)) {
+    setWas(scope);
+    if (at) setAt(0);
+  }
   useEffect(() => {
     if (!at) return;
     const t = setTimeout(() => setAt(0), ARM);

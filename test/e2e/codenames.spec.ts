@@ -497,7 +497,7 @@ test('рестарт: кнопка запуску рахує тих, хто по
 // Регресії r1 і r2 на 6 гравцях (по троє в команді): той, хто підказує активній команді, закрив вкладку, і той, хто керує,
 // садить підказувати одного з двох, хто відгадує (останнього не пропонує: інакше нікому відгадувати). Далі пішов і останній,
 // хто відгадує: смуга каже «Нікому відгадувати» всім, а той, хто керує, садить відгадувати когось із суперників.
-// Подвійний клік по «Завершити партію» партію не завершує; після «Ще раз» кнопка знову не озброєна.
+// Подвійний клік по «Завершити партію» в меню корони партію не завершує; після «Ще раз» пункт знову не озброєний.
 test('Кодові імена: той, хто підказує, і ті, хто відгадує, зникли; той, хто керує, садить інших і завершує партію', async ({ browser }) => {
   test.setTimeout(120_000);
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-cn-'));
@@ -580,8 +580,14 @@ test('Кодові імена: той, хто підказує, і ті, хто 
     await tile(rival, t1[0]).click();
     await expect(tile(rival, t1[0])).toHaveClass(/\bis-mine\b/);
 
-    // завершити партію: подвійний клік лише озброює кнопку; підтвердження не раніше ніж за 400 мс
-    const end = host.page.locator('.cn-end');
+    // завершити партію з меню корони: подвійний клік лише озброює пункт; підтвердження не раніше ніж за 400 мс
+    const crown = host.page.getByRole('button', { name: 'Керування' });
+    await crown.click();
+    const menu = host.page.getByRole('dialog', { name: 'Керування' });
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Перемішати' })).toHaveCount(0);   // лише в лобі
+    await expect(menu.getByRole('link', { name: 'Правила' })).toHaveAttribute('href', '/rules/codenames');
+    const end = menu.getByRole('button', { name: /завершити/i });
     await end.dblclick();
     await host.page.waitForTimeout(600);
     await expect(host.page.locator('.res')).toHaveCount(0);
@@ -589,15 +595,22 @@ test('Кодові імена: той, хто підказує, і ті, хто 
     await end.click();
     for (const p of all) await expect(p.page.locator('.res')).toContainText('Без переможця');
     await expect(host.page.locator('dialog.res')).toHaveAttribute('open', '');
+    await expect(menu).toHaveCount(0);
     expect(await host.page.evaluate(() => document.activeElement?.textContent)).toBe('У кімнату');
+    // у решти корони немає: це меню лише того, хто керує
+    for (const p of all.filter((x) => x !== host)) await expect(p.page.getByRole('button', { name: 'Керування' })).toHaveCount(0);
 
-    // «Ще раз»: нова партія, кнопка завершення знову лише іконкою, один тап її тільки озброює
+    // «Ще раз»: нова партія, пункт завершення в меню знову не озброєний, один тап його тільки озброює; Escape закриває меню
     await host.page.getByRole('button', { name: 'Ще раз' }).click();
     await expect(host.page.locator('.res')).toHaveCount(0);
-    await expect(host.page.getByRole('button', { name: 'Завершити партію' })).toBeVisible();
-    await host.page.getByRole('button', { name: 'Завершити партію' }).click();
+    await crown.click();
+    await expect(menu.getByRole('button', { name: 'Завершити партію' })).toBeVisible();
+    await menu.getByRole('button', { name: 'Завершити партію' }).click();
     await host.page.waitForTimeout(300);
     await expect(host.page.locator('.res')).toHaveCount(0);
+    await host.page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(crown).toBeFocused();
   } finally {
     for (const p of all) await p.ctx.close();
     await srv.close();
