@@ -10,9 +10,14 @@ export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(B
 /** Меню гравця (в того, хто керує) не на собі; на власнику лише в самого власника: заступник його не прибирає (spec 2.8). */
 export const menuable = (room: RoomView, me: UserId, id: UserId) => id !== me && (room.ownerId === me || id !== room.ownerId);
 
-/** Аватар з system.md «Аватар»: суцільний візерунок = без data-pat. */
-export function Av({ a, me, className, style }: { a: Avatar; me?: boolean; className?: string; style?: CSSProperties }) {
-  return <span className={cls('av', me && 'is-me', className)} data-c={a.c} data-shape={a.s} data-pat={a.p === 'solid' ? undefined : a.p} style={style} />;
+/** Ім’я переходу між екранами (shared/vt.ts) для єдиного на екрані аватара людини: діє лише під html.is-vt (room.css). */
+export const vtAv = (id: UserId) => ({ 'data-vt': '', style: { '--vt': `av-${id}` } as CSSProperties });
+
+/** Аватар з system.md «Аватар»: суцільний візерунок = без data-pat. vt: id людини, чий це єдиний аватар на екрані. */
+export function Av({ a, me, className, style, vt }: { a: Avatar; me?: boolean; className?: string; style?: CSSProperties; vt?: UserId }) {
+  const v = vt ? vtAv(vt) : undefined;
+  return <span className={cls('av', me && 'is-me', className)} data-c={a.c} data-shape={a.s} data-pat={a.p === 'solid' ? undefined : a.p}
+    data-vt={v?.['data-vt']} style={v ? { ...style, ...v.style } : style} />;
 }
 
 /** Аватар з короною того, хто керує. */
@@ -26,14 +31,16 @@ export function Who({ a, host, me, name }: { a: Avatar; host: boolean; me?: bool
 }
 
 const TILES = ['', 'b', 'n', 'a', '', 'a', '', 'b', '', 'n', 'b', 'n', 'b up', 'a', '', '', 'a', 'k', '', 'b', 'n', '', 'a', 'b', 'n'];
+const board = (hop?: { id: UserId; k: number; c: number }, live?: boolean) => <div className="board">{TILES.map((t, i) => (hop?.k === i
+  ? <i key={`${i}-${hop.id}`} className="hop" data-c={hop.c} />
+  : <i key={i} className={cls(t, live && t.includes('up') && 'ambient') || undefined} />))}</div>;
 /** Арт гри лише CSS (system.md «Арт ігор»): ізометрична дошка або віяло карт.
  *  hop: порожня плитка k підскакує кольором аватара того, хто щойно прийшов; новий id дає новий key, тож рух повторюється.
- *  live: арт сцени Кодових імен, тло (`.ambient`) рухається само: світло дрейфує, піднята плитка колишеться. Мініатюри стоять. */
+ *  live: арт сцени Кодових імен, тло (`.ambient`) рухається само: світло дрейфує, піднята плитка колишеться. Мініатюри стоять.
+ *  Дошка сцени в рамці `.art__vt` без 3D: під переходом між екранами летить рамка (ім’я на самій дошці сплющило б її). */
 export function Art({ game, className, hop, live }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
   return game === 'codenames'
-    ? <div className={cls(className, 'art-cn')} aria-hidden="true"><div className="board">{TILES.map((t, i) => (hop?.k === i
-        ? <i key={`${i}-${hop.id}`} className="hop" data-c={hop.c} />
-        : <i key={i} className={cls(t, live && t.includes('up') && 'ambient') || undefined} />))}</div>
+    ? <div className={cls(className, 'art-cn')} aria-hidden="true">{live ? <div className="art__vt">{board(hop, live)}</div> : board(hop, live)}
         {live && <i className="art__light ambient" />}</div>
     : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;
 }

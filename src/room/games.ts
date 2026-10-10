@@ -8,6 +8,7 @@ import type { GameProps } from './game-props.ts';
 type GameView = ComponentType<GameProps<any, any>>;
 const MODULES = import.meta.glob<{ default: GameView }>('../games/*/Game.tsx');
 const LAZY = new Map<GameId, GameView>(), LOADS = new Map<GameId, Promise<{ default: GameView }>>();
+const DONE = new Map<GameId, GameView>();   // чанк уже завантажено: екран гри монтується одразу, без кадру Suspense
 
 declare const __BUILD__: string;
 
@@ -18,7 +19,13 @@ let spoiled = false;
 // Vite після скасованого vite:preloadError віддає undefined замість модуля: це теж невдача. Невдача не лишається в LOADS
 function load(id: GameId) {
   const f = MODULES[`../games/${id}/Game.tsx`]!;
-  if (!LOADS.has(id)) LOADS.set(id, f().then((m) => m ?? Promise.reject(new Error(id))).catch((e) => { LOADS.delete(id); throw e; }));
+  if (!LOADS.has(id)) {
+    LOADS.set(id, f().then((m) => {
+      if (!m) return Promise.reject(new Error(id));
+      DONE.set(id, m.default);
+      return m;
+    }).catch((e) => { LOADS.delete(id); throw e; }));
+  }
   return LOADS.get(id)!;
 }
 
@@ -48,6 +55,9 @@ export function onPreloadError(e: Event) {
 
 export function gameView(id: GameId): GameView | null {
   if (!(`../games/${id}/Game.tsx` in MODULES)) return null;
+  // прогрітий чанк: сам компонент, а не lazy, що навіть із готовим модулем на перший рендер дає fallback (знімок переходу
+  // між екранами тоді ловив би знак очікування замість лобі). Що раз віддано, те й лишається: інакше React перемонтував би гру
+  if (!LAZY.has(id) && DONE.has(id)) LAZY.set(id, DONE.get(id)!);
   if (!LAZY.has(id)) {
     LAZY.set(id, lazy(() => {
       // без автоматичного перезавантаження невдача доходить до Guard (Room.tsx): знак і повтор, а не гра без стилів чи вічне очікування
