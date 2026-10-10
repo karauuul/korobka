@@ -37,6 +37,21 @@ export const lastReveal = (v: View): number | null => v.log.findLast((e) => e.ki
  *  запускає її знову на тому самому елементі (поле підказки не перемонтовується й фокусу не губить). */
 export const callClass = (pulse: number) => (!pulse ? '' : pulse % 2 ? ' is-call' : ' is-call is-call2');
 
+/** Подія зі знімків для руху (system.md «Рух»). key: що стежимо; era: партія, у якій події мають сенс (null: подій немає, як у підсумках);
+ *  epoch: номер сокета (attention.ts). n монотонний лічильник подій, on: рух іде. */
+export type Beat = { key: string | number; era: string | null; epoch: number; n: number; on: boolean };
+export const beatAt = (key: Beat['key'], era: Beat['era'], epoch: number): Beat => ({ key, era, epoch, n: 0, on: false });
+/** Наступний крок: подія, коли key змінився в тій самій партії й на тому самому сокеті. Перший знімок нового сокета, кінець
+ *  партії чи нова партія лише запам’ятовуються й гасять рух, що ще йшов (його клас інакше дістався б першому знімку). */
+export function beatStep(b: Beat, key: Beat['key'], era: Beat['era'], epoch: number): Beat {
+  if (b.key === key && b.era === era && b.epoch === epoch) return b;
+  const same = b.era !== null && b.era === era && b.epoch === epoch;
+  const fire = same && b.key !== key;
+  return { key, era, epoch, n: b.n + Number(fire), on: fire || (same && b.on) };
+}
+/** Партія для beatStep: нова партія тасує поле, тож слова поля її й позначають. */
+export const matchOf = (v: View) => v.board.map((t) => t.word).join();
+
 /** Вирішальний хід для підсумків: останнє відкриття партії, хто відкрив і підказка, під яку відкривали. Після over ключ відкритий
  *  усім, тож key є; партія, завершена без переможця, вирішального ходу не має. */
 export function decisive(v: View): { card: number; by: UserId; clue: View['clues'][number] | null } | null {

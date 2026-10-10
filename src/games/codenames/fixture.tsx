@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { ownEm, wordEm } from '../../shared/fit.ts';
 import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol.ts';
+import { rebase } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import Game from './Game.tsx';
@@ -235,7 +236,8 @@ function draw() {
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 // хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає
-// підказку від того, хто підказує в команді, чий хід (так само «Надіслати» в композері)
+// підказку від того, хто підказує в команді, чий хід (так само «Надіслати» в композері); window.rebase(): наступний знімок як
+// перший після перепідключення
 function pass() {
   if (!f) return;
   const v = f.view, team: Team = v.team === 'a' ? 'b' : 'a';
@@ -249,7 +251,7 @@ function give(word: string, number: number) {
     log: [...v.log, { n: v.log.length + 1, kind: 'clue', team: v.team, word, number }] };
   draw();
 }
-Object.assign(window, { pass, give });
+Object.assign(window, { pass, give, rebase });
 function apply(a: Action) {
   if (a.type === 'endTurn') return pass();
   if (a.type === 'clue' && typeof a.number === 'number') return give(a.word, a.number);

@@ -263,3 +263,85 @@ for (const width of [320, 375]) {
     await ctx.close();
   });
 }
+
+// Рух від подій (UX PR 8, рев’ю #24). Стенд застосовує reveal, window.give і window.rebase до знімка
+type W = Window & { give: (w: string, n: number) => void; rebase: () => void };
+/** Рахунок і повні точки обох команд: «4 4». */
+const scores = (page: Page) => page.evaluate(() => (['a', 'b'] as const).map((t) => {
+  const panel = document.querySelector(`main .team--${t}`)!;
+  return `${panel.querySelector('.score__d')!.textContent} ${panel.querySelectorAll('.pips i:not(.off)').length}`;
+}));
+const fixture = async (browser: Browser, width: number, height: number) => {
+  const phone = width < 768;
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=guess`);
+  await page.waitForSelector('.tile');
+  return { ctx, page };
+};
+/** Прозорість зараз: рахунок, схований до кінця руху, мав би 0. */
+const shown = (page: Page, q: string) => page.evaluate((q) => getComputedStyle(document.querySelector(q)!).opacity, q);
+/** Синя «хмара» (плитка 2): позначити й відкрити. */
+async function revealBlue(page: Page) {
+  await page.locator('.tile[data-i="2"]').click();
+  await expect(page.locator('.tile[data-i="2"]')).toHaveClass(/\bis-mine\b/);
+  await page.locator('button.btn--primary', { hasText: 'Відкрити' }).click();
+}
+
+for (const [width, height] of [[1440, 900], [375, 553]] as const) {
+  test(`відкриття: доки плитка не лягла, рахунок і точки обох команд як до відкриття ${width}x${height}`, async ({ browser }) => {
+    const { ctx, page } = await fixture(browser, width, height);
+    const before = await scores(page);
+    await page.locator('.tile[data-i="2"]').click();
+    await expect(page.locator('.tile[data-i="2"]')).toHaveClass(/\bis-mine\b/);
+    // натиск і замір одним кроком сторінки: між ними лише рендер знімка, тож плитка ще перевертається
+    const mid = await page.evaluate(async () => {
+      [...document.querySelectorAll<HTMLButtonElement>('button.btn--primary')].find((b) => b.textContent?.startsWith('Відкрити'))!.click();
+      await new Promise((r) => setTimeout(r, 120));
+      return {
+        flip: !!document.querySelector('.tile[data-i="2"].is-flip'),
+        s: (['a', 'b'] as const).map((t) => {
+          const panel = document.querySelector(`main .team--${t}`)!;
+          return `${panel.querySelector('.score__d')!.textContent} ${panel.querySelectorAll('.pips i:not(.off)').length}`;
+        }),
+      };
+    });
+    expect(mid.flip, 'плитка ще перевертається').toBe(true);
+    expect(mid.s, 'колір ключа не видно до кінця перевороту').toEqual(before);
+    await expect.poll(() => scores(page)).toEqual([before[0], '5 5']);
+    await ctx.close();
+  });
+}
+
+test('перепідключення посеред падіння підказки: перший знімок нового сокета без руху', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  await page.evaluate(() => (window as unknown as W).give('ліс', 1));
+  await expect(page.locator('main.cn')).toHaveClass(/\bis-drop\b/);
+  await page.evaluate(() => { (window as unknown as W).rebase(); (window as unknown as W).give('море', 2); });
+  await expect(page.locator('.clue__word')).toHaveText('море');
+  await expect(page.locator('main.cn')).not.toHaveClass(/\bis-drop\b/, { timeout: 300 });
+  await ctx.close();
+});
+
+test('reduced motion посеред відкриття: рахунок одразу кінцевий, очко не летить', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  await revealBlue(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('main .team--b .score__d')).toHaveText('5', { timeout: 400 });
+  await expect(page.locator('.cn-fly')).toHaveCount(0);
+  await expect(page.locator('.tile.is-flip')).toHaveCount(0);
+  expect((await scores(page))[1]).toBe('5 5');
+  expect(await shown(page, 'main .team--b .score__d')).toBe('1');
+  await ctx.close();
+});
+
+test('ширина перемкнула дерево посеред відкриття: рахунок кінцевий, переворот не починається знову', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  await revealBlue(page);
+  await page.setViewportSize({ width: 600, height: 900 });
+  await expect(page.locator('main.cn-m .team--b .score__d')).toHaveText('5', { timeout: 400 });
+  await expect(page.locator('.cn-fly')).toHaveCount(0);
+  await expect(page.locator('.tile.is-flip')).toHaveCount(0);
+  expect(await shown(page, 'main.cn-m .team--b .score__d')).toBe('1');
+  await ctx.close();
+});
