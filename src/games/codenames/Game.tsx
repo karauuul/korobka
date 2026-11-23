@@ -228,8 +228,9 @@ function Lobby(c: Ctx) {
   const host = who(room.hostId);
   const seated = seatedCount(v);
   const watchers = room.members.filter((m) => m.online && !v.seats[m.id]);
-  // ті самі причини, що в start на сервері: місце того, хто не на зв’язку, стіл не наповнює (view присутності не бачить)
-  const online = (p: UserId) => who(p)?.online === true;
+  // ті самі причини, що в start на сервері: місце того, хто не на зв’язку, стіл не наповнює (view присутності не бачить).
+  // `live`, а не `online`: після тихого рестарту `online` ще 12 с показує тих, хто не повернувся, а сервер їх уже не рахує
+  const online = (p: UserId) => who(p)?.live === true;
   const blocks = blockers(v.seats, online);
   const [block] = blocks;
   // у доці телефона «Почати» стоїть там само, де щойно була «Грати» кімнати: подвійний тап інакше запускав і починав партію одним жестом

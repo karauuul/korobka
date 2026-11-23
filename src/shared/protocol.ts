@@ -16,7 +16,8 @@ export type Projected<V> = V & { readonly __projected: true };
 /** Партія поточного вечора (рядок matches, В18): записується в мить over, тож у ній немає нічого прихованого. */
 export type Played = Outcome & { game: GameId; startedAt: number; finishedAt: number };
 
-export type MemberView = { id: UserId; name: string; avatar: Avatar; online: boolean; wins: number; plays: number };
+/** `online` для показу (з 12-секундним запасом тихого рестарту), `live` для правил: справді на зв’язку, як `online()` у start на сервері. */
+export type MemberView = { id: UserId; name: string; avatar: Avatar; online: boolean; live: boolean; wins: number; plays: number };
 export type RoomView = {
   code: string; rev: number; now: number;
   hostId: UserId; ownerId: UserId | null; pick: GameId;

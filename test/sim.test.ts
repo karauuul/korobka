@@ -920,6 +920,8 @@ test('тихий рестарт: ті, хто не повернувся, не с
     assert.deepEqual(on(O), [O.me, S.me, G.me, X.me].sort());
     // троє ще не повернулись: показані онлайн, але за стіл їх не садять, і ready це каже клієнту
     assert.equal(O.room!.ready, 1);
+    // live для правил лобі: рахує лише тих, хто справді на зв’язку, як start на сервері (інакше «Почати» активна, а сервер відмовляє)
+    assert.deepEqual(O.room!.members.filter((m) => m.live).map((m) => m.id), [O.me]);
     fail(await O.send({ t: 'game.launch' }), 'NEED_PLAYERS');
     // G повернувся й знову пішов: звичайні 5 с grace, а не решта 9 с запасу
     await G.connect();
