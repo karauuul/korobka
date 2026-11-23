@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Ctx } from '../types.ts';
 import { codenames } from './rules.ts';
+import { blockers } from './ready.ts';
 import type { Action, State, Team, View } from './types.ts';
-import { agreedOn, beatAt, beatStep, blockerTeam, callClass, flipOn, clueNumber, decisive, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, revealNews, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
+import { agreedOn, beatAt, beatStep, blockerTeam, callClass, flipOn, clueNumber, decisive, gridStep, history, lastReveal, marksOn, needs, news, pendSettled, revealNews, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries } from './ui.ts';
 import { waitingOnMe } from './signal.ts';
 
 // справжні правила: p0 капітан помаранчевих, p1 і p4 відгадують; p2 капітан синіх, p3 відгадує
@@ -25,12 +26,18 @@ test('лобі: склад команди, чого бракує, менша к�
   assert.deepEqual(teamOf(view('p1'), 'b'), ['p2', 'p3']);
   assert.equal(smallerTeam(view('p1')), 'b');
   act('p0', { type: 'setRole', player: 'p3', team: 'a', role: 'guesser' });
-  assert.deepEqual(needs(view('p0'), 'b'), { captain: false, guesser: true });
-  assert.deepEqual(needs(view('p0'), 'a'), { captain: false, guesser: false });
+  assert.deepEqual(needs(view('p0').startBlockers, 'b'), { captain: false, guesser: true });
+  assert.deepEqual(needs(view('p0').startBlockers, 'a'), { captain: false, guesser: false });
   assert.equal(blockerTeam(view('p0').startBlockers[0]), 'b');
   assert.equal(blockerTeam('NEED_PLAYERS'), null);
   assert.equal(ids.some((p) => waitingOnMe(view(p))), false, 'у лобі ні на кого не чекають');
   act('p0', { type: 'setRole', player: 'p3', team: 'b', role: 'guesser' });
+  // лобі рахує причини з тими, хто на зв’язку: view присутності не бачить
+  const away = (gone: string[]) => (p: string) => !gone.includes(p);
+  assert.deepEqual(view('p1').startBlockers, []);
+  assert.deepEqual(blockers(view('p1').seats, away(['p2'])), ['NEED_CAPTAIN_B']);
+  assert.deepEqual(needs(blockers(view('p1').seats, away(['p3'])), 'b'), { captain: false, guesser: true });
+  assert.equal(seatedCount(view('p1'), away(['p3', 'p4'])), 3);
 });
 
 test('гра: спроби, чипи, класи плиток, остання відкрита, історія', () => {

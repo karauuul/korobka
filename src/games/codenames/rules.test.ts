@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GameError, type Ctx, type Memory } from '../types.ts';
 import { wordEm } from '../../shared/fit.ts';
-import { blockers, codenames, OWN_SHARE, pickWords, WORDS } from './rules.ts';
-import { ALPHABET, MAX_EM, OWN_MAX, ownWord } from './words.ts';
+import { blockers, codenames, OWN_SHARE, pickWords, twins, WORDS } from './rules.ts';
+import { ALPHABET, MAX_EM, OWN_MAX, TWINS, ownWord } from './words.ts';
 import { ownCheck } from './own.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import type { Key, State, Team, View } from './types.ts';
@@ -19,11 +19,12 @@ function mulberry32(seed: number) {
   };
 }
 
-type G = { s: State; memory: Memory; members: string[]; host: string; rng: () => number; wins?: Record<string, number> };
+// offline: учасники кімнати без сокета й поза grace (ctx.members[].online = false)
+type G = { s: State; memory: Memory; members: string[]; host: string; rng: () => number; wins?: Record<string, number>; offline?: Set<string> };
 
 const ctxOf = (g: G): Ctx => ({
   now: 0, rng: g.rng, hostId: g.host, memory: g.memory,
-  members: g.members.map((id) => ({ id, name: id, online: true, wins: g.wins?.[id] ?? 0 })),
+  members: g.members.map((id) => ({ id, name: id, online: !g.offline?.has(id), wins: g.wins?.[id] ?? 0 })),
 });
 
 function launch(members: string[], seed = 1, memory: Memory = { usedWords: [], seenCards: [] }, wins?: Record<string, number>): G {
@@ -73,6 +74,7 @@ const idx = (g: G, key: Key) => g.s.board.findIndex((t) => t.by === null && t.ke
 function clue(g: G, number: number | 'inf' = 1) {
   ok(g, CAP[g.s.team], { type: 'clue', word: 'абв', number, targets: [] });
 }
+const hex = (w: string) => [...w].map((c) => c.codePointAt(0)!.toString(16)).join(' ');
 const reveal = (g: G, key: Key, by = GUESS[g.s.team]) => run(g, by, { type: 'reveal', card: idx(g, key), turn: g.s.turn });
 
 test('init: перші 12 порівну, по капітану в команді, решта дивляться', () => {
@@ -226,6 +228,53 @@ test('старт: причини в порядку лотка, сервер по
   assert.equal(g.s.phase, 'clue');
 });
 
+test('старт і реванш: за столом рахуються лише ті, хто на зв’язку; хто повернувся, грає далі', () => {
+  const g = launch(['p0', 'p1', 'p2', 'p3', 'p4', 'p5']);
+  const seat = (p: string, team: Team | null, role: 'captain' | 'guesser' = 'guesser') =>
+    ok(g, 'p0', team === null ? { type: 'setRole', player: p, team: null } : { type: 'setRole', player: p, team, role });
+  seat('p1', 'a', 'captain'); seat('p0', 'a'); seat('p4', 'a');
+  seat('p2', 'b', 'captain'); seat('p3', 'b'); seat('p5', null);
+  const on = (p: string) => !g.offline?.has(p);
+  // місце того, хто відійшов, лишається за ним (no звіряє стан), але почати без нього не можна
+  g.offline = new Set(['p1']);
+  assert.deepEqual(blockers(g.s.seats, on), ['NEED_CAPTAIN_A']);
+  no(g, 'p0', { type: 'start' }, 'NEED_CAPTAIN_A');
+  g.offline = new Set(['p3']);
+  assert.deepEqual(blockers(g.s.seats, on), ['NEED_GUESSER_B']);
+  no(g, 'p0', { type: 'start' }, 'NEED_GUESSER_B');
+  g.offline = new Set(['p3', 'p4']);
+  assert.deepEqual(blockers(g.s.seats, on), ['NEED_PLAYERS', 'NEED_GUESSER_B']);
+  no(g, 'p0', { type: 'start' }, 'NEED_PLAYERS');
+  assert.deepEqual(blockers(g.s.seats), [], 'без присутності рахуються всі місця');
+  // відгадує ще хтось на зв’язку: той, хто відійшов, сидить і чекає
+  g.offline = new Set(['p4']);
+  ok(g, 'p0', { type: 'start' });
+  assert.equal(g.s.phase, 'clue');
+  assert.deepEqual(g.s.seats.p4, { team: 'a', role: 'guesser' });
+  // повернувся посеред партії: join нічого не міняє, місце те саме, дії приймаються
+  g.offline = undefined;
+  const before = structuredClone(g.s);
+  join(g.s, 'p4', ctxOf(g));
+  assert.deepEqual(g.s, before);
+  if (g.s.team === 'b') {
+    ok(g, 'p2', { type: 'clue', word: 'абв', number: 1, targets: [] });
+    ok(g, 'p3', { type: 'reveal', card: idx(g, 'n'), turn: g.s.turn });
+  }
+  ok(g, 'p1', { type: 'clue', word: 'абв', number: 1, targets: [] });
+  ok(g, 'p4', { type: 'mark', card: idx(g, 'a') });
+  assert.equal(g.s.marks.p4, idx(g, 'a'));
+  // реванш: капітан помаранчевих по колу p4 (order p0, p1, p4), а він не на зв’язку: лобі з місцями й причиною
+  ok(g, 'p0', { type: 'endGame' });
+  g.offline = new Set(['p4']);
+  ok(g, 'p0', { type: 'rematch' });
+  assert.equal(g.s.phase, 'setup');
+  assert.deepEqual(g.s.seats.p4, { team: 'a', role: 'captain' });
+  assert.deepEqual(blockers(g.s.seats, on), ['NEED_CAPTAIN_A']);
+  g.offline = undefined;
+  ok(g, 'p0', { type: 'start' });
+  assert.equal(g.s.phase, 'clue');
+});
+
 test('поле: 25 слів, ключ 9/8/7/1, без спільних перших 4 літер, пам’ять вечора', () => {
   const g = started();
   const count = (k: Key) => g.s.board.filter((t) => t.key === k).length;
@@ -242,6 +291,33 @@ test('поле: 25 слів, ключ 9/8/7/1, без спільних перш�
   const mem = { usedWords: WORDS.slice(0, WORDS.length - 10), seenCards: [] };
   assert.equal(pickWords(WORDS, mem, mulberry32(2)).length, 25);
   assert.equal(mem.usedWords.length, 25);
+});
+
+test('поле без двійників: сани й санки, куб і кубик, пари TWINS не лягають разом', () => {
+  // 24 слова без спільних перших 3 літер між собою й з парою, плюс пара: 25 виходить лише без одного з двійників
+  const pairs: (readonly [string, string])[] = [['сани', 'санки'], ['куб', 'кубик'], ['шах', 'шахи'], ['гума', 'гумка'], ['чай', 'чайник'], ...TWINS];
+  for (const [a, b] of pairs) {
+    assert.ok(WORDS.includes(a) && WORDS.includes(b), `${a}, ${b}`);
+    assert.ok(twins(a, b) && twins(b, a), `${a}, ${b}`);
+    const rest: string[] = [];
+    for (const w of WORDS) {
+      const heads = [...rest, a, b].map((x) => x.slice(0, 3));
+      if (rest.length < 24 && !heads.includes(w.slice(0, 3)) && !TWINS.flat().includes(w)) rest.push(w);
+    }
+    for (let seed = 1; seed <= 10; seed++) {
+      const words = pickWords([...rest, a, b], { usedWords: [], seenCards: [] }, mulberry32(seed));
+      assert.equal(words.length, 25);
+      assert.ok(!(words.includes(a) && words.includes(b)), `${a} і ${b}, seed ${seed}`);
+    }
+  }
+  // довші слова зі спільними лише першими 3 літерами лягають разом
+  for (const [a, b] of [['корінь', 'корова'], ['морква', 'мороз'], ['кіт', 'кит']]) assert.equal(twins(a, b), false, `${a}, ${b}`);
+  // увесь словник: жодного поля з двійниками
+  const mem: Memory = { usedWords: [], seenCards: [] };
+  for (let seed = 1; seed <= 200; seed++) {
+    const words = pickWords(WORDS, mem, mulberry32(seed));
+    for (const [i, a] of words.entries()) for (const b of words.slice(i + 1)) assert.ok(!twins(a, b), `${a} і ${b}, seed ${seed}`);
+  }
 });
 
 test('хід: своє, нейтральне, чуже, ліміт число + 1, 0 і ∞ без ліміту', () => {
@@ -333,6 +409,9 @@ test('підказка: формат, збіг з невідкритим сло�
   const board = ['міст', 'дуб'];
   for (const w of ['міст', 'Міст', 'MICT', 'мі\u{301}ст', 'МІСТ ', 'мi\u{301}cт']) assert.equal(clueError(w, board), 'CLUE_ON_BOARD', w);
   for (const w of ['два слова', '', ' ', '-міст', 'міст-', 'а'.repeat(25), 'ліс!']) assert.equal(clueError(w, board), 'CLUE_FORMAT', w);
+  // знак, що комбінується, лише після літери чи цифри: сам по собі чи на початку частини це не слово
+  for (const w of ['\u{308}', '\u{308}\u{308}', '\u{300}', '\u{308}а', 'а-\u{308}', 'нью-\u{308}йорк']) assert.equal(clueError(w, board), 'CLUE_FORMAT', hex(w));
+  for (const w of ['ї', 'і\u{308}жак', 'а\u{308}']) assert.equal(clueError(w, board), null, hex(w));
   for (const w of ['річка', 'Нью-Йорк', 'НЛО', '7', 'сім’я', 'м\x27яч']) assert.equal(clueError(w, board), null, w);
   assert.equal(clueError('міст', ['дуб']), null);         // плитку МІСТ відкрито
   for (const w of ['сім\u{2032}я', 'СІМ\u{FF07}Я', 'сім\x27я']) assert.equal(clueError(w, ['сім’я']), 'CLUE_ON_BOARD', w);

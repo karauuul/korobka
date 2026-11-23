@@ -5,10 +5,11 @@ import { GAMES } from '../meta.ts';
 import { ownEm, wordEm } from '../../shared/fit.ts';
 import { cleanText } from '../../shared/text.ts';
 import { clueError, similarOnBoard } from './clue.ts';
-import { WORDS, ownWord } from './words.ts';
-import { action, type Action, type Blocker, type Code, type Key, type LogEvent, type Over, type Seat, type State, type Team, type View } from './types.ts';
+import { blockers } from './ready.ts';
+import { TWINS, WORDS, ownWord } from './words.ts';
+import { action, type Action, type Code, type Key, type LogEvent, type Over, type Seat, type State, type Team, type View } from './types.ts';
 
-export { WORDS };
+export { blockers, WORDS };
 
 const MAX = GAMES.codenames.max;
 const TEAMS: Team[] = ['a', 'b'];
@@ -31,8 +32,18 @@ function shuffled<T>(xs: readonly T[], rng: () => number): T[] {
 /** Скільки слів компанії найбільше на одному полі: третина. */
 export const OWN_SHARE = 8;
 
+const PAIRS = new Set(TWINS.flatMap(([a, b]) => [`${a} ${b}`, `${b} ${a}`]));
+
+/** Двійники на одному полі: спільні перші 4 літери; коротше слово з 3–4 літер, що ділить з іншим перші 3 (сани, санки; куб, кубик);
+ *  пари TWINS, де спільний початок ще коротший (гора, гірка). */
+export function twins(a: string, b: string): boolean {
+  let p = 0;
+  while (p < 4 && p < a.length && a[p] === b[p]) p++;
+  return p === 4 || (p === 3 && Math.min(a.length, b.length) <= 4) || PAIRS.has(`${a} ${b}`);
+}
+
 /**
- * 25 слів без повторів за вечір і без спільних перших 4 літер. Забракло: пам’ять вечора очищується.
+ * 25 слів без повторів за вечір і без двійників (twins). Забракло: пам’ять вечора очищується.
  * `own`: слова компанії, спершу до OWN_SHARE з них, решту дає словник; тоді поле перемішується, щоб свої не стояли першими.
  */
 export function pickWords(words: readonly string[], memory: Memory, rng: () => number, own: readonly string[] = []): string[] {
@@ -40,11 +51,9 @@ export function pickWords(words: readonly string[], memory: Memory, rng: () => n
   for (let attempt = 0; attempt < 2; attempt++) {
     const used = new Set(memory.usedWords);
     const picked: string[] = [];
-    const prefixes = new Set<string>();
     let taken = 0;
     for (const w of [...shuffled(own.filter((x) => !used.has(x)), rng), ...shuffled(words.filter((x) => !used.has(x) && !mine.has(x)), rng)]) {
-      if (prefixes.has(w.slice(0, 4)) || (mine.has(w) && taken >= OWN_SHARE)) continue;
-      prefixes.add(w.slice(0, 4));
+      if ((mine.has(w) && taken >= OWN_SHARE) || picked.some((x) => twins(x, w))) continue;
       picked.push(w);
       if (mine.has(w)) taken++;
       if (picked.length === 25) {
@@ -64,17 +73,11 @@ const captainOf = (s: State, t: Team) => Object.keys(s.seats).find((p) => s.seat
 const found = (s: State, t: Team) => s.board.filter((x) => x.by !== null && x.key === t).length;
 const total = (s: State, t: Team) => (s.board.length === 0 ? 0 : t === s.first ? 9 : 8);
 
-export function blockers(seats: State['seats']): Blocker[] {
-  const list = Object.values(seats).filter((x) => x !== null);
-  const has = (team: Team, role: Seat['role']) => list.some((x) => x.team === team && x.role === role);
-  const out: Blocker[] = [];
-  if (list.length < 4) out.push('NEED_PLAYERS');
-  if (!has('a', 'captain')) out.push('NEED_CAPTAIN_A');
-  if (!has('b', 'captain')) out.push('NEED_CAPTAIN_B');
-  if (!has('a', 'guesser')) out.push('NEED_GUESSER_A');
-  if (!has('b', 'guesser')) out.push('NEED_GUESSER_B');
-  return out;
-}
+/** Хто на зв’язку для правил (ctx.members[].online: сокет або grace): лише вони роблять стіл готовим до start і rematch. */
+const live = (ctx: Ctx) => {
+  const on = new Set(ctx.members.filter((m) => m.online).map((m) => m.id));
+  return (p: PlayerId) => on.has(p);
+};
 
 /** Хто підказував за вечір; записи пам’яті до появи поля його не мають. */
 const captained = (m: Memory) => (m.captained ??= []);
@@ -207,7 +210,7 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
     }
     case 'start': {
       host(); phase('setup');
-      const [blocker] = blockers(s.seats);
+      const [blocker] = blockers(s.seats, live(ctx));
       if (blocker) throw new GameError(blocker);
       return newMatch(s, ctx);
     }
@@ -266,7 +269,7 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       rotateCaptains(s);
       s.first = other(s.first);
       toSetup(s);
-      if (blockers(s.seats).length === 0) newMatch(s, ctx);   // інакше лобі зі збереженими місцями і причиною
+      if (blockers(s.seats, live(ctx)).length === 0) newMatch(s, ctx);   // інакше лобі зі збереженими місцями і причиною
       return;
     case 'toSetup':
       host(); phase('over');
@@ -307,7 +310,7 @@ function view(s: State, viewer: PlayerId | null): View {
     clues: s.clues.map((c) => ({ team: c.team, word: c.word, number: c.number, by: c.by, similar: c.similar ?? null, targets: over || c.by === viewer ? [...c.targets] : null })),
     marks: { ...s.marks },
     found: { a: found(s, 'a'), b: found(s, 'b') }, total: { a: total(s, 'a'), b: total(s, 'b') },
-    startBlockers: blockers(s.seats),
+    startBlockers: blockers(s.seats),   // без присутності (view її не бачить): лобі звіряє ті самі місця з room.members
     over: s.over && structuredClone(s.over),
     log: structuredClone(s.log),
     words: [...(s.words ?? [])],

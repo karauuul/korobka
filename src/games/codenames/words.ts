@@ -21,6 +21,11 @@ for (const [name, v] of [['--board-gutter', TILE.gutter], ['--board-gap', TILE.g
   if (px(name) !== v) throw new Error(`${name}: у tokens.css ${px(name)} px, в own.ts TILE ${v} px`);
 }
 
+/** Двійники словника, яких не ловить спільний початок (twins у rules.ts): на одне поле разом не лягають. lint-words звіряє їх зі словником. */
+export const TWINS: readonly (readonly [string, string])[] = [
+  ['гора', 'гірка'], ['рука', 'ручка'], ['ялиця', 'ялинка'], ['цукор', 'цукерка'], ['вітер', 'вітрило'], ['коло', 'кільце'],
+];
+
 const DICT = new Set(WORDS);
 
 /** Слово компанії: нормалізоване слово або код відмови. `own`: слова, що вже є в кімнаті. */
