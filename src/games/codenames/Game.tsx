@@ -143,7 +143,7 @@ const WAVE_AT = 560, SHEET_AT = 400, END_MS = 3200;
 const inVt = busy;   // у Play ім’я busy зайняте станом дій
 
 /** Мітка масті: коло сині, ромб помаранчеві, кільце нейтральна, хрестик чорна (не лише кольором, spec 4.10). */
-const Mark = ({ k }: { k: string }) => <i className={`k-mark is-${k}`} aria-hidden="true" />;
+const Mark = ({ k }: { k: string }) => <i className={`tile__g k-mark is-${k}`} aria-hidden="true" />;
 
 /* ---------- 05 запуск ---------- */
 
@@ -422,7 +422,8 @@ function TeamSeats({ t, v, room, me, act, who, blocks }: Ctx & { t: Team; blocks
     <section className={`team team--${t}`} aria-labelledby={`cn-${t}`}>
       <div className="team__head">
         <h2 className="team__name" id={`cn-${t}`}>{S.cnTeam[t]}</h2>
-        <span className="team__info"><span className="team__meta"><b>{words}</b> {S.cnWordsOf(words)}</span>{v.first === t && <span className={`chip chip--${t}`}>{S.cnFirst.toLocaleLowerCase('uk')}</span>}{capBtn}</span>
+        {capBtn}
+        <span className="team__info"><span className="team__meta"><b>{words}</b> {S.cnWordsOf(words)}</span>{v.first === t && <span className={`chip chip--${t}`}>{S.cnFirst.toLocaleLowerCase('uk')}</span>}</span>
       </div>
       <ul className="places">
         {ids.map((p) => {

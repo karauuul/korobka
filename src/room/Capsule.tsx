@@ -83,7 +83,7 @@ export function Bar({ room, me, online, inGame, offline, restarting, regained, b
       <div className="me-chip">
         <Av a={me.avatar} />
         <span className="me-chip__t">{sub(room, me, inGame)}</span>
-        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.profileOf(me.name)} title={S.profile} onClick={openProfile}><i className="i i-edit" /></button>
+        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.profile} onClick={openProfile}><i className="i i-edit" /></button>
       </div>
       <Conn offline={offline} restarting={restarting} back={regained} />
     </header>
@@ -172,7 +172,7 @@ export function HostMenu({ game, sid, view, at, end, onClose, players, pick }: {
       {/* у грі складу в шапці немає (він у рейках команд), тож меню гравця відкривається звідси */}
       {players && players.length > 0 && pick && <div className="pm__ppl" role="group" aria-label={S.playersLabel}>
         {players.map((m) => (
-          <button key={m.id} className="pm__act pm__row" type="button" aria-haspopup="dialog" onClick={() => { ref.current?.close(); pick(m.id, at); }}>
+          <button key={m.id} className="pm__pl pm__row" type="button" aria-haspopup="dialog" onClick={() => { ref.current?.close(); pick(m.id, at); }}>
             <Who a={m.avatar} host={false} name={m.name} /><span className="pm__n">{m.name}</span>
             <span className="pm__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
           </button>

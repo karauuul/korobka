@@ -71,15 +71,17 @@ const transitioned = (p: Page, name = '::view-transition-group(table)') =>
 const groupWidths = (p: Page) => p.evaluate(() => document.documentElement.getAnimations({ subtree: true })
   .filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::view-transition-group(table)')
   .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => [String(k.width), String(k.height)])));
-/** Натиск у поле ніку за координатами (locator.click чекав би кінця переходу) і ввід: чи дійшли посеред переходу. */
+/** Натиск у поле коду за координатами (locator.click чекав би кінця переходу) і ввід: чи дійшли посеред переходу.
+ *  Нік того, хто вже має профіль, тепер у панелі профілю, тож на сторінці тиснемо поле коду. */
 async function tapNick(p: Page, mid = true) {
-  const nick = p.locator('#nick'), before = await nick.inputValue();
+  const own = await p.locator('#nick').isVisible(), ch = own ? 'о' : '7';
+  const nick = p.locator(own ? '#nick' : '#code'), before = await nick.inputValue();
   const b = (await nick.boundingBox())!;
   await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   if (mid) expect((await flying(p)).length).toBeGreaterThan(0);   // натиск таки посеред переходу
   await p.keyboard.press('End');
-  await p.keyboard.type('о');
-  await expect(nick).toHaveValue(`${before}о`);
+  await p.keyboard.type(ch);
+  await expect(nick).toHaveValue(`${before}${ch}`);
 }
 const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 } } as const;
 

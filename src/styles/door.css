@@ -22,11 +22,11 @@
 /* сцена: рамка з власною одиницею (--u), у ній поле й місця навколо. .door__table летить під переходом між сторінками */
 .door__art,.door__party{grid-column:2;grid-row:1;position:relative;min-width:0;min-height:0;font-size:var(--u)}
 .door__art{container-type:size;--u:min(calc(100cqw / 80),calc(100cqh / 47.5))}
-.door__table{position:absolute;inset:0;font-size:var(--u)}
+.door__table{position:absolute;left:50%;top:50%;width:80em;height:47.5em;margin:-23.75em 0 0 -40em;font-size:var(--u)}
 .ring{position:absolute;inset:0}
 .ring>.art-cn{position:absolute;inset:0;overflow:visible;--u:1em;--ty:calc(84% - 11.625em)}
 /* місце k з 12 навколо поля: моє (7) спереду по центру, далі за годинниковою. Далекі фішки менші, ближні більші */
-.ring__av,.door__party .player,.ring__me{--a:calc((var(--k) - 7)*30deg + 180deg);--cy:55%;position:absolute;
+.ring__av,.door__party .player,.ring__me{--a:calc((var(--k) - 7)*30deg + 180deg);--cy:calc(50% + 2.4em);position:absolute;
   left:calc(50% + sin(var(--a))*33.5em);top:calc(var(--cy) - max(cos(var(--a)),0)*24em - min(cos(var(--a)),0)*13em)}
 .ring .ring__av,.door__party .player{--size:calc(7.45em - cos(var(--a))*.92em - min(cos(var(--a)),0)*.6em)}
 .door__party .av{--size:inherit}
@@ -58,7 +58,7 @@
 .door__games .switch .art-dc{--u:5.4px;--fx:50%;--fy:64%}
 .door__games .switch__l{position:static;grid-row:2;justify-content:center;gap:10px;padding:0 20px}
 .door__games .switch__l b{font:600 20px/1 var(--font-body);letter-spacing:-.01em}
-.door__games .switch.is-soon .switch__l span{display:block}
+.door__games .switch.is-soon .switch__l span{position:static;width:auto;height:auto;clip-path:none}
 .door__games .switch__soon{left:auto;right:12px;top:12px;bottom:auto}
 
 .eside{display:flex;flex-direction:column;justify-content:flex-end;gap:16px;min-width:0}

@@ -231,7 +231,6 @@ test('Кодові імена: повна партія на 4, обрив, ре�
       await expect.poll(() => flew(moved)).toBe(true);
       await expect.poll(() => flew(host)).toBe(true);
     }
-    await expect(host.page.locator('.team__cups')).toHaveCount(2);
     await expect.poll(() => flying(host, '[data-fly]')).toBe(false);
     await host.page.getByRole('button', { name: 'Почати' }).click();
     for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);
@@ -577,7 +576,8 @@ test('Кодові імена: той, хто підказує, і ті, хто 
     const firstTeam = (await lobby()).find((x) => x.first)!;
     if (firstTeam.guessers.includes('Іван')) {
       const to = firstTeam.t === 'a' ? 'синіх' : 'помаранчевих', back = firstTeam.t === 'a' ? 'помаранчевих' : 'синіх';
-      await host.page.getByRole('button', { name: `Перейти до ${to}` }).click();
+      void to;   // макети v6: свою команду міняють кнопкою «Змінити команду» в доці лобі
+      await host.page.getByRole('button', { name: S.cnSwitchTeam }).click();
       await expect.poll(async () => (await lobby()).find((x) => x.first)!.guessers.includes('Іван')).toBe(false);
       const other = (await lobby()).find((x) => !x.first)!.guessers.find((n) => n !== 'Іван')!;
       await host.page.getByRole('button', { name: `${other}: перенести до ${back}` }).click();

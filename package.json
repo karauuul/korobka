@@ -8,9 +8,10 @@
     "dev:client": "vite",
     "build": "vite build",
     "start": "node src/server/main.ts",
-    "check": "vite build && tsc --noEmit && node --run test && node --run lint:text && node --run lint:words",
+    "check": "vite build && tsc --noEmit && node --run test && node --run lint:text && node --run lint:css && node --run lint:words",
     "test": "node --test \"src/**/*.test.ts\" \"test/*.test.ts\"",
     "lint:text": "node scripts/lint-text.ts",
+    "lint:css": "node scripts/lint-css.ts",
     "lint:words": "node scripts/lint-words.ts",
     "e2e": "vite build && playwright test"
   },

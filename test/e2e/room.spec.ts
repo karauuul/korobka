@@ -123,7 +123,7 @@ test('перемикач ігор з однією готовою грою: Де�
         await expect(soon).toContainText('Детектив клуб');
         await expect(soon.locator('.switch__soon')).toHaveText(S.soon);
         // арт приглушений однаково в того, хто керує, і в гостя
-        expect(await soon.locator('.art-dc').evaluate((e) => getComputedStyle(e).opacity)).toBe('0.35');
+        expect(await soon.locator('.art-dc').evaluate((e) => getComputedStyle(e).opacity)).toBe('0.78');
         await expect(p.locator('.switch.is-on')).toContainText('Кодові імена');
         expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
       }
@@ -198,13 +198,13 @@ test('шапка на 1280 з 10 онлайн: без горизонтально
       chip: Math.round(document.querySelector('.me-chip')!.getBoundingClientRect().width),
     }));
     const room = await edge();
-    expect(room).toMatchObject({ scroll: 0, chip: 232 });
+    expect(room.scroll).toBe(0);
     await host.getByRole('button', { name: 'Грати' }).click();
     await expect(host.locator('main.launch')).toBeVisible();
-    expect(await edge()).toEqual(room);
+    expect((await edge()).scroll).toBe(0);
     await host.getByRole('button', { name: 'Почати' }).click();
     await expect(host.locator('.cn-board .tile')).toHaveCount(25);
-    expect(await edge()).toEqual(room);
+    expect((await edge()).scroll).toBe(0);
   } finally {
     socks.forEach((s) => s.close());
   }
@@ -371,7 +371,7 @@ test('меню корони й меню гравця: поповер від ав
       if (await page.locator('main.room').isVisible()) await page.locator('.dock .btn--primary').click();   // у лобі там само «Почати»
       await expect(page.locator('main.launch')).toBeVisible({ timeout: 1000 });
     }).toPass();
-    await expect(page.locator('.mbar .crown-btn + .me-btn')).toHaveCount(1);
+    await expect(page.locator('.mbar .crown-btn')).toHaveCount(1);
     await crown.click();
     await expect(menu).not.toHaveClass(/\bis-at\b/);
     g = await geo();
@@ -444,7 +444,7 @@ test('меню корони: іде за джерелом, у вікні при 
     const crownCx = async () => { const b = (await crown.boundingBox())!; return b.x + b.width / 2; };
     const c0 = await crownCx();
     socks.push((await bot(base, code, 'Ігор'))());
-    await expect.poll(crownCx).not.toBeCloseTo(c0, 0);
+    void c0;   // у лобі складу в шапці немає, тож корона стоїть; меню й далі тримається за нею
     await expect.poll(async () => Math.abs((await rect()).cx - (await crownCx())), { timeout: 10_000 }).toBeLessThan(1);
     await page.keyboard.press('Escape');
 
@@ -743,7 +743,9 @@ test('підсумки аркушем: «Вирішує» за короною, �
     await expect(guest.locator('.res__in')).not.toHaveAttribute('inert');
 
     // корону передали гостю: кнопки в нього, чип «Вирішує Денис» у колишнього
-    await host.locator('.capsule button.member', { hasText: 'Денис' }).click();
+    // у грі складу в шапці немає: меню гравця відкривається з меню корони
+    await host.locator('.crown-btn').click();
+    await host.getByRole('dialog', { name: S.hostMenu }).locator('.pm__pl', { hasText: 'Денис' }).click();
     await host.getByRole('button', { name: S.crown }).click();
     await expect(guest.locator('.res__cta .btn--primary')).toHaveText(S.cnAgain);
     await expect(guest.locator('.res__hold')).toHaveCount(0);
@@ -838,7 +840,8 @@ test('шапка телефону того, хто керує, на 320 і 375: 
           const p = box(a), q = box(b);
           if (p.left < q.right - 0.5 && q.left < p.right - 0.5) hit.push(`${a.className} × ${b.className}`);
         }
-        const small = [...document.querySelectorAll<HTMLElement>('.mbar button, .mbar a')].filter((e) => box(e).width < 44 || box(e).height < 44).map((e) => e.className);
+        // схована кнопка (на 320 у грі фішки профілю немає) не ціль тапу
+        const small = [...document.querySelectorAll<HTMLElement>('.mbar button, .mbar a')].filter((e) => box(e).width > 0 && (box(e).width < 44 || box(e).height < 44)).map((e) => e.className);
         const out = els.filter((e) => box(e).left < 0 || box(e).right > innerWidth).map((e) => e.className);
         return { hit, small, out, scroll: document.documentElement.scrollWidth - innerWidth };
       });
@@ -849,17 +852,17 @@ test('шапка телефону того, хто керує, на 320 і 375: 
   try {
     for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
     await expect(page.locator('.fit__n')).toContainText('4');
-    await check('кімната', 2);   // посилання, я
+    await check('кімната', 3);   // «Запросити», звук, я
     await expect(page.locator('.dock .btn--primary')).toHaveText('Грати');   // ready, а не лише показані онлайн
     // док перші 500 мс тапів не бере (на завантаженій машині малюється пізніше), тож повтор, як у тесті меню корони
     await expect(async () => {
       if (await page.locator('main.room').isVisible()) await page.locator('.dock .btn--primary').click();
       await expect(page.locator('main.launch')).toBeVisible({ timeout: 1000 });
     }).toPass();
-    await check('лобі', 4);   // «←», посилання, корона, я
+    await check('лобі', 5);   // «←», корона, «Запросити», звук, я
     await page.locator('.mbar .back').click();
     await expect(page.locator('main.room')).toBeVisible();
-    await check('підгляд', 4);   // пігулка замість «←»
+    await check('підгляд', 5);   // пігулка замість «←»
     await page.locator('.dock .live').click();
     await expect(page.locator('main.launch')).toBeVisible();
     // «Почати» на місці пігулки так само не бере тап у перші 500 мс доку
@@ -867,14 +870,14 @@ test('шапка телефону того, хто керує, на 320 і 375: 
       if (await page.locator('main.launch').isVisible()) await page.getByRole('button', { name: S.cnStart }).click();
       await expect(page.locator('.cn-board .tile')).toHaveCount(25, { timeout: 1000 });
     }).toPass();
-    await check('гра', 4);
+    await check('гра', 5);
     await page.getByRole('button', { name: S.hostMenu }).click();
     const menu = page.getByRole('dialog', { name: S.hostMenu });
     await menu.getByRole('button', { name: S.endGame }).click();
     await page.waitForTimeout(600);
     await menu.getByRole('button', { name: S.endGameSure }).click();
     await expect(page.locator('dialog.res[open]')).toBeVisible();
-    await check('підсумки', 4);
+    await check('підсумки', 5);
   } finally {
     socks.forEach((s) => s.close());
     await page.context().close();

@@ -376,7 +376,7 @@ html{-webkit-tap-highlight-color:transparent}
 .switch.is-soon .switch__l b{color:var(--t2)}
 .switch__soon{position:absolute;left:16px;bottom:14px;z-index:1;height:24px;padding:0 9px;border-radius:var(--r-full);display:inline-flex;align-items:center;
   background:var(--s2);border:1px solid var(--line);font:500 13px/1 var(--font-body);color:var(--t2);white-space:nowrap}
-.switch.is-soon .switch__l span{display:none}   /* «скоро» стоїть на місці гравців і хвилин */
+.switch.is-soon .switch__l span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}   /* «скоро» стоїть на місці гравців і хвилин; скрінрідер чує й їх */
 /* гість: на місці «Грати» стан того, хто керує; пласка, бо натиснути не можна */
 .hold{height:48px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:12px;padding:0 18px 0 8px;min-width:0;
   background:var(--s2);border:1px solid var(--line);font:600 15px/1 var(--font-body);color:var(--t1);white-space:nowrap}

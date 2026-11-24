@@ -177,6 +177,8 @@ button.player{cursor:pointer;border-radius:12px}
 @media (hover:hover){.pm__act:hover{background:rgb(255 255 255/.06)}}
 .pm__act.is-sure,.pm__act.is-sure .i{color:var(--danger)}
 .pm__act[aria-disabled]{opacity:.5;cursor:default}   /* дія меню в дорозі: другий тап нічого не шле */
+.pm__pl{padding:0 10px;border-radius:10px;display:flex;align-items:center;gap:10px;text-align:left;color:var(--t1)}
+@media (hover:hover){.pm__pl:hover{background:rgb(255 255 255/.06)}}
 .pm__row{--on:var(--s3);height:44px}
 .pm__row .av{--size:28px}
 .pm__row .av-wrap{--bs:14px}
@@ -333,12 +335,19 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 /* телефон у грі: «←», корона, по центру «Хід …» (його ставить гра), звук і я; знак і «Запросити» лишаються кімнаті */
 .app--game .mbar__id>:not(.conn){display:none}
 .app--game:has(.launch) .mbar__id>.invite{display:inline-flex}
-.mbar .invite{height:44px;border-radius:12px;min-width:0}
-.mbar .invite .btn{--h:42px;border-radius:11px 0 0 11px;padding:0 12px}
+/* поруч з «←», пігулкою живої гри чи короною «Запросити» лише значком, знака немає: шапка влазить і на 375 */
+.app--game .mbar .invite .btn,.mbar:has(.live,.crown-btn) .invite .btn{font-size:0;gap:0;padding:0 13px}
+.mbar:has(.live,.crown-btn) .logo--mark{display:none}
+/* смуга зв’язку в грі на телефоні лягає на місце пігулки ходу: пігулка ховається під нею */
+@media (max-width:767px){.app:has(.conn.is-on) .turn{opacity:0}}
+.mbar .invite{height:44px;border-radius:12px;min-width:0;border:0;box-shadow:inset 0 0 0 1px var(--line)}   /* межа тінню: кнопка всередині лишається 44 px під палець */
+.mbar .invite .btn{--h:44px;min-width:44px;border-radius:12px 0 0 12px;padding:0 12px}
 .mbar .invite .code-inline{padding:0 12px}
 @media (max-width:359px){
   .mbar{gap:4px}
-  .mbar .invite .btn{font-size:0;gap:0;padding:0 10px}
+  .mbar .invite .btn{font-size:0;gap:0;padding:0 13px}
   .mbar .invite .code-inline{padding:0 9px}
-  .app--game .me-btn{display:none}   /* пігулка ходу влазить між діями; профіль лишається в кімнаті */
+  .app--game:has(.turn) .me-btn{display:none}   /* пігулка ходу влазить між діями; профіль лишається в кімнаті */
+  .app--game .mbar .invite .code-inline,.mbar:has(.live,.crown-btn) .invite .code-inline{display:none}
+  .mbar:has(.live,.crown-btn) .logo--mark{display:none}   /* лобі: «←», корона, посилання, звук і я в 296 px */
 }

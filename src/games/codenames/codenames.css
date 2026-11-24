@@ -36,10 +36,11 @@
 .team__name::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--tc);flex:none}
 .team__info{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:8px;height:24px;font:500 13px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
 .team__meta b{font-weight:500}
-.launch .team--b .team__name{flex-direction:row-reverse;justify-self:end;grid-column:1/-1}
+.team__head>.capt-btn{grid-column:2;grid-row:1;margin:-2px 0}
+.launch .team--b .team__name{flex-direction:row-reverse;justify-self:end;grid-column:2;grid-row:1}
+.launch .team--b .team__head{grid-template-columns:auto minmax(0,1fr)}
+.launch .team--b .team__head>.capt-btn{grid-column:1;justify-self:start}
 .launch .team--b .team__info{justify-content:flex-end}
-.team__info .capt-btn{margin-left:auto}
-.launch .team--b .team__info .capt-btn{order:-1;margin:0 auto 0 0}
 /* хто підказує: око й фішка; той, хто керує, перемикає по колу, гравець команди сідає сам, якщо місце вільне */
 .capt-btn{height:28px;padding:0 4px 0 8px;border-radius:var(--r-full);display:inline-flex;align-items:center;gap:6px;flex:none;
   background:var(--s2);border:1px solid var(--line);color:var(--tc-t);transition:background-color var(--d-fast) var(--ease-out)}
@@ -140,6 +141,8 @@ button.place:hover .place__swap,button.place:focus-visible .place__swap{opacity:
   .band .meta .btn{--h:44px;margin:-12px -8px;background:none;border:0;padding:0 8px;color:var(--t1)}
   .band .meta .btn .i{color:var(--t3)}
   .team__name{height:20px;gap:8px;font-size:17px}
+  .capt-btn{width:28px;padding:0;justify-content:center}
+  .capt-btn .av,.capt-btn__slot{display:none}
   .team__name::before{width:9px;height:9px}
   .places{--ps:48px;--pg:12px;margin-top:12px}
   .places:has(>li:nth-child(4)){--ps:40px;--pg:10px}
@@ -404,7 +407,7 @@ button.place:hover .place__swap,button.place:focus-visible .place__swap{opacity:
 
 /* ---------- телефон (макет guesser-m): своє дерево .cn-m ---------- */
 .cn-m{display:flex;flex-direction:column;gap:16px;min-width:0}
-.app:has(.cn-m.has-dock){padding-bottom:calc(var(--cn-dock,140px) + 12px + env(safe-area-inset-bottom))}
+.cn-m.has-dock{padding-bottom:calc(var(--cn-dock,140px) + 12px + env(safe-area-inset-bottom))}
 /* рахунок і склад рядком над полем */
 .m-teams{display:flex;justify-content:space-between;align-items:center;gap:8px;height:40px;flex:none}
 .m-team{display:flex;align-items:center;gap:10px;min-width:0;padding:0;border:0;background:none;border-radius:0}
@@ -460,12 +463,16 @@ button.place:hover .place__swap,button.place:focus-visible .place__swap{opacity:
 }
 @media (max-width:767px){
   .turn{top:16px;height:36px;padding:0 12px;gap:8px}
+  /* вужче за 360 пігулка стоїть між діями шапки, а не по центру екрана: «Хід помаранчевих» інакше лягав би на корону */
+  @media (max-width:359px){.turn{left:calc(var(--page-pad) + 100px);right:calc(var(--page-pad) + 52px);translate:none;justify-content:center;padding:0 8px;gap:6px;font-size:13px;overflow:hidden}}
   .cn-board{--tile-cap:13px;flex:none;grid-template-rows:repeat(5,min(92px,var(--row-fit,64px)));margin:0 calc(var(--board-gutter) - var(--page-pad))}
   .tile{--t-tile:clamp(11px,calc(((100cqi - 4 * var(--board-gap)) / 5 - 2 * (var(--tile-pad) + 1px)) / var(--max-em)),var(--tile-cap));
     --mi:7px;--ms:9px;--pi:5px;font:600 var(--t-tile)/1.15 var(--font-body);text-transform:none}
   .tile.is-mine,.tile.is-target,.tile.is-all{outline-offset:0}
-  .marks{gap:3px}
-  .marks .av{--size:20px}
+  /* фішки на плитці ростуть з висотою рядка (92 px у макеті, 52 на низькому телефоні) і не лягають на слово */
+  .tile{container-type:size}
+  .marks{gap:3px;top:clamp(2px,6cqh,5px);right:clamp(2px,6cqh,5px)}
+  .marks .av{--size:clamp(11px,22cqh,20px)}
   .tile__pin{width:16px;height:16px}
   .tile__pin .i{--s:10px}
 }
@@ -473,7 +480,6 @@ button.place:hover .place__swap,button.place:focus-visible .place__swap{opacity:
 @media (max-width:767px){
   .cn-board.is-tight .tile{--pi:2px;--mi:3px;--ms:6px}
   .cn-board.is-tight .marks{gap:2px}
-  .cn-board.is-tight .marks .av{--size:12px}
   .cn-board.is-tight .marks__more{font-size:9px}
 }
 /* spec v2 3.2: на 375×553 без скролу: тісніші проміжки й нижчі рядки */
@@ -482,7 +488,6 @@ button.place:hover .place__swap,button.place:focus-visible .place__swap{opacity:
   .cn-m{gap:8px}
   .m-teams{height:32px}
   .m-team .score__n{font-size:22px}
-  .marks .av{--size:14px}
   .cn-dock__in{padding:8px;gap:8px}
   .m-clue__main{min-height:36px}
   .m-clue .cmp__word{height:44px}
