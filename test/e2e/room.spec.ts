@@ -516,8 +516,16 @@ test('меню корони й меню гравця в партії: вікно
     return { top: d.top, bottom: d.bottom, cx: d.left + d.width / 2 };
   });
   try {
-    for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, code, name))());
-    await expect(page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
+    // Катя заходить першою й одразу йде в глядачі; решта сідає по одному в меншу команду (розсадку вже чіпали)
+    const places = page.locator('main.launch .place:not(.place--free)');
+    socks.push((await bot(base, code, 'Катя'))());
+    await expect(places).toHaveCount(2);
+    socks[0].send(JSON.stringify({ t: 'game.action', id: 'codenames', a: { type: 'seat', team: null } }));
+    await expect(places).toHaveCount(1);
+    for (const [i, name] of ['Оля', 'Марко', 'Денис'].entries()) {
+      socks.push((await bot(base, code, name))());
+      await expect(places).toHaveCount(i + 2);
+    }
     await page.getByRole('button', { name: S.cnStart }).click();
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
     const crown = page.getByRole('button', { name: S.hostMenu }), menu = page.getByRole('dialog', { name: S.hostMenu });
@@ -534,10 +542,26 @@ test('меню корони й меню гравця в партії: вікно
     await page.locator('button.place', { hasText: 'Марко' }).click();
     await expect(pm.locator('.pm__act')).toHaveText([S.crown, S.kick]);
     await page.keyboard.press('Escape');
-    await page.locator('.lob-dock .live').click();
-    await expect(page.locator('.cn-board .tile')).toHaveCount(25);
-    // на телефоні з фішок команд над полем
+    // те саме на телефоні, і глядачка теж: її прибирають з кімнати посеред партії, партія йде далі
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('button.place', { hasText: 'Оля' }).click();
+    await expect(pm.locator('.pm__act')).toHaveText([S.crown, S.kick]);
+    await page.keyboard.press('Escape');
+    await page.locator('button.who', { hasText: 'Катя' }).click();
+    await expect(pm.locator('.pm__act')).toHaveText([S.crown, S.kick]);
+    await pm.getByRole('button', { name: S.kick }).click();
+    await page.waitForTimeout(600);
+    await pm.getByRole('button', { name: S.kickSure }).click();
+    await expect(page.locator('main.launch', { hasText: 'Катя' })).toHaveCount(0);
+    await page.locator('.live:visible').first().click();
+    await expect(page.locator('.cn-board .tile')).toHaveCount(25);
+    await expect(page.locator('.res')).toHaveCount(0);
+    // на телефоні з фішок команд над полем
+    // кнопка довкола фішки вигляду не міняє: без тла й рамки, ряд фішок тієї самої висоти, що сама фішка
+    expect(await page.locator('.ppl__b').first().evaluate((el) => {
+      const c = getComputedStyle(el), av = el.querySelector('.av')!.getBoundingClientRect(), row = el.parentElement!.getBoundingClientRect();
+      return [c.backgroundColor, c.borderTopWidth, Math.round(row.height - av.height)];
+    })).toEqual(['rgba(0, 0, 0, 0)', '0px', 0]);
     await page.locator('.ppl__b').first().click();
     await expect(pm.locator('.pm__act')).toHaveText([S.crown, S.kick]);
     await page.keyboard.press('Escape');
