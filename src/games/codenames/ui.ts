@@ -67,12 +67,12 @@ export function decisive(v: View): { card: number; by: UserId; clue: View['clues
 /** Поточна підказка: лише у guess. */
 export const currentClue = (v: View): View['clues'][number] | null => (v.phase === 'guess' ? v.clues.at(-1) ?? null : null);
 
-export type Past = { team: Team; word: string; number: Clue['number']; similar: string | null; cards: number[] };
+export type Past = { i: number; team: Team; word: string; number: Clue['number']; similar: string | null; cards: number[] };
 /** Попередні підказки (поточну показує смуга) з відкритими під ними словами в порядку відкриття. */
 export function history(v: View): Past[] {
   const reveals = v.log.flatMap((e) => (e.kind === 'reveal' ? [e.card] : []));
   const done = v.phase === 'guess' ? v.clues.length - 1 : v.clues.length;
-  return v.clues.slice(0, done).map((c, i) => ({ team: c.team, word: c.word, number: c.number, similar: c.similar ?? null, cards: reveals.filter((k) => v.board[k].clue === i) }));
+  return v.clues.slice(0, done).map((c, i) => ({ i, team: c.team, word: c.word, number: c.number, similar: c.similar ?? null, cards: reveals.filter((k) => v.board[k].clue === i) }));
 }
 
 /** Спроби поточного ходу: лишилось і з скількох; null означає без ліміту (0 і ∞). */

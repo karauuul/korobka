@@ -163,7 +163,14 @@ function rotateCaptains(s: State) {
   }
 }
 
+/** Дія й відмітка часу: щойно почалась нова фаза ходу (підказка чи відгадування), її початок стає turnAt для відліку таймера. */
 function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
+  const was = `${s.phase}:${s.turn}`;
+  apply(s, by, a, ctx);
+  if (`${s.phase}:${s.turn}` !== was && (s.phase === 'clue' || s.phase === 'guess')) s.turnAt = ctx.now;
+}
+
+function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
   const host = () => need(by === ctx.hostId, 'NOT_HOST');
   const phase = (...ps: State['phase'][]) => need(ps.includes(s.phase), 'PHASE');
   const guesser = () => {
@@ -212,6 +219,10 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       s.seats[a.player] = { team: a.team, role: a.role };
       return;
     }
+    case 'timer':
+      host(); phase('setup');
+      s.timer = a.sec;
+      return;
     case 'start': {
       host(); phase('setup');
       const [blocker] = blockers(s.seats, live(ctx));
@@ -318,6 +329,8 @@ function view(s: State, viewer: PlayerId | null): View {
     over: s.over && structuredClone(s.over),
     log: structuredClone(s.log),
     words: [...(s.words ?? [])],
+    timer: s.timer ?? 0,
+    deadline: (s.timer ?? 0) > 0 && (s.phase === 'clue' || s.phase === 'guess') && s.turnAt ? s.turnAt + s.timer * 1000 : null,
   };
 }
 
@@ -328,7 +341,7 @@ export const codenames: GameDef<State, Action, View> = {
     const s: State = {
       phase: 'setup', seats: {}, order: [], exCaptains: [], board: [], maxEm: 0,
       first: ctx.rng() < 0.5 ? 'a' : 'b', team: 'a', turn: 0, guessesLeft: null, guessesMade: 0,
-      clues: [], marks: {}, over: null, log: [], logN: 0, words: [...(ctx.memory.words ?? [])],
+      clues: [], marks: {}, over: null, log: [], logN: 0, words: [...(ctx.memory.words ?? [])], timer: 0, turnAt: 0,
     };
     seatAll(s, members, ctx);
     return s;
@@ -355,6 +368,8 @@ export const codenames: GameDef<State, Action, View> = {
   restore(s, memory) {
     memory.captained ??= [...s.exCaptains];
     s.words ??= [...(memory.words ?? [])];   // сесія з часів до слів компанії
+    s.timer ??= 0;                           // і до таймера ходу
+    s.turnAt ??= 0;
   },
   playing: (s) => s.phase === 'clue' || s.phase === 'guess',
   result(s) {

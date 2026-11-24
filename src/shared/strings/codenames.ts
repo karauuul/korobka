@@ -45,6 +45,16 @@ export const codenames = {
   cnBeGuesser: 'Відгадувати',
   cnSwitchTeam: 'Змінити команду',
   cnWatch: 'Дивитися',
+  // меню гравця в того, хто керує (підготовка)
+  cnWillCaptain: 'Підказуватиме',
+  cnMoveTo: { a: 'До помаранчевих', b: 'До синіх' },
+  cnToWatch: 'У глядачі',
+  cnPlayerMenu: (name: string) => `${name}: дії`,
+  cnChange: 'Змінити склад',
+  // таймер ходу в підготовці
+  cnTimer: 'Таймер ходу',
+  cnTimerOff: 'вимк',
+  cnSec: (n: number) => `${n} с`,
   cnSeatAria: (name: string) => `${name}: посадити`,
 
   // гра (06)

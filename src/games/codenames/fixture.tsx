@@ -57,7 +57,7 @@ function base(viewer: UserId, seats: Seats, o: Partial<View> = {}): View {
   return {
     phase: 'setup', me: seats[viewer] ?? null, seats, order: Object.keys(seats), exCaptains: [],
     board: [], maxEm: 0, first: 'b', team: 'b', turn: 0, guessesLeft: null, guessesMade: 0, clues: [], marks: {},
-    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], words: [], ...o,
+    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], words: [], timer: 0, deadline: null, ...o,
   };
 }
 
@@ -135,11 +135,11 @@ function v6(viewer: UserId, o: { clues: number; opens: number; keys?: boolean } 
 }
 const V6_FIX: Record<string, () => Fixture> = {
   // кімната з підготовкою, погляд того, хто керує; Катя не на зв’язку на своєму місці
-  'v6-room': () => ({ me: 'ivan', room: room(FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m))), view: base('ivan', SEATS5) }),
+  'v6-room': () => ({ me: 'ivan', room: room(FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m))), view: base('ivan', SEATS5, { timer: 90 }) }),
   // хід 3: Іван відгадує, підказка «ріка 2», пропозиції Каті (пісок) і моя (міст)
-  'v6-guesser': () => ({ me: 'ivan', room: room(FIVE), view: v6('ivan', { phase: 'guess', clues: 3, opens: 4, guessesLeft: 3, guessesMade: 0, marks: { katia: v6i('пісок'), ivan: v6i('міст') } }) }),
+  'v6-guesser': () => ({ me: 'ivan', room: room(FIVE), view: v6('ivan', { phase: 'guess', clues: 3, opens: 4, guessesLeft: 3, guessesMade: 0, timer: 90, deadline: Date.now() + 48_400, marks: { katia: v6i('пісок'), ivan: v6i('міст') } }) }),
   // хід 5: Оля підказує (не керує), слово й задумані плитки набирає знімальний скрипт
-  'v6-captain': () => ({ me: 'olia', room: room(FIVE, 'ivan'), view: v6('olia', { phase: 'clue', clues: 4, opens: 7, keys: true }) }),
+  'v6-captain': () => ({ me: 'olia', room: room(FIVE, 'ivan'), view: v6('olia', { phase: 'clue', clues: 4, opens: 7, keys: true, timer: 90, deadline: Date.now() + 48_400 }) }),
 };
 
 type Fixture = { view: View; room: RoomView; me: UserId };

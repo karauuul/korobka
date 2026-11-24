@@ -343,11 +343,12 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .mbar .invite{height:44px;border-radius:12px;min-width:0;border:0;box-shadow:inset 0 0 0 1px var(--line)}   /* межа тінню: кнопка всередині лишається 44 px під палець */
 .mbar .invite .btn{--h:44px;min-width:44px;border-radius:12px 0 0 12px;padding:0 12px}
 .mbar .invite .code-inline{padding:0 12px}
+/* у партії на телефоні фішки профілю немає: її місце бере пігулка ходу з відліком; профіль лишається кімнаті */
+@media (max-width:767px){.app--game:has(.turn) .me-btn{display:none}}
 @media (max-width:359px){
   .mbar{gap:4px}
   .mbar .invite .btn{font-size:0;gap:0;padding:0 13px}
   .mbar .invite .code-inline{padding:0 9px}
-  .app--game:has(.turn) .me-btn{display:none}   /* пігулка ходу влазить між діями; профіль лишається в кімнаті */
   .app--game .mbar .invite .code-inline,.mbar:has(.live,.crown-btn) .invite .code-inline{display:none}
   .mbar:has(.live,.crown-btn) .logo--mark{display:none}   /* лобі: «←», корона, посилання, звук і я в 296 px */
 }

@@ -52,9 +52,9 @@
 .shelf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,432px);column-gap:32px;min-height:0;min-width:0}
 /* картка гри: арт згори, назва й факти знизу */
 .door__games .switcher{gap:16px;height:256px}
-.door__games .switch{width:288px;height:auto;border-radius:var(--r-4);cursor:default;display:grid;grid-template-rows:minmax(0,1fr) 80px}
+.door__games .switch{flex:1 1 0;max-width:440px;min-width:0;width:auto;height:auto;border-radius:var(--r-4);cursor:default;display:grid;grid-template-rows:minmax(0,1fr) 80px}
 .door__games .switch>[class^="art-"]{position:relative;inset:auto;grid-row:1;border-bottom:1px solid var(--line)}
-.door__games .switch .art-cn{--u:4.4px;--tx:50%;--ty:56%}
+.door__games .switch .art-cn{--u:5.2px;--tx:50%;--ty:56%}
 .door__games .switch .art-dc{--u:5.4px;--fx:50%;--fy:64%}
 .door__games .switch__l{position:static;grid-row:2;justify-content:center;gap:10px;padding:0 20px}
 .door__games .switch__l b{font:600 20px/1 var(--font-body);letter-spacing:-.01em}
@@ -122,7 +122,9 @@
   .door__party{order:0;margin-top:-232px}
   .door__art,.door__party{--u:min(calc(100cqw / 80),calc(100cqh / 51))}
   .door__party .player__n{font-size:13px;margin-top:6px}
-  .door__title{margin:4px 0 0}
+  .door__title{margin:4px 0 0;order:-3}
+  .door__room,.door__live{order:-2;margin-top:8px}
+  .door__t .me{order:1;margin-top:12px;width:100%}
   .door__party .player__n small{display:none}   /* на вузькому підпис різав би край; фішка, що лягла, каже те саме */
   .door__cta{order:2;margin-top:16px;align-items:stretch}
   .door__cta .btn--primary{flex:1 0 100%}
@@ -131,7 +133,7 @@
   .door__msg{order:3}
   .shelf{display:flex;flex-direction:column;gap:20px}
   .door__games .switcher{height:auto;gap:8px}
-  .door__games .switch{flex:1 1 0;width:auto;height:168px;grid-template-rows:minmax(0,1fr) 64px;border-radius:var(--r-3)}
+  .door__games .switch{height:168px;grid-template-rows:minmax(0,1fr) 64px;border-radius:var(--r-3)}
   .door__games .switch .art-cn{--u:2.6px}
   .door__games .switch .art-dc{--u:4.2px}
   .door__games .switch__l{padding:0 12px;gap:8px}

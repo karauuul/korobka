@@ -41,6 +41,14 @@
     <div class="door__t">
       <div class="door__v" id="door-new">
         <h1 class="door__title" id="door-t">%newRoom%</h1>
+        <section class="me" id="me" aria-labelledby="me-t">
+          <h2 class="sr-only" id="me-t">%profile%</h2>
+          <div class="namebar">
+            <input id="nick" class="field" placeholder="%nick%" aria-label="%nick%" maxlength="16" autocomplete="nickname" spellcheck="false" enterkeyhint="done">
+            <button class="btn btn--secondary btn--icon" type="button" data-dice aria-label="%dice%"><i class="i i-dice"></i></button>
+          </div>
+          <span class="block__msg" id="me-msg" role="status"></span>
+        </section>
         <div class="door__cta"><button class="btn btn--primary btn--lg" type="button" data-create><i class="i i-plus"></i>%create%</button></div>
       </div>
 
@@ -71,14 +79,6 @@
     </div>
 
     <div class="eside">
-      <section class="me" id="me" aria-labelledby="me-t">
-        <h2 class="sr-only" id="me-t">%profile%</h2>
-        <div class="namebar">
-          <input id="nick" class="field" placeholder="%nick%" aria-label="%nick%" maxlength="16" autocomplete="nickname" spellcheck="false" enterkeyhint="done">
-          <button class="btn btn--secondary btn--icon" type="button" data-dice aria-label="%dice%"><i class="i i-dice"></i></button>
-        </div>
-        <span class="block__msg" id="me-msg" role="status"></span>
-      </section>
       <nav class="door__more" id="more" aria-label="%rooms%" hidden></nav>
       <div class="side-b">
         <form class="join" id="join" aria-labelledby="join-t">

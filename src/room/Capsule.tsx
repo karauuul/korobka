@@ -9,14 +9,14 @@ import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.t
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
 import { hostActionsOf } from './games.ts';
-import type { GameStatus, HostAction } from './game-props.ts';
+import type { GameStatus, HostAction, PlayerAction } from './game-props.ts';
 import { send } from './net.ts';
 import { Av, Invite, Live, Sound, Who, anchorOf, cls, lightDismiss, menuable, useMedia, useMenu, type Anchor } from './ui.tsx';
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. crown: лише в того, хто керує, поки йде сесія.
  *  live: стан сесії, поверх якої людина дивиться на кімнату (пігулка замість «←», ret повертає в гру). */
 type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; restarting: boolean; regained: boolean; back: () => void; openProfile: () => void;
-  pick?: (id: UserId, at: Anchor) => void; crown?: (at: Anchor) => void; fresh: readonly UserId[]; live?: GameStatus; ret: () => void };
+  crown?: (at: Anchor) => void; fresh: readonly UserId[]; live?: GameStatus; ret: () => void };
 
 /** Корона в шапці: відкриває меню «Керування» від себе. */
 const Crown = ({ open }: { open: (at: Anchor) => void }) => (
@@ -50,15 +50,7 @@ function sub(room: RoomView, me: Profile, inGame: boolean) {
   return <b>{me.name}</b>;
 }
 
-export function Bar({ room, me, online, inGame, offline, restarting, regained, back, openProfile, pick, crown, fresh, live, ret }: Props) {
-  // ponytail: стеля аватарів у капсулі за шириною шапки; решта лічильником «+N», що відкриває список схованих (меню гравця звідти ж:
-  // поки перемог немає, «Перемог» на сторінці немає, а стіл і місця лише картинка).
-  // 10 і 8 влазять поруч із чіпом 232 px лише від 1440; на 1280 капсула з 10 давала горизонтальний скрол
-  // корона (36) бере місце одного аватара: на 1280 у грі без цього капсула виходила за край на 27 px. Пігулка живої гри (до 200)
-  // ширша за «← Кімната» (~110) ще на один аватар: на 1280 з повною кімнатою й довгим станом без цього скрол на 19 px
-  const cap = (useMedia('(min-width: 1440px)') ? (inGame || live ? 8 : 10) : 6) - (crown ? 1 : 0) - (live ? 1 : 0);
-  const shown = online.length > cap ? online.slice(0, cap - 1) : online;
-  const [more, setMore] = useState<Anchor | null>(null);
+export function Bar({ room, me, inGame, offline, restarting, regained, back, openProfile, crown, live, ret }: Props) {
   return (
     <header className="bar">
       <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>
@@ -67,18 +59,8 @@ export function Bar({ room, me, online, inGame, offline, restarting, regained, b
         {live && <Live status={live} onClick={ret} />}
         {crown && <Crown open={crown} />}
         <span className="capsule__sep" />
-        {shown.map((m) => {
-          const inner = <><Who a={m.id === me.id ? me.avatar : m.avatar} host={m.id === room.hostId} name={m.name} /><span className="member__n">{m.name}</span></>;
-          const c = cls('member', m.id === me.id && 'is-me', fresh.includes(m.id) && 'is-new');
-          return pick && menuable(room, me.id, m.id)
-            ? <button className={c} type="button" key={m.id} aria-haspopup="dialog" onClick={(e) => pick(m.id, anchorOf(e.currentTarget))}>{inner}</button>
-            : <span className={c} key={m.id}>{inner}</span>;
-        })}
-        {shown.length < online.length && <button className="count member__more" type="button" aria-haspopup="dialog"
-          aria-label={S.morePlayersAria(online.length - shown.length)} onClick={(e) => setMore(anchorOf(e.currentTarget))}>+{online.length - shown.length}</button>}
         <span className="invite"><Invite code={room.code} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
       </div>
-      {more && <MoreMenu room={room} me={me.id} rest={online.slice(shown.length)} pick={pick} at={more} onClose={() => setMore(null)} />}
       <Sound />
       <div className="me-chip">
         <Av a={me.avatar} />
@@ -108,35 +90,18 @@ export function MBar({ room, me, inGame, offline, restarting, regained, back, op
   );
 }
 
-/** Ті, хто за «+N» у капсулі: та сама поверхня, що меню гравця; у того, хто керує, рядок відкриває меню гравця. */
-function MoreMenu({ room, me, rest, pick, at, onClose }: { room: RoomView; me: UserId; rest: MemberView[]; pick?: (id: UserId, at: Anchor) => void; at: Anchor; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useMenu(ref, at, onClose);
-  useEffect(() => { if (!rest.length) ref.current?.close(); }, [rest.length]);   // усі сховані пішли чи влізли в капсулу
-  return (
-    <dialog className="pm glass" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="more-t">
-      <span className="sr-only" id="more-t">{S.playersLabel}</span>
-      {rest.map((m) => {
-        const inner = <><Who a={m.avatar} host={m.id === room.hostId} name={m.name} /><span className="pm__n">{m.name}</span>
-          <span className="pm__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></>;
-        return pick && menuable(room, me, m.id)
-          ? <button key={m.id} className="pm__act pm__row" type="button" aria-haspopup="dialog" onClick={(e) => { const a = anchorOf(e.currentTarget); ref.current?.close(); pick(m.id, a); }}>{inner}</button>
-          : <div key={m.id} className="pm__act pm__row">{inner}</div>;
-      })}
-    </dialog>
-  );
-}
-
 /** Меню гравця (v1 4.4, v2 3.1) для того, хто керує: передати керування (лише власник), прибрати з кімнати з підтвердженням тут само. */
-export function PlayerMenu({ m, crown, at, onClose }: { m: MemberView; crown: boolean; at?: Anchor; onClose: () => void }) {
+export function PlayerMenu({ m, room, me, acts, crown, at, onClose }: { m: MemberView; room: RoomView; me: UserId; acts: PlayerAction[]; crown: boolean; at?: Anchor; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [sure, tapKick] = useSure(), [err, setErr] = useState('');
   useMenu(ref, at, onClose);
-  const act = async (t: 'room.crown' | 'room.kick') => {
-    const a = await send({ t, user: m.id });
+  const act = async (msg: Parameters<typeof send>[0]) => {
+    const a = await send(msg);
     if (a.ok) ref.current?.close();
     else setErr(a.code === 'OFFLINE' ? S.offline : S.tryAgain);
   };
+  // себе не прибирають і собі керування не передають; власника прибирає лише він сам (spec 2.8)
+  const other = menuable(room, me, m.id);
   return (
     <dialog className="pm glass" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="pm-t">
       <header className="pm__who">
@@ -144,10 +109,11 @@ export function PlayerMenu({ m, crown, at, onClose }: { m: MemberView; crown: bo
         <b className="pm__n" id="pm-t">{m.name}</b>
         <span className="pm__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
       </header>
-      {crown && <button className="pm__act" type="button" onClick={() => act('room.crown')}><i className="i i-crown" />{S.crown}</button>}
-      <button className={cls('pm__act', sure && 'is-sure')} type="button" onClick={() => tapKick(() => void act('room.kick'))}>
+      {acts.map((h) => <button key={h.key} className="pm__act" type="button" onClick={() => act(h.msg)}><i className={`i ${h.icon}`} />{h.label}</button>)}
+      {other && crown && <button className="pm__act" type="button" onClick={() => act({ t: 'room.crown', user: m.id })}><i className="i i-crown" />{S.crown}</button>}
+      {other && <button className={cls('pm__act', sure && 'is-sure')} type="button" onClick={() => tapKick(() => void act({ t: 'room.kick', user: m.id }))}>
         <i className="i i-leave" />{sure ? S.kickSure : S.kick}
-      </button>
+      </button>}
       <p className="pm__msg" role="status">{err}</p>
     </dialog>
   );
@@ -155,8 +121,8 @@ export function PlayerMenu({ m, crown, at, onClose }: { m: MemberView; crown: bo
 
 /** Меню корони «Керування» (spec v2 1.5, 2.6): пункти дає гра чистою функцією з view (host.ts), «Правила» завжди.
  *  end: підтверджене завершення; шле й показує відмову власник (Room.tsx), бо меню на ту мить уже закрите. */
-export function HostMenu({ game, sid, view, at, end, onClose, players, pick }: { game: GameId; sid: string; view: unknown; at: Anchor; end: (msg: HostAction['msg']) => void;
-  onClose: () => void; players?: MemberView[]; pick?: (id: UserId, at: Anchor) => void }) {
+export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; sid: string; view: unknown; at: Anchor; end: (msg: HostAction['msg']) => void;
+  onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useMenu(ref, at, onClose);
   const acts = hostActionsOf(game, view);
@@ -169,15 +135,6 @@ export function HostMenu({ game, sid, view, at, end, onClose, players, pick }: {
     <dialog className="pm glass pm--host" ref={ref} onClose={onClose} onClick={lightDismiss} aria-label={S.hostMenu}>
       <HostActs acts={acts} sid={sid} end={end} close={() => ref.current?.close()} />
       <a className="pm__act" href={`/rules/${game}`} target="_blank" rel="noopener" onClick={() => ref.current?.close()}><i className="i i-rules" />{S.rules}</a>
-      {/* у грі складу в шапці немає (він у рейках команд), тож меню гравця відкривається звідси */}
-      {players && players.length > 0 && pick && <div className="pm__ppl" role="group" aria-label={S.playersLabel}>
-        {players.map((m) => (
-          <button key={m.id} className="pm__pl pm__row" type="button" aria-haspopup="dialog" onClick={() => { ref.current?.close(); pick(m.id, at); }}>
-            <Who a={m.avatar} host={false} name={m.name} /><span className="pm__n">{m.name}</span>
-            <span className="pm__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
-          </button>
-        ))}
-      </div>}
     </dialog>
   );
 }

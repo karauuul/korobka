@@ -3,6 +3,7 @@ import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import type { IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
+import { players } from '../shared/strings/common.ts';
 import { S } from '../shared/strings/index.ts';
 import { watchHidden } from '../shared/hidden.ts';
 import { keyAction } from '../shared/keys.ts';
@@ -210,7 +211,7 @@ if (room) {
       const dot = document.createElement('i');
       dot.className = 'dot dot--live';
       sub.append(dot, S.onlineN(on));
-    } else sub.textContent = r.code;
+    } else sub.textContent = players(ppl.length + 1);   // нікого онлайн: скільки людей у кімнаті разом зі мною
     t.append(names, sub);
     a.append(chips, t);
     more.append(a);
