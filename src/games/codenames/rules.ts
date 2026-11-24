@@ -98,8 +98,10 @@ function seatAll(s: State, ids: PlayerId[], ctx: Ctx) {
     if (!s.order.includes(p)) s.order.push(p);
   }
   const table = ids.slice(0, MAX);
-  if (table.every((p) => captained(memory).includes(p))) memory.captained = [];
-  const fresh = table.filter((p) => !captained(memory).includes(p));
+  // усі за столом уже підказували: коло починається знову. Пам’ять вечора тут не чіпаємо (розсадка буває й для одного,
+  // хто зайшов у кімнату першим): її скидає старт партії (newMatch)
+  const rest = table.filter((p) => !captained(memory).includes(p));
+  const fresh = rest.length ? rest : table;
   const wins = new Map(ctx.members.map((m) => [m.id, m.wins]));
   const odd: Team = rng() < 0.5 ? 'a' : 'b';   // команда, якій дістанеться непарний гравець
   const gapOf = (seq: PlayerId[]) => Math.abs(seq.reduce((sum, p, j) => sum + (j % 2 === 0 ? 1 : -1) * (wins.get(p) ?? 0), 0));
@@ -135,6 +137,8 @@ function newMatch(s: State, ctx: Ctx) {
     maxEm: Math.ceil(Math.max(...words.map((w) => (ctx.memory.words?.includes(w) ? ownEm(w) : wordEm(w)))) * 1000) / 1000,
     exCaptains: TEAMS.map((t) => captainOf(s, t)).filter((p) => p !== undefined),
   });
+  const table = Object.keys(s.seats).filter((p) => s.seats[p]);
+  if (table.every((p) => captained(ctx.memory).includes(p))) ctx.memory.captained = [];   // коло вечора пройдено
   for (const p of s.exCaptains) noteCaptain(ctx.memory, p);
 }
 
@@ -331,14 +335,16 @@ export const codenames: GameDef<State, Action, View> = {
   },
   act,
   view,
-  /** У setup новенький обирає місце сам; у грі сідає відгадувати в меншу команду (при рівності в сині). */
+  /** Новенький сідає в меншу команду (при рівності в сині): у підготовці першим у команді підказує, у грі відгадує. Хто вже був і дивиться, лишається глядачем. */
   join(s, p) {
     if (seatOf(s, p) !== undefined) return;
     s.seats[p] = null;
     s.order.push(p);
-    if (s.phase === 'setup' || s.exCaptains.includes(p) || seated(s) >= MAX) return;
+    if (s.exCaptains.includes(p) || seated(s) >= MAX) return;
     const size = (t: Team) => Object.values(s.seats).filter((x) => x?.team === t).length;
-    s.seats[p] = { team: size('a') < size('b') ? 'a' : 'b', role: 'guesser' };
+    const team: Team = size('a') < size('b') ? 'a' : 'b';
+    // у підготовці (вона ж кімната) новенький одразу сідає: перший у команді підказує. У грі лише відгадувати
+    s.seats[p] = { team, role: s.phase === 'setup' && captainOf(s, team) === undefined ? 'captain' : 'guesser' };
   },
   leave(s, p) {
     delete s.seats[p];

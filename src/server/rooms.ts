@@ -316,6 +316,27 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (away !== undefined) clock.after(Math.max(0, away + hostGrace - clock.now()) + 50, () => broadcast(r));
   }
 
+  /** Кімната й підготовка гри це один екран (бриф v5, decisions-log 2026-11-24): сесія обраної гри в підготовці є завжди, щойно
+   *  в кімнаті хтось є. Мінімуму гравців тут немає: чого бракує до старту, каже сама гра (start). null: є або створено. */
+  function ensureSession(r: Room, now: number): string | null {
+    const def = defs[r.pick];
+    if (r.session || !def) return null;
+    const ids = byJoined(r).filter((u) => online(r, u, now));
+    const memory = JSON.parse(JSON.stringify(r.memory)) as Memory;
+    let state: unknown;
+    const err = attempt(r, () => { state = JSON.parse(JSON.stringify(def.init(ids, ctx(r, now, memory)))); });
+    if (err) return err;
+    r.memory = memory;
+    r.session = { id: randomUUID(), game: r.pick, state, startedAt: now, matchStartedAt: now, match: 0, matchEndedAt: null };
+    return null;
+  }
+  /** Сесія в підготовці: партія не йде й підсумків немає. Лише тоді гру можна змінити. */
+  function idle(r: Room): boolean {
+    const s = r.session, def = s && defs[s.game];
+    if (!s || !def) return true;
+    try { return !def.playing?.(s.state) && !def.result?.(s.state); } catch { return false; }
+  }
+
   function handle(r: Room, by: UserId, m: Exclude<ClientMsg, { t: 'hb' }>): string | null {
     const now = clock.now();
     if (m.t === 'game.action') {
@@ -331,28 +352,27 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (hostOf(r, now) !== by) return 'NOT_HOST';
     switch (m.t) {
       case 'room.pick':
-        if (r.session) return 'IN_SESSION';
+        if (!idle(r)) return 'IN_SESSION';
         if (!defs[m.game]) return 'BAD_ACTION';   // гри немає в серверному реєстрі: її не обрати
+        if (r.pick !== m.game) r.session = null;
         r.pick = m.game;
+        { const err = ensureSession(r, now); if (err) return err; }
         break;
       case 'game.launch': {
-        if (r.session) return 'IN_SESSION';
-        const def = defs[r.pick];
-        if (!def) return 'BAD_ACTION';
-        const ids = byJoined(r).filter((u) => online(r, u, now));
-        if (ids.length < GAMES[r.pick].min) return 'NEED_PLAYERS';
-        const memory = JSON.parse(JSON.stringify(r.memory)) as Memory;
-        let state: unknown;
-        const err = attempt(r, () => { state = JSON.parse(JSON.stringify(def.init(ids, ctx(r, now, memory)))); });
+        // підготовка вже є з першого входу. Запуск у підготовці розсаджує всіх, хто на зв’язку, наново (як перший запуск раніше);
+        // посеред партії чи в підсумках відмова
+        if (!idle(r)) return 'IN_SESSION';
+        if (!defs[r.pick]) return 'BAD_ACTION';
+        r.session = null;
+        const err = ensureSession(r, now);
         if (err) return err;
-        r.memory = memory;
-        r.session = { id: randomUUID(), game: r.pick, state, startedAt: now, matchStartedAt: now, match: 0, matchEndedAt: null };
         break;
       }
       case 'game.end':
         // Партія не в over нікуди не пишеться; та, що дійшла до over, уже записана в run()
         if (!r.session) return 'NO_SESSION';
         r.session = null;
+        { const err = ensureSession(r, now); if (err) return err; }   // одразу нова підготовка: кімнати без неї немає
         break;
       // Передає й прибирає власника лише сам власник: той, хто керує замість нього, не забирає кімнату собі (spec 2.8, decisions-log)
       case 'room.crown':
@@ -446,6 +466,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     send(ws, { t: 'welcome', me, build, now });
     // Хто з’являється онлайн під час сесії, іде в def.join() за правилами гри; для того, хто вже за столом, join нічого не робить
     if (r.session && !mine.length && defs[r.session.game]?.join) run(r, { by: me.id, join: true }, (def, s, cx) => def.join!(s, me.id, cx));
+    // перший, хто зайшов у кімнату без сесії (нова кімната, новий вечір): підготовка обраної гри одразу
+    else if (!r.session && !ensureSession(r, clock.now()) && r.session) commit(r);
     broadcast(r);
   }
 
@@ -464,14 +486,19 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const ids = r ? byJoined(r) : db.members(code).map((m) => m.user);
     const session: Session | null = r ? r.session : row!.session && JSON.parse(row!.session);
     const cur = r || now - row!.updated_at < EVENING ? session : null;
+    const cdef = cur && defs[cur.game];
+    let started = false;
+    // гра без playing() (не розрізняє підготовку й партію) рахується від запуску, як раніше
+    try { started = !!cdef && (!cdef.playing || cdef.playing(cur!.state) || !!cdef.result?.(cur!.state)); } catch { /* код гри */ }
     const was = r ? null : resumedOf(code);
     // невантажена кімната в межах запасу після рестарту: корона там, де її бачитиме перший, хто зайде (hostOf, kept)
     const kept = row?.host ?? row?.owner;
     const crown = r ? hostOf(r, now) : now - bootAt < hostGrace && kept && ids.includes(kept) ? kept : row!.owner;
     return {
       code,
-      game: cur?.game ?? null,
-      startedAt: cur?.startedAt ?? null,
+      // гра «йде» лише від старту партії: підготовка є в кімнаті завжди й на вході та в розгортці посилання не рахується
+      game: started ? cur!.game : null,
+      startedAt: started ? cur!.startedAt : null,
       members: [...names(ids).entries()].map(([id, p]) => ({
         name: p.name, avatar: p.avatar, online: r ? shown(r, id, now) : was!.has(id), host: crown === id,
       })),

@@ -49,6 +49,7 @@ const fake: GameDef<St, Act, View> = {
     s.secret[p] = secret(ctx.rng);
   },
   leave(s, p) { s.seats = s.seats.filter((x) => x !== p); },
+  playing: (s) => s.phase === 'play',   // підготовка є в кімнаті завжди: «гра йде» лише від start
   result: (s) => (s.phase === 'over' ? { players: [...s.seats], winners: s.seats.filter((p) => (s.score[p] ?? 0) >= 3) } : null),
 };
 
@@ -206,10 +207,9 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
       assert.equal(r.hostId, A.me);
       assert.equal(r.ownerId, A.me);
       fail(await B.send({ t: 'room.pick', game: 'detective' }), 'NOT_HOST');
-      fail(await A.send({ t: 'game.launch' }), 'NEED_PLAYERS');
+      // кімната й підготовка це один екран: сесія в підготовці є з першого входу, мінімуму гравців для неї немає
+      assert.ok(r.session);
       fail(await A.send({ t: 'room.pick', game: 'detective' }), 'BAD_ACTION');   // гри немає в серверному реєстрі
-      fail(await A.send({ t: 'game.end' }), 'NO_SESSION');
-      fail(await A.act('point'), 'NO_SESSION');
       for (const b of [D, E]) await b.connect();
       await A.until((x) => x.members.filter((m) => m.online).length === 5);
     });
@@ -226,7 +226,10 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
       const t0 = Date.now();
       const launched = ok(await A.send({ t: 'game.launch' }));
       for (const b of [A, B, C, D, E]) await b.until((x) => x.rev >= launched.rev && x.session !== null);
-      // boot кімнати для кроку профілю: гра і початок сесії, без стану гри
+      fail(await B.act('start'), 'NOT_HOST');
+      ok(await A.send({ t: 'room.pick', game: 'codenames' }));   // у підготовці гру можна обрати знову
+      ok(await A.act('start'));
+      // boot кімнати для кроку профілю: гра і початок сесії, без стану гри; лише від старту партії
       const mid = await boot();
       assert.equal(mid.game, 'codenames');
       assert.ok(mid.startedAt >= t0 && mid.startedAt <= mid.now, `startedAt ${mid.startedAt}`);
@@ -238,7 +241,6 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
         assert.ok(b.view().mine);
         for (const o of [A, B, C, D, E]) if (o !== b) assert.ok(!JSON.stringify(o.room).includes(b.view().mine!), `${o.name} бачить секрет ${b.name}`);
       }
-      fail(await B.act('start'), 'NOT_HOST');
       fail(await B.send({ t: 'game.action', a: { type: 'nope' } }), 'BAD_ACTION');
       fail(await B.send({ t: 'room.pick', game: 'codenames' }), 'NOT_HOST');
       fail(await A.send({ t: 'room.pick', game: 'codenames' }), 'IN_SESSION');
@@ -246,7 +248,6 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
       const rev = A.room!.rev;
       fail(await A.act('boom'), 'INTERNAL');
       assert.equal(A.room!.rev, rev);
-      ok(await A.act('start'));
       await B.until((x) => (x.session?.view as unknown as View).phase === 'play');
     });
 
@@ -312,12 +313,13 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
     await t.test('game.end повертає всіх у кімнату, перемоги переживають рестарт', async () => {
       fail(await E.send({ t: 'game.end' }), 'NOT_HOST');
       const end = ok(await A.send({ t: 'game.end' }));
-      for (const b of bots) await b.until((x) => x.rev >= end.rev && x.session === null);
+      // game.end одразу дає нову підготовку: кімнати без сесії немає
+      for (const b of bots) await b.until((x) => x.rev >= end.rev && (x.session?.view as unknown as View).phase === 'setup');
       await restart();
       for (const b of bots) await b.closeCode();
       for (const b of bots) await b.connect();
       const r = await A.until((x) => x.members.filter((m) => m.online).length === 6);
-      assert.equal(r.session, null);
+      assert.equal((r.session!.view as unknown as View).phase, 'setup');
       assert.deepEqual([A.member(D).wins, A.member(D).plays, A.member(B).wins, A.member(B).plays, A.member(A).plays], [1, 2, 1, 2, 2]);
     });
 
@@ -431,7 +433,7 @@ test('справжні Кодові імена через рушій: запус
     assert.deepEqual([ses().match, ses().matchEndedAt], [1, null]);
     assert.equal(ses().matchStartedAt, over.matchEndedAt! + 2_000);
     ok(await bots[0].send({ t: 'game.end' }));
-    const r = await bots[0].until((x) => x.session === null);
+    const r = await bots[0].until((x) => ((x.session?.view as { phase?: string } | undefined)?.phase === 'setup'));   // game.end одразу дає нову підготовку
     for (const m of r.members) assert.deepEqual([m.wins, m.plays], [winners.includes(m.id) ? 1 : 0, 1], m.name);
     // капітани вечора: той, хто вийшов з кімнати, з історії геть; той, хто лише від’єднався, лишається
     assert.equal(caps.length, 2);
@@ -480,7 +482,7 @@ test('стара сесія Кодових імен в over без captained: «
     srv = await start({ port, dataDir });
     await bots[0].connect();
     ok(await bots[0].send({ t: 'game.end' }));
-    await bots[0].until((x) => x.session === null);
+    await bots[0].until((x) => ((x.session?.view as { phase?: string } | undefined)?.phase === 'setup'));
   } finally {
     bots.forEach((b) => b.ws?.close());
     await srv.close();
@@ -628,7 +630,7 @@ test('історія вечора: партії, +N, серії, рестарт,
     assert.deepEqual([streaks(r.evening)[B.me], streaks(r.evening)[C.me]], [undefined, 1], 'програш рве серію');
     for (const b of bots) assert.ok(!JSON.stringify(A.room!.evening).includes(b.view().mine!), 'секрет в історії');
     ok(await A.send({ t: 'game.end' }));
-    await A.until((x) => x.session === null);
+    await A.until((x) => ((x.session?.view as { phase?: string } | undefined)?.phase === 'setup'));
 
     // рестарт: вечір з matches від evening_at. Регресія рев’ю (Codex P2): люди на зв’язку, але 7 год без дій, тож updated_at
     // давній; close-обробник після stop() нічого не пише, і без запису в stop() рестарт почав би новий вечір
@@ -804,6 +806,7 @@ test('розгортка /r/:code: назва з грою, онлайн і ні�
     assert.ok(!html.includes('<b>Оля'));
     for (const b of [C, D]) await b.connect();
     ok(await A.send({ t: 'game.launch' }));
+    ok(await A.act('start'));   // розгортка каже «Грають» лише від старту партії, підготовка є в кімнаті завжди
     html = await page(`/r/${code}`);
     assert.equal(meta(html, 'og:title'), `Кімната ${code} · Кодові імена`);
     assert.match(meta(html, 'og:description')!, /^Грають · 1 хв · 4 онлайн · .*, Ів&#38;ан, В, Г$/);
@@ -922,7 +925,6 @@ test('тихий рестарт: ті, хто не повернувся, не с
     assert.equal(O.room!.ready, 1);
     // live для правил лобі: рахує лише тих, хто справді на зв’язку, як start на сервері (інакше «Почати» активна, а сервер відмовляє)
     assert.deepEqual(O.room!.members.filter((m) => m.live).map((m) => m.id), [O.me]);
-    fail(await O.send({ t: 'game.launch' }), 'NEED_PLAYERS');
     // G повернувся й знову пішов: звичайні 5 с grace, а не решта 9 с запасу
     await G.connect();
     G.ws!.close();

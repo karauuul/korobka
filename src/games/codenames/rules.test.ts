@@ -107,10 +107,12 @@ test('перемішування: капітани спершу з тих, хт�
   const one = launch(six, 3, { usedWords: [], seenCards: [], captained: ['p0', 'p1', 'p2', 'p3', 'p4'] });
   assert.ok(capsOf(one.s).includes('p5'));
   assert.deepEqual(one.memory.captained, ['p0', 'p1', 'p2', 'p3', 'p4']);
-  // усі вже підказували: вечір починає коло спочатку
+  // усі вже підказували: коло починається спочатку; пам’ять вечора скидає старт партії, а не розсадка (розсадка буває й для одного)
   const all = launch(six, 3, { usedWords: [], seenCards: [], captained: [...six] });
-  assert.deepEqual(all.memory.captained, []);
+  assert.deepEqual(all.memory.captained, [...six]);
   assert.equal(capsOf(all.s).length, 2);
+  ok(all, 'p0', { type: 'start' });
+  assert.deepEqual([...all.memory.captained!].sort(), capsOf(all.s).sort());
 });
 
 test('пам’ять вечора: капітан записується на старті, при заміні в грі й після реванша; старий запис без поля працює', () => {
@@ -692,10 +694,13 @@ test('join і leave, заміна капітана посеред гри', () =>
   assert.deepEqual(h.s.seats.p4, { team: ht, role: 'captain' });
   assert.deepEqual(codenames.view(h.s, null).startBlockers, []);
   ok(h, 'p4', { type: 'clue', word: 'абв', number: 1, targets: [] });
-  // у setup новенький обирає сам
+  // у підготовці (вона ж кімната) новенький одразу сідає в меншу команду: відгадує, а без того, хто підказує, підказує сам
   const s = launch(['p0', 'p1', 'p2', 'p3']);
   join(s.s, 'p4', ctxOf(s));
-  assert.equal(s.s.seats.p4, null);
+  assert.equal(s.s.seats.p4?.role, 'guesser');
+  const solo = launch(['p0']);
+  join(solo.s, 'p1', ctxOf(solo));
+  assert.deepEqual(solo.s.seats.p1, { team: solo.s.seats.p0!.team === 'a' ? 'b' : 'a', role: 'captain' });
 });
 
 test('fuzz: 5 seeds, випадкові дії, інваріанти, ключ не витікає, партії закінчуються', () => {
