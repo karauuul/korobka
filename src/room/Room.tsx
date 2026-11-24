@@ -17,7 +17,7 @@ import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { LastGame, Players, Table, Wins } from './Side.tsx';
 import { Cta, Rules, Stage } from './Stage.tsx';
 import { get, set, useStore, watch, type State } from './store.ts';
-import { PHONE, cls, useMedia, type Anchor } from './ui.tsx';
+import { PHONE, cls, menuable, useMedia, type Anchor } from './ui.tsx';
 
 const sendGame = (a: unknown) => send({ t: 'game.action', a });
 
@@ -74,7 +74,7 @@ function Retry() {
   return (
     <div className="wait wait--now wait--retry">
       <i className="spark spark--load" aria-hidden="true" />
-      <button className="btn btn--secondary btn--lg btn--icon" type="button" aria-label={S.retry} ref={ref} onClick={() => location.reload()}><i className="i i-retry" /></button>
+      <button className="btn btn--secondary btn--icon" type="button" aria-label={S.retry} ref={ref} onClick={() => location.reload()}><i className="i i-retry" /></button>
     </div>
   );
 }
@@ -198,12 +198,13 @@ export function App() {
                     {won && played ? <LastGame room={room} /> : <Table me={me} online={online} fresh={fresh} />}
                   </div>}
               {/* док fixed, але в main: головна дія лишається в орієнтирі сторінки */}
-              {phone && <div className="dock"><div className="dock__in glass"><Cta {...stage} dock /><Rules game={session?.game ?? room.pick} /></div></div>}
+              {phone && <div className="dock"><div className="dock__in"><Cta {...stage} dock /><Rules game={session?.game ?? room.pick} /></div></div>}
             </main>}
       </div>
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
       {picked && pick && <PlayerMenu key={picked.id} m={picked} crown={room.ownerId === me.id && picked.online} at={menu?.at} onClose={() => setMenu(null)} />}
-      {crown && host && session && <HostMenu game={session.game} sid={session.id} view={session.view} at={crown} end={endSession} onClose={() => setCrown(null)} />}
+      {crown && host && session && <HostMenu game={session.game} sid={session.id} view={session.view} at={crown} end={endSession} onClose={() => setCrown(null)}
+        players={inGame ? online.filter((m) => menuable(room, me.id, m.id)) : undefined} pick={pick} />}
     </>
   );
 }

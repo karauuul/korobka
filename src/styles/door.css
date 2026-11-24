@@ -1,138 +1,142 @@
-/* 01 вхід і крок профілю кімнати за посиланням (01-entry, 01-entry-m, 01-entry-back, 01-entry-invite): сцена, коло, профіль, код. Спільне для entry.css і room.css */
+/* Вхід і крок профілю кімнати за посиланням (agent/design/v6, макет entry): заголовок і дія ліворуч, сцена праворуч
+   (поле лежить, друзі навколо нього, моє місце спереду). Спільне для entry.css і room.css */
 
 /* ---------- каркас ---------- */
-.entry{flex:1;min-height:0;display:grid;gap:var(--gap);grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto}
-.door{grid-column:1/span 8;grid-row:1/span 2}
-.me{grid-column:9/span 4;grid-row:1}
-.join{grid-column:9/span 4;grid-row:2}
-
-/* ---------- сцена: не .hero, бо гри ще немає; поверхня та сама ---------- */
-.door{--rx:63%;--ry:50%;--u:15px;position:relative;isolation:isolate;overflow:hidden;border-radius:var(--r-5);
-  background:var(--s-hero);border:1px solid var(--line);box-shadow:var(--sh-3);
-  display:flex;flex-direction:column;padding:44px 44px 32px}
-.door__title{width:min-content;font:600 var(--fs-door,var(--fs-hero))/.94 var(--font-display);letter-spacing:var(--ls-hero);margin-left:-.04em}  /* слово на рядок */
+.entry{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;row-gap:32px}
+.door{position:relative;display:grid;grid-template-columns:minmax(0,544px) minmax(0,1fr);column-gap:32px;min-height:0;min-width:0}
+.door__t{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-bottom:8px;min-width:0}
+.door__title{font:600 var(--fs-hero)/1 var(--font-display);letter-spacing:var(--ls-hero);margin-left:-3px;overflow-wrap:anywhere}
 .door__v{display:contents}
-.door__cta{display:flex;flex-wrap:wrap;gap:var(--sp-3);margin-top:32px}
-.door__msg{margin-top:14px;font:500 var(--fs-body)/1.4 var(--font-body);color:var(--t2)}
+.door__cta{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:40px}
+.door__cta .btn--primary{padding:0 28px 0 36px;gap:12px}
+.door__cta .btn--primary:has(.i:first-child){padding:0 36px 0 28px}
+.door__cta .invite{height:48px;border-radius:12px;margin-top:4px}
+.door__cta .invite .btn{--h:46px;border-radius:11px 0 0 11px;padding:0 16px}
+.door__cta .invite .code-inline{padding:0 16px}
+.door__room{margin-top:16px;font:500 15px/1 var(--font-body);color:var(--t2)}
+.door__t .me{margin-top:32px;width:min(100%,360px)}
+.door__t .me+.door__cta{margin-top:16px}
+.door__msg{margin-top:16px;font:500 var(--fs-body)/1.4 var(--font-body);color:var(--t2)}
 .door__msg:empty{display:none}
-.door__more{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.door__more .chip{height:36px;font:500 15px/1 var(--font-display);letter-spacing:.06em;color:var(--t1)}
-.is-off{opacity:.4}   /* учасник офлайн */
-.door__games{margin-top:auto;padding-top:32px}
-.door__games .switcher{margin-top:14px;padding-top:0}
-.door__games .switch{cursor:default}   /* вітрина, не перемикач: без наведення й обведення, бо кімнати ще немає */
 
-/* знайома кімната і запрошення: сцена = кімната */
-.door--room{--rx:73%;--u:12.5px}   /* коло правіше за рядок дій, нічого не лягає під «Створити» */
-.door--room .t-label{margin-bottom:18px}
-.door__code{font:600 var(--fs-hero)/.9 var(--font-display);letter-spacing:.02em;font-variant-numeric:tabular-nums;margin-left:-.03em}
-.door__party{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px}
+/* сцена: рамка з власною одиницею (--u), у ній поле й місця навколо. .door__table летить під переходом між сторінками */
+.door__art,.door__party{grid-column:2;grid-row:1;position:relative;min-width:0;min-height:0;font-size:var(--u)}
+.door__art{container-type:size;--u:min(calc(100cqw / 80),calc(100cqh / 47.5))}
+.door__table{position:absolute;inset:0;font-size:var(--u)}
+.ring{position:absolute;inset:0}
+.ring>.art-cn{position:absolute;inset:0;overflow:visible;--u:1em;--ty:calc(84% - 11.625em)}
+/* місце k з 12 навколо поля: моє (7) спереду по центру, далі за годинниковою. Далекі фішки менші, ближні більші */
+.ring__av,.door__party .player,.ring__me{--a:calc((var(--k) - 7)*30deg + 180deg);--cy:55%;position:absolute;
+  left:calc(50% + sin(var(--a))*33.5em);top:calc(var(--cy) - max(cos(var(--a)),0)*24em - min(cos(var(--a)),0)*13em)}
+.ring .ring__av,.door__party .player{--size:calc(7.45em - cos(var(--a))*.92em - min(cos(var(--a)),0)*.6em)}
+.door__party .av{--size:inherit}
+.ring .ring__av{translate:-50% -50%}
+.ring__me{--k:7;translate:-50% 5.7em;display:flex;align-items:center;gap:6px;height:20px;white-space:nowrap}
+.ring__me>span{font:600 15px/1 var(--font-body)}
+.ring__me>span:first-child{max-width:12ch;overflow:hidden;text-overflow:ellipsis}
+.ring__me>.pill-me{font-size:13px}
+/* друзі з ніками на тих самих місцях (шар поверх сцени тієї самої геометрії) */
+.door__party{container-type:size;--u:min(calc(100cqw / 80),calc(100cqh / 47.5));pointer-events:none}
 .door__party:empty{display:none}
-.door__party .player{width:64px}
-.door__party .av{--size:48px}
-.door__party .player__n{margin-top:10px;font-size:15px}
-.door__party .host{box-shadow:0 0 0 3px var(--s-hero)}
-.door--room .door__cta{margin-top:40px}
+.door__party .player{width:max-content;max-width:14em;translate:-50% calc(-1*var(--size)/2);font-size:var(--u)}
+.door__party .player:nth-child(1){--k:0} .door__party .player:nth-child(2){--k:2} .door__party .player:nth-child(3){--k:10} .door__party .player:nth-child(4){--k:4}
+.door__party .player:nth-child(5){--k:1} .door__party .player:nth-child(6){--k:9} .door__party .player:nth-child(7){--k:5} .door__party .player:nth-child(8){--k:11}
+.door__party .player:nth-child(9){--k:3} .door__party .player:nth-child(10){--k:8} .door__party .player:nth-child(11){--k:6} .door__party .player:nth-child(n+12){display:none}
+.door__party .player--me{--k:7;display:none}   /* моя фішка вже стоїть на сцені; нік читає скрінрідер з кроку профілю */
+.door__party .player__n{margin-top:8px;height:20px;display:flex;align-items:center;gap:6px;font:600 15px/1 var(--font-body);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.door__party .player.is-off .player__n{color:var(--t3)}
+.door__party .player__n small{font:500 13px/1 var(--font-body);color:var(--t3)}
+.door__party .av-wrap{--bs:22px}
 
-/* арт: коло з 12 місць (максимум гри), одне світло згори; хто вже в кімнаті, стоїть на своєму місці */
-.door__art{position:absolute;inset:0;z-index:-1;overflow:hidden;font-size:var(--u);background:var(--s-hero)}
-.door__art::before{content:"";position:absolute;left:var(--rx);top:0;width:80em;height:calc(var(--ry) + 8%);transform:translateX(-50%);
-  background:conic-gradient(from 160deg at 50% -45%,transparent 0deg,rgb(255 196 150/.09) 13deg,rgb(255 196 150/.09) 27deg,transparent 40deg);
-  mask:linear-gradient(180deg,#000 30%,transparent)}
-.door__art::after{content:"";position:absolute;inset:0;background:
-  linear-gradient(90deg,var(--s-hero) 0%,rgb(11 12 18/.88) 26%,rgb(11 12 18/.3) 46%,transparent 60%),
-  linear-gradient(0deg,rgb(11 12 18/.8) 0%,transparent 22%)}
-.door__table{position:absolute;left:calc(var(--rx) - 22em);top:calc(var(--ry) - 22em);width:44em;height:44em}   /* коло без тла панелі,
-   однакових пропорцій на всіх сторінках (em від --u): перехід table (base.css «рух») масштабує його, а не двоїть */
-.ring{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d;
-  transform:perspective(110em) rotateX(58deg) rotateZ(-28deg)}
-.ring>*{position:absolute}
-.ring__floor{left:-34em;top:-34em;width:68em;height:68em;border-radius:50%;
-  background:radial-gradient(circle,rgb(255 255 255/.13) .07em,transparent .11em) 0 0/1.6em 1.6em;
-  mask:radial-gradient(closest-side,#000 35%,transparent)}
-.ring__pool{left:-18em;top:-18em;width:36em;height:36em;border-radius:50%;
-  background:radial-gradient(closest-side,rgb(255 138 95/.5),rgb(255 107 61/.14) 55%,transparent)}
-.ring__pool.ambient{animation:breathe 7s var(--ease-in-out) infinite alternate}
-@keyframes breathe{to{opacity:.62}}
-/* тло (.ambient, тут і в room.css) стоїть у прихованій вкладці й без зв’язку (затемнена кімната інакше перемальовується щокадру);
-   room.css з шарами (.x.ambient) іде пізніше, тож специфічність вища (html): інакше їхній shorthand animation перебив би паузу */
-html.is-hidden .ambient,html .is-offline .ambient{animation-play-state:paused}
-@media (prefers-reduced-motion:reduce){html:root .ambient{animation:none}}
-/* місце: та сама мова, що плитки дошки; товщина вниз по екрану */
-.ring__seat{--a:calc(var(--k)*30deg);left:-2.4em;top:-2.4em;width:4.8em;height:4.8em;border-radius:1.3em;
-  transform:rotate(var(--a)) translateY(-15em) rotate(calc(-1*var(--a)));
-  background:radial-gradient(90% 90% at calc(50% - sin(var(--a))*50%) calc(50% + cos(var(--a))*50%),rgb(255 138 95/.16),transparent 70%),
-    linear-gradient(160deg,#272832,#17181f);
-  box-shadow:-.3em .56em 0 #060609,inset 0 1px 0 rgb(255 255 255/.08)}
-.ring__seat::after{content:"";position:absolute;inset:1em;border-radius:.7em;box-shadow:inset 0 0 0 .12em rgb(255 255 255/.1)}
-.ring__seat--lit{background:linear-gradient(160deg,#4a3029,#2a1b19);box-shadow:-.3em .56em 0 #0b0706,inset 0 0 0 .14em rgb(255 138 95/.7)}
-.ring__seat--lit::after{box-shadow:none}
-/* аватар стоїть на місці обличчям до камери */
-.ring__sh{--a:calc(var(--k)*30deg);left:-2.6em;top:-1.6em;width:5.2em;height:3.2em;border-radius:50%;background:rgb(0 0 0/.6);filter:blur(.6em);
-  transform:rotate(var(--a)) translateY(-15em) rotate(calc(-1*var(--a)))}
-.ring .ring__av{--a:calc(var(--k)*30deg);--size:5em;left:-2.5em;top:-5em;transform-origin:50% 100%;
-  transform:rotate(var(--a)) translateY(-15em) rotate(calc(-1*var(--a))) rotateZ(28deg) rotateX(-58deg) translateY(-.5em);
-  box-shadow:inset 0 1px 0 rgb(255 255 255/.45),inset 0 -.2em 0 rgb(0 0 0/.14),0 1.4em 2.4em -1em rgb(0 0 0/.7)}
+/* ---------- ігри й права колонка ---------- */
+.shelf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,432px);column-gap:32px;min-height:0;min-width:0}
+/* картка гри: арт згори, назва й факти знизу */
+.door__games .switcher{gap:16px;height:256px}
+.door__games .switch{width:288px;height:auto;border-radius:var(--r-4);cursor:default;display:grid;grid-template-rows:minmax(0,1fr) 80px}
+.door__games .switch>[class^="art-"]{position:relative;inset:auto;grid-row:1;border-bottom:1px solid var(--line)}
+.door__games .switch .art-cn{--u:4.4px;--tx:50%;--ty:56%}
+.door__games .switch .art-dc{--u:5.4px;--fx:50%;--fy:64%}
+.door__games .switch__l{position:static;grid-row:2;justify-content:center;gap:10px;padding:0 20px}
+.door__games .switch__l b{font:600 20px/1 var(--font-body);letter-spacing:-.01em}
+.door__games .switch.is-soon .switch__l span{display:block}
+.door__games .switch__soon{left:auto;right:12px;top:12px;bottom:auto}
 
-/* ---------- профіль ---------- */
-.me{display:flex;flex-direction:column;gap:14px}
-.me__row{display:flex;align-items:center;gap:14px}
-.me__stage{width:132px;height:132px;flex:none;position:relative;display:grid;place-items:center;border-radius:var(--r-3);border:1px solid var(--line);
-  background:radial-gradient(60px 50px at 50% 52%,color-mix(in oklab,var(--av) 30%,transparent),transparent 70%),
-    radial-gradient(circle,rgb(255 255 255/.09) 1px,transparent 1.4px) 0 0/14px 14px,rgb(0 0 0/.22)}
-.me__stage .av{--size:96px;filter:drop-shadow(0 14px 22px rgb(0 0 0/.5))}
-.me__edit{display:none}
-.me__nick{flex:1;min-width:0}
-.me .namebar .field{height:56px;padding:0 18px;font-size:20px}
-.me .namebar .btn{--h:56px;border-radius:14px}
-.me .field::placeholder{color:var(--t3)}
-.me .mk{margin-top:auto}
+.eside{display:flex;flex-direction:column;justify-content:flex-end;gap:16px;min-width:0}
+/* нік новачка: короткий крок перед входом; у того, хто вже має профіль, він живе в панелі профілю */
+.me{display:flex;flex-direction:column;gap:6px;min-width:0}
 .block__msg{font:500 13px/1 var(--font-body);color:var(--t2)}
+.block__msg:empty{display:none}
+/* інші кімнати: фішки друзів і хто там зараз */
+.door__more{display:flex;flex-direction:column;gap:16px}
+.rcard{height:88px;border-radius:var(--r-3);background:var(--s1);border:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 16px;min-width:0;
+  transition:background-color var(--d-fast) var(--ease-out)}
+@media (hover:hover){.rcard:hover{background:var(--s2)}}
+.rcard__av{display:flex;gap:4px;flex:none}
+.rcard__av .av{--size:32px}
+.rcard__t{display:flex;flex-direction:column;gap:8px;min-width:0;font:600 15px/1 var(--font-body)}
+.rcard__t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;margin:-2px 0}
+.rcard__t small{display:flex;align-items:center;gap:6px;font:500 13px/1 var(--font-body);color:var(--t2)}
+.side-b{display:flex;gap:8px;min-width:0}
+.side-b>.btn{flex:none}
+
+/* крок профілю: конструктор у правій колонці, без підписів над очевидним */
+.mk-row__h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.entry--invite .eside{justify-content:center}
 
 /* ---------- код ---------- */
-.join{display:flex;flex-direction:column;gap:14px}
-/* одне справжнє поле лежить прозорим над 4 клавішами: тап відкриває цифрову клавіатуру, 16 px не дає iOS збільшити сторінку */
-.join__code{position:relative}
+/* одне справжнє поле лежить прозорим над 4 цифрами: тап відкриває цифрову клавіатуру, 16 px не дає iOS збільшити сторінку */
+.join{position:relative;flex:1;min-width:0;height:48px;border-radius:12px;background:var(--bg);border:1px solid var(--line-2);display:flex;align-items:center;padding:0 5px 0 16px}
+.join:focus-within{border-color:var(--line-3)}
+.join__code{position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:center}
 .join__code input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;caret-color:transparent;cursor:text}
+.join__ph{font:500 15px/1 var(--font-body);color:var(--t3);white-space:nowrap}
+.join .code{display:none;grid-template-columns:repeat(4,20px);gap:6px}
+.join:has(.key:not(.is-empty)) .code{display:grid}
+.join:has(.key:not(.is-empty)) .join__ph{display:none}
+.join .key{height:28px;border:0;border-radius:0;background:none;border-bottom:2px solid var(--line-2);font:600 17px/1 var(--font-body)}
+.join .key.is-focus{border-color:var(--t1)}
+.join .key.is-focus::after{display:none}
+.join__go{width:36px;height:36px;border-radius:8px;background:var(--s2);display:grid;place-items:center;color:var(--t1);flex:none}
+.join__go:disabled{color:var(--t3);cursor:default}
+.join #join-msg{position:absolute;left:16px;top:calc(100% + 6px);white-space:nowrap}
 .code.is-bad .key{color:var(--t3);text-decoration:line-through .07em var(--t2)}
 .code.is-nudge{animation:nudge 90ms 2 var(--ease-in-out)}
 @keyframes nudge{25%{translate:-2px}75%{translate:2px}}
-.join .btn{width:100%}
 
-/* планшет 768–1279: права колонка span 4 вужча за конструктор, тож блоки йдуть один під одним, а коло стає смугою над назвою, як на телефоні */
-@media (min-width:768px) and (max-width:1279px){
-  .entry{display:flex;flex-direction:column}
-  .door{--rx:56%;--ry:46%;--u:8px;--art-h:260px;padding-top:var(--art-h)}
-  .door__art{bottom:auto;height:calc(var(--art-h) + 40px)}
-  .door__art::after{background:linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.6) 22%,transparent 48%)}
+/* планшет: колонка заголовка вужча, ігри й колонка одна під одною */
+@media (min-width:768px) and (max-width:1023px){
+  .door{grid-template-columns:minmax(0,320px) minmax(0,1fr);min-height:380px}
+  .door__title{font-size:48px}
+  .shelf{grid-template-columns:minmax(0,1fr);row-gap:24px}
+  .door__games .switch{flex:1 1 0;width:auto}
 }
-/* ---------- телефон: профіль рядком, далі код, далі нова кімната ---------- */
+/* ---------- телефон: заголовок, сцена смугою, дія, ігри, далі нік, кімнати й код ---------- */
 @media (max-width:767px){
-  .entry{display:flex;flex-direction:column}
-  .me{order:1;gap:0}
-  .join{order:2;gap:12px}
-  .door{order:3}
-  .me .block__head,.join .block__head{min-height:20px}
-  .me__row{margin-top:12px;gap:12px}
-  .me__stage{width:72px;height:72px;border-radius:14px}
-  .me__stage .av{--size:48px}
-  .me__edit{display:grid;place-items:center;position:absolute;right:-6px;bottom:-6px;width:24px;height:24px;border-radius:8px;
-    background:var(--s3);border:1px solid var(--line-2);color:var(--t1);box-shadow:0 0 0 3px var(--s1)}
-  .me__edit .i{--s:13px}
-  .me__nick .mk-row__h{display:none}   /* «Профіль» над рядком уже каже, що це; поле має aria «Нік» */
-  .me .namebar .field{height:52px;padding:0 14px;font-size:18px}
-  .me .namebar .btn{--h:52px}
-  .me .mk{display:none}   /* повний конструктор: аркуш 04 з тапу по аватару */
-  .door{--rx:52%;--ry:44%;--u:5.2px;--art-h:132px;padding:var(--art-h) 20px 20px}
-  .door__art::before{display:none}
-  .door__art{bottom:auto;height:calc(var(--art-h) + 30px)}
-  .door__art::after{background:linear-gradient(0deg,var(--s-hero) 0%,rgb(11 12 18/.6) 22%,transparent 48%)}
-  .door__title{--fs-door:var(--fs-h1);width:auto;line-height:1.08;margin:0}
-  .door__cta{margin-top:16px}
-  .door__cta .btn{width:100%}
-  /* «Створити» лишається помаранчевою, як на десктопі: «Увійти» вимкнена, поки цифр менше 4, а на четвертій вхід стається сам */
-  .door__games{padding-top:16px}
-  .door__games>.t-label{display:none}
-  .door__games .switcher{margin-top:0}
-  .join .btn{--h:var(--btn-lg);border-radius:16px;font-size:18px}   /* головна дія телефону: 56 */
+  .entry{display:flex;flex-direction:column;gap:20px}
+  .door{display:flex;flex-direction:column;gap:0}
+  .door__t{display:contents}
+  .door__v{display:flex;flex-direction:column}
+  #door-new,#door-back{order:-1}
+  .door__art,.door__party{height:232px;flex:none}
+  .door__art{order:0;margin-top:12px}
+  .door__party{order:0;margin-top:-232px}
+  .door__art,.door__party{--u:min(calc(100cqw / 80),calc(100cqh / 51))}
+  .door__party .player__n{font-size:13px;margin-top:6px}
+  .door__title{margin:4px 0 0}
+  .door__title br{display:none}
+  .door__cta{order:2;margin-top:16px;align-items:stretch}
+  .door__cta .btn--primary{flex:1 0 100%}
+  .door__cta .invite{margin:0;flex:1}
+  .door__cta .invite .btn{flex:1}
+  .door__msg{order:3}
+  .shelf{display:flex;flex-direction:column;gap:20px}
+  .door__games .switcher{height:auto;gap:8px}
+  .door__games .switch{flex:1 1 0;width:auto;height:168px;grid-template-rows:minmax(0,1fr) 64px;border-radius:var(--r-3)}
+  .door__games .switch .art-cn{--u:2.6px}
+  .door__games .switch .art-dc{--u:4.2px}
+  .door__games .switch__l{padding:0 12px;gap:8px}
+  .door__games .switch__l b{font-size:15px}
+  .door__games .switch__soon{right:8px;top:8px}
+  .side-b{flex-direction:column}
+  .side-b>.btn{width:100%}
 }

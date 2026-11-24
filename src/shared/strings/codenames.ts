@@ -4,6 +4,7 @@ import { players } from './common.ts';
 
 const WORDS = { one: 'слово', few: 'слова', many: 'слів', other: 'слова' } as Record<string, string>;
 const word = (n: number) => WORDS[pluralUk.select(n)];
+const TRY = { one: 'спроба', few: 'спроби', many: 'спроб', other: 'спроби' } as Record<string, string>;
 const OWN = { one: 'своє слово', few: 'свої слова', many: 'своїх слів', other: 'свого слова' } as Record<string, string>;
 
 export const codenames = {
@@ -41,6 +42,9 @@ export const codenames = {
   cnCaptNext: (name: string) => `Підказує ${name}, змінити`,
   cnNoCaptain: 'Ніхто не підказує',
   cnBeCaptain: 'Підказувати',
+  cnBeGuesser: 'Відгадувати',
+  cnSwitchTeam: 'Змінити команду',
+  cnWatch: 'Дивитися',
   cnSeatAria: (name: string) => `${name}: посадити`,
 
   // гра (06)
@@ -49,6 +53,11 @@ export const codenames = {
   cnPromoteAria: (name: string) => `${name}: підказувати`,
   cnGuessAria: (name: string) => `${name}: відгадувати`,
   cnTries: 'Спроби',
+  /** «ще 3 спроби»: число в розмітці жирне, тож слова окремо. */
+  cnLeft: 'ще',
+  cnTryWord: (n: number) => TRY[pluralUk.select(n)],
+  /** Рахунок команди для скрінрідера: «Лишилось 7 з 9». */
+  cnLeftOf: (left: number, total: number) => `Лишилось ${left} з ${total}`,
   cnTriesAria: (left: number, total: number) => `Лишилось ${left} з ${total}`,
   cnNoLimit: 'Без ліміту',
   cnOf: (n: number) => `з ${n}`,

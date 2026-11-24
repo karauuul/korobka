@@ -11,7 +11,7 @@ import { useSure } from '../shared/sure.ts';
 import { hostActionsOf } from './games.ts';
 import type { GameStatus, HostAction } from './game-props.ts';
 import { send } from './net.ts';
-import { Av, Invite, Live, Who, anchorOf, cls, lightDismiss, menuable, useMedia, useMenu, type Anchor } from './ui.tsx';
+import { Av, Invite, Live, Sound, Who, anchorOf, cls, lightDismiss, menuable, useMedia, useMenu, type Anchor } from './ui.tsx';
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. crown: лише в того, хто керує, поки йде сесія.
  *  live: стан сесії, поверх якої людина дивиться на кімнату (пігулка замість «←», ret повертає в гру). */
@@ -45,8 +45,9 @@ function Conn({ offline, restarting, back }: { offline: boolean; restarting: boo
 /** Підпис чіпа: у кімнаті перемоги, у Кодових іменах моя команда кольором команди (system.md «Чіп профілю»). */
 function sub(room: RoomView, me: Profile, inGame: boolean) {
   const team = inGame && room.session?.game === 'codenames' ? (room.session.view as unknown as CnView).me?.team : undefined;
-  if (team) return <span className={`t-${team}`}>{S.chipTeam[team]}</span>;
-  return <span>{S.winsN(room.members.find((m) => m.id === me.id)?.wins ?? 0)}</span>;
+  const view = inGame && room.session?.game === 'codenames' ? (room.session.view as unknown as CnView) : undefined;
+  if (team && view?.me && view.phase !== 'setup') return <><span className={`t-${team}`}>{S.chipTeam[team]}</span><span className="sep">·</span><b>{S.cnRole[view.me.role].toLocaleLowerCase('uk')}</b></>;
+  return <b>{me.name}</b>;
 }
 
 export function Bar({ room, me, online, inGame, offline, restarting, regained, back, openProfile, pick, crown, fresh, live, ret }: Props) {
@@ -61,11 +62,11 @@ export function Bar({ room, me, online, inGame, offline, restarting, regained, b
   return (
     <header className="bar">
       <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>
-      <div className="capsule glass" role="group" aria-label={S.roomAria(room.code)}>
+      <div className="capsule" role="group" aria-label={S.roomAria(room.code)}>
         {inGame && <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>}
         {live && <Live status={live} onClick={ret} />}
         {crown && <Crown open={crown} />}
-        {(inGame || live || crown) && <span className="capsule__sep" />}
+        <span className="capsule__sep" />
         {shown.map((m) => {
           const inner = <><Who a={m.id === me.id ? me.avatar : m.avatar} host={m.id === room.hostId} name={m.name} /><span className="member__n">{m.name}</span></>;
           const c = cls('member', m.id === me.id && 'is-me', fresh.includes(m.id) && 'is-new');
@@ -75,15 +76,14 @@ export function Bar({ room, me, online, inGame, offline, restarting, regained, b
         })}
         {shown.length < online.length && <button className="count member__more" type="button" aria-haspopup="dialog"
           aria-label={S.morePlayersAria(online.length - shown.length)} onClick={(e) => setMore(anchorOf(e.currentTarget))}>+{online.length - shown.length}</button>}
-        <span className="capsule__sep" />
-        <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
-        <Invite code={room.code} />
+        <span className="invite"><Invite code={room.code} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
       </div>
       {more && <MoreMenu room={room} me={me.id} rest={online.slice(shown.length)} pick={pick} at={more} onClose={() => setMore(null)} />}
-      <div className="me-chip glass">
+      <Sound />
+      <div className="me-chip">
         <Av a={me.avatar} />
-        <span className="me-chip__t"><b>{me.name}</b>{sub(room, me, inGame)}</span>
-        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.profile} onClick={openProfile}><i className="i i-edit" /></button>
+        <span className="me-chip__t">{sub(room, me, inGame)}</span>
+        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.profileOf(me.name)} title={S.profile} onClick={openProfile}><i className="i i-edit" /></button>
       </div>
       <Conn offline={offline} restarting={restarting} back={regained} />
     </header>
@@ -95,14 +95,14 @@ export function MBar({ room, me, inGame, offline, restarting, regained, back, op
     <header className="bar mbar">
       {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /></button>}
       {live && <Live status={live} onClick={ret} />}
-      {/* знак · код · посилання: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
+      {crown && <Crown open={crown} />}
+      {/* знак · «Запросити» з кодом: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
       <span className="mbar__id">
         <span className="logo logo--mark" role="img" aria-label="коробка"><i className="spark" aria-hidden="true" /></span>
-        <span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span>
-        <Invite code={room.code} icon />
+        <span className="invite"><Invite code={room.code} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
       </span>
-      {crown && <Crown open={crown} />}
+      <Sound />
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>
     </header>
   );
@@ -115,7 +115,7 @@ function MoreMenu({ room, me, rest, pick, at, onClose }: { room: RoomView; me: U
   useEffect(() => { if (!rest.length) ref.current?.close(); }, [rest.length]);   // усі сховані пішли чи влізли в капсулу
   return (
     <dialog className="pm glass" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="more-t">
-      <span className="t-label pm__head" id="more-t">{S.playersLabel}</span>
+      <span className="sr-only" id="more-t">{S.playersLabel}</span>
       {rest.map((m) => {
         const inner = <><Who a={m.avatar} host={m.id === room.hostId} name={m.name} /><span className="pm__n">{m.name}</span>
           <span className="pm__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></>;
@@ -155,8 +155,8 @@ export function PlayerMenu({ m, crown, at, onClose }: { m: MemberView; crown: bo
 
 /** Меню корони «Керування» (spec v2 1.5, 2.6): пункти дає гра чистою функцією з view (host.ts), «Правила» завжди.
  *  end: підтверджене завершення; шле й показує відмову власник (Room.tsx), бо меню на ту мить уже закрите. */
-export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; sid: string; view: unknown; at: Anchor; end: (msg: HostAction['msg']) => void;
-  onClose: () => void }) {
+export function HostMenu({ game, sid, view, at, end, onClose, players, pick }: { game: GameId; sid: string; view: unknown; at: Anchor; end: (msg: HostAction['msg']) => void;
+  onClose: () => void; players?: MemberView[]; pick?: (id: UserId, at: Anchor) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useMenu(ref, at, onClose);
   const acts = hostActionsOf(game, view);
@@ -169,6 +169,15 @@ export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; 
     <dialog className="pm glass pm--host" ref={ref} onClose={onClose} onClick={lightDismiss} aria-label={S.hostMenu}>
       <HostActs acts={acts} sid={sid} end={end} close={() => ref.current?.close()} />
       <a className="pm__act" href={`/rules/${game}`} target="_blank" rel="noopener" onClick={() => ref.current?.close()}><i className="i i-rules" />{S.rules}</a>
+      {/* у грі складу в шапці немає (він у рейках команд), тож меню гравця відкривається звідси */}
+      {players && players.length > 0 && pick && <div className="pm__ppl" role="group" aria-label={S.playersLabel}>
+        {players.map((m) => (
+          <button key={m.id} className="pm__act pm__row" type="button" aria-haspopup="dialog" onClick={() => { ref.current?.close(); pick(m.id, at); }}>
+            <Who a={m.avatar} host={false} name={m.name} /><span className="pm__n">{m.name}</span>
+            <span className="pm__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
+          </button>
+        ))}
+      </div>}
     </dialog>
   );
 }

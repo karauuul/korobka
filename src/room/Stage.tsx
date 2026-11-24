@@ -87,7 +87,7 @@ export function Cta({ room, me, offline, restarting, fresh, dock, notice, live, 
   // поки людей бракує, головна дія кличе їх: те саме посилання, що «Запросити» в шапці; скільки бракує, кажуть місця
   if (need > 0) {
     return <>
-      <button className="btn btn--primary btn--lg" type="button" disabled={offline} onClick={() => { if (!early()) void sh.click(); tapped.current = performance.now(); }}>{sh.icon}{S.invite}</button>
+      <button className="btn btn--primary" type="button" disabled={offline} onClick={() => { if (!early()) void sh.click(); tapped.current = performance.now(); }}>{sh.icon}{S.invite}</button>
       {sh.status}
     </>;
   }
@@ -102,7 +102,7 @@ export function Cta({ room, me, offline, restarting, fresh, dock, notice, live, 
   };
   // Відмова стає підписом кнопки, доки її не натиснуть знову: ні тосту, ні рядка, що зсуває сцену
   return (
-    <button className={cls('btn btn--primary btn--lg', ready && 'is-ready')} type="button" disabled={restarting || offline} aria-busy={busy || undefined}
+    <button className={cls('btn btn--primary', ready && 'is-ready')} type="button" disabled={restarting || offline} aria-busy={busy || undefined}
       onPointerEnter={warm} onPointerDown={warm} onClick={launch}>
       {fail || <><i className="i i-play" />{S.play}</>}
     </button>
@@ -110,7 +110,7 @@ export function Cta({ room, me, offline, restarting, fresh, dock, notice, live, 
 }
 
 export const Rules = ({ game }: { game: GameId }) => (
-  <a className="btn btn--secondary btn--lg btn--icon" href={`/rules/${game}`} target="_blank" rel="noopener" aria-label={S.rulesAria(game)}><i className="i i-rules" /></a>
+  <a className="btn btn--secondary btn--icon rules-btn" href={`/rules/${game}`} target="_blank" rel="noopener" aria-label={S.rulesAria(game)}><i className="i i-rules" /></a>
 );
 
 /** Перемикач ігор: кнопки в того, хто керує, без живої сесії; у решти той самий вибір лише для читання.
@@ -133,8 +133,8 @@ export function Stage(p: Ctx & { phone: boolean }) {
   const hop = who && { id: who.id, k: hopTile(who.id), c: who.avatar.c };
   return (
     <section className="hero" aria-label={S.chosenGame}>
-      <div className="hero__art"><Art game={game} hop={hop} live /></div>
-      <h1 className="hero__title" tabIndex={-1}>{S.title(game).split(' ').flatMap((w, i) => (i ? [<br key={i} />, w] : [w]))}</h1>
+      <div className="hero__art"><Art game={game} hop={hop} /></div>
+      <h1 className="hero__title" tabIndex={-1}>{S.title(game)}</h1>
       <div className="meta">
         <span><i className="i i-users" />{S.gamePlayers(game)}</span>
         <span><i className="i i-clock" />{S.minutes(game)}</span>
@@ -143,7 +143,7 @@ export function Stage(p: Ctx & { phone: boolean }) {
       {!phone && <div className="hero__cta"><Cta {...p} /><Rules game={game} /></div>}
       {/* рядок «Ігри» видно завжди, і з однією готовою грою: інакше здається, що гру обрали за тебе */}
       {phone ? <Switcher room={room} can={can} />
-        : <div className="rail"><div className="rail__head"><span className="t-label">{S.games}</span></div><Switcher room={room} can={can} /></div>}
+        : <div className="rail"><Switcher room={room} can={can} /></div>}
     </section>
   );
 }

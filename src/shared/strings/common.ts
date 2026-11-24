@@ -9,6 +9,10 @@ export const players = (n: number) => `${n} ${PLAYERS[pluralUk.select(n)]}`;
 
 export const common = {
   sound: 'Звук',
+  /** Пігулка біля моєї фішки. */
+  you: 'ти',
+  /** Біля ніка того, хто не на зв’язку. */
+  away: 'офлайн',
   title: (id: GameId) => GAMES[id].title,
   /** Підпис плитки гри: «4–12 · 15 хв» (system.md «Плитка гри в перемикачі»). */
   gameMeta: (id: GameId) => `${range(GAMES[id].min, GAMES[id].max)} · ${GAMES[id].minutes} хв`,

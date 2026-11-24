@@ -1,5 +1,6 @@
 // Вхід (/, spec v2 2.1–2.5, макети 01-entry*): нова кімната або повернення в свою, код з 4 клавіш, швидкий профіль.
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
+import { isMuted, setMuted } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import type { IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
@@ -35,8 +36,7 @@ const opt = (k: keyof Avatar, v: string, inner = '') =>
   `<button class="${k === 'c' ? 'swatch' : 'opt'}" type="button" data-k="${k}" data-v="${v}"${k === 'c' ? ` data-c="${v}"` : ''}` +
   ` aria-label="${NAMES[k][v]}" aria-pressed="false">${inner}</button>`;
 const row = (k: keyof Avatar, label: string, grid: string, opts: string[]) =>
-  `<div class="mk-row" role="group" aria-labelledby="mk-${k}"><span class="mk-row__h"><span class="t-label" id="mk-${k}">${label}</span>` +
-  `<em data-em="${k}"></em></span><div class="mk-grid ${grid}">${opts.join('')}</div></div>`;
+  `<div class="mk-row" role="group" aria-label="${label}"><div class="mk-grid ${grid}">${opts.join('')}</div></div>`;
 mk.innerHTML = row('c', S.avColor, 'mk-grid--sw', COLORS.map((c) => opt('c', String(c)))) +
   row('s', S.avShape, '', SHAPES.map((s) => opt('s', s, `<i class="glyph" data-shape="${s}"></i>`))) +
   row('p', S.avPattern, 'mk-grid--pat', PATTERNS.map((p) => opt('p', p, `<i class="patch"${p === 'solid' ? '' : ` data-pat="${p}"`}></i>`)));
@@ -45,15 +45,11 @@ mk.innerHTML = row('c', S.avColor, 'mk-grid--sw', COLORS.map((c) => opt('c', Str
 function paintMe() {
   for (const a of document.querySelectorAll<HTMLElement>('[data-me]')) setAv(a, me.avatar);
   for (const a of document.querySelectorAll<HTMLElement>('[data-me-c]')) a.dataset.c = String(me.avatar.c);
-  for (const n of document.querySelectorAll('[data-me-name]')) n.textContent = cleanText(me.name);
+  for (const n of document.querySelectorAll('[data-me-name]')) n.textContent = cleanText(me.name) || S.profile;
   for (const b of mk.querySelectorAll<HTMLElement>('[data-k]')) {
     const on = String(me.avatar[b.dataset.k as keyof Avatar]) === b.dataset.v;
     b.classList.toggle('is-on', on);
     b.setAttribute('aria-pressed', String(on));
-  }
-  for (const em of mk.querySelectorAll<HTMLElement>('[data-em]')) {
-    const k = em.dataset.em as keyof Avatar;
-    em.textContent = NAMES[k][me.avatar[k]].toLocaleLowerCase('uk');
   }
 }
 
@@ -114,14 +110,19 @@ document.addEventListener('click', (e) => {
   void go(a.href);
 });
 
-// ---------- аркуш профілю на телефоні: тап по аватару (system.md «Конструктор»); на десктопі конструктор уже видно ----------
-const sheet = $<HTMLDialogElement>('sheet'), phone = matchMedia('(max-width: 767px)');
-$('me-stage').addEventListener('click', () => {
-  if (!phone.matches) return nick.focus();
-  sheet.append(mk);
-  sheet.showModal();
-});
-sheet.addEventListener('close', () => $('me').append(mk));
+// ---------- панель профілю: тап по фішці в шапці відкриває конструктор (бриф v5: він не висить на сторінці) ----------
+// Нік новачка стоїть на сторінці (короткий крок перед входом); у того, хто вже має профіль, він у панелі поруч з конструктором
+const sheet = $<HTMLDialogElement>('sheet');
+if (boot.me) sheet.insertBefore($('me'), mk);
+$('me-stage').addEventListener('click', () => sheet.showModal());
+// звук: перемикач у шапці, той самий стан, що в кімнаті (audio.ts)
+const snd = $('snd');
+const paintSnd = () => {
+  snd.setAttribute('aria-checked', String(!isMuted()));
+  snd.firstElementChild!.className = isMuted() ? 'i i-mute' : 'i i-sound';
+};
+snd.addEventListener('click', () => { setMuted(!isMuted()); paintSnd(); });
+paintSnd();
 $('sheet-close').addEventListener('click', () => sheet.close());
 sheet.addEventListener('click', (e) => {
   const r = sheet.getBoundingClientRect();
@@ -137,7 +138,12 @@ if (room) {
   $('door-new').hidden = true;
   $('door-back').hidden = false;
   $('back-code').textContent = room.code;
-  if (room.game) $('back-label').textContent = `${S.roomLabel} · ${S.title(room.game)}`;
+  $('back-code').setAttribute('aria-label', S.roomCodeAria(room.code));
+  $('create-2').hidden = false;
+  if (room.game) {
+    $('back-live').hidden = false;
+    $('back-game').textContent = S.title(room.game);
+  }
   const go = $<HTMLAnchorElement>('back-go'), online = room.members.filter((m) => m.online).length;
   go.href = `/r/${room.code}`;
   go.setAttribute('aria-label', room.game ? S.backAria(room.code, room.game, online) : S.backRoomAria(room.code));   // spec 2.9: куди веде
@@ -147,40 +153,66 @@ if (room) {
     boot.me?.name === m.name && (Object.keys(m.avatar) as (keyof Avatar)[]).every((k) => m.avatar[k] === boot.me!.avatar[k]);
   // ponytail: 8 перших; більша компанія видна в самій кімнаті
   const people = room.members.filter((m) => !mine(m)).sort((a, b) => Number(b.online) - Number(a.online)).slice(0, 8);
-  const party = $('party'), ring = $('ring');
+  // заголовок: хто там зараз, а не код кімнати
+  const here = people.filter((m) => m.online);
+  const [l1, l2] = S.here(here.length, here[0]?.name ?? '');
+  $('back-t').append(l1, document.createElement('br'), l2);
+  const party = $('party');
   party.setAttribute('role', 'group');
   party.setAttribute('aria-label', S.inRoom(people.length));   // стільки, скільки в переліку, разом з офлайн
-  for (const n of ring.querySelectorAll('[data-mine]')) n.remove();
-  const SEATS = [0, 2, 3, 5, 1, 4, 6, 8];
-  people.forEach((m, i) => {
+  people.forEach((m) => {
     const player = document.createElement('div'), wrap = document.createElement('span'), av = document.createElement('span');
     const name = document.createElement('span');
     player.className = m.online ? 'player' : 'player is-off';
     wrap.className = 'av-wrap';
-    av.className = 'av';
+    av.className = m.online ? 'av' : 'av is-off';
     setAv(av, m.avatar);
     name.className = 'player__n';
     name.textContent = m.name;
+    if (!m.online) name.append(Object.assign(document.createElement('small'), { textContent: S.away }));
     wrap.append(av);
     player.append(wrap, name);
     party.append(player);
+  });
 
-    const sh = document.createElement('i'), seat = document.createElement('i');
-    sh.className = 'ring__sh';
-    seat.className = m.online ? 'av ring__av' : 'av ring__av is-off';
-    setAv(seat, m.avatar);
-    sh.style.setProperty('--k', String(SEATS[i]));
-    seat.style.setProperty('--k', String(SEATS[i]));
-    ring.append(sh, seat);
+  // «Запросити»: посилання на кімнату в буфер, як у шапці кімнати
+  $('back-invite').addEventListener('click', async () => {
+    const out = $('back-copied'), icon = $('back-invite').firstElementChild!;
+    try {
+      await navigator.clipboard.writeText(`${location.origin}/r/${room.code}`);
+      out.textContent = S.copied;
+      icon.className = 'i i-check';
+      setTimeout(() => { out.textContent = ''; icon.className = 'i i-link'; }, 1200);
+    } catch { out.textContent = S.copyFailed; }
   });
 
   const more = $('more');
-  for (const r of others) {
-    const a = document.createElement('a');
-    a.className = 'chip num';
+  // інші кімнати: картка з фішками друзів і хто там зараз, а не голий код
+  for (const r of others.slice(0, 2)) {
+    const a = document.createElement('a'), chips = document.createElement('span'), t = document.createElement('span');
+    const names = document.createElement('span'), sub = document.createElement('small');
+    a.className = 'rcard';
     a.href = `/r/${r.code}`;
-    a.textContent = r.code;
     a.setAttribute('aria-label', S.roomAria(r.code));
+    chips.className = 'rcard__av';
+    const ppl = r.members.filter((m) => !mine(m)).sort((x, y) => Number(y.online) - Number(x.online));
+    for (const m of ppl.slice(0, 4)) {
+      const av = document.createElement('span');
+      av.className = m.online ? 'av' : 'av is-off';
+      setAv(av, m.avatar);
+      chips.append(av);
+    }
+    t.className = 'rcard__t';
+    names.textContent = ppl.map((m) => m.name).join(', ') || S.roomAria(r.code);
+    const on = ppl.filter((m) => m.online).length;
+    sub.className = 'num';
+    if (on) {
+      const dot = document.createElement('i');
+      dot.className = 'dot dot--live';
+      sub.append(dot, S.onlineN(on));
+    } else sub.textContent = r.code;
+    t.append(names, sub);
+    a.append(chips, t);
     more.append(a);
   }
   more.hidden = !others.length;

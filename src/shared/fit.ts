@@ -1,5 +1,6 @@
 // Підгонка слова на плитці без вимірювань у рантаймі (spec 4.6, шрифт плитки Onest 600 за 06-codenames).
 import onest600 from './onest600.json' with { type: 'json' };
+import unbounded600 from './unbounded600.json' with { type: 'json' };
 
 export type Metrics = { upm: number; adv: Record<string, number>; kern: Record<string, number> };
 
@@ -21,4 +22,14 @@ const MIN_TILE_PX = 11;
  *  (16 «і» поспіль). Цей запас іде і в перевірку, і в maxEm поля, тож кегль на дошку лишається один. */
 export function ownEm(word: string): number {
   return wordEm(word) + [...word].length * 0.5 / MIN_TILE_PX;
+}
+
+/** Ширина слова великими літерами в em шрифту плитки десктопа (Unbounded 600, макети v6): той самий рахунок, що wordEm,
+ *  але всі літери великі. Метрики виміряно з public/fonts/unbounded.v1.woff2 і округлено вгору. */
+export function upperEm(word: string, m: Metrics = unbounded600): number {
+  const widest = Math.max(...Object.values(m.adv));
+  const chars = [...word.toLocaleUpperCase('uk')];
+  let em = 0;
+  chars.forEach((ch, i) => (em += ((m.adv[ch] ?? widest) + (m.kern[ch + (chars[i + 1] ?? '')] ?? 0)) / m.upm));
+  return em;
 }

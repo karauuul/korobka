@@ -24,7 +24,7 @@ test('імена: летить лише коло (.door__table без тла п�
   assert.match(base, /::view-transition\s*\{\s*pointer-events:\s*none/);
   assert.deepEqual([...new Set([...base.matchAll(/view-transition-name:\s*([\w-]+)/g)].map((m) => m[1]))].sort(), ['none', 'table']);
   // коробка кола однакових пропорцій на всіх сторінках (em від --u), тож група масштабує одне коло, а не двоїть два
-  assert.match(read('src/styles/door.css'), /\.door__table\{position:absolute;left:calc\(var\(--rx\) - 22em\);top:calc\(var\(--ry\) - 22em\);width:44em;height:44em\}/);
+  assert.match(read('src/styles/door.css'), /\.door__table\{position:absolute;inset:0;font-size:var\(--u\)\}/);
   assert.doesNotMatch(read('vite.config.ts'), /blocking/);   // блок першого кадру подвоював FCP на холодному вході
 });
 
