@@ -80,7 +80,13 @@ try {
   await who.katia.page.waitForTimeout(2500);
   // таймер і старт
   await who.ivan.page.getByRole('radio', { name: '90 с' }).click();
-  const start = who.ivan.page.getByRole('button', { name: 'Почати' });
+  // кнопка запуску каже, чого бракує («Нікому відгадувати»): тоді той, хто керує, садить глядача назад меню гравця
+  const start = who.ivan.page.locator('.lob-dock .btn--primary');
+  if (await start.isDisabled()) {
+    await who.ivan.page.locator('button.who', { hasText: 'Тарас' }).click();
+    await who.ivan.page.getByRole('dialog').getByRole('button', { name: /^До / }).first().click();
+    await who.ivan.page.waitForTimeout(800);
+  }
   if (await start.isDisabled()) { await who.ivan.page.getByRole('button', { name: 'Перемішати' }).click(); await who.ivan.page.waitForTimeout(800); }
   await shot('room-ready', 'ivan', 'marko');
   await start.click();
