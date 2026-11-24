@@ -31,8 +31,6 @@
 .bar>.logo,.mbar__id>:not(.conn){transition:opacity var(--d-base) var(--ease-out),visibility 0s}
 .bar:has(>.conn.is-on)>.logo,.mbar__id:has(>.conn.is-on)>.logo,.mbar__id:has(>.conn--off.is-on)>:not(.conn){opacity:0;visibility:hidden;transition-delay:0s,var(--d-base)}
 [tabindex="-1"]:focus{outline:none}   /* заголовок нового екрана бере фокус програмно (кімната ↔ гра), обвідка там зайва */
-.member__more{cursor:pointer;height:28px;min-width:28px}
-button.member{cursor:pointer;border-radius:10px}
 
 /* очікування першого знімка чи чанка гри: знак лише після 300 мс (spec v1 4.7 п. 9); після тапу «Грати» одразу */
 .wait{flex:1;min-height:240px;display:grid;place-items:center;animation:wait-in 0s 300ms both}
@@ -46,121 +44,18 @@ button.member{cursor:pointer;border-radius:10px}
 .room,.play>*{transition:opacity var(--d-base) var(--ease-out)}
 .is-offline .room,.is-offline .play>*{opacity:.7}
 
-/* ---------- кімната до запуску, десктоп: сцена обраної гри й права колонка ---------- */
-@media (min-width:1024px){.app--room{height:100dvh;min-height:760px}.room{grid-template-rows:minmax(0,1fr)}}   /* висота ряду = екран: 12 рядків «Перемог» гортаються */
-.room{flex:1;min-height:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap)}
-
-/* сцена: назва й факти ліворуч угорі, ігри праворуч, поле лежить посередині, головна дія внизу */
-.room .hero{grid-column:span 8;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto minmax(0,1fr) auto;column-gap:24px;
-  grid-template-areas:"title games" "meta games" "fit games" "art art" "cta cta"}
-.room .hero__title{grid-area:title;line-height:40px;white-space:nowrap}
-.room .hero .meta{grid-area:meta;min-height:24px}
-.room .hero__art{grid-area:art;container-type:size;min-height:180px}
-.room .hero__art .art-cn{overflow:visible;--u:min(calc(100cqw / 56),calc(100cqh / 26));--ty:calc(100% - 11.625em - 1.5em)}
-.room .hero__cta{grid-area:cta;position:relative;padding-bottom:4px}
-.room .rail{grid-area:games;align-self:start;min-width:0}
-.fit{grid-area:fit;display:flex;align-items:center;gap:12px;margin-top:12px;min-height:28px}
-.fit .seats{--seat:24px}
-.fit__n{white-space:nowrap;font:500 15px/1 var(--font-body);font-variant-numeric:tabular-nums;color:var(--t2)}
-.fit__n b{color:var(--t1);font-weight:600}
-.fit__need{white-space:nowrap;font:600 15px/1 var(--font-body);color:var(--acc-t)}
-.hold__t{min-width:0;overflow:hidden;text-overflow:ellipsis}   /* «Обирає Олександра-Марія» у доці телефона на 360 */
-/* ігри: рейка гортається, коли їх більше, ніж влазить */
-.rail .switcher{margin:-5px;padding:5px;max-width:min(448px,40cqw);overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:5px;scrollbar-width:none}
-.rail .switcher::-webkit-scrollbar{display:none}
-.room .switch{scroll-snap-align:start}
-
-/* права колонка: лише те, що є тільки в кімнаті */
-.side{grid-column:span 4;display:flex;flex-direction:column;gap:var(--gap);min-height:0}
-
-/* перемоги: рейтинг присутніх від більшої; 12 рядків гортаються всередині блоку */
-.lb{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;padding-bottom:8px}
-.lb__list{display:flex;flex-direction:column;margin-top:4px;min-height:0;overflow-y:auto;scrollbar-width:thin}
-.lb__list>li{flex:none;border-top:1px solid var(--line)}
-.lb__list>li:first-child{border-top:0}
-.lb__row{--on:var(--s1);display:flex;align-items:center;gap:12px;width:100%;height:60px;text-align:left}
-button.lb__row{border-radius:12px;transition:background-color var(--d-fast) var(--ease-out)}
-@media (hover:hover){button.lb__row:hover{background:var(--s2)}}
-.lb__r{width:14px;flex:none;text-align:center;font:500 13px/1 var(--font-body);color:var(--t3);font-variant-numeric:tabular-nums}
-.lb__row .av{--size:40px}
-.lb__row .av-wrap{--bs:18px}
-.lb__b{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.lb__nm{display:flex;align-items:center;gap:6px;min-width:0}
-.lb__n{min-width:0;font:600 15px/1.2 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* серія в рядку рейтингу: вогник з числом акцентом, без пігулки */
-.lb__nm .streak{height:auto;padding:0;background:none;color:var(--acc-t)}
-.lb__nm .streak .i{--s:13px}
-.lb__bar{display:block;height:4px;border-radius:2px;
-  background:linear-gradient(90deg,color-mix(in srgb,var(--av) 60%,transparent) var(--w),var(--s3) var(--w))}
-.lb__w{min-width:32px;text-align:right;font:600 20px/1 var(--font-body);letter-spacing:-.01em}
-
-/* вечір забирає решту висоти: арт згори, підпис знизу */
-.side .last{flex:1;height:auto;min-height:176px;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(96px,1fr) auto}
-.side .last__art{border-right:0;border-bottom:1px solid var(--line)}
-.last__art.art-cn{--u:2.2px;--ty:54%}
-.last__art.art-dc{--u:4.6px;--fy:72%}
-.side .last__art.art-cn{container-type:size;--u:min(calc(100cqw / 60),calc(100cqh / 26))}
-
-/* поки перемог немає, права колонка це сцена: друзі навколо поля */
-.gather{flex:1;min-height:176px;padding:0;position:relative;container-type:size}
-.gather .door__art{position:absolute;inset:0;--u:min(calc(100cqw / 80),calc(100cqh / 48))}
-
-@media (max-width:1279px){
-  .rail .switcher{max-width:232px}
-}
-@media (min-width:768px) and (max-width:1023px){
-  .room .hero{grid-column:1/-1;min-height:560px}
-  .side{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .side>.gather:only-child{grid-column:1/-1;min-height:300px}   /* поки перемог немає, сцена сама на всю ширину */
-}
-
-/* ---------- кімната до запуску, телефон: сцена, «Гравці», «Вечір», док ---------- */
-@media (max-width:767px){
-  :root{--dock-h:72px;scroll-padding-bottom:calc(var(--dock-h) + 24px)}   /* фокус клавіатури не ховається під док */
-  .app--room{max-width:480px;padding-bottom:calc(var(--dock-h) + 16px + env(safe-area-inset-bottom))}
-  .room{display:flex;flex-direction:column}
-  .room .hero{display:flex;flex-direction:column;padding:16px;gap:0}
-  .room .hero__title{order:-3;line-height:32px}
-  .room .hero .meta{order:-2;margin-top:10px;gap:8px 14px}
-  .room .hero .meta .i{--s:16px}
-  .room .hero__art{order:-1;flex:none;height:148px;min-height:0;margin-top:12px}
-  .room .hero__art .art-cn{--u:min(calc(100cqw / 54),calc(100cqh / 24.5));--ty:calc(100% - 11.625em - .5em)}
-  .fit{gap:12px;row-gap:8px;margin-top:12px;flex-wrap:wrap}   /* «12 / 12 · 2 дивляться» і «ще 3» переходять під місця */
-  .fit .seats{--seat:18px;gap:4px;flex-wrap:nowrap;margin-right:auto}
-  .room .switcher{margin-top:16px}
-  .room .block__head{margin-bottom:12px}
-  .room .party{gap:4px;--on:var(--s1)}
-  .room .player__n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .room .player__w .delta{min-width:0;padding:0 5px}
-  .room .player{position:relative}
-  .room .player .streak{position:absolute;z-index:1;top:34px;left:calc(50% - 36px)}   /* нижній лівий кут фішки: верхній правий тримає корона */
-  .room .last{height:auto;min-height:150px}
-}
-@media (max-width:374px){
-  .fit .seats{--seat:14px;gap:3px}   /* 12 місць і «5 / 12» у 288 px сцени на 360 */
-  .room .party{--n:4}   /* 5 колонок по 48 px влазять лише від 375 */
-}
+/* кімната це підготовка обраної гри (екран гри: codenames.css .launch); окремого екрана кімнати немає */
+.hold__t{min-width:0;overflow:hidden;text-overflow:ellipsis}   /* «Починає Олександра-Марія» у доці телефона на 360 */
+@media (max-width:767px){:root{--dock-h:72px;scroll-padding-bottom:calc(var(--dock-h) + 24px)}}   /* фокус клавіатури не ховається під док */
 
 /* ---------- рух від подій: хто прийшов, сідає; людей досить. Лише transform/opacity ---------- */
 /* фішка сідає на місце: у шапці, в місцях сцени, навколо поля, у «Гравцях» телефона. Лише id, яких не було в попередньому знімку */
 .is-new{animation:sit 560ms var(--ease-pop)}
-.member.is-new,.player.is-new{animation-name:sit-in}
+.player.is-new{animation-name:sit-in}
 @keyframes sit{from{scale:.4;opacity:0}30%{opacity:1}}
 @keyframes sit-in{from{translate:0 8px;scale:.6;opacity:0}35%{opacity:1}}
-/* «N / 12» прокручується на нове число */
-.fit__n b.roll{display:inline-block;animation:roll var(--d-slow) var(--ease-out)}
-@keyframes roll{from{translate:0 .7em;opacity:0}}
-/* порожня плитка поля підскакує й на мить бере колір фішки того, хто прийшов */
-.hero__art .board i.hop{animation:hop 900ms var(--ease-spring)}
-.hero__art .board i.hop::after{animation:tint 900ms var(--ease-out)}
-@keyframes hop{35%{transform:translateY(-.9em)}}
-@keyframes tint{30%{background-color:var(--av)}}
-/* «Ще N» стала «Грати»: один раз підстрибує */
-.btn.is-ready{animation:ready 520ms var(--ease-pop)}
-@keyframes ready{from{scale:.94}}
 
 /* ---------- меню гравця й меню корони: мала поверхня над екраном; на телефоні аркуш знизу ---------- */
-button.player{cursor:pointer;border-radius:12px}
 .pm{position:fixed;inset:0;margin:auto;width:min(320px,calc(100vw - 32px));max-width:none;height:fit-content;padding:6px;
   border-radius:var(--r-3);color:var(--t1);display:grid;gap:0;background:var(--s3)}
 .pm:not([open]){display:none}
@@ -310,7 +205,6 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
    сторінками). Аватар з ім’ям усередині кнопки віддає натиск кнопці. */
 /* рамка дошки сцени й лобі: дошка ± 28em × 22em від її центру, обрізана краєм арту (знімок переходу краю предка не знає,
    а так він і в польоті той самий, що на екрані). Центр дошки в cqw/cqh арту (.art-cn тут контейнер), тож рахується і всередині рамки */
-.is-vt .hero__art .art__vt{view-transition-name:art}
 /* аватар, якого не видно (поза вікном, за краєм блока, під доком), без імені: data-vt-off ставить shared/vt.ts перед знімком */
 .is-vt [data-vt]:not([data-vt-off]){view-transition-name:var(--vt)}
 .is-vt::view-transition-group(*){animation-duration:var(--d-hero);animation-timing-function:var(--ease-in-out);z-index:1}
@@ -320,7 +214,6 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .is-vt::view-transition-old(art),.is-vt::view-transition-new(art){animation-duration:var(--d-base);animation-timing-function:var(--ease-in-out)}
 /* заголовок сцени й лобі над дошкою, що летить (на екрані дошка під ним), і не летить: старий зникає одразу, як решта
    старого екрана, новий стоїть на місці з першого кадру */
-.is-vt .hero__title{view-transition-name:hero-t}
 .is-vt::view-transition-group(hero-t),.is-vt::view-transition-group(band-t){z-index:2}
 .is-vt::view-transition-old(hero-t),.is-vt::view-transition-old(band-t){animation:none;opacity:0}
 .is-vt::view-transition-new(hero-t),.is-vt::view-transition-new(band-t){animation:none}
