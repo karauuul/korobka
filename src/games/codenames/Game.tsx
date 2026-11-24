@@ -913,7 +913,8 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
         void send();
       }} />
   );
-  // ряд чисел (макет captain): 1…6, далі 0 і ∞; 7…9 з’являються, коли число дійшло до них (задумані плитки чи тап по останньому)
+  // ряд чисел (макет captain): шість поспіль, далі 0 і ∞. Вікно 1…6 зсувається до 4…9, коли число дійшло до краю (задумані плитки
+  // чи тап по останньому): ряд не росте й не забирає місце в поля підказки на 1280
   const top = typeof n === 'number' ? Math.min(9, Math.max(6, n + 1)) : 6;
   const numBtn = (x: Num) => (
     <button key={x} type="button" className={n === x ? 'clue__n is-on' : undefined} aria-pressed={n === x} aria-label={x === 'inf' ? S.cnNoLimit : undefined} onClick={() => setManual(x)}>
@@ -922,7 +923,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   );
   const stepper = (
     <span className="cmp__num num" role="group" aria-label={S.cnNumber}>
-      {Array.from({ length: top }, (_, i) => numBtn(i + 1))}<span className="cmp__gap" />{numBtn(0)}{numBtn('inf')}
+      {Array.from({ length: 6 }, (_, i) => numBtn(top - 5 + i))}<span className="cmp__gap" />{numBtn(0)}{numBtn('inf')}
     </span>
   );
 
