@@ -13,7 +13,8 @@ import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { ADD_CHARS, ownCheck } from './own.ts';
-import type { Action, Team, View } from './types.ts';
+import { blockers } from './ready.ts';
+import type { Action, Blocker, Team, View } from './types.ts';
 import type { Beat } from './ui.ts';
 import {
   MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, beatAt, beatStep, blockerTeam, callClass, captainOf, clueNumber, currentClue, decisive, flipOn, gridStep, history, lastReveal, marksOn,
@@ -227,11 +228,15 @@ function Lobby(c: Ctx) {
   const host = who(room.hostId);
   const seated = seatedCount(v);
   const watchers = room.members.filter((m) => m.online && !v.seats[m.id]);
-  const [block] = v.startBlockers;
+  // ті самі причини, що в start на сервері: місце того, хто не на зв’язку, стіл не наповнює (view присутності не бачить).
+  // `live`, а не `online`: після тихого рестарту `online` ще 12 с показує тих, хто не повернувся, а сервер їх уже не рахує
+  const online = (p: UserId) => who(p)?.live === true;
+  const blocks = blockers(v.seats, online);
+  const [block] = blocks;
   // у доці телефона «Почати» стоїть там само, де щойно була «Грати» кімнати: подвійний тап інакше запускав і починав партію одним жестом
   const born = useRef(performance.now());
   const bt = block ? blockerTeam(block) : null;
-  const label = !block ? S.cnStart : block === 'NEED_PLAYERS' ? S.cnNeedPlayers(MIN - seated) : block.startsWith('NEED_CAPTAIN') ? S.cnNeedCaptain : S.cnNeedGuesser;
+  const label = !block ? S.cnStart : block === 'NEED_PLAYERS' ? S.cnNeedPlayers(MIN - seatedCount(v, online)) : block.startsWith('NEED_CAPTAIN') ? S.cnNeedCaptain : S.cnNeedGuesser;
   const start = (
     <button className="btn btn--primary btn--lg" type="button" disabled={!!block} onClick={() => (!phone || performance.now() - born.current > 500) && act({ type: 'start' })}
       aria-label={bt ? `${label}: ${S.cnTeam[bt]}` : undefined}>
@@ -279,7 +284,7 @@ function Lobby(c: Ctx) {
         {!phone && <Rules />}
       </section>
 
-      {TEAMS.map((t) => <TeamSeats key={t} t={t} {...c} />)}
+      {TEAMS.map((t) => <TeamSeats key={t} t={t} blocks={blocks} {...c} />)}
 
       {watchers.length > 0 && (
         <section className="block watch" aria-labelledby="cn-watch">
@@ -380,13 +385,13 @@ function OwnWords({ words, act, sealed, onClose }: { words: string[]; act: Act; 
   );
 }
 
-function TeamSeats({ t, v, room, me, act, who }: Ctx & { t: Team }) {
+function TeamSeats({ t, v, room, me, act, who, blocks }: Ctx & { t: Team; blocks: Blocker[] }) {
   const isHost = room.hostId === me;
   const ids = teamOf(v, t);
   const cap = captainOf(v, t);
   const capM = who(cap);
   const mine = v.me?.team === t;
-  const need = needs(v, t);
+  const need = needs(blocks, t);
   const words = v.first === t ? 9 : 8;
   const otherFull = teamOf(v, other(t)).length >= TEAM_MAX;
   const cups = ids.reduce((n, p) => n + (who(p)?.wins ?? 0), 0);

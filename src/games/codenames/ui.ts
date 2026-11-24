@@ -17,12 +17,14 @@ export function teamOf(v: View, t: Team): UserId[] {
 export const captainOf = (v: View, t: Team): UserId | undefined =>
   v.order.find((p) => v.seats[p]?.team === t && v.seats[p]?.role === 'captain');
 
-export const seatedCount = (v: View) => Object.values(v.seats).filter((s) => s !== null).length;
+/** Скільки за столом; з `online` лише ті, хто на зв’язку. */
+export const seatedCount = (v: View, online: (p: UserId) => boolean = () => true) =>
+  Object.entries(v.seats).filter(([p, s]) => s !== null && online(p)).length;
 
-/** Чого бракує команді для старту (spec 5.4): місце підсвічується. */
-export const needs = (v: View, t: Team) => ({
-  captain: v.startBlockers.includes(t === 'a' ? 'NEED_CAPTAIN_A' : 'NEED_CAPTAIN_B'),
-  guesser: v.startBlockers.includes(t === 'a' ? 'NEED_GUESSER_A' : 'NEED_GUESSER_B'),
+/** Чого бракує команді для старту (spec 5.4), з причин blockers: місце підсвічується. */
+export const needs = (blocks: readonly Blocker[], t: Team) => ({
+  captain: blocks.includes(t === 'a' ? 'NEED_CAPTAIN_A' : 'NEED_CAPTAIN_B'),
+  guesser: blocks.includes(t === 'a' ? 'NEED_GUESSER_A' : 'NEED_GUESSER_B'),
 });
 /** Команда причини старту; NEED_PLAYERS нічия. */
 export const blockerTeam = (b: Blocker): Team | null => (b === 'NEED_PLAYERS' ? null : b.endsWith('_A') ? 'a' : 'b');

@@ -270,7 +270,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (hostId !== (r.host ?? '')) db.setHost((r.host = hostId || null), r.code);
     const members: MemberView[] = ids.flatMap((id) => {
       const p = nm.get(id), st = r.stats.get(id);
-      return p ? [{ ...p, online: shown(r, id, now), wins: st?.wins ?? 0, plays: st?.plays ?? 0 }] : [];
+      return p ? [{ ...p, online: shown(r, id, now), live: online(r, id, now), wins: st?.wins ?? 0, plays: st?.plays ?? 0 }] : [];
     });
     const ready = ids.filter((u) => online(r, u, now)).length;
     const base = { code: r.code, rev: r.rev, now: 0, hostId, ownerId: r.ownerId, pick: r.pick, members, ready, evening: r.evening };

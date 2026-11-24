@@ -16,7 +16,7 @@ import { turn } from './signal.ts';
 import type { Action, Blocker, Key, LogEntry, Seat, Team, View } from './types.ts';
 
 const M = (id: string, name: string, c: AvatarColor, s: AvatarShape, p: AvatarPattern, wins: number): MemberView =>
-  ({ id, name, avatar: { c, s, p }, online: true, wins, plays: wins + 4 });
+  ({ id, name, avatar: { c, s, p }, online: true, live: true, wins, plays: wins + 4 });
 const FIVE = [
   M('ivan', 'Іван', 5, 'leaf', 'solid', 12), M('olia', 'Оля', 2, 'ring', 'dots', 9), M('marko', 'Марко', 1, 'tri', 'solid', 7),
   M('denys', 'Денис', 6, 'plus', 'split', 4), M('katia', 'Катя', 4, 'rhomb', 'stripes', 3),
@@ -28,7 +28,8 @@ const MORE = [
 ];
 const ALL = [...FIVE, ...MORE];
 
-const room = (members: MemberView[], hostId = 'ivan', evening: Played[] = []): RoomView =>
+// `live` іде за `online`: фікстури позначають відсутніх лише `online: false`
+const room = (all: MemberView[], hostId = 'ivan', evening: Played[] = [], members = all.map((m) => ({ ...m, live: m.online }))): RoomView =>
   ({ code: '4821', rev: 1, now: 0, hostId, ownerId: hostId, pick: 'codenames', members, ready: members.filter((m) => m.online).length, session: null, evening });
 // вечір підсумків: сині виграють утретє поспіль (Іван і Катя), Оля сиділа в помаранчевих у першій
 const P = (team: 'a' | 'b' | null, b: string[], a: string[], at: number, reason = 'all'): Played => ({

@@ -5,7 +5,7 @@ import { arrivals, hopTile } from './presence.ts';
 
 const room = (on: Record<string, boolean>): RoomView => ({
   code: '4821', rev: 1, now: 0, ready: 0, hostId: 'a', ownerId: 'a', pick: 'codenames', session: null, evening: [],
-  members: Object.entries(on).map(([id, online]) => ({ id, name: id, avatar: { c: 1, s: 'ring', p: 'solid' }, online, wins: 0, plays: 0 })),
+  members: Object.entries(on).map(([id, online]) => ({ id, name: id, avatar: { c: 1, s: 'ring', p: 'solid' }, online, live: online, wins: 0, plays: 0 })),
 });
 
 test('arrivals: лише ті, кого не було онлайн у попередньому знімку', () => {
