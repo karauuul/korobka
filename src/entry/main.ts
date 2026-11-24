@@ -45,7 +45,7 @@ mk.innerHTML = row('c', S.avColor, 'mk-grid--sw', COLORS.map((c) => opt('c', Str
 function paintMe() {
   for (const a of document.querySelectorAll<HTMLElement>('[data-me]')) setAv(a, me.avatar);
   for (const a of document.querySelectorAll<HTMLElement>('[data-me-c]')) a.dataset.c = String(me.avatar.c);
-  for (const n of document.querySelectorAll('[data-me-name]')) n.textContent = cleanText(me.name) || S.profile;
+  for (const n of document.querySelectorAll('[data-me-name]')) n.textContent = cleanText(me.name) || (n.closest('.me-chip') ? S.profile : '');   // без ніка фішка в шапці називає дію, решта місць порожні
   for (const b of mk.querySelectorAll<HTMLElement>('[data-k]')) {
     const on = String(me.avatar[b.dataset.k as keyof Avatar]) === b.dataset.v;
     b.classList.toggle('is-on', on);

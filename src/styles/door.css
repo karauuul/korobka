@@ -123,7 +123,7 @@
   .door__art,.door__party{--u:min(calc(100cqw / 80),calc(100cqh / 51))}
   .door__party .player__n{font-size:13px;margin-top:6px}
   .door__title{margin:4px 0 0}
-  .door__title br{display:none}
+  .door__party .player__n small{display:none}   /* на вузькому підпис різав би край; фішка, що лягла, каже те саме */
   .door__cta{order:2;margin-top:16px;align-items:stretch}
   .door__cta .btn--primary{flex:1 0 100%}
   .door__cta .invite{margin:0;flex:1}

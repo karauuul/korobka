@@ -216,7 +216,7 @@ function useSeatFlight(root: RefObject<HTMLElement | null>, v: View) {
     const meEl = el.querySelector('[data-me]');
     if (moves.some((m) => m.x === meEl) || now.mine !== was.mine) {
       pop(meEl?.querySelector('.place'), [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '1.08' }], 900, '::after');
-      pop(el.querySelector('.band .role'), [{ scale: '1' }, { scale: '1.05' }, { scale: '1' }], 420);
+      pop(el.querySelector('.lob-dock .role'), [{ scale: '1' }, { scale: '1.05' }, { scale: '1' }], 420);
     }
   });
 }

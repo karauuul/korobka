@@ -140,7 +140,7 @@ button.place:hover .place__swap,button.place:focus-visible .place__swap{opacity:
   .band .meta .i{--s:16px}
   .band .meta .btn{--h:44px;margin:-12px -8px;background:none;border:0;padding:0 8px;color:var(--t1)}
   .band .meta .btn .i{color:var(--t3)}
-  .team__name{height:20px;gap:8px;font-size:17px}
+  .team__name{height:20px;gap:8px;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .capt-btn{width:28px;padding:0;justify-content:center}
   .capt-btn .av,.capt-btn__slot{display:none}
   .team__name::before{width:9px;height:9px}
@@ -337,9 +337,9 @@ button.place:hover .place__swap,button.place:focus-visible .place__swap{opacity:
 /* відкриття: плитка піднімається, перевертається по X, на ребрі (50%) закрите лице змінюється ключем, плитка лягає.
    LAND у Game.tsx (560 мс) це 85% від 640. До ребра плитка виглядає закритою: колір лиця, слова й грань тримають
    ключові кадри cn-shut (step-end), мітка масті прихована */
-.tile.is-flip{animation:cn-flip var(--d-hero) var(--ease-in-out),cn-shut-w var(--d-hero) step-end}
-.tile.is-flip::after{animation:cn-shut var(--d-hero) step-end}
-.tile.is-flip .k-mark{animation:cn-shut-m var(--d-hero) step-end}
+.tile.is-flip{animation:cn-flip var(--d-hero) var(--ease-in-out),cn-shut-w calc(var(--d-hero) / 2) step-end}
+.tile.is-flip::after{animation:cn-shut calc(var(--d-hero) / 2) step-end}
+.tile.is-flip .k-mark{animation:cn-shut-m calc(var(--d-hero) / 2) step-end}
 @keyframes cn-flip{
   0%{transform:perspective(600px) translateY(-3px) rotateX(0) scale(1)}
   25%{transform:perspective(600px) translateY(-12px) rotateX(0) scale(1)}
@@ -347,9 +347,9 @@ button.place:hover .place__swap,button.place:focus-visible .place__swap{opacity:
   85%{transform:perspective(600px) translateY(0) rotateX(0) scale(1.06)}
   100%{transform:perspective(600px) translateY(0) rotateX(0) scale(1)}
 }
-@keyframes cn-shut{0%{background:var(--tile);outline-color:transparent}50%{}}
-@keyframes cn-shut-w{0%{color:var(--t1)}50%{}}
-@keyframes cn-shut-m{0%{opacity:0}50%{}}
+@keyframes cn-shut{from{background:var(--tile);outline-color:transparent}}
+@keyframes cn-shut-w{from{color:var(--t1)}}
+@keyframes cn-shut-m{from{opacity:0}}
 /* очко з плитки летить до рахунку команди (лише десктоп, Game.tsx): пласка мітка кольору команди */
 .cn-fly{position:fixed;z-index:50;pointer-events:none;border-radius:6px;background:var(--tc)}
 .cn-fly.is-a{--tc:var(--team-a)}
@@ -456,6 +456,7 @@ button.place:hover .place__swap,button.place:focus-visible .place__swap{opacity:
 @media (max-width:359px){
   .cn-acts{flex-direction:column-reverse;align-items:stretch;gap:12px}
   .cn-acts .btn--secondary{--h:44px}
+  .cn-acts .btn--primary{flex:none}
   .m-teams{gap:4px}
   .m-team{gap:6px}
   .m-team .ppl{gap:6px}
