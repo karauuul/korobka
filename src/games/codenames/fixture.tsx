@@ -223,8 +223,10 @@ function Top({ room: r, me }: { room: RoomView; me: UserId }) {
   const mine = r.members.find((m) => m.id === me)!;
   const view = r.session!.view as unknown as View;
   const no = () => {};
-  const p = { room: r, me: { id: me, name: mine.name, avatar: mine.avatar }, online: r.members.filter((m) => m.online), inGame: true, offline: false, restarting: false, regained: false,
-    back: no, openProfile: no, fresh: [], ret: no, crown: r.hostId === me && view.phase !== 'over' ? no : undefined };
+  // як у Room.tsx: підготовка це кімната (повна шапка), корона лише в партії
+  const playing = view.phase !== 'setup';
+  const p = { room: r, me: { id: me, name: mine.name, avatar: mine.avatar }, online: r.members.filter((m) => m.online), inGame: playing, offline: false, restarting: false, regained: false,
+    back: no, openProfile: no, fresh: [], ret: no, crown: r.hostId === me && (view.phase === 'clue' || view.phase === 'guess') ? no : undefined };
   return matchMedia('(max-width: 767px)').matches ? <MBar {...p} /> : <Bar {...p} />;
 }
 
@@ -246,7 +248,7 @@ function Shell({ view, children }: { view: View; children: ReactNode }) {
 // мітка й відкриття змінюють знімок прямо тут, щоб на стенді було видно переліт чипа, згоду й переворот плитки (ключ береться з BOARD)
 function draw() {
   root.render(f
-    ? <div className="app app--game"><Top room={{ ...f.room, session: { id: 's1', game: 'codenames', view: f.view } } as unknown as RoomView} me={f.me} /><Shell view={f.view}><Game {...f} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
+    ? <div className={f.view.phase === 'setup' ? 'app app--room' : 'app app--game'}><Top room={{ ...f.room, session: { id: 's1', game: 'codenames', view: f.view } } as unknown as RoomView} me={f.me} /><Shell view={f.view}><Game {...f} pick={f.room.hostId === f.me ? (id) => console.log('pick', id) : undefined} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 // хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає

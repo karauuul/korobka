@@ -138,9 +138,9 @@ li.place--free{width:auto}
 /* телефон (макет room-m): назва, поле, команди двома колонками, роль з діями, свої слова; запуск у доці під пальцем */
 @media (max-width:767px){
   .app:has(.launch){height:auto;min-height:100dvh;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-  .launch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 148px auto auto auto;column-gap:12px;row-gap:16px;
+  .launch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 124px auto auto auto;column-gap:12px;row-gap:14px;
     grid-template-areas:"top top" "art art" "a b" "watch watch" "dock dock"}
-  .launch:not(:has(.watch)){grid-template-rows:auto 148px auto auto;grid-template-areas:"top top" "art art" "a b" "dock dock"}
+  .launch:not(:has(.watch)){grid-template-rows:auto 124px auto auto;grid-template-areas:"top top" "art art" "a b" "dock dock"}
   .band{gap:10px;margin-top:4px}
   .band__title{font:600 28px/32px var(--font-display)}
   .band .meta{min-height:20px;gap:8px 14px}
@@ -486,7 +486,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 @media (max-width:767px){
   /* телефон: пігулка ходу стоїть між діями шапки («←», корона ліворуч, звук праворуч), а не по центру екрана:
      «Хід помаранчевих 1:30» інакше лягав би на корону. Фішки профілю в партії немає (room.css), профіль лишається кімнаті */
-  .turn{top:16px;height:36px;left:calc(var(--page-pad) + 52px);right:calc(var(--page-pad) + 52px);translate:none;justify-content:center;padding:0 10px;gap:6px;font-size:14px;overflow:hidden}
+  .turn{top:16px;height:36px;left:calc(var(--page-pad) + 52px);right:calc(var(--page-pad) + 52px);translate:none;width:fit-content;max-width:calc(100% - 2*var(--page-pad) - 104px);margin-inline:auto;justify-content:center;padding:0 12px;gap:6px;font-size:14px;overflow:hidden}
   .app:has(.crown-btn) .turn{left:calc(var(--page-pad) + 104px)}
   @media (max-width:359px){.turn{font-size:13px;padding:0 6px}.turn::before{display:none}}
   .cn-board{--tile-cap:13px;flex:none;grid-template-rows:repeat(5,min(92px,var(--row-fit,64px)));margin:0 calc(var(--board-gutter) - var(--page-pad))}

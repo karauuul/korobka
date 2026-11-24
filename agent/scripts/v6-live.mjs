@@ -28,7 +28,7 @@ async function person(id, viewport = { width: 1440, height: 900 }) {
   return (who[id] = { ctx, page });
 }
 const room = async (id) => (await who[id].page.evaluate(async () => (await (await fetch('/api/rooms', { method: 'POST' })).json()).code));
-const enter = async (id, code) => { await who[id].page.goto(`${base}/r/${code}`); await who[id].page.waitForSelector('main.room, .play'); };
+const enter = async (id, code) => { await who[id].page.goto(`${base}/r/${code}`); await who[id].page.waitForSelector('main.launch, .play main'); };
 const shot = async (page, name) => { await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(400); await page.screenshot({ path: join(OUT, `${name}.png`) }); };
 try {
   for (const id of Object.keys(P)) await person(id);
@@ -43,7 +43,7 @@ try {
   await who.ivan.page.waitForTimeout(7000);   // запас присутності минув: ці кімнати більше не змінюються
   const a = await room('ivan');
   for (const id of ['ivan', 'olya', 'marko', 'denys', 'katia']) await enter(id, a);
-  await who.ivan.page.waitForFunction(() => document.querySelectorAll('.capsule .member').length === 5);
+  await who.ivan.page.waitForFunction(() => document.querySelectorAll('main.launch .place:not(.place--free)').length === 5);
   await who.katia.ctx.close();
   await who.ivan.page.waitForTimeout(6500);   // запас присутності: ті, хто закрив вкладку, стають офлайн
   // кімната до запуску (екрана немає в макетах, для самоперевірки)
@@ -73,7 +73,7 @@ try {
   // кімната на телефоні й панель профілю
   const pr = await phone.newPage();
   await pr.goto(`${base}/r/${a}`);
-  await pr.waitForSelector('main.room');
+  await pr.waitForSelector('main.launch');
   await shot(pr, 'x-stage-m');
   await pr.screenshot({ path: join(OUT, 'x-stage-m-full.png'), fullPage: true });
   await who.ivan.page.locator('.me-chip .btn').click();
