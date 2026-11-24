@@ -93,13 +93,8 @@ for (const w of [1440, 390] as const) {
     await slow(host);
     await host.evaluate(() => location.assign('/'));
     await host.waitForURL(/\/$/);
-    if (w === 1440) {
-      // стіл у колонці кімнати й на сцені головної: група летить і масштабується, пропорції ті самі (коло не двоїться)
-      await transitioned(host);
-      const [[w0, h0], [w1, h1]] = await groupWidths(host);
-      expect(w0).not.toBe(w1);
-      expect(parseFloat(w0) / parseFloat(h0)).toBeCloseTo(parseFloat(w1) / parseFloat(h1), 2);
-    } else await transitioned(host, '::view-transition-new(table)');   // у кімнаті на телефоні стола немає: коло лише з’являється
+    // у кімнаті сцени входу немає (кімната це підготовка гри з полем), тож на головній вона лише з’являється
+    await transitioned(host, '::view-transition-new(table)');
     await tapNick(host);
     await happened(host);
     await settled(host);

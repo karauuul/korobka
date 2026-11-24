@@ -42,8 +42,8 @@ test('десктоп: каретка вже в «Нік», Enter саджає з
   // посадка: мій аватар на світлому місці, нік у ряду гравців, і лише потім кімната
   await expect(guest.locator('.door.is-landing')).toBeVisible();
   await expect(guest.locator('.door__party .player--me')).toContainText('Оля');
-  await expect(guest.locator('.capsule')).toContainText('Іван');
-  await expect(host.locator('.capsule')).toContainText('Оля');
+  await expect(guest.locator('main.launch')).toContainText('Іван');
+  await expect(host.locator('main.launch')).toContainText('Оля');
   // увійшла лише клавіатурою, без жодного pointer: стук «твій хід» однаково має чим звучати
   expect(await audio(guest)).toEqual(['running']);
 });
@@ -64,9 +64,10 @@ test('посеред партії: під кодом гра й хвилини', 
   const socks: WebSocket[] = [];
   try {
     for (const name of ['Оля', 'Марко', 'Денис']) socks.push(await bot(baseURL!, code, name));
-    await expect(host.locator('.capsule .member')).toHaveCount(4);
-    await host.getByRole('button', { name: 'Грати' }).click();
+    await expect(host.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
     await expect(host.locator('main.launch')).toBeVisible();
+    await host.getByRole('button', { name: 'Почати' }).click();   // «гра йде» лише від старту партії: підготовка є в кімнаті завжди
+    await expect(host.locator('.cn-board .tile')).toHaveCount(25);
 
     const guest = await (await browser.newContext()).newPage();
     await guest.clock.install();
@@ -77,7 +78,7 @@ test('посеред партії: під кодом гра й хвилини', 
     await expect(guest.locator('.door__live')).toHaveText('Кодові імена · 2 хв');
     await guest.fill('#nick', 'Катя');
     await guest.keyboard.press('Enter');
-    await expect(guest.locator('main.launch')).toBeVisible();
+    await expect(guest.locator('.cn-board')).toBeVisible();   // партія вже йде: новенький одразу в грі
   } finally {
     socks.forEach((s) => s.close());
   }
@@ -130,17 +131,16 @@ test('4001 посеред посадки: повторний Enter шле нов
   refuse = false;
   await guest.locator('#nick').press('Enter');
   await expect.poll(() => posts).toBe(2);
-  await expect(guest.locator('.capsule')).toContainText('Іван');
+  await expect(guest.locator('main.launch')).toContainText('Іван');
 
   // ---------- 4001 посеред партії ----------
   const code = host.url().slice(-4);
   const socks: WebSocket[] = [];
   try {
     for (const name of ['Марко', 'Денис']) socks.push(await bot(baseURL!, code, name));
-    await expect(host.locator('.capsule .member')).toHaveCount(4);
-    await host.getByRole('button', { name: 'Грати' }).click();
+    await expect(host.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
     await expect(guest.locator('main.launch')).toBeVisible();
-    expect(await locks()).toEqual([false]);
+    expect(await locks()).toEqual([]);   // у підготовці екран гасне, як завжди: Wake Lock лише під час партії
     // знімок, де чекають на Олю: сторінка мусить почути перехід, тож шлемо його поверх справжнього
     await hide(true);
     const st = JSON.parse(last);
@@ -154,12 +154,12 @@ test('4001 посеред посадки: повторний Enter шле нов
     await expect(guest.locator('#nick')).toBeVisible();
     await expect(guest).toHaveTitle('коробка');
     expect(await guest.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute('href')).toBe('/favicon.svg');
-    expect(await locks()).toEqual([true]);
+    expect(await locks()).toEqual([]);   // вкладка схована від підготовки: замка не було, знімати нічого
     await hide(false);
     await hide(true);
     await hide(false);
     await expect(guest).toHaveTitle('коробка');
-    expect(await locks(), 'крок профілю нового Wake Lock не просить').toEqual([true]);
+    expect(await locks(), 'крок профілю нового Wake Lock не просить').toEqual([]);
   } finally {
     socks.forEach((s) => s.close());
   }

@@ -249,12 +249,10 @@ function Lobby(c: Ctx) {
   const online = (p: UserId) => who(p)?.live === true;
   const blocks = blockers(v.seats, online);
   const [block] = blocks;
-  // у доці телефона «Почати» стоїть там само, де щойно була «Грати» кімнати: подвійний тап інакше запускав і починав партію одним жестом
-  const born = useRef(performance.now());
   const bt = block ? blockerTeam(block) : null;
   const label = !block ? S.cnStart : block === 'NEED_PLAYERS' ? S.cnNeedPlayers(MIN - seatedCount(v, online)) : block.startsWith('NEED_CAPTAIN') ? S.cnNeedCaptain : S.cnNeedGuesser;
   const start = (
-    <button className="btn btn--primary" type="button" disabled={!!block} onClick={() => (!phone || performance.now() - born.current > 500) && act({ type: 'start' })}
+    <button className="btn btn--primary" type="button" disabled={!!block} onClick={() => act({ type: 'start' })}
       aria-label={bt ? `${label}: ${S.cnTeam[bt]}` : undefined}>
       {!block && <i className="i i-play" />}{label}
     </button>

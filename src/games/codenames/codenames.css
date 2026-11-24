@@ -224,8 +224,11 @@ li.place--free{width:auto}
 .history__c{display:flex;align-items:baseline;gap:8px;font:600 13px/1 var(--font-body);letter-spacing:.06em;text-transform:uppercase}
 .history__c>span:not(.cn-sim){font-weight:600;letter-spacing:0;color:var(--t2)}
 /* розбір після партії: підказка це кнопка, обрана у світлому кільці, задумані слова на полі з галочкою */
-button.history__c{color:var(--t1);border-radius:6px;padding:4px 6px;margin:-4px -6px;cursor:pointer}
-.history li.is-spot button.history__c,.m-hist li.is-spot{outline:2px solid var(--t1);outline-offset:2px;border-radius:6px}
+button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;color:var(--t1);border-radius:6px;padding:5px 7px;margin:-5px -7px;cursor:pointer;background:var(--s2)}
+.cn .team--b button.history__c{align-self:flex-end}
+.history li.is-spot button.history__c{background:var(--t1);color:var(--ink)}
+.history li.is-spot button.history__c>span:not(.cn-sim){color:var(--ink)}
+.m-hist li.is-spot{outline:2px solid var(--t1);outline-offset:3px;border-radius:4px}
 .m-hist li button{display:inline-flex;align-items:center;gap:6px;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit}
 .tile.is-spot{outline:2px solid var(--t1);outline-offset:3px}
 .words{display:flex;flex-wrap:wrap;gap:6px 12px}
@@ -245,6 +248,7 @@ button.history__c{color:var(--t1);border-radius:6px;padding:4px 6px;margin:-4px 
 /* поле і док під ним */
 .table{display:grid;grid-template-rows:minmax(0,1fr) 72px;row-gap:16px;min-height:0;min-width:0;position:relative}
 [data-phase="over"] .table{grid-template-rows:minmax(0,1fr)}
+[data-phase="over"] .cn-bar{display:none}
 /* док: тут той, хто підказує, пише підказку, решта її читає; праворуч дії ходу */
 .cn-bar{--on:var(--s1);position:relative;border-radius:var(--r-4);background:var(--s1);border:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 12px 0 16px;min-width:0}
 .cn-bar .btn--primary{border-radius:12px}

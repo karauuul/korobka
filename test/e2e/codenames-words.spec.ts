@@ -45,9 +45,8 @@ test('Кодові імена: слова компанії в лобі, рест
       await g.page.goto(url);
       await g.page.fill('#nick', name);
       await g.page.getByRole('button', { name: 'Увійти' }).click();
-      await expect(g.page.locator('main.room')).toBeVisible();
+      await expect(g.page.locator('main.launch')).toBeVisible();
     }
-    await host.page.getByRole('button', { name: 'Грати' }).click();
     for (const p of all) await expect(p.page.locator('main.launch')).toBeVisible();
 
     // ---------- лобі: лише той, хто керує, відкриває панель ----------
