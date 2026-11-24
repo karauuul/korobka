@@ -144,8 +144,8 @@ try {
   }
   await who[guest].page.setViewportSize({ width: 390, height: 844 });
   await who[guest].page.waitForTimeout(400);
-  await who[guest].page.locator('.m-hist button').first().click().catch(() => {});
-  await who[guest].page.waitForTimeout(300);
+  if (!(await who[guest].page.locator('.m-hist li.is-spot').count())) await who[guest].page.locator('.m-hist button').first().click();
+  await who[guest].page.waitForSelector('.m-hist li.is-spot');   // розбір на телефоні: промах має бути гучним
   await who[guest].page.screenshot({ path: join(OUT, 'm', `${String(n).padStart(2, '0')}-review-${guest}.png`) });
   await who[guest].page.setViewportSize({ width: 1440, height: 900 });
   // «Ще раз»

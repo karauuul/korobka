@@ -138,6 +138,8 @@ const V6_FIX: Record<string, () => Fixture> = {
   'v6-room': () => ({ me: 'ivan', room: room(FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m))), view: base('ivan', SEATS5, { timer: 90 }) }),
   // хід 3: Іван відгадує, підказка «ріка 2», пропозиції Каті (пісок) і моя (міст)
   'v6-guesser': () => ({ me: 'ivan', room: room(FIVE), view: v6('ivan', { phase: 'guess', clues: 3, opens: 4, guessesLeft: 3, guessesMade: 0, timer: 90, deadline: Date.now() + 48_400, marks: { katia: v6i('пісок'), ivan: v6i('міст') } }) }),
+  // найтісніша шапка: той, хто керує, на ході помаранчевих з таймером (корона, «Хід помаранчевих», відлік)
+  'v6-turn-a': () => ({ me: 'ivan', room: room(FIVE), view: v6('ivan', { phase: 'clue', team: 'a', clues: 3, opens: 4, timer: 90, deadline: Date.now() + 83_400 }) }),
   // хід 5: Оля підказує (не керує), слово й задумані плитки набирає знімальний скрипт
   'v6-captain': () => ({ me: 'olia', room: room(FIVE, 'ivan'), view: v6('olia', { phase: 'clue', clues: 4, opens: 7, keys: true, timer: 90, deadline: Date.now() + 48_400 }) }),
 };

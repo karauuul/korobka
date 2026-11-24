@@ -14,6 +14,18 @@ const SHOTS = [
   ['room-m', 'v6-room', 390, 844], ['guesser-m', 'v6-guesser', 390, 844],
   ['x-captain-m', 'v6-captain', 390, 844], ['x-room-guest', 'lobby-guest', 1440, 900], ['x-end', 'end', 1440, 900], ['x-end-m', 'end', 390, 844],
   ['x-guesser-1280', 'v6-guesser', 1280, 800], ['x-guesser-1024', 'v6-guesser', 1024, 768], ['x-guesser-320', 'v6-guesser', 320, 640], ['x-room-320', 'v6-room', 320, 700],
+  ['y-clue-away', 'clue-away', 1440, 900], ['y-clue-away-m', 'clue-away', 390, 844],
+  ['y-clue-promote', 'clue-promote', 1440, 900], ['y-clue-promote-m', 'clue-promote', 390, 844],
+  ['y-guess-noguesser', 'guess-noguesser', 1440, 900], ['y-guess-noguesser-m', 'guess-noguesser', 390, 844],
+  ['y-captain-noguesser', 'captain-noguesser', 1440, 900], ['y-captain-noguesser-m', 'captain-noguesser', 390, 844],
+  ['y-guess-similar', 'guess-similar', 1440, 900], ['y-guess-similar-m', 'guess-similar', 390, 844],
+  ['y-guess-long', 'guess-long', 1440, 900], ['y-guess-long-m', 'guess-long', 390, 844],
+  ['y-end-none', 'end-none', 1440, 900], ['y-end-none-m', 'end-none', 390, 844],
+  ['y-end-black', 'end-black', 1440, 900], ['y-end-black-m', 'end-black', 390, 844],
+  ['y-lobby-one', 'lobby-one', 1440, 900], ['y-lobby-one-m', 'lobby-one', 390, 844],
+  ['y-lobby-need', 'lobby-need', 1440, 900], ['y-lobby-need-m', 'lobby-need', 390, 844],
+  ['y-lobby-words', 'lobby-words', 1440, 900], ['y-lobby-words-m', 'lobby-words', 390, 844],
+  ['z-turn-320', 'v6-turn-a', 320, 640], ['z-turn-360', 'v6-turn-a', 360, 780], ['z-turn-375', 'v6-turn-a', 375, 667],
   ['x-wide', 'wide', 1440, 900], ['x-wide-m', 'wide', 360, 780], ['x-lobby-full', 'lobby-full', 1440, 900], ['x-lobby-full-m', 'lobby-full', 390, 844],
 ];
 

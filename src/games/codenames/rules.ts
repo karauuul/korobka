@@ -125,7 +125,7 @@ function seatAll(s: State, ids: PlayerId[], ctx: Ctx) {
 const log = (s: State, e: LogEvent) => s.log.push({ n: ++s.logN, ...e });
 
 const toSetup = (s: State) =>
-  set(s, { phase: 'setup', board: [], maxEm: 0, clues: [], marks: {}, over: null, exCaptains: [], log: [], guessesLeft: null, guessesMade: 0 });
+  set(s, { touched: true, phase: 'setup', board: [], maxEm: 0, clues: [], marks: {}, over: null, exCaptains: [], log: [], guessesLeft: null, guessesMade: 0 });
 
 function newMatch(s: State, ctx: Ctx) {
   const words = pickWords(WORDS, ctx.memory, ctx.rng, ctx.memory.words);
@@ -181,6 +181,7 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
   switch (a.type) {
     case 'seat': {
       phase('setup');
+      s.touched = true;
       if (a.team === null) {
         s.seats[by] = null;
         return;
@@ -194,11 +195,13 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
     }
     case 'shuffle':
       host(); phase('setup');
+      s.touched = true;
       return seatAll(s, ctx.members.filter((m) => m.online).map((m) => m.id), ctx);
     case 'setRole': {
       host(); phase('setup', 'clue', 'guess');
       const cur = seatOf(s, a.player);
       need(cur !== undefined, 'NO_PLAYER');
+      s.touched = true;
       const inGame = s.phase !== 'setup';
       if (a.team !== null) {
         need(!inGame || a.role === 'captain' || !s.exCaptains.includes(a.player), 'SAW_KEY');
@@ -341,7 +344,7 @@ export const codenames: GameDef<State, Action, View> = {
     const s: State = {
       phase: 'setup', seats: {}, order: [], exCaptains: [], board: [], maxEm: 0,
       first: ctx.rng() < 0.5 ? 'a' : 'b', team: 'a', turn: 0, guessesLeft: null, guessesMade: 0,
-      clues: [], marks: {}, over: null, log: [], logN: 0, words: [...(ctx.memory.words ?? [])], timer: 0, turnAt: 0,
+      clues: [], marks: {}, over: null, log: [], logN: 0, words: [...(ctx.memory.words ?? [])], timer: 0, turnAt: 0, touched: false,
     };
     seatAll(s, members, ctx);
     return s;
@@ -349,10 +352,13 @@ export const codenames: GameDef<State, Action, View> = {
   act,
   view,
   /** Новенький сідає в меншу команду (при рівності в сині): у підготовці першим у команді підказує, у грі відгадує. Хто вже був і дивиться, лишається глядачем. */
-  join(s, p) {
+  join(s, p, ctx) {
     if (seatOf(s, p) !== undefined) return;
     s.seats[p] = null;
     s.order.push(p);
+    // підготовка, якої ще ніхто не чіпав: стіл розсаджується наново з усіма, хто на зв’язку, тож перша партія має те саме,
+    // що давав запуск (рівні суми перемог, свіжі в ролі тих, хто підказує), і тому, хто керує, не треба знати про «Перемішати»
+    if (s.phase === 'setup' && !s.touched) return seatAll(s, [...new Set([...ctx.members.filter((m) => m.online).map((m) => m.id), p])].filter((id) => Object.hasOwn(s.seats, id)), ctx);
     if (s.exCaptains.includes(p) || seated(s) >= MAX) return;
     const size = (t: Team) => Object.values(s.seats).filter((x) => x?.team === t).length;
     const team: Team = size('a') < size('b') ? 'a' : 'b';
@@ -370,6 +376,7 @@ export const codenames: GameDef<State, Action, View> = {
     s.words ??= [...(memory.words ?? [])];   // сесія з часів до слів компанії
     s.timer ??= 0;                           // і до таймера ходу
     s.turnAt ??= 0;
+    s.touched ??= true;                      // розсадку старої сесії вже бачили: наново не розсаджуємо
   },
   playing: (s) => s.phase === 'clue' || s.phase === 'guess',
   result(s) {

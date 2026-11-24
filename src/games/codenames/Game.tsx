@@ -9,7 +9,7 @@ import { busy } from '../../shared/vt.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
-import { Live, SoonTile, anchorOf, lightDismiss, vtAv, type Anchor } from '../../room/ui.tsx';
+import { Live, SoonTile, anchorOf, lightDismiss, menuable, vtAv, type Anchor } from '../../room/ui.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
@@ -979,7 +979,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
           {board}
           {past.length > 0 && (
             <ol className="m-hist" aria-label={S.cnPrevClues}>
-              {[...past].reverse().map((p) => <li key={p.i} className={`is-${p.team}${spot === p.i ? ' is-spot' : ''}`}>{over
+              {[...past].reverse().map((p) => <li key={p.i} className={`is-${p.team}${spot === p.i ? ' is-spot' : ''}`}>{over && (v.clues[p.i]?.targets?.length ?? 0) > 0
                 ? <button type="button" aria-pressed={spot === p.i} onClick={() => toggleSpot(p.i)}>{p.word}<b>{num(p.number)}</b><Sim w={p.similar} /></button>
                 : <>{p.word}<b>{num(p.number)}</b><Sim w={p.similar} /></>}</li>)}
             </ol>
@@ -1041,7 +1041,7 @@ function Panel({ t, v, me, room, who, score, pick, spot, onSpot }: Ctx & { t: Te
           const m = who(p);
           const inner = <><Badged m={m!} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={v.phase !== 'over'} /><span className="roster__n">{m?.name}</span></>;
           // той, хто керує: меню гравця (передати керування, прибрати) від його місця в рейці
-          return m && <li key={p}>{pick && p !== me
+          return m && <li key={p}>{pick && menuable(room, me, p)
             ? <button className="roster__b" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>{inner}</button>
             : inner}</li>;
         })}
@@ -1051,7 +1051,7 @@ function Panel({ t, v, me, room, who, score, pick, spot, onSpot }: Ctx & { t: Te
           {past.map((p) => (
             <li key={p.i} className={spot === p.i ? 'is-spot' : undefined}>
               {/* розбір після партії: тап по підказці показує на полі, які слова було задумано */}
-              {onSpot
+              {onSpot && (v.clues[p.i]?.targets?.length ?? 0) > 0
                 ? <button className="history__c" type="button" aria-pressed={spot === p.i} onClick={() => onSpot(p.i)}>{p.word}<span>{num(p.number)}</span><Sim w={p.similar} /></button>
                 : <span className="history__c">{p.word}<span>{num(p.number)}</span><Sim w={p.similar} /></span>}
               {p.cards.length > 0 && <span className="words">{p.cards.map((k) => <span key={k} className={`w is-${v.board[k].key}`}>{v.board[k].word}</span>)}</span>}

@@ -499,6 +499,34 @@ test('шапка телефону того, хто керує, на 320 і 375: 
 
 
 // Смуга зв’язку (UX PR 3): шар під шапкою, місця не займає. Свій сервер: рестарт і ліміт кімнат спільного не чіпають
+// Чанк гри тепер двері кімнати (кімната це підготовка гри): не завантажився й після автоматичного перезавантаження, тож знак
+// з повтором під шапкою; повтор жестом людини відкриває кімнату
+test('чанк гри не вантажиться: знак з повтором, повтор відкриває кімнату', async ({ browser }) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-chunk-'));
+  const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
+  const ctx = await browser.newContext({ baseURL: base });
+  try {
+    let block = true;
+    await ctx.route(/\/assets\/Game-[^/]*\.js$/, (r) => (block ? r.abort() : r.continue()));
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await page.fill('#nick', 'Іван');
+    await page.getByRole('button', { name: 'Створити' }).click();
+    await page.waitForURL(/\/r\/\d{4}$/);
+    const retry = page.getByRole('button', { name: S.retry });
+    await expect(retry).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.bar .logo')).toBeVisible();   // шапка жива, валиться лише екран гри
+    await expect(page.locator('main.launch')).toHaveCount(0);
+    block = false;
+    await retry.click();
+    await expect(page.locator('main.launch')).toBeVisible();
+  } finally {
+    await ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test.describe('смуга зв’язку', () => {
   let srv: Awaited<ReturnType<typeof start>>, dataDir = '', base = '';
   test.beforeEach(async () => {

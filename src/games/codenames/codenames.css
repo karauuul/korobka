@@ -197,7 +197,8 @@ li.place--free{width:auto}
 .cn{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);column-gap:32px}
 /* «Хід синіх» стоїть у шапці по центру (над грою), а не в доці: шапка в грі компактна, док віддано підказці */
 .turn{position:absolute;z-index:2;top:28px;left:50%;translate:-50% 0;height:40px;padding:0 16px;gap:10px;font:600 15px/1 var(--font-body);pointer-events:none}
-.turn__t{color:var(--t2);font-weight:500}
+.turn b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.turn__t{flex:none;color:var(--t2);font-weight:500}   /* у тісній шапці ріжеться назва ходу, відлік ніколи */
 .turn__t.is-out{color:var(--danger)}
 
 /* рейка команди */
@@ -486,8 +487,9 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 @media (max-width:767px){
   /* телефон: пігулка ходу стоїть між діями шапки («←», корона ліворуч, звук праворуч), а не по центру екрана:
      «Хід помаранчевих 1:30» інакше лягав би на корону. Фішки профілю в партії немає (room.css), профіль лишається кімнаті */
-  .turn{top:16px;height:36px;left:calc(var(--page-pad) + 52px);right:calc(var(--page-pad) + 52px);translate:none;width:fit-content;max-width:calc(100% - 2*var(--page-pad) - 104px);margin-inline:auto;justify-content:center;padding:0 12px;gap:6px;font-size:14px;overflow:hidden}
-  .app:has(.crown-btn) .turn{left:calc(var(--page-pad) + 104px)}
+  .turn{--tl:52px;top:16px;height:36px;left:calc(var(--page-pad) + var(--tl));right:calc(var(--page-pad) + 52px);translate:none;width:fit-content;
+    max-width:calc(100% - 2*var(--page-pad) - var(--tl) - 52px);margin-inline:auto;justify-content:center;padding:0 12px;gap:6px;font-size:14px;overflow:hidden}
+  .app:has(.crown-btn) .turn{--tl:104px}
   @media (max-width:359px){.turn{font-size:13px;padding:0 6px}.turn::before{display:none}}
   .cn-board{--tile-cap:13px;flex:none;grid-template-rows:repeat(5,min(92px,var(--row-fit,64px)));margin:0 calc(var(--board-gutter) - var(--page-pad))}
   .tile{--t-tile:clamp(11px,calc(((100cqi - 4 * var(--board-gap)) / 5 - 2 * (var(--tile-pad) + 1px)) / var(--max-em)),var(--tile-cap));
