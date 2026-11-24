@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>коробка · Кодові імена · відгадуєш</title>
+<style>
+@font-face{font-family:"Onest";src:url(fonts/onest.v1.woff2) format("woff2");font-weight:400 700;font-display:block}
+@font-face{font-family:"Unbounded";src:url(fonts/unbounded.v1.woff2) format("woff2");font-weight:500 700;font-display:block}
+:root{
+  color-scheme:dark;
+  /* поверхні: тло найтемніше, кожен рівень вище трохи світліший */
+  --bg:#0b0b0f; --s1:#121218; --s2:#1a1a22; --s3:#24242e;
+  --line:rgb(255 255 255/.07); --line2:rgb(255 255 255/.12);
+  --t1:#f3f1ec; --t2:#a9a8b4; --t3:#84838f; --ink:#101114;
+  /* дія: поза грою іскра, у грі колір моєї команди */
+  --act:#ff6b3d; --act-edge:#a83c17; --on-act:#1c0b04;
+  /* команди */
+  --ta:#ff6b3d; --ta-t:#ff9a75; --ta-key:#b93f17; --ta-key-edge:#74260c; --ta-open:#35180e; --ta-open-t:#cf8e74;
+  --tb:#5b82ff; --tb-t:#9db4ff; --tb-key:#3553d4; --tb-key-edge:#1f3185; --tb-open:#161d40; --tb-open-t:#8697da;
+  /* плитка */
+  --tile:#2d2e3b; --tile-edge:#1a1b24; --tile-open:#15151b; --tile-open-t:#84838f;
+  --fd:"Unbounded",system-ui,sans-serif; --fb:"Onest",system-ui,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg);color:var(--t1);font:500 15px/1.35 var(--fb);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;-webkit-text-size-adjust:100%}
+body{min-height:100vh}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+input{font:inherit;color:inherit}
+svg{display:block;flex:none}
+b{font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+.ta{--tc:var(--ta);--tc-t:var(--ta-t)} .tb{--tc:var(--tb);--tc-t:var(--tb-t)}
+.is-blue{--act:#5b82ff;--act-edge:#2f4bb8;--on-act:#070a1c}
+
+/* знак */
+.logo{display:inline-flex;align-items:center;gap:8px;color:var(--t1)}
+.logo b{font:600 20px/1 var(--fd);letter-spacing:-.04em}
+.spark{color:var(--ta)}
+
+/* фішка */
+.pc{--r:calc(var(--s)*.3);position:relative;display:inline-block;flex:none;width:var(--s);height:calc(var(--s) + var(--h));border-radius:var(--r)}
+.pc{--e:color-mix(in oklab,var(--c) 54%,#000);--e2:color-mix(in oklab,var(--c) 40%,#000)}
+.pc::before{content:"";position:absolute;inset:var(--h) 0 0 0;border-radius:var(--r);background:linear-gradient(90deg,var(--e2),var(--e) 12%,var(--e) 88%,var(--e2));box-shadow:0 1px 0 rgb(0 0 0/.55),0 3px 3px rgb(0 0 0/.3)}
+.pc-f{position:absolute;inset:0 0 var(--h) 0;border-radius:var(--r);background:var(--c);display:grid;place-items:center;overflow:hidden;box-shadow:inset 0 1px 0 rgb(255 255 255/.5)}
+.pc-f svg{position:relative;width:58%;height:58%;fill:var(--ink)}
+.pc-f[data-pat]::before{content:"";position:absolute;inset:0}
+.pc-f[data-pat="stripes"]::before{background:repeating-linear-gradient(-45deg,rgb(16 17 20/.15) 0 9%,transparent 0 18%)}
+.pc-f[data-pat="split"]::before{background:linear-gradient(135deg,transparent 50%,rgb(16 17 20/.17) 50%)}
+.pc-f[data-pat="dots"]::before{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><circle cx='4' cy='4' r='1.150' fill='%23101114' fill-opacity='.2'/></svg>") 0 0/25% 25%}
+.pc.is-me{outline:2px solid var(--t1);outline-offset:3px}
+/* офлайн: фішка лягла (без грані й тіні) і вицвіла */
+.pc.is-off::before{display:none}
+.pc.is-off .pc-f{inset:var(--h) 0 0 0;background:color-mix(in oklab,var(--c) 22%,#1c1c24);box-shadow:none}
+.pc.is-off .pc-f svg{fill:var(--bg);opacity:.75}
+.pc.is-off .pc-f[data-pat]::before{opacity:.5}
+/* бейджі: око того, хто підказує (колір команди), корона ведучого (нейтральна) */
+.pc-eye,.pc-crown{position:absolute;width:var(--bs);height:var(--bs);display:grid;place-items:center;border:2px solid var(--on,var(--bg));box-sizing:content-box}
+.pc-eye{left:calc(var(--bs)*-.36);bottom:calc(var(--bs)*-.16);border-radius:50%;color:var(--ink)}
+.pc-eye.t-a{background:var(--ta)} .pc-eye.t-b{background:var(--tb)}
+.pc-eye svg{width:66%}
+.pc-crown{right:calc(var(--bs)*-.36);top:calc(var(--bs)*-.36);border-radius:32%;background:var(--t1);color:var(--ink)}
+
+/* головна кнопка: лице над гранню */
+.bp{--h:4px;--bh:56px;position:relative;display:inline-flex;align-items:flex-start;flex:none;height:calc(var(--bh) + var(--h));border-radius:16px;color:var(--on-act)}
+.bp::before{content:"";position:absolute;inset:var(--h) 0 0 0;border-radius:16px;background:linear-gradient(90deg,color-mix(in oklab,var(--act-edge) 74%,#000),var(--act-edge) 6%,var(--act-edge) 94%,color-mix(in oklab,var(--act-edge) 74%,#000));box-shadow:0 1px 0 rgb(0 0 0/.55),0 3px 3px rgb(0 0 0/.3)}
+.bp-f{position:relative;flex:1;height:var(--bh);padding:0 28px;border-radius:16px;background:var(--act);display:flex;align-items:center;justify-content:center;gap:10px;font:700 20px/1 var(--fb);letter-spacing:-.01em;white-space:nowrap;box-shadow:inset 0 1px 0 rgb(255 255 255/.32)}
+/* другорядна: пласка, межа й тон */
+.bt{height:48px;padding:0 18px;border-radius:12px;background:var(--s2);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 15px/1 var(--fb);color:var(--t1);white-space:nowrap;flex:none}
+.bt .ic{color:var(--t2)}
+.bt--sm{height:40px;padding:0 14px;border-radius:10px}
+.bt--icon{width:48px;padding:0}
+.bt--icon.bt--sm{width:40px}
+.bt--ghost{background:none;border-color:transparent;color:var(--t2)}
+
+/* плитки */
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:var(--tg,12px)}
+.tl{--h:6px;--tr:14px;position:relative;border-radius:var(--tr);min-width:0}
+.tl{--e:var(--tile-edge)}
+.tl::before{content:"";position:absolute;inset:var(--h) 0 0 0;border-radius:var(--tr);background:linear-gradient(90deg,color-mix(in oklab,var(--e) 74%,#000),var(--e) 8%,var(--e) 92%,color-mix(in oklab,var(--e) 74%,#000));box-shadow:0 1px 0 rgb(0 0 0/.55),0 3px 3px rgb(0 0 0/.3)}
+.tl-f{position:absolute;inset:0 0 var(--h) 0;border-radius:var(--tr);background:var(--tile);color:var(--t1);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgb(255 255 255/.08)}
+.tl .w{font:600 var(--fs,17px)/1 var(--fd);letter-spacing:0;white-space:nowrap;hyphens:none;text-transform:uppercase}
+.board--lower .w{font:600 var(--fs,12px)/1 var(--fb);text-transform:none}
+.mk{position:absolute;left:var(--mi,12px);top:var(--mi,12px);width:var(--ms,12px);height:var(--ms,12px)}
+/* ключ капітана: своє й чуже повним тоном, нейтральне відступає, чорна з рамкою */
+.tl.k-b{--e:var(--tb-key-edge)} .tl.k-b .tl-f{background:var(--tb-key);box-shadow:inset 0 1px 0 rgb(255 255 255/.22)}
+.tl.k-a{--e:var(--ta-key-edge)} .tl.k-a .tl-f{background:var(--ta-key);box-shadow:inset 0 1px 0 rgb(255 255 255/.22)}
+.tl.k-n .mk{color:var(--t3)}
+.tl.k-k{--e:#000} .tl.k-k .tl-f{background:#050507;outline:2px solid rgb(243 241 236/.9);outline-offset:-2px;box-shadow:none}
+/* відкрита: осіла на рівень столу, без грані, тихим тоном своєї масті */
+.tl.is-open::before{display:none}
+.tl.is-open .tl-f{inset:var(--h) 0 0 0;box-shadow:none;background:var(--tile-open);color:var(--tile-open-t)}
+.tl.is-open.k-b .tl-f{background:var(--tb-open);color:var(--tb-open-t)}
+.tl.is-open.k-a .tl-f{background:var(--ta-open);color:var(--ta-open-t)}
+.tl.is-open .mk{color:currentColor;opacity:.85}
+/* пропозиції: фішки гравців у куті плитки; моя плитка в світлому кільці */
+.tl-props{position:absolute;right:var(--pi,8px);top:var(--pi,8px);display:flex;gap:4px}
+.tl.is-mine,.tl.is-want{outline:2px solid var(--t1);outline-offset:3px}
+.tl.is-mine .tl-f{background:#363746}
+/* дошка лежить: та сама плитка в перспективі, гру ще не роздано */
+.tilt{position:relative;perspective:var(--pp,1600px);perspective-origin:50% 0}
+.tilt .board{position:absolute;left:0;right:0;bottom:0;height:var(--bh);transform:rotateX(var(--rx,56deg));transform-origin:50% 100%}
+.tilt .tl-f{background:#262733;box-shadow:inset 0 1px 0 rgb(255 255 255/.07)}
+.tilt .tl-f i{width:38%;height:9%;min-height:3px;border-radius:999px;background:rgb(255 255 255/.1)}
+.tilt .tl.c-b .tl-f i,.tilt .tl.c-a .tl-f i{background:rgb(255 255 255/.5)}
+.tilt .tl.c-k .tl-f i{background:rgb(243 241 236/.85)}
+.tilt .tl.c-b{--e:var(--tb-key-edge)} .tilt .tl.c-b .tl-f{background:var(--tb-key);box-shadow:inset 0 1px 0 rgb(255 255 255/.2)}
+.tilt .tl.c-a{--e:var(--ta-key-edge)} .tilt .tl.c-a .tl-f{background:var(--ta-key);box-shadow:inset 0 1px 0 rgb(255 255 255/.2)}
+.tilt .tl.c-k{--e:#000} .tilt .tl.c-k .tl-f{background:#050507;outline:2px solid rgb(243 241 236/.9);outline-offset:-2px;box-shadow:none}
+.art{position:absolute;inset:0;width:100%;height:100%}
+/* сегмент: обране піднято тоном */
+.seg{height:40px;padding:4px;border-radius:10px;background:var(--s1);border:1px solid var(--line);display:inline-flex;align-items:center;gap:2px;font:600 15px/1 var(--fb);flex:none}
+.seg>.ic{color:var(--t3);margin:0 6px 0 8px}
+.seg button{height:30px;padding:0 10px;border-radius:7px;color:var(--t2);white-space:nowrap}
+.seg button.is-on{background:var(--s3);color:var(--t1)}
+/* пігулки стану */
+.pill{height:20px;padding:0 7px;border-radius:999px;display:inline-flex;align-items:center;font:600 13px/1 var(--fb);white-space:nowrap;flex:none}
+.pill--me{background:var(--t1);color:var(--ink)}
+.pill--tag{height:24px;padding:0 9px;background:var(--s2);border:1px solid var(--line);color:var(--t2);font-weight:500}
+.pill--team{height:24px;padding:0 9px;border:1px solid color-mix(in oklab,var(--tc) 45%,transparent);color:var(--tc-t);font-weight:500}
+.tl-pin{position:absolute;right:var(--pi,8px);top:var(--pi,8px);width:20px;height:20px;border-radius:50%;background:var(--t1);color:var(--ink);display:grid;place-items:center}
+
+.d{width:1440px;height:900px;margin:0 auto;padding:24px 40px 40px;display:grid;grid-template-rows:48px minmax(0,1fr);row-gap:32px}
+.hd{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-width:0}
+.hd-l,.hd-r{display:flex;align-items:center;gap:8px}
+.hd-r{justify-content:flex-end}
+.hd .bt{height:40px;border-radius:10px;padding:0 14px}
+.hd .bt--icon{width:40px;padding:0}
+.hd-l .spark{margin-right:8px}
+.turn{height:40px;padding:0 16px;border-radius:999px;background:var(--s2);border:1px solid var(--line);display:inline-flex;align-items:center;gap:10px;font:600 15px/1 var(--fb);white-space:nowrap}
+.turn i{width:8px;height:8px;border-radius:50%;background:var(--tc);flex:none}
+.turn .num{color:var(--t2);font-weight:500}
+.mechip{height:40px;padding:0 14px 0 6px;border-radius:10px;background:var(--s2);border:1px solid var(--line);display:inline-flex;align-items:center;gap:10px;font:600 15px/1 var(--fb);white-space:nowrap}
+.mechip .tc{color:var(--tc-t)}
+.mechip .sep{color:var(--t3);margin:0 -4px}
+.invite{height:40px;border-radius:10px;background:var(--s2);border:1px solid var(--line);display:inline-flex;align-items:stretch;font:600 15px/1 var(--fb);white-space:nowrap}
+.invite>*{display:inline-flex;align-items:center;gap:8px;padding:0 14px}
+.invite .ic{color:var(--t2)}
+.invite .code{border-left:1px solid var(--line);color:var(--t2);letter-spacing:.08em;padding-right:12px}
+.invite .code .ic{color:var(--t3)}
+
+.game{display:grid;grid-template-columns:224px 848px 224px;column-gap:32px;min-height:0}
+.mid{display:grid;grid-template-rows:668px 72px;row-gap:16px;min-height:0}
+.board{--tg:12px;--wp:10px;--fs-cap:18px}
+/* рейка команди */
+.rail{display:flex;flex-direction:column;min-height:0}
+.rail-t{display:flex;align-items:center;gap:10px;height:24px;font:600 20px/1 var(--fb);letter-spacing:-.01em}
+.rail-t i{width:10px;height:10px;border-radius:3px;background:var(--tc);flex:none}
+.rail-n{display:flex;align-items:baseline;gap:10px;margin-top:24px;height:64px;font:600 64px/1 var(--fd);letter-spacing:-.04em;color:var(--tc)}
+.rail-n small{font:500 15px/1 var(--fb);letter-spacing:0;color:var(--t2)}
+.rail-p{list-style:none;display:flex;flex-direction:column;gap:16px;margin-top:32px}
+.rail-p li{display:flex;align-items:center;gap:12px;height:44px;font:600 15px/1 var(--fb)}
+.rail-h{list-style:none;display:flex;flex-direction:column;gap:16px;margin-top:32px;padding-top:24px;border-top:1px solid var(--line);align-self:stretch}
+.rail-h li{display:flex;flex-direction:column;gap:8px}
+.h-c{display:flex;align-items:baseline;gap:8px;font:600 13px/1 var(--fb);letter-spacing:.06em;color:var(--t1)}
+.h-c b{font-weight:600;letter-spacing:0;color:var(--t2)}
+.h-w{display:flex;flex-wrap:wrap;gap:6px 12px;font:500 13px/1 var(--fb);letter-spacing:.04em;color:var(--t2)}
+.h-w span{display:inline-flex;align-items:center;gap:6px}
+.h-w svg{width:8px;height:8px}
+.h-w .k-a svg{color:var(--ta)} .h-w .k-b svg{color:var(--tb)} .h-w .k-n svg{color:var(--t3)}
+.rail--r{align-items:flex-end}
+.rail--r .rail-n span{margin-right:.04em}
+.rail--r .rail-t,.rail--r .rail-p li{flex-direction:row-reverse}
+.rail--r .rail-h li{align-items:flex-end}
+.rail--r .h-w{justify-content:flex-end}
+/* док під полем: тут капітан пише підказку, решта її читає */
+.dock{height:72px;border-radius:20px;background:var(--s1);border:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 10px 0 16px}
+.dock .bp{--bh:48px;border-radius:12px;margin-bottom:-4px}
+.dock .bp::before,.dock .bp-f{border-radius:12px}
+.dock .bp-f{padding:0 24px}
+.clue-w{font:600 32px/1 var(--fd);letter-spacing:-.02em;white-space:nowrap}
+.clue-n{width:40px;height:40px;border-radius:10px;background:var(--tb);color:#070a1c;display:grid;place-items:center;font:700 20px/1 var(--fb);flex:none}
+.clue-t{font:500 15px/1 var(--fb);color:var(--t2);white-space:nowrap;margin-left:12px;padding-left:24px;border-left:1px solid var(--line);height:32px;display:flex;align-items:center;gap:5px}
+.clue-t b{color:var(--t1)}
+.dock .sp{flex:1}
+.dock{--on:var(--s1)}
+/* композер */
+.field{flex:1;min-width:0;height:52px;border-radius:12px;background:var(--bg);border:2px solid var(--tb);display:flex;align-items:center;padding:0 16px;margin-left:-6px}
+.field span{font:600 32px/1 var(--fd);letter-spacing:-.02em}
+.field i{width:2px;height:30px;background:var(--t1);margin-left:4px;border-radius:1px}
+.nums{display:flex;gap:4px}
+.nums button{width:40px;height:48px;border-radius:10px;background:var(--s2);border:1px solid var(--line);display:grid;place-items:center;font:600 20px/1 var(--fb);color:var(--t2)}
+.nums button.is-on{background:var(--tb);border-color:transparent;color:#070a1c}
+.nums .gap{width:8px}
+</style>
+</head>
+<body class="">
+
+<div class="d is-blue">
+  
+  <header class="hd">
+    <div class="hd-l"><svg class="spark" width="28" height="28" viewBox="0 0 210 210" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M98 19C106 5 121 9 125 24L130 49C132 57 138 60 145 57L169 47C184 41 194 55 184 67L168 89C163 96 165 101 173 105L189 113C204 121 199 138 181 138L154 139C145 139 142 144 144 152L149 174C153 191 137 198 127 184L111 164C106 157 100 157 94 164L77 186C66 199 50 190 56 174L63 151C65 144 61 139 53 139L26 141C8 142 4 126 19 117L40 105C47 101 48 95 42 89L24 70C12 57 23 43 39 49L65 59C72 62 78 59 81 51ZM97 82C86 82 78 91 79 103C80 115 90 122 102 120C114 118 121 108 118 97C116 88 108 81 97 82Z"/></svg><button class="bt"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Кімната</span></button><button class="bt bt--icon"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 17.500 3 7.500l5 4 4-6 4 6 5-4-1.500 10zM5 21h14"/></svg></button></div>
+    <div class="turn tb"><i></i><b>Хід синіх</b><span class="num">0:48</span></div>
+    <div class="hd-r"><button class="bt bt--icon"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 9.500v5h3.600l4.900 4v-13l-4.900 4z"/><path d="M15.600 9.200a4 4 0 0 1 0 5.600M18.400 6.400a8 8 0 0 1 0 11.200"/></svg></button><button class="mechip"><span class="pc" style="--c:#8db2ff;--s:28px;--h:3px;--bs:14px" role="img" aria-label="Іван"><span class="pc-f"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 94V52A46 46 0 0 1 52 6h42v42a46 46 0 0 1-46 46z"/></svg></span></span><span class="tb"><span class="tc">Сині</span></span><span class="sep">·</span><span>відгадуєш</span></button></div>
+  </header>
+  <main class="game">
+    <aside class="rail ta"><h2 class="rail-t"><i></i>Помаранчеві</h2><div class="rail-n num"><small>ще</small><span>7</span></div><ul class="rail-p"><li><span class="pc" style="--c:#ffc24a;--s:40px;--h:4px;--bs:18px" role="img" aria-label="Марко"><span class="pc-f"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M41.3 10.5a10 10 0 0 1 17.4 0l38 66.5A10 10 0 0 1 88 92H12a10 10 0 0 1-8.7-15z"/></svg></span><i class="pc-eye t-a"><svg viewBox="0 0 100 60" aria-hidden="true"><path d="M5 30C19 11 34 5 50 5s31 6 45 25C81 49 66 55 50 55S19 49 5 30z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><circle cx="50" cy="30" r="14" fill="currentColor"/></svg></i></span><span>Марко</span></li><li><span class="pc" style="--c:#6fd8ae;--s:40px;--h:4px;--bs:18px" role="img" aria-label="Денис"><span class="pc-f" data-pat="split"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M40 6h20a5 5 0 0 1 5 5v24h24a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H65v24a5 5 0 0 1-5 5H40a5 5 0 0 1-5-5V65H11a5 5 0 0 1-5-5V40a5 5 0 0 1 5-5h24V11a5 5 0 0 1 5-5z"/></svg></span></span><span>Денис</span></li></ul><ul class="rail-h"><li><div class="h-c"><span>ЛІС</span><b>2</b></div><div class="h-w"><span class="k-a"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 8 8 15 1 8z" fill="currentColor"/></svg>ВОВК</span><span class="k-n"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.800" fill="none" stroke="currentColor" stroke-width="2.400"/></svg>ГРИБ</span></div></li></ul></aside>
+    <section class="mid">
+      <div class="board" data-fit><div class="tl"><div class="tl-f"><span class="w">ДИНОЗАВР</span></div></div><div class="tl"><div class="tl-f"><span class="w">ЦИРК</span></div></div><div class="tl"><div class="tl-f"><span class="w">НЕБО</span></div></div><div class="tl k-b is-open"><div class="tl-f"><svg class="mk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.500" fill="currentColor"/></svg><span class="w">ПЕРО</span></div></div><div class="tl k-n is-open"><div class="tl-f"><svg class="mk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.400" fill="none" stroke="currentColor" stroke-width="2.200"/></svg><span class="w">ГРИБ</span></div></div><div class="tl"><div class="tl-f"><span class="w">ЛИМОН</span></div></div><div class="tl"><div class="tl-f"><span class="w">КЛІТКА</span></div></div><div class="tl k-a is-open"><div class="tl-f"><svg class="mk" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.500 14.500 8 8 14.500 1.500 8z" fill="currentColor"/></svg><span class="w">ВОВК</span></div></div><div class="tl k-b is-open"><div class="tl-f"><svg class="mk" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.500" fill="currentColor"/></svg><span class="w">КРИЛО</span></div></div><div class="tl"><div class="tl-f"><span class="w">ЯКІР</span></div></div><div class="tl is-prop"><div class="tl-f"><span class="w">ПІСОК</span><span class="tl-props"><span class="pc" style="--c:#b7a6ff;--s:24px;--h:2px;--bs:14px" role="img" aria-label="Катя"><span class="pc-f" data-pat="stripes"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M42.2 5.8a11 11 0 0 1 15.6 0l36.4 36.4a11 11 0 0 1 0 15.6L57.8 94.2a11 11 0 0 1-15.6 0L5.8 57.8a11 11 0 0 1 0-15.6z"/></svg></span></span></span></div></div><div class="tl"><div class="tl-f"><span class="w">ШАХИ</span></div></div><div class="tl"><div class="tl-f"><span class="w">ГНІЗДО</span></div></div><div class="tl"><div class="tl-f"><span class="w">КІТ</span></div></div><div class="tl"><div class="tl-f"><span class="w">ПОТЯГ</span></div></div><div class="tl"><div class="tl-f"><span class="w">СОКИРА</span></div></div><div class="tl"><div class="tl-f"><span class="w">БЛИСКАВКА</span></div></div><div class="tl"><div class="tl-f"><span class="w">ПІДВОДНИК</span></div></div><div class="tl"><div class="tl-f"><span class="w">КОРОНА</span></div></div><div class="tl is-mine"><div class="tl-f"><span class="w">МІСТ</span><span class="tl-props"><span class="pc" style="--c:#8db2ff;--s:24px;--h:2px;--bs:14px" role="img" aria-label="Іван"><span class="pc-f"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 94V52A46 46 0 0 1 52 6h42v42a46 46 0 0 1-46 46z"/></svg></span></span></span></div></div><div class="tl"><div class="tl-f"><span class="w">ВЕРТОЛІТ</span></div></div><div class="tl"><div class="tl-f"><span class="w">ВІКНО</span></div></div><div class="tl"><div class="tl-f"><span class="w">ПАЛАЦ</span></div></div><div class="tl"><div class="tl-f"><span class="w">РАКЕТА</span></div></div><div class="tl"><div class="tl-f"><span class="w">ПАРАШУТ</span></div></div></div>
+      <div class="dock"><span class="pc" style="--c:#ff8a73;--s:40px;--h:4px;--bs:18px" role="img" aria-label="Оля"><span class="pc-f" data-pat="dots"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" d="M50 4a46 46 0 1 0 0 92a46 46 0 1 0 0-92zm0 28a18 18 0 1 1 0 36a18 18 0 1 1 0-36z"/></svg></span><i class="pc-eye t-b"><svg viewBox="0 0 100 60" aria-hidden="true"><path d="M5 30C19 11 34 5 50 5s31 6 45 25C81 49 66 55 50 55S19 49 5 30z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><circle cx="50" cy="30" r="14" fill="currentColor"/></svg></i></span><span class="clue-w">РІКА</span><span class="clue-n">2</span><span class="clue-t">ще <b>3</b> спроби</span><span class="sp"></span><button class="bt"><span>Завершити хід</span></button><button class="bp"><span class="bp-f"><span>Відкрити МІСТ</span></span></button></div>
+    </section>
+    <aside class="rail rail--r tb"><h2 class="rail-t"><i></i>Сині</h2><div class="rail-n num"><small>ще</small><span>7</span></div><ul class="rail-p"><li><span class="pc" style="--c:#ff8a73;--s:40px;--h:4px;--bs:18px" role="img" aria-label="Оля"><span class="pc-f" data-pat="dots"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" d="M50 4a46 46 0 1 0 0 92a46 46 0 1 0 0-92zm0 28a18 18 0 1 1 0 36a18 18 0 1 1 0-36z"/></svg></span><i class="pc-eye t-b"><svg viewBox="0 0 100 60" aria-hidden="true"><path d="M5 30C19 11 34 5 50 5s31 6 45 25C81 49 66 55 50 55S19 49 5 30z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><circle cx="50" cy="30" r="14" fill="currentColor"/></svg></i></span><span>Оля</span></li><li><span class="pc is-me" style="--c:#8db2ff;--s:40px;--h:4px;--bs:18px" role="img" aria-label="Іван"><span class="pc-f"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M6 94V52A46 46 0 0 1 52 6h42v42a46 46 0 0 1-46 46z"/></svg></span></span><span>Іван</span></li><li><span class="pc" style="--c:#b7a6ff;--s:40px;--h:4px;--bs:18px" role="img" aria-label="Катя"><span class="pc-f" data-pat="stripes"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M42.2 5.8a11 11 0 0 1 15.6 0l36.4 36.4a11 11 0 0 1 0 15.6L57.8 94.2a11 11 0 0 1-15.6 0L5.8 57.8a11 11 0 0 1 0-15.6z"/></svg></span></span><span>Катя</span></li></ul><ul class="rail-h"><li><div class="h-c"><span>ПТАХ</span><b>2</b></div><div class="h-w"><span class="k-b"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor"/></svg>ПЕРО</span><span class="k-b"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="currentColor"/></svg>КРИЛО</span></div></li></ul></aside>
+  </main>
+</div>
+<script>
+(async()=>{await document.fonts.ready;
+for(const b of document.querySelectorAll('.board[data-fit]')){
+  const ws=[...b.querySelectorAll('.w')];if(!ws.length)continue;
+  b.style.setProperty('--fs','100px');
+  const maxEm=Math.max(...ws.map(w=>w.getBoundingClientRect().width))/100;
+  const f=b.querySelector('.tl-f');const cs=getComputedStyle(b);
+  const pad=parseFloat(cs.getPropertyValue('--wp'))||8;const capPx=parseFloat(cs.getPropertyValue('--fs-cap'))||18;
+  const inner=f.clientWidth-2*pad;
+  b.style.setProperty('--fs',Math.min(capPx,Math.floor(inner/maxEm*10)/10)+'px');
+}
+document.documentElement.dataset.ready='1';})();
+</script>
+</body>
+</html>

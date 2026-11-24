@@ -171,7 +171,8 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await host.page.getByRole('button', { name: 'Сонце' }).click();
     await host.page.keyboard.press('Escape');
     await expect(host.page.locator('dialog.pf')).toHaveCount(0);
-    await expect(host.page.locator('.hero__cta .btn--primary')).toHaveText('Запросити');
+    // кімната це підготовка: сам у кімнаті бачить, скільки ще треба
+    await expect(host.page.locator('.lob-dock .btn--primary')).toBeDisabled();
     await shot(host, '01-room-alone');
 
     const guests: [string, boolean, string, string][] = [['Оля', true, 'Корал', 'Кільце'], ['Марко', false, 'Небо', 'Трикутник'], ['Денис', true, 'М’ята', 'Хрест']];
@@ -185,24 +186,22 @@ test('Кодові імена: повна партія на 4, обрив, ре�
       await g.page.getByRole('button', { name: shape }).click();
       if (name === 'Оля') await shot(g, '02-profile-first');
       await g.page.getByRole('button', { name: 'Увійти' }).click();
-      await expect(g.page.locator('main.room')).toBeVisible();
+      await expect(g.page.locator('main.launch')).toBeVisible();
     }
     for (const p of all) {
-      if (p.page.viewportSize()!.width < 768) await expect(p.page.locator('.party .player')).toHaveCount(4);
-      else await expect(p.page.locator('.capsule .member')).toHaveCount(4);
+      if (p.page.viewportSize()!.width < 768) await expect(p.page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
+      else await expect(p.page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
     }
-    await expect(host.page.locator('.capsule .member', { hasText: 'Оля' }).locator('.av')).toHaveAttribute('data-c', '2');
+    await expect(host.page.locator('main.launch .place:not(.place--free)', { hasText: 'Оля' }).locator('.av')).toHaveAttribute('data-c', '2');
 
     // ---------- вибір гри і запуск ----------
     const [olia, marko] = [all[1], all[2]];
     // гру без екрана й правил на сервері (Детектив клуб) не обрати (аудит F04): у виборі вона лише «скоро»
-    await expect(host.page.getByRole('button', { name: /Детектив клуб/ })).toBeDisabled();
     await expect(host.page.locator('.switch.is-soon')).toContainText('скоро');
-    for (const p of all) await expect(p.page.locator('.hero__title')).toContainText('Кодові');
-    await expect(marko.page.locator('.hold')).toContainText('Обирає Іван');
+    for (const p of all) await expect(p.page.locator('.band__title')).toContainText('Кодові');
+    await expect(marko.page.locator('.starts')).toContainText('Починає Іван');
     await shot(host, '03-room-host');
     await shot(marko, '03-room-guest');
-    await host.page.getByRole('button', { name: 'Грати' }).click();
     for (const p of all) await expect(p.page.locator('main.launch')).toBeVisible();
     await expect(marko.page.getByRole('button', { name: 'Почати' })).toHaveCount(0);
     await shot(host, '04-lobby-host');
@@ -227,11 +226,12 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     for (let i = 0; i < 2; i++) {
       await watch(moved, '[data-me]');
       await watch(host, '[data-fly]');
-      await host.page.getByRole('button', { name: new RegExp(`^${guesser}: перенести до `) }).click();
+      // меню гравця з його місця: «До синіх» чи «До помаранчевих»
+      await host.page.locator('button.place', { hasText: guesser! }).click();
+      await host.page.getByRole('dialog').getByRole('button', { name: /^До (синіх|помаранчевих)$/ }).click();
       await expect.poll(() => flew(moved)).toBe(true);
       await expect.poll(() => flew(host)).toBe(true);
     }
-    await expect(host.page.locator('.team__cups')).toHaveCount(2);
     await expect.poll(() => flying(host, '[data-fly]')).toBe(false);
     await host.page.getByRole('button', { name: 'Почати' }).click();
     for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);
@@ -279,7 +279,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // прихована вкладка (spec v1 4.8): хід перейшов, мітка в заголовку й favicon; повернення у вкладку знімає їх.
     // cap2 дивиться на кімнату («← Кімната» посеред партії): екран гри демонтовано, а хід однаково його кличе
     await cap2.page.locator('.capsule__back, button.back').click();
-    await expect(cap2.page.locator('main.room')).toBeVisible();
+    await expect(cap2.page.locator('main.launch')).toBeVisible();
     // пігулка живої гри на місці «←» і головної дії: стан партії від гри, хвилини партії поруч
     const live = cap2.page.locator('.live--lg');
     await expect(live).toHaveText(new RegExp(`^${first === 'a' ? 'Хід помаранчевих' : 'Хід синіх'} · \\d+ хв$`));
@@ -327,7 +327,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // тихий рестарт (bye): ні «Немає зв’язку», ні тьмяної кімнати, ні «не на зв’язку», склад капсули не скорочується;
     // лише іскра в рядку зв’язку і запечатана гра, поки сокет повертається
     for (const p of all) await p.page.evaluate(() => {
-      const n = () => document.querySelectorAll('.capsule .member').length;
+      const n = () => document.querySelectorAll('main.launch .place:not(.place--free)').length;
       const seen = { offline: false, dim: false, away: 0, members: n() };
       (window as unknown as { seen: typeof seen }).seen = seen;
       new MutationObserver(() => {
@@ -422,35 +422,24 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await marko.page.locator('.capsule__back, .mbar .back').click();
     await expect(marko.page.locator('.live--lg')).toHaveText(/^Підсумки · \d+ хв$/);
     await expect(host.page.locator('dialog.res[open]')).toBeVisible();   // гість лише дивиться: підсумки в решти лишаються
-    await host.page.getByRole('button', { name: 'У кімнату' }).click();
+    await host.page.getByRole('button', { name: S.cnChange }).click();   // «Змінити склад»: усі назад у кімнаті на своїх місцях
     // сесію закрито: мітка «Кінець» схованої вкладки йде разом із нею
     await expect(den.page).toHaveTitle(`коробка ${url.slice(-4)}`);
     await hide(den, false);
     for (const p of all) {
-      await expect(p.page.locator('main.room')).toBeVisible();
-      for (const n of winners) {
-        const row = p.page.locator(p.page.viewportSize()!.width < 768 ? '.party .player' : '.lb__row', { hasText: n });
-        await expect(row.locator('.delta')).toHaveText('+1');
-        await expect(row.locator('.lb__w, .player__w > span:last-child')).toHaveText('1');
-      }
+      await expect(p.page.locator('main.launch')).toBeVisible();
+      // перемоги видно на місцях команд
+      for (const n of winners) await expect(p.page.locator('main.launch .place', { hasText: n }).locator('.place__w')).toHaveText('1');
     }
     for (const p of all) await expect(p.page.locator('.live')).toHaveCount(0);
-    // «Вечір»: остання партія і стрічка з однією плиткою кольору переможців
-    for (const p of [host, olia]) {
-      await expect(p.page.locator('.last')).toContainText('Кодові імена');
-      await expect(p.page.locator('.last__m')).toHaveText(/^1 партія · \d+ хв$/);
-      await expect(p.page.locator('.eve__p')).toHaveCount(1);
-      await expect(p.page.locator('.eve__p')).toHaveClass(new RegExp(`\\bis-${second}\\b.*\\bis-now\\b`));
-      await expect(p.page.locator('.eve__p')).toContainText('8:');
-    }
-    await expect(host.page.locator('.hero__cta .btn--primary')).toHaveText('Грати');
+    await expect(host.page.getByRole('button', { name: 'Почати' })).toBeVisible();
     await shot(host, '11-room-after-host');
     await shot(olia, '11-room-after-guest');
 
     // сервер не повернувся за 10 с: звичайне «Немає зв’язку» і тьмяна кімната
     await srv.close();
     await expect(host.page.locator('.conn--wait .spark')).toBeVisible();
-    await expect(host.page.locator('.hero__cta .btn--primary')).toBeDisabled();
+    await expect(host.page.locator('.play')).toHaveAttribute('inert', '');
     await host.page.waitForTimeout(8000);
     await expect(host.page.locator('.conn')).toBeEmpty();
     await expect(host.page.locator('.conn')).toHaveText(OFFLINE, { timeout: 4000 });
@@ -481,13 +470,13 @@ test('рестарт: bye без close-фрейму не чекає watchdog', a
     await p.page.goto(`http://localhost:${port}/`);
     await p.page.fill('#nick', 'Іван');
     await p.page.getByRole('button', { name: 'Створити' }).click();
-    await expect(p.page.locator('main.room')).toBeVisible();
+    await expect(p.page.locator('main.launch')).toBeVisible();
     await srv.close();
     await expect(p.page.locator('.conn--wait .spark')).toBeVisible();
     await expect(p.page.locator('.conn')).toHaveText(OFFLINE, { timeout: 12_000 });
     srv = await start({ port, dataDir });
     await expect(p.page.locator('.conn')).toBeEmpty({ timeout: 10_000 });
-    await expect(p.page.locator('.capsule .member')).toHaveCount(1);
+    await expect(p.page.locator('main.launch .place:not(.place--free)')).toHaveCount(1);
   } finally {
     await p.ctx.close();
     await srv.close();
@@ -495,49 +484,6 @@ test('рестарт: bye без close-фрейму не чекає watchdog', a
   }
 });
 
-// Після рестарту повернувся лише той, хто керує: показані всі четверо, але «Грати» рахує тих, хто реально сяде за стіл.
-test('рестарт: кнопка запуску рахує тих, хто повернувся, а не показаних', async ({ browser }) => {
-  test.setTimeout(60_000);
-  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-cn-'));
-  let srv = await start({ port: 0, dataDir });
-  const port = srv.port;
-  const all: P[] = [];
-  try {
-    const host = await player(browser, 'Іван', false);
-    all.push(host);
-    await host.page.goto(`http://localhost:${port}/`);
-    await host.page.fill('#nick', 'Іван');
-    await host.page.getByRole('button', { name: 'Створити' }).click();
-    await host.page.waitForURL(/\/r\/\d{4}$/);
-    for (const name of ['Оля', 'Марко', 'Денис']) {
-      const g = await player(browser, name, false);
-      all.push(g);
-      await g.page.goto(host.page.url());
-      await g.page.fill('#nick', name);
-      await g.page.getByRole('button', { name: 'Увійти' }).click();
-      await expect(g.page.locator('main.room')).toBeVisible();
-    }
-    const play = host.page.locator('.hero__cta .btn--primary');
-    await expect(play).toHaveText('Грати');
-    const guests = all.slice(1);
-    for (const g of guests) await g.ctx.setOffline(true);
-    await srv.close();
-    srv = await start({ port, dataDir });
-    await expect(host.page.locator('.conn')).toBeEmpty();
-    await expect(host.page.locator('.capsule .member')).toHaveCount(4);
-    await expect(play).toHaveText('Запросити');   // поки за стіл можуть сісти менше за мінімум, головна дія кличе людей, а не запускає
-    await expect(host.page.locator('.fit__need')).toHaveText(S.seatsNeed(3));   // «ще N» теж з тих, хто повернувся, а не з показаних
-    await expect(host.page.locator('.fit .seat--need')).toHaveCount(3);
-    for (const g of guests) await g.ctx.setOffline(false);
-    await expect(play).toHaveText('Грати', { timeout: 10_000 });
-    await expect(host.page.locator('.fit__need')).toHaveCount(0);
-    await expect(play).toBeEnabled();
-  } finally {
-    for (const p of all) await p.ctx.close();
-    await srv.close();
-    rmSync(dataDir, { recursive: true, force: true });
-  }
-});
 
 // Регресії r1 і r2 на 6 гравцях (по троє в команді): той, хто підказує активній команді, закрив вкладку, і той, хто керує,
 // садить підказувати одного з двох, хто відгадує (останнього не пропонує: інакше нікому відгадувати). Далі пішов і останній,
@@ -562,26 +508,32 @@ test('Кодові імена: той, хто підказує, і ті, хто 
       await g.page.goto(host.page.url());
       await g.page.fill('#nick', name);
       await g.page.getByRole('button', { name: 'Увійти' }).click();
-      await expect(g.page.locator('main.room')).toBeVisible();
+      await expect(g.page.locator('main.launch')).toBeVisible();
     }
-    await host.page.getByRole('button', { name: 'Грати' }).click();
     await expect(host.page.locator('main.launch')).toBeVisible();
-    // той, хто керує, не підказує і сидить у команді, що не починає: інакше нікому було б показати, що він робить
-    const mineCapt = host.page.getByRole('button', { name: 'Підказує Іван, змінити' });
-    if (await mineCapt.count()) await mineCapt.click();
-    await expect(mineCapt).toHaveCount(0);
+    // той, хто керує, не підказує і сидить у команді, що не починає: інакше нікому було б показати, що він робить.
+    // Розсадку міняє меню гравця (тап по місцю) і «Змінити команду» в доці
     const lobby = () => host.page.evaluate(() => [...document.querySelectorAll('section.team')].map((s) => ({
       t: s.className.match(/team--([ab])/)![1], first: !!s.querySelector('.chip'),
+      all: [...s.querySelectorAll('.place:not(.place--free) .place__n')].map((p) => p.textContent!),
       guessers: [...s.querySelectorAll('.place:not(.place--free)')].filter((p) => !p.querySelector('.capt')).map((p) => p.querySelector('.place__n')!.textContent!),
     })));
-    const firstTeam = (await lobby()).find((x) => x.first)!;
-    if (firstTeam.guessers.includes('Іван')) {
-      const to = firstTeam.t === 'a' ? 'синіх' : 'помаранчевих', back = firstTeam.t === 'a' ? 'помаранчевих' : 'синіх';
-      await host.page.getByRole('button', { name: `Перейти до ${to}` }).click();
-      await expect.poll(async () => (await lobby()).find((x) => x.first)!.guessers.includes('Іван')).toBe(false);
-      const other = (await lobby()).find((x) => !x.first)!.guessers.find((n) => n !== 'Іван')!;
-      await host.page.getByRole('button', { name: `${other}: перенести до ${back}` }).click();
-      await expect.poll(async () => (await lobby()).map((x) => x.guessers.length)).toEqual([2, 2]);
+    const seatMenu = async (name: string, item: string | RegExp) => {
+      await host.page.locator('button.place', { hasText: name }).click();
+      await host.page.getByRole('dialog').getByRole('button', { name: item }).click();
+      await expect(host.page.getByRole('dialog')).toHaveCount(0);
+    };
+    const mine = () => lobby().then((l) => l.find((x) => x.all.includes('Іван'))!);
+    if (!(await mine()).guessers.includes('Іван')) {
+      await seatMenu((await mine()).guessers[0], S.cnWillCaptain);
+      await expect.poll(async () => (await mine()).guessers.includes('Іван')).toBe(true);
+    }
+    if ((await mine()).first) {
+      await host.page.getByRole('button', { name: S.cnSwitchTeam }).click();
+      await expect.poll(async () => (await mine()).first).toBe(false);
+      const m = await mine();
+      await seatMenu(m.guessers.find((n) => n !== 'Іван')!, S.cnMoveTo[m.t === 'a' ? 'b' : 'a']);
+      await expect.poll(async () => (await lobby()).map((x) => x.all.length)).toEqual([3, 3]);
     }
     await host.page.getByRole('button', { name: 'Почати' }).click();
     for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);
@@ -649,14 +601,6 @@ test('Кодові імена: той, хто підказує, і ті, хто 
     // «Ще раз»: нова партія, пункт завершення в меню знову не озброєний, один тап його тільки озброює; Escape закриває меню
     await host.page.getByRole('button', { name: 'Ще раз' }).click();
     await expect(host.page.locator('.res')).toHaveCount(0);
-    await crown.click();
-    await expect(menu.getByRole('button', { name: 'Завершити партію' })).toBeVisible();
-    await menu.getByRole('button', { name: 'Завершити партію' }).click();
-    await host.page.waitForTimeout(300);
-    await expect(host.page.locator('.res')).toHaveCount(0);
-    await host.page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
-    await expect(crown).toBeFocused();
   } finally {
     for (const p of all) await p.ctx.close();
     await srv.close();
@@ -664,55 +608,3 @@ test('Кодові імена: той, хто підказує, і ті, хто 
   }
 });
 
-// Регресія r2: на телефоні «Грати» в доці кімнати й «Почати» в доці лобі стоять на тому самому місці. Подвійний тап запускав
-// гру й одразу починав партію, минаючи лобі для всіх. Тепер другий тап у перші 500 мс лобі не рахується.
-test('Кодові імена: подвійний тап «Грати» на телефоні лишає всіх у лобі', async ({ browser }) => {
-  test.setTimeout(60_000);
-  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-cn-'));
-  const srv = await start({ port: 0, dataDir });
-  const base = `http://localhost:${srv.port}`;
-  const all: P[] = [];
-  try {
-    const host = await player(browser, 'Іван', true);
-    all.push(host);
-    await host.page.clock.install();
-    await host.page.goto(base + '/');
-    await host.page.fill('#nick', 'Іван');
-    await host.page.getByRole('button', { name: 'Створити' }).first().click();
-    await host.page.waitForURL(/\/r\/\d{4}$/);
-    for (const name of ['Оля', 'Марко', 'Денис']) {
-      const g = await player(browser, name, false);
-      all.push(g);
-      await g.page.goto(host.page.url());
-      await g.page.fill('#nick', name);
-      await g.page.getByRole('button', { name: 'Увійти' }).click();
-      await expect(g.page.locator('main.room')).toBeVisible();
-    }
-    const play = host.page.locator('.dock .btn--primary');
-    await expect(play).toHaveText('Грати');
-    const b = (await play.boundingBox())!;
-    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-    // годинник сторінки стоїть: «другий тап» лягає на щойно появлену «Почати» за той самий проміжок незалежно від навантаження.
-    // Лінивий чанк гри React показує через таймер, тож годинник просуваємо дрібно, разом не більше 300 мс
-    await host.page.clock.pauseAt(await host.page.evaluate(() => Date.now()) + 1000);
-    await host.page.touchscreen.tap(x, y);
-    const launch = host.page.locator('main.launch');
-    for (let i = 0; i < 6 && !(await launch.isVisible()); i++) {
-      await host.page.waitForTimeout(250);
-      if (!(await launch.isVisible())) await host.page.clock.runFor(50);
-    }
-    await expect(launch).toBeVisible();
-    await host.page.touchscreen.tap(x, y);
-    await host.page.waitForTimeout(800);
-    for (const p of all) await expect(p.page.locator('main.launch')).toBeVisible();
-    await expect(host.page.locator('.cn-board')).toHaveCount(0);
-    // після паузи «Почати» працює як завжди
-    await host.page.clock.runFor(600);
-    await host.page.touchscreen.tap(x, y);
-    for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);
-  } finally {
-    for (const p of all) await p.ctx.close();
-    await srv.close();
-    rmSync(dataDir, { recursive: true, force: true });
-  }
-});

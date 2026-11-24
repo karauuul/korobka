@@ -1,25 +1,29 @@
 @import "./base.css";
 @import "./door.css";
 
-/* 01 вхід: перший візит (01-entry, 01-entry-m) і знайома кімната (01-entry-back). Локальне доповнення до base.css */
+/* Вхід (agent/design/v6, макет entry): перший візит і знайома кімната. Локальне доповнення до base.css */
 
-/* один екран без скролу, коли конструктор влазить (від 900 px заввишки); нижче сторінка гортається, а не обрізає профіль */
-@media (min-width:1280px) and (min-height:900px){.app{height:100dvh}}
+/* один екран без скролу, коли влазить; нижче сторінка гортається */
+@media (min-width:1024px) and (min-height:760px){.app--entry{height:100dvh}}
+.app--entry .me-chip{cursor:pointer;color:inherit;font:600 15px/1 var(--font-body)}
+.app--entry .shelf{min-height:256px}
 
-/* ---------- аркуш профілю на телефоні (04-profile-m без статистики й виходу): нативний dialog, у нього переїжджає .mk ---------- */
-.pf{position:fixed;inset:56px 0 0;margin:0;width:auto;max-width:none;height:auto;max-height:none;overflow-y:auto;overscroll-behavior:contain;
-  border-radius:var(--r-5) var(--r-5) 0 0;padding:0 16px calc(24px + env(safe-area-inset-bottom));color:var(--t1);
-  display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:16px;box-shadow:0 -1px 0 var(--line-2),var(--sh-3)}
+/* ---------- панель профілю: конструктор відкривається з фішки в шапці (нативний dialog) ---------- */
+.pf{position:fixed;inset:0;margin:auto;width:min(480px,calc(100vw - 32px));max-width:none;height:fit-content;max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;
+  border-radius:var(--r-4);padding:16px 24px 24px;color:var(--t1);display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:16px}
 .pf:not([open]){display:none}
-.pf.glass{background:linear-gradient(180deg,rgb(27 28 36/.82),rgb(14 15 20/.88)) padding-box,var(--glass-rim) border-box}
-.pf::backdrop{background:radial-gradient(70% 70% at 50% 50%,rgb(5 5 8/.56),rgb(5 5 8/.8))}
-.pf__grab{justify-self:center;width:40px;height:5px;margin-top:8px;margin-bottom:-12px;border-radius:3px;background:var(--line-3)}
-.pf__head{display:flex;align-items:center;justify-content:space-between;min-height:44px}
-.pf-stage{height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-  border-radius:var(--r-4);border:1px solid var(--line);
-  background:radial-gradient(46% 40% at 50% 40%,color-mix(in oklab,var(--av) 48%,transparent),transparent 76%),
-    radial-gradient(34% 8% at 50% 74%,rgb(0 0 0/.55),transparent 80%),
-    radial-gradient(circle,rgb(255 255 255/.09) 1px,transparent 1.4px) 0 0/16px 16px,rgb(0 0 0/.3)}
-.pf-stage .av{--size:112px;filter:drop-shadow(0 20px 30px rgb(0 0 0/.55))}
-.pf-name{font:600 22px/1 var(--font-display);letter-spacing:-.03em;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf::backdrop{background:var(--scrim)}
+.pf__grab{display:none}
+.pf__head{display:flex;align-items:center;justify-content:space-between;min-height:40px}
+.pf__head .t-label{font:600 20px/1 var(--font-body);letter-spacing:-.01em;color:var(--t1)}
+.pf-stage{height:168px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;border-radius:var(--r-3);border:1px solid var(--line);background:var(--bg)}
+.pf-stage .av{--size:88px;--eh:7px}
+.pf-name{font:600 20px/1 var(--font-body);letter-spacing:-.01em;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pf-name:empty{display:none}
+@media (max-width:767px){
+  .pf{inset:auto 0 0;margin:0;width:auto;max-height:calc(100dvh - 56px);border-radius:var(--r-4) var(--r-4) 0 0;padding:0 16px calc(24px + env(safe-area-inset-bottom))}
+  .pf__grab{display:block;justify-self:center;width:40px;height:4px;margin-top:8px;margin-bottom:-8px;border-radius:2px;background:var(--line-3)}
+  .pf__head{min-height:44px}
+  .pf-stage{height:136px}
+  .pf-stage .av{--size:64px;--eh:6px}
+}

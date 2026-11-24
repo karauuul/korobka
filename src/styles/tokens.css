@@ -1,57 +1,50 @@
-/* коробка v2 «Іскра»: токени (agent/design/v2/tokens.css). Лише темна тема. Шрифти свої (scripts/fonts.sh), без Google Fonts. */
+/* коробка «Іскра» v6: токени (agent/design/v6/kit.mjs). Лише темна тема. Шрифти свої (scripts/fonts.sh), без Google Fonts.
+   Об’єм один на всю систему: лице над гранню того самого кольору й коротка нейтральна тінь. Світіння, радіальних плям,
+   text-shadow і розмиття немає (scripts/lint-css.ts). */
 @font-face{font-family:"Onest";src:url(/fonts/onest.v1.woff2) format("woff2");font-weight:400 700;font-display:block}
 @font-face{font-family:"Unbounded";src:url(/fonts/unbounded.v1.woff2) format("woff2");font-weight:500 700;font-display:block}
 
 :root{
   color-scheme:dark;
 
-  /* поверхні: від підлоги до найвищого шару */
-  --bg:#0a0a0d;            /* сторінка */
-  --s1:#121216;            /* блок bento */
-  --s2:#18181e;            /* вкладене: клавіші, поля, опції */
-  --s3:#202028;            /* hover і натиснуте */
-  --s-hero:#0b0c12;        /* сцена гри, трохи холодніша */
-  --well:rgb(255 255 255/.035);
+  /* поверхні: тло найтемніше, кожен рівень вище трохи світліший */
+  --bg:#0b0b0f;            /* сторінка */
+  --s1:#121218;            /* панель, док, картка */
+  --s2:#1a1a22;            /* кнопка, пігулка, поле в панелі */
+  --s3:#24242e;            /* обране, меню, наведене */
   --line:rgb(255 255 255/.07);
   --line-2:rgb(255 255 255/.12);
   --line-3:rgb(255 255 255/.2);
-  --block-bg:linear-gradient(180deg,rgb(255 255 255/.04),rgb(255 255 255/.015)),var(--s1);
 
   /* текст: t3 тримає 4.8:1 на s2, нижче не опускаємось */
   --t1:#f3f1ec;
-  --t2:#a3a2ad;
-  --t3:#86858f;
+  --t2:#a9a8b4;
+  --t3:#84838f;
   --ink:#101114;           /* текст і гліфи на світлих заливках */
 
-  /* бренд: одна іскра на екран */
+  /* бренд і дія: поза грою іскра, у грі колір моєї команди */
   --acc:#ff6b3d;
-  --acc-hi:#ff8a5f;
-  --acc-lo:#d9481c;
-  --acc-soft:rgb(255 107 61/.12);
-  --acc-rim:rgb(255 107 61/.32);
-  --on-acc:#1a0a04;
-  --danger:#ff7b72;        /* лише hover «Вийти з кімнати» */
-
-  /* слот дії: поза грою це бренд, у грі його перевизначає команда */
+  --acc-edge:#a83c17;
+  --on-acc:#1c0b04;
+  --acc-t:#ff9a75;         /* акцент текстом на темному */
+  --danger:#ff7b72;        /* лише «Вийти з кімнати», «Прибрати» і відмови */
+  --ok:#6fd8ae;            /* на зв’язку */
   --action:var(--acc);
+  --action-edge:var(--acc-edge);
   --on-action:var(--on-acc);
-  --action-glow:rgb(255 107 61/.55);
-  --btn-lg:64px;           /* головна дія: 64 десктоп, 56 телефон; 48 лише в парних доках */
+  --btn-lg:56px;           /* головна дія: 56 десктоп, 52 телефон; 48 у доках */
 
-  /* команди Кодових імен */
-  --team-a:#ff6b3d; --on-team-a:#1a0a04; --team-a-deep:#8f2f12;   /* Помаранчеві */
-  --team-b:#5b82ff; --on-team-b:#0b0d1a; --team-b-deep:#233b9e;   /* Сині */
-  --cn-paper:#e9e2d1; --cn-paper-deep:#857c69;                      /* нейтральне слово */
-  --cn-black:#050507;                                                /* вбивця */
-  --cn-blank:#1c1d26; --cn-blank-deep:#0b0b10;
-  --cn-glow:#2f4dff;
+  /* команди Кодових імен: повний колір лише в малих знаках і дії, ключ і відкриті плитки глибшими тонами */
+  --team-a:#ff6b3d; --on-team-a:#1c0b04; --ta-t:#ff9a75; --ta-edge:#a83c17;
+  --ta-key:#b93f17; --ta-key-edge:#74260c; --ta-open:#35180e; --ta-open-t:#cf8e74;      /* Помаранчеві */
+  --team-b:#5b82ff; --on-team-b:#070a1c; --tb-t:#9db4ff; --tb-edge:#2f4bb8;
+  --tb-key:#3553d4; --tb-key-edge:#1f3185; --tb-open:#161d40; --tb-open-t:#8697da;      /* Сині */
+  --tile:#2d2e3b; --tile-edge:#1a1b24; --tile-mine:#363746; --tile-open:#15151b; --tile-open-t:#84838f;
+  --cn-black:#050507;                                                                     /* чорна картка */
+  --tilt:#262733;                                                                         /* плитка поля, що лежить */
 
-  /* Детектив клуб */
-  --dc-wine:#5c1626;
-  --dc-deep:#1d0a10;
-  --dc-card:#241b21;
-  --dc-amber:#ffb547;
-  --dc-glow:#b3263f;
+  /* Детектив клуб (арт) */
+  --dc-deep:#1b0a11; --dc-card:#30121d; --dc-rim:#5a2236; --dc-amber:#ffb547; --dc-amber-edge:#a8661a;
 
   /* аватари: 8 кольорів, гліф завжди --ink */
   --av-1:#ffc24a;  /* сонце */
@@ -63,37 +56,32 @@
   --av-7:#cfe86a;  /* лайм */
   --av-8:#ece5d6;  /* крейда */
 
-  /* радіуси */
-  --r-1:8px; --r-2:12px; --r-3:16px; --r-4:22px; --r-5:28px; --r-full:999px; --r-av:32%;
+  /* радіуси: панель 20, мала картка й меню 16, кнопка 12 (мала 10), плитка 14 */
+  --r-1:8px; --r-2:12px; --r-3:16px; --r-4:20px; --r-5:20px; --r-full:999px; --r-av:30%; --r-tile:14px;
 
-  /* глибина */
-  --sh-1:inset 0 1px 0 rgb(255 255 255/.05),0 1px 2px rgb(0 0 0/.4);
-  --sh-2:inset 0 1px 0 rgb(255 255 255/.06),0 24px 48px -24px rgb(0 0 0/.7);
-  --sh-3:inset 0 1px 0 rgb(255 255 255/.08),0 40px 80px -24px rgb(0 0 0/.85);
-  --sh-key:inset 0 1px 0 rgb(255 255 255/.07),0 3px 0 #050506,0 10px 20px -10px rgb(0 0 0/.8);
-  --glow-b:0 12px 32px -10px rgb(91 130 255/.55);
+  /* тінь: два рецепти на весь сайт, лише чорний з альфою */
+  --sh-vol:0 1px 0 rgb(0 0 0/.55),0 3px 3px rgb(0 0 0/.3);     /* об’єм: під гранню фішки, плитки, головної кнопки */
+  --sh-pop:0 1px 0 rgb(0 0 0/.5),0 4px 8px rgb(0 0 0/.4);      /* меню й панель поверх екрана */
+  --hi:inset 0 1px 0 rgb(255 255 255/.08);                     /* світлий верх лиця */
+  --scrim:rgb(5 5 8/.72);
 
-  /* скло: лише для шарів над живою графікою (капсула над сценою) */
-  --glass-bg:linear-gradient(180deg,rgb(28 29 38/.62),rgb(14 15 20/.62));
-  --glass-rim:linear-gradient(170deg,rgb(255 255 255/.24),rgb(255 255 255/.05) 40%,rgb(255 255 255/.03) 70%,rgb(255 255 255/.12));
-  --glass-blur:blur(24px) saturate(150%);
-
-  /* відступи, база 4 */
+  /* відступи, сітка 8 */
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
   --sp-7:32px; --sp-8:40px; --sp-9:48px; --sp-10:64px; --sp-11:96px;
 
-  /* розкладка */
+  /* розкладка: поля 40, шапка 24..72, перший блок на 104 */
   --page-max:1360px; --page-pad:40px; --gap:16px; --cols:12;
-  --block-pad:24px; --bar-h:72px; --tap:44px;
+  --block-pad:20px; --bar-h:48px; --tap:44px;
+  --rail:224px;
 
-  /* шрифти */
+  /* шрифти: Unbounded лише великі заголовки, слово підказки, рахунок і слова на плитках */
   --font-display:"Unbounded",system-ui,sans-serif;
   --font-body:"Onest",system-ui,sans-serif;
 
-  /* шкала, десктоп */
-  --fs-hero:112px; --fs-d1:64px; --fs-h1:40px; --fs-h2:28px; --fs-h3:20px;
-  --fs-body-l:17px; --fs-body:15px; --fs-small:13px; --fs-label:12px; --fs-num:44px;
-  --ls-hero:-.05em; --ls-display:-.03em; --ls-label:.14em;
+  /* шкала: 13, 15, 20, 32, 64 */
+  --fs-hero:64px; --fs-d1:64px; --fs-h1:32px; --fs-h2:20px; --fs-h3:20px;
+  --fs-body-l:15px; --fs-body:15px; --fs-small:13px; --fs-label:13px; --fs-num:32px;
+  --ls-hero:-.04em; --ls-display:-.03em; --ls-label:.06em;
 
   /* рух */
   --d-press:90ms; --d-fast:160ms; --d-base:240ms; --d-slow:420ms; --d-hero:640ms;
@@ -104,18 +92,21 @@
 
   /* знак Іскра: точний контур з korobka-06-spark.svg */
   --spark:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 210 210'><path fill-rule='evenodd' d='M98 19C106 5 121 9 125 24L130 49C132 57 138 60 145 57L169 47C184 41 194 55 184 67L168 89C163 96 165 101 173 105L189 113C204 121 199 138 181 138L154 139C145 139 142 144 144 152L149 174C153 191 137 198 127 184L111 164C106 157 100 157 94 164L77 186C66 199 50 190 56 174L63 151C65 144 61 139 53 139L26 141C8 142 4 126 19 117L40 105C47 101 48 95 42 89L24 70C12 57 23 43 39 49L65 59C72 62 78 59 81 51ZM97 82C86 82 78 91 79 103C80 115 90 122 102 120C114 118 121 108 118 97C116 88 108 81 97 82Z'/></svg>");
-  --eye:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60'><path d='M5 30C19 11 34 5 50 5s31 6 45 25C81 49 66 55 50 55S19 49 5 30z' fill='none' stroke='black' stroke-width='6' stroke-linejoin='round'/><circle cx='50' cy='30' r='13'/></svg>");
+  --eye:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60'><path d='M5 30C19 11 34 5 50 5s31 6 45 25C81 49 66 55 50 55S19 49 5 30z' fill='none' stroke='black' stroke-width='8' stroke-linejoin='round'/><circle cx='50' cy='30' r='14'/></svg>");
 }
 
+/* телефон: 13, 15, 17, 28; поля 12 */
 @media (max-width:767px){
   :root{
-    --page-pad:16px; --gap:12px; --cols:4; --block-pad:20px; --bar-h:56px;
-    --fs-hero:52px; --fs-d1:40px; --fs-h1:30px; --fs-h2:22px; --fs-h3:18px;
-    --fs-body-l:17px; --fs-body:16px; --fs-small:13px; --fs-label:12px; --fs-num:36px;
-    --r-4:20px; --r-5:24px; --btn-lg:56px;
+    --page-pad:12px; --gap:12px; --cols:4; --block-pad:16px; --bar-h:44px;
+    --fs-hero:28px; --fs-d1:28px; --fs-h1:28px; --fs-h2:17px; --fs-h3:17px;
+    --fs-body-l:15px; --fs-body:15px; --fs-small:13px; --fs-label:13px; --fs-num:28px;
+    --btn-lg:52px; --r-tile:10px;
   }
 }
 
-/* дошка Кодових імен: телефонні значення першими (06-codenames-m: дошка на 8 за поля 16, рамка плитки 1 px), їх читає scripts/lint-words.ts */
-:root{--board-gutter:8px; --board-gap:5px; --tile-pad:3px; --tile-h:48px}
-@media (min-width:1024px){:root{--board-gap:8px; --tile-pad:8px}}
+/* дошка Кодових імен: телефонні значення першими (поля 8, проміжок 5, запас слова 3), їх звіряє own.ts TILE і читає scripts/lint-words.ts.
+   Десктоп: проміжок 12, запас 10, грань 6 (телефон 4) */
+:root{--board-gutter:8px; --board-gap:5px; --tile-pad:3px; --tile-h:48px; --tile-edge-h:4px}
+@media (min-width:768px){:root{--tile-edge-h:6px}}
+@media (min-width:1024px){:root{--board-gap:12px; --tile-pad:10px}}

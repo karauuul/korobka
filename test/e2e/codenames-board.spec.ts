@@ -38,8 +38,9 @@ for (const f of ['wide', 'own-wide', 'guess', 'guess-captain', 'guess-tight', 'g
           word: w.textContent ?? '', size: parseFloat(cs.fontSize), lines: w.getClientRects().length,
           scrollW: t.scrollWidth, clientW: t.clientWidth, wordW: wr.width,
           room: t.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
-          overlap: mr ? mr.bottom > wr.top + 0.5 && mr.right > wr.left : false,
-          glyph: gr ? gr.bottom > wr.top + 0.5 && gr.left < wr.right : false,
+          // макети v6: фішки пропозицій у правому верхньому куті, знак ключа в лівому
+          overlap: mr ? mr.bottom > wr.top + 0.5 && mr.left < wr.right : false,
+          glyph: gr ? gr.bottom > wr.top + 0.5 && gr.right > wr.left : false,
           glyphs: !!gr,
         };
       }));
@@ -267,10 +268,10 @@ for (const width of [320, 375]) {
 
 // Рух від подій (UX PR 8, рев’ю #24). Стенд застосовує reveal, window.give і window.rebase до знімка
 type W = Window & { give: (w: string, n: number) => void; rebase: () => void; redraw: () => void };
-/** Рахунок і повні точки обох команд: «4 4». */
+/** Скільки слів лишилось обом командам (макети v6: «ще 4», точок немає). */
 const scores = (page: Page) => page.evaluate(() => (['a', 'b'] as const).map((t) => {
   const panel = document.querySelector(`main .team--${t}`)!;
-  return `${panel.querySelector('.score__d')!.textContent} ${panel.querySelectorAll('.pips i:not(.off)').length}`;
+  return panel.querySelector('.score__d')!.textContent;
 }));
 const fixture = async (browser: Browser, width: number, height: number) => {
   const phone = width < 768;
@@ -306,14 +307,14 @@ for (const [width, height] of [[1440, 900], [375, 553]] as const) {
           document.querySelector('.log')?.textContent ?? ''].join(' | '),
         s: (['a', 'b'] as const).map((t) => {
           const panel = document.querySelector(`main .team--${t}`)!;
-          return `${panel.querySelector('.score__d')!.textContent} ${panel.querySelectorAll('.pips i:not(.off)').length}`;
+          return panel.querySelector('.score__d')!.textContent;
         }),
       };
     });
     expect(mid.flip, 'плитка ще перевертається').toBe(true);
     expect(mid.s, 'колір ключа не видно до кінця перевороту').toEqual(before);
     expect(mid.text, 'текст не називає ключ до кінця перевороту').not.toContain(S.cnKey.b);
-    await expect.poll(() => scores(page)).toEqual([before[0], '5 5']);
+    await expect.poll(() => scores(page)).toEqual([before[0], '4']);
     await expect(page.locator('.tile[data-i="2"]')).toHaveAttribute('aria-label', new RegExp(`${S.cnOpen}, ${S.cnKey.b}`));
     await expect(page.locator('.cn-say')).toContainText(S.cnKey.b);
     await ctx.close();
@@ -336,8 +337,8 @@ test('перепідключення посеред відкриття з тим
   await page.evaluate(() => { (window as unknown as W).rebase(); (window as unknown as W).redraw(); });
   await expect(page.locator('.tile.is-flip')).toHaveCount(0, { timeout: 300 });
   await expect(page.locator('.cn-fly')).toHaveCount(0, { timeout: 300 });
-  await expect(page.locator('main .team--b .score__d')).toHaveText('5', { timeout: 300 });
-  expect((await scores(page))[1]).toBe('5 5');
+  await expect(page.locator('main .team--b .score__d')).toHaveText('4', { timeout: 300 });
+  expect((await scores(page))[1]).toBe('4');
   expect(await shown(page, 'main .team--b .score__d')).toBe('1');
   await expect(page.locator('.cn-say')).toContainText(S.cnKey.b);
   await ctx.close();
@@ -347,10 +348,10 @@ test('reduced motion посеред відкриття: рахунок одра�
   const { ctx, page } = await fixture(browser, 1440, 900);
   await revealBlue(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(page.locator('main .team--b .score__d')).toHaveText('5', { timeout: 400 });
+  await expect(page.locator('main .team--b .score__d')).toHaveText('4', { timeout: 400 });
   await expect(page.locator('.cn-fly')).toHaveCount(0);
   await expect(page.locator('.tile.is-flip')).toHaveCount(0);
-  expect((await scores(page))[1]).toBe('5 5');
+  expect((await scores(page))[1]).toBe('4');
   expect(await shown(page, 'main .team--b .score__d')).toBe('1');
   await ctx.close();
 });
@@ -359,10 +360,25 @@ test('ширина перемкнула дерево посеред відкри
   const { ctx, page } = await fixture(browser, 1440, 900);
   await revealBlue(page);
   await page.setViewportSize({ width: 600, height: 900 });
-  await expect(page.locator('main.cn-m .team--b .score__d')).toHaveText('5', { timeout: 400 });
+  await expect(page.locator('main.cn-m .team--b .score__d')).toHaveText('4', { timeout: 400 });
   await expect(page.locator('.cn-fly')).toHaveCount(0);
   await expect(page.locator('.tile.is-flip')).toHaveCount(0);
   expect(await shown(page, 'main.cn-m .team--b .score__d')).toBe('1');
+  await ctx.close();
+});
+
+// Рев’ю PR #32: той, хто підказує, не на зв’язку тримає місце за собою (сервер відмовив би SEAT_TAKEN), тож «Підказувати» на нього
+// не пропонуємо; чого бракує, каже кнопка запуску
+test('підготовка, той, хто підказує, не на зв’язку: «Підказувати» на зайняте місце немає', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=lobby-capt-away`);
+  await page.waitForSelector('main.launch');
+  await expect(page.getByRole('button', { name: S.cnBeCaptain, exact: true })).toHaveCount(0);
+  await expect(page.locator('.place--free')).toHaveCount(0);
+  await expect(page.locator('.lob-dock .btn--primary')).toBeDisabled();
+  await expect(page.locator('.lob-dock .btn--primary')).toHaveText(S.cnNeedCaptain);
+  await expect(page.locator('main.launch .place', { hasText: 'Оля' })).toContainText(S.away);
   await ctx.close();
 });
 
@@ -373,7 +389,7 @@ const turnState = () => {
   const strip = document.querySelector(':is(.clue,.m-clue)')!;
   return {
     flip: !!document.querySelector('.tile.is-flip'),
-    chip: strip.querySelector('.chip')!.textContent,
+    chip: document.querySelector('main .turn')!.textContent,
     strip: (strip.className.match(/\bis-[ab]\b/) ?? [''])[0],
     rail: [...document.querySelectorAll('main .team.is-turn')].map((x) => (x.className.match(/\bteam--[ab]\b/) ?? [''])[0]),
     pass: document.querySelector('main')!.classList.contains('is-pass'),

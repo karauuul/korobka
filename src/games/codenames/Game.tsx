@@ -3,18 +3,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as KeyEv, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import { streaks } from '../../shared/evening.ts';
+import { upperEm } from '../../shared/fit.ts';
 import { calm, cssMs, cssVar, flipFrom, flyBy, motion, pagePos } from '../../shared/flip.ts';
 import { busy } from '../../shared/vt.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
-import { lightDismiss, vtAv } from '../../room/ui.tsx';
+import { SOON } from '../../room/games.ts';
+import { Live, SoonTile, anchorOf, lightDismiss, menuable, vtAv, type Anchor } from '../../room/ui.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { ADD_CHARS, ownCheck } from './own.ts';
 import { blockers } from './ready.ts';
-import type { Action, Blocker, Team, View } from './types.ts';
+import { TIMERS, type Action, type Blocker, type Team, type View } from './types.ts';
 import type { Beat } from './ui.ts';
 import {
   MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, beatAt, beatStep, blockerTeam, callClass, captainOf, clueNumber, currentClue, decisive, flipOn, gridStep, history, lastReveal, marksOn,
@@ -43,7 +45,7 @@ const onReduced = (f: () => void) => {
 };
 const useReduced = () => useSyncExternalStore(onReduced, () => REDUCED?.matches ?? false);
 
-// Рядок дошки на телефоні: менше за 52 px чипи меншають (is-tight), нижче 46 px слово й чип уже не розійдуться
+// Рядок дошки на телефоні: менше за 52 px фішки меншають (is-tight), нижче 46 px слово й фішка вже не розійдуться
 const ROW_TIGHT = 52, ROW_FLOOR = 46;
 const MIN = GAMES.codenames.min;
 const MAX = GAMES.codenames.max;
@@ -53,9 +55,10 @@ const num = (n: Num) => (n === 'inf' ? '∞' : String(n));
 const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn-sim" role="img" aria-label={`${S.cnSimilar} ${w}`}>≈ {upper(w)}</span> : null;
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
-type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined };
+type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined;
+  peek?: GameProps<View, Action>['peek']; pick?: (id: UserId, at: Anchor) => void; skew: number };
 
-export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
   const phone = usePhone();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -72,9 +75,10 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   };
   const who = (id: UserId | undefined) => room.members.find((m) => m.id === id);
   // notice: відмова дії, яку послала оболонка (завершити партію з меню корони), тим самим рядком, що й відмова своєї дії
-  const ctx: Ctx = { v, room, me, act, phone, err, notice, sealed, who };
+  const ctx: Ctx = { v, room, me, act, phone, err, notice, sealed, who, peek, pick, skew };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
-  return v.phase === 'setup' ? <Lobby {...ctx} /> : <Play {...ctx} endSession={endSession} glow={glow} />;
+  // підготовка це кімната; «← Кімната» посеред партії показує її ж, лише для читання (peek)
+  return v.phase === 'setup' || peek ? <Lobby {...ctx} /> : <Play {...ctx} endSession={endSession} glow={glow} />;
 }
 
 /* ---------- дрібне ---------- */
@@ -99,11 +103,25 @@ function Badged({ m, me, host, capt, sm, label, vt }: { m: MemberView; me?: bool
   );
 }
 
+/** Відлік таймера ходу: «0:48» до deadline (годинник сервера, зведений до клієнта через skew), стоїть на 0:00. Пісковий годинник:
+ *  по нулю гра нічого не робить сама. */
+function Countdown({ deadline, skew }: { deadline: number; skew: number }) {
+  const left = () => Math.max(0, Math.ceil((deadline + skew - Date.now()) / 1000));
+  const [sec, setSec] = useState(left);
+  useEffect(() => {
+    setSec(left());
+    const t = setInterval(() => setSec(left()), 250);
+    return () => clearInterval(t);
+  }, [deadline, skew]);
+  return <span className={`turn__t num${sec === 0 ? ' is-out' : ''}`} role="timer">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</span>;
+}
+
 const Rules = () => (
-  <a className="btn btn--secondary btn--lg btn--icon" href="/rules/codenames" target="_blank" rel="noopener" aria-label={S.rulesAria('codenames')}><i className="i i-rules" /></a>
+  <a className="btn btn--secondary btn--sm" href="/rules/codenames" target="_blank" rel="noopener" aria-label={S.rulesAria('codenames')}><i className="i i-rules" />{S.rules}</a>
 );
 
-const ART = ['', 'b', 'n', 'a', '', 'a', '', 'b', '', 'n', 'b', 'n', 'b up', 'a', '', '', 'a', 'k', '', 'b', 'n', '', 'a', 'b', 'n'];
+// арт гри в тонах ключа (agent/design/v6 ART_KEY): це не справжній ключ, гру ще не роздано
+const ART = [...'.b...a..b...k.a.ab...a..b'].map((c) => (c === '.' ? '' : c));
 const Art = () => (
   <div className="band__art" aria-hidden="true">
     <div className="art-cn"><div className="art__vt"><div className="board">{ART.map((c, i) => <i key={i} className={c || undefined} />)}</div></div></div>
@@ -140,11 +158,8 @@ type Flip = { n: number; card: number | null; sock: number; match: string; from:
 const WAVE_AT = 560, SHEET_AT = 400, END_MS = 3200;
 const inVt = busy;   // у Play ім’я busy зайняте станом дій
 
-const Pips = ({ n, total }: { n: number; total: number }) => (
-  <span className="pips" role="img" aria-label={S.cnFound(n, total)}>
-    {Array.from({ length: total }, (_, i) => <i key={i} className={i < n ? undefined : 'off'} />)}
-  </span>
-);
+/** Мітка масті: коло сині, ромб помаранчеві, кільце нейтральна, хрестик чорна (не лише кольором, spec 4.10). */
+const Mark = ({ k }: { k: string }) => <i className={`tile__g k-mark is-${k}`} aria-hidden="true" />;
 
 /* ---------- 05 запуск ---------- */
 
@@ -217,13 +232,14 @@ function useSeatFlight(root: RefObject<HTMLElement | null>, v: View) {
     const meEl = el.querySelector('[data-me]');
     if (moves.some((m) => m.x === meEl) || now.mine !== was.mine) {
       pop(meEl?.querySelector('.place'), [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '1.08' }], 900, '::after');
-      pop(el.querySelector('.band .role'), [{ scale: '1' }, { scale: '1.05' }, { scale: '1' }], 420);
+      pop(el.querySelector('.lob-dock .role'), [{ scale: '1' }, { scale: '1.05' }, { scale: '1' }], 420);
     }
   });
 }
 
 function Lobby(c: Ctx) {
-  const { v, room, me, act, phone, err, who } = c;
+  const { v, room, me, act, phone, err, who, peek, pick } = c;
+  const ro = v.phase !== 'setup';   // партія йде: місця лише для читання, на місці запуску пігулка живої гри
   const isHost = room.hostId === me;
   const host = who(room.hostId);
   const seated = seatedCount(v);
@@ -233,19 +249,17 @@ function Lobby(c: Ctx) {
   const online = (p: UserId) => who(p)?.live === true;
   const blocks = blockers(v.seats, online);
   const [block] = blocks;
-  // у доці телефона «Почати» стоїть там само, де щойно була «Грати» кімнати: подвійний тап інакше запускав і починав партію одним жестом
-  const born = useRef(performance.now());
   const bt = block ? blockerTeam(block) : null;
   const label = !block ? S.cnStart : block === 'NEED_PLAYERS' ? S.cnNeedPlayers(MIN - seatedCount(v, online)) : block.startsWith('NEED_CAPTAIN') ? S.cnNeedCaptain : S.cnNeedGuesser;
   const start = (
-    <button className="btn btn--primary btn--lg" type="button" disabled={!!block} onClick={() => (!phone || performance.now() - born.current > 500) && act({ type: 'start' })}
+    <button className="btn btn--primary" type="button" disabled={!!block} onClick={() => act({ type: 'start' })}
       aria-label={bt ? `${label}: ${S.cnTeam[bt]}` : undefined}>
       {!block && <i className="i i-play" />}{label}
     </button>
   );
   const shuffle = (
-    <button className={`btn btn--secondary btn--lg band__mix${phone ? ' btn--icon' : ''}`} type="button" aria-label={S.cnShuffle} onClick={() => act({ type: 'shuffle' })}>
-      <i className="i i-dice" />{!phone && S.cnShuffle}
+    <button className={`btn btn--secondary band__mix${phone ? ' btn--icon' : ''}`} type="button" aria-label={S.cnShuffle} onClick={() => act({ type: 'shuffle' })}>
+      <i className="i i-shuffle" />{!phone && S.cnShuffle}
     </button>
   );
   const mine = room.members.find((m) => m.id === me);
@@ -253,46 +267,57 @@ function Lobby(c: Ctx) {
   useSeatFlight(root, v);
   const [panel, setPanel] = useState(false);
   const own = v.words ?? [];
-  const words = isHost && (
-    <button className="btn btn--secondary btn--lg btn--icon cn-own" type="button" aria-label={S.cnOwn} aria-haspopup="dialog" title={S.cnOwn} onClick={() => setPanel(true)}>
-      <i className="i i-words" />
+  const words = isHost && !ro && (
+    <button className="btn btn--secondary btn--sm cn-own" type="button" aria-haspopup="dialog" onClick={() => setPanel(true)}>
+      <i className="i i-words" />{S.cnOwn}
     </button>
   );
+  // таймер ходу: той, хто керує, обирає в підготовці; решта бачить обране як факт
+  const timer = isHost && !ro
+    ? <span className="seg" role="radiogroup" aria-label={S.cnTimer}><i className="i i-timer" aria-hidden="true" />{TIMERS.map((t) => (
+        <button key={t} type="button" role="radio" aria-checked={v.timer === t} className={v.timer === t ? 'is-on' : undefined} onClick={() => act({ type: 'timer', sec: t })}>{t ? S.cnSec(t) : S.cnTimerOff}</button>
+      ))}</span>
+    : v.timer > 0 && <span role="img" aria-label={`${S.cnTimer}: ${S.cnSec(v.timer)}`}><i className="i i-timer" />{S.cnSec(v.timer)}</span>;
   const wait = host && <span className="starts"><i className="spark spark--load" aria-hidden="true" /><span>{S.cnStarts} <b>{host.name}</b></span></span>;
+  // моя роль і що з нею можна зробити самому (дії seat): підказувати, якщо місце вільне, відгадувати, перейти, дивитися
+  const my = v.me, myCap = my ? captainOf(v, my.team) : undefined;
+  const canSwitch = !!my && teamOf(v, other(my.team)).length < TEAM_MAX;
+  const roleActs = my && !ro && <>
+    {my.role === 'captain'
+      ? <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', team: my.team, role: 'guesser' })}>{S.cnBeGuesser}</button>
+      : !myCap && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', team: my.team, role: 'captain' })}>{!phone && <i className="i i-eye" />}{S.cnBeCaptain}</button>}
+    {canSwitch && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', team: other(my.team), role: 'guesser' })}>{!phone && <i className="i i-swap" />}{S.cnSwitchTeam}</button>}
+    <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', team: null })}>{S.cnWatch}</button>
+  </>;
 
   return (
-    <main className="launch" data-game="codenames" data-phase="setup" ref={root}>
+    <main className="launch" data-game="codenames" data-phase={ro ? 'peek' : 'setup'} ref={root}>
       <section className="band" aria-labelledby="cn-title">
-        <Art />
-        <div className="band__t">
-          <h1 className="band__title" id="cn-title" tabIndex={-1}>{GAMES.codenames.title}</h1>
-          <div className="meta">
-            <span><i className="i i-users" />{S.cnPlayers(seated)}</span>
-            <span><i className="i i-clock" />{S.cnMinutes(GAMES.codenames.minutes)}</span>
-            {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
-            {own.length > 0 && <span className="cn-own-n"><i className="i i-words" />{S.cnOwnN(own.length)}</span>}
-          </div>
-          {(err ?? c.notice) && <p className="cn-err" role="status">{err ?? c.notice}</p>}
+        <h1 className="band__title" id="cn-title" tabIndex={-1}>{GAMES.codenames.title}</h1>
+        <div className="meta">
+          <span><i className="i i-users" />{S.gamePlayers('codenames')}</span>
+          <span><i className="i i-clock" />{S.cnMinutes(GAMES.codenames.minutes)}</span>
+          {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
+          {own.length > 0 && <span className="cn-own-n"><i className="i i-words" />{S.cnOwnN(own.length)}</span>}
+          <Rules />
+          {timer}
+          {!phone && words}
         </div>
-        {!phone && (isHost ? <>{start}{shuffle}{words}</> : <>
-          {mine && <div className={`role${v.me ? ` is-${v.me.team}` : ''}`}>
-            <Badged m={mine} capt={v.me?.role === 'captain'} />
-            <span className="role__t">{v.me ? <><b>{S.cnTeam[v.me.team]}</b><span>{S.cnRole[v.me.role]}</span></> : <b>{S.cnRole.none}</b>}</span>
-          </div>}
-          {wait}
-        </>)}
-        {!phone && <Rules />}
+        {(err ?? c.notice) && <p className="cn-err" role="status">{err ?? c.notice}</p>}
       </section>
+      {/* ігри, що будуть: видно, що вибір є; обрана гра це сама кімната */}
+      {!phone && SOON.length > 0 && <div className="band__games">{SOON.map((id) => <SoonTile key={id} game={id} />)}</div>}
+      <Art />
 
       {TEAMS.map((t) => <TeamSeats key={t} t={t} blocks={blocks} {...c} />)}
 
       {watchers.length > 0 && (
-        <section className="block watch" aria-labelledby="cn-watch">
-          <h2 className="t-label" id="cn-watch">{S.cnWatchers}</h2>
+        <section className="watch" aria-labelledby="cn-watch">
+          <h2 className="sr-only" id="cn-watch">{S.cnWatchers}</h2>
           <ul className="watch__l">
             {watchers.map((m) => (
-              <li key={m.id}>{isHost && seated < MAX
-                ? <button className="who" type="button" aria-label={S.cnSeatAria(m.name)} onClick={() => act({ type: 'setRole', player: m.id, team: smallerTeam(v), role: 'guesser' })}><Av m={m} me={m.id === me} vt /><span>{m.name}</span></button>
+              <li key={m.id}>{pick && (!ro || menuable(room, me, m.id))
+                ? <button className="who" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(m.id, anchorOf(e.currentTarget))}><Av m={m} me={m.id === me} vt /><span>{m.name}</span></button>
                 : <span className="who"><Av m={m} me={m.id === me} vt /><span>{m.name}</span></span>}
               </li>
             ))}
@@ -300,10 +325,21 @@ function Lobby(c: Ctx) {
         </section>
       )}
 
+      {/* док: ліворуч моя роль з діями, праворуч запуск (у того, хто керує) або хто починає */}
+      <footer className="lob-dock">
+        {mine && <div className={`role${my ? ` is-${my.team}` : ''}`}>
+          <Badged m={mine} capt={my?.role === 'captain'} />
+          <span className="role__t">{my ? <><b>{S.cnTeam[my.team]}</b><span>{S.cnRole[my.role]}</span></> : <span>{S.cnRole.none}</span>}</span>
+        </div>}
+        {roleActs}
+        {phone && words}
+        {!phone && <><span className="lob-dock__sp" />{peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : isHost ? <>{shuffle}{start}</> : wait}</>}
+      </footer>
+
       {phone && (
-        <div className="dock"><div className="dock__in glass">
-          {isHost ? <>{start}{shuffle}{words}</> : host && <span className="hold"><Badged m={host} host /><span className="hold__t">{S.cnStarts} {host.name}</span></span>}
-          <Rules />
+        <div className="dock"><div className="dock__in">
+          {peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} />
+            : isHost ? <>{shuffle}{start}</> : host && <span className="hold"><Badged m={host} host /><span className="hold__t">{S.cnStarts} {host.name}</span></span>}
         </div></div>
       )}
       {panel && isHost && <OwnWords words={own} act={act} sealed={c.sealed} onClose={() => setPanel(false)} />}
@@ -385,61 +421,63 @@ function OwnWords({ words, act, sealed, onClose }: { words: string[]; act: Act; 
   );
 }
 
-function TeamSeats({ t, v, room, me, act, who, blocks }: Ctx & { t: Team; blocks: Blocker[] }) {
-  const isHost = room.hostId === me;
+function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; blocks: Blocker[] }) {
+  const ro = v.phase !== 'setup';
   const ids = teamOf(v, t);
-  const cap = captainOf(v, t);
-  const capM = who(cap);
-  const mine = v.me?.team === t;
   const need = needs(blocks, t);
   const words = v.first === t ? 9 : 8;
-  const otherFull = teamOf(v, other(t)).length >= TEAM_MAX;
-  const cups = ids.reduce((n, p) => n + (who(p)?.wins ?? 0), 0);
   const tableFull = seatedCount(v) >= MAX;
-
-  // хто підказує: хост перемикає по колу, гравець своєї команди сідає сам, якщо місце вільне
-  const ring = v.order.filter((p) => v.seats[p]?.team === t);
-  const next = ring[(ring.indexOf(cap ?? '') + 1) % ring.length];
-  const capInner = <><i className="i i-eye" />{capM ? <Av m={capM} /> : <span className="capt-btn__slot" />}</>;
-  const capClass = `capt-btn${cap ? '' : ' is-need'}`;
-  const capBtn = isHost && next && next !== cap
-    ? <button className={capClass} data-team={t} type="button" aria-label={capM ? S.cnCaptNext(capM.name) : S.cnNoCaptain} onClick={() => act({ type: 'setRole', player: next, team: t, role: 'captain' })}>{capInner}</button>
-    : mine && !cap
-      ? <button className={capClass} data-team={t} type="button" aria-label={S.cnBeCaptain} onClick={() => act({ type: 'seat', team: t, role: 'captain' })}>{capInner}</button>
-      : <span className={capClass} data-team={t} role="img" aria-label={capM ? S.cnCaptAria(capM.name) : S.cnNoCaptain}>{capInner}</span>;
+  // меню гравця в того, хто керує: у підготовці на кожному місці (і на своєму: дії гри), у підгляді посеред партії лише там,
+  // де воно щось дає (передати керування, прибрати)
+  const canPick = (p: UserId) => !!pick && (!ro || menuable(room, me, p));
+  // той, хто підказує, першим: його місце читається як перше в команді
+  const sorted = [...ids].sort((x, y) => Number(v.seats[y]?.role === 'captain') - Number(v.seats[x]?.role === 'captain'));
 
   return (
-    <section className={`block team team--${t}`} aria-labelledby={`cn-${t}`}>
+    <section className={`team team--${t}`} aria-labelledby={`cn-${t}`}>
       <div className="team__head">
         <h2 className="team__name" id={`cn-${t}`}>{S.cnTeam[t]}</h2>
-        {v.first === t && <span className={`chip chip--${t}`}>{S.cnFirst}</span>}
-        {capBtn}
-        <span className="team__info"><span className="team__cups" role="img" aria-label={S.winsN(cups)}><i className="i i-cup" />{cups}</span><span className="team__meta"><b>{words}</b> {S.cnWordsOf(words)}</span><span className="count num" role="img" aria-label={S.outOf(ids.length, TEAM_MAX)}>{ids.length} / {TEAM_MAX}</span></span>
+        <span className="team__info"><span className="team__meta"><b>{words}</b> {S.cnWordsOf(words)}</span>{v.first === t && <span className={`chip chip--${t}`}>{S.cnFirst.toLocaleLowerCase('uk')}</span>}</span>
       </div>
       <ul className="places">
-        {ids.map((p) => {
+        {sorted.map((p) => {
           const m = who(p);
           if (!m) return null;
+          const capt = v.seats[p]?.role === 'captain';
           const body = <>
-            <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt />
-            <span className="place__n">{m.name}</span>
-            <span className="place__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
+            <Badged m={m} me={p === me} host={p === room.hostId} capt={capt} vt />
+            <span className="place__h"><span className="place__n">{m.name}</span>{p === me && <span className="pill-me">{S.you}</span>}{canPick(p) && <i className="i i-more place__more" aria-hidden="true" />}</span>
+            <span className="place__s">
+              {!m.online ? <span>{S.away}</span> : <>
+                {capt && <span className="place__r">{S.cnGives.toLocaleLowerCase('uk')}</span>}
+                <span className="place__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
+              </>}
+            </span>
           </>;
+          // той, хто керує: тап по місцю відкриває меню гравця (хто підказуватиме, до іншої команди, у глядачі, передати керування, прибрати)
           return (
-            <li key={p} data-fly={p} data-me={p === me || undefined}>{isHost && !otherFull
-              ? <button className="place" type="button" aria-label={S.cnMoveAria(m.name, S.cnToTeam[other(t)])} onClick={() => act({ type: 'setRole', player: p, team: other(t), role: 'guesser' })}>
-                  <i className="i i-swap place__swap" aria-hidden="true" />{body}
+            <li key={p} data-fly={p} data-me={p === me || undefined}>{pick && canPick(p)
+              ? <button className="place" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>
+                  {body}
                 </button>
               : <div className="place">{body}</div>}
             </li>
           );
         })}
-        {ids.length < TEAM_MAX && (mine || (tableFull && !v.me)
-          ? <li className={`place place--free${need.guesser ? ' is-need' : ''}`} data-fly={`free:${t}`} aria-hidden="true"><span className="place__slot" /></li>
-          : <li data-fly={`free:${t}`}><button className={`place place--free place--join${need.guesser ? ' is-need' : ''}`} type="button" aria-label={`${S.cnJoin} ${S.cnToTeam[t]}`}
-              onClick={() => act({ type: 'seat', team: t, role: 'guesser' })}>
-              <span className="place__slot"><i className="i i-swap" /></span><span className="place__n">{S.cnJoin}</span>
-            </button></li>)}
+        {/* бракує того, хто підказує: порожнє місце з оком; сісти може будь-хто з команди («Підказувати» в доці) чи з глядачів */}
+        {/* лише коли місце справді вільне: той, хто підказує, не на зв’язку тримає його за собою (сервер відмовив би SEAT_TAKEN); глядачу при повному столі теж ні (TABLE_FULL) */}
+        {!ro && need.captain && captainOf(v, t) === undefined && (
+          <li data-fly={`capt:${t}`}>{v.me?.team === t || (!v.me && !tableFull)
+            ? <button className="place place--free is-need" type="button" onClick={() => act({ type: 'seat', team: t, role: 'captain' })}>
+                <span className="place__slot"><i className="i i-eye" /></span><span className="place__n">{S.cnBeCaptain}</span>
+              </button>
+            : <div className="place place--free is-need"><span className="place__slot"><i className="i i-eye" /></span><span className="place__n">{S.cnNeedCaptain}</span></div>}
+          </li>)}
+        {!ro && ids.length < TEAM_MAX && !v.me && !tableFull && (
+          <li data-fly={`free:${t}`}><button className={`place place--free place--join${need.guesser ? ' is-need' : ''}`} type="button" aria-label={`${S.cnJoin} ${S.cnToTeam[t]}`}
+            onClick={() => act({ type: 'seat', team: t, role: 'guesser' })}>
+            <span className="place__slot"><i className="i i-plus" /></span><span className="place__n">{S.cnJoin}</span>
+          </button></li>)}
       </ul>
     </section>
   );
@@ -607,6 +645,12 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     return () => clearTimeout(t);
   }, [room.hostId]);
 
+  // розбір: після кінця партії підказка в історії підсвічує на полі слова, які задумував той, хто її дав (targets відкриті всім лише в over)
+  const [spot, setSpot] = useState<number | null>(null);
+  useEffect(() => { if (!over) setSpot(null); }, [over]);
+  const toggleSpot = (i: number) => setSpot((x) => (x === i ? null : i));
+  const spotted = over && spot !== null ? v.clues[spot]?.targets ?? [] : [];
+
   const onTile = (i: number) => {
     if (v.board[i].by !== null || flipLive) return;
     if (composing) {
@@ -627,23 +671,30 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   const mainRef = useRef<HTMLElement>(null), boardRef = useRef<HTMLDivElement>(null), dockRef = useRef<HTMLDivElement>(null);
   const tileAt = (i: number) => boardRef.current?.children[i] as HTMLElement | undefined;
   const [row, setRow] = useState<number | null>(null);
-  const docked = phone && (composing || guessing);
+  const docked = phone && !over;   // док телефона несе підказку завжди, дії ходу лише в того, чий хід
   useLayoutEffect(() => {
     if (!docked) return setRow(null);
     const fit = () => {
       // клавіатура Android зменшує innerHeight і піднімає док: тримаємо останній вимір, інакше дошка стискалась би на кожен фокус поля
       if (document.activeElement?.matches('input, textarea')) return;
-      const b = boardRef.current, btn = dockRef.current?.querySelector('.btn');
-      if (!b || !btn) return;
-      const gap = parseFloat(getComputedStyle(b).rowGap) || 0;
-      const free = btn.getBoundingClientRect().top - (b.getBoundingClientRect().top + scrollY) - 4 * gap;
+      const b = boardRef.current, dock = dockRef.current?.firstElementChild, m = mainRef.current;
+      if (!b || !dock || !m) return;
+      const gap = parseFloat(getComputedStyle(b).rowGap) || 0, br = b.getBoundingClientRect();
+      // що стоїть під дошкою в потоці (стрічка попередніх підказок, рядок стану) від висоти рядків не залежить
+      const below = [...m.children].filter((x) => x !== dockRef.current && x.getClientRects().length).reduce((y, x) => Math.max(y, x.getBoundingClientRect().bottom), br.bottom) - br.bottom;
+      const free = dock.getBoundingClientRect().top - (br.top + scrollY) - 4 * gap - below - 12;
+      m.style.setProperty('--cn-dock', `${Math.ceil(dock.getBoundingClientRect().height)}px`);
       setRow(Math.max(ROW_FLOOR, Math.floor(free / 5)));
     };
     fit();
+    // перший вимір буває до шрифтів і до того, як док набрав висоту: ще раз наступним кадром і коли шрифти готові
+    const raf = requestAnimationFrame(fit);
+    document.fonts?.ready.then(fit);
     const ro = new ResizeObserver(fit);
     if (mainRef.current) ro.observe(mainRef.current);
+    if (dockRef.current) ro.observe(dockRef.current);
     addEventListener('resize', fit);
-    return () => { ro.disconnect(); removeEventListener('resize', fit); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', fit); };
   }, [docked]);
 
   // смуга десктопа одна для композера й читання: чип · слово · число · хто · спроби. Хто підказує й «Спроби», що не влізли поруч
@@ -730,18 +781,18 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
       setLanded({ key, n: v.found[key] });
     }, at));
     // на телефоні рахунок унизу, під дошкою: летіти нема куди, піп просто наповнюється. Ціль: порожня точка, що зараз наповниться
-    const pip = !phone && mainRef.current?.querySelector<HTMLElement>(`.team--${key} .pips i:nth-child(${v.found[key]})`);
+    const pip = !phone && mainRef.current?.querySelector<HTMLElement>(`.team--${key} .score__d`);
     if (!pip) return;
     const a = tileEl.getBoundingClientRect(), b = pip.getBoundingClientRect();
     const fly = r.fly = document.createElement('i');
     fly.className = `cn-fly is-${key}`;
-    Object.assign(fly.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+    Object.assign(fly.style, { left: `${b.left + b.width / 2 - 8}px`, top: `${b.top + b.height / 2 - 8}px`, width: '16px', height: '16px' });
     document.body.append(fly);
     const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
     const f = fly.animate([
       { transform: `translate(${dx}px,${dy}px) scale(1.6)`, opacity: 0 },
       { transform: `translate(${dx * 0.5}px,${dy * 0.5 - 60}px) scale(1.2)`, opacity: 1, offset: 0.45 },
-      { transform: 'none', opacity: 1 },
+      { transform: 'none', opacity: 0 },
     ], { duration: FLY, delay: LAND, easing: cssVar('--ease-in-out'), fill: 'backwards' });
     f.onfinish = () => fly.remove();
     r.anims.push(f);
@@ -750,8 +801,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   useLayoutEffect(() => {
     if (!landed) return;
     const panel = mainRef.current?.querySelector(`.team--${landed.key}`), slow = cssMs(cssVar('--d-slow')) ?? 420;
-    const pip = panel?.querySelector(`.pips i:nth-child(${landed.n})`), score = panel?.querySelector('.score__d');
-    if (pip) flight.current.anims.push(pip.animate([{ opacity: 0, scale: '.4' }, { opacity: 1, scale: '1' }], { duration: slow, easing: cssVar('--ease-pop') }));
+    const score = panel?.querySelector('.score__d');
     if (score) flight.current.anims.push(score.animate([{ opacity: 0, translate: '0 .7em' }, { opacity: 1, translate: '0 0' }], { duration: slow, easing: cssVar('--ease-out') }));
   }, [landed]);
   const found = held ?? v.found;
@@ -780,9 +830,11 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     }
   };
 
+  // десктоп: слова великими в Unbounded, тож найширше слово рахуємо його метриками (з запасом на цілі пікселі гліфів)
+  const maxEmD = Math.ceil(Math.max(...v.board.map((t) => upperEm(t.word) + [...t.word].length * 0.25 / 14)) * 1000) / 1000;
   const board = (
     <div className={`cn-board is-${team}${row !== null && row < ROW_TIGHT ? ' is-tight' : ''}`} role="group" aria-label={S.cnBoard} ref={boardRef}
-      style={{ '--max-em': String(v.maxEm || 1), ...(row !== null && { '--row-fit': `${row}px` }), ...(wave.length > 0 && { '--wave-at': `${wv.at}ms` }) } as CSSProperties} onKeyDown={onBoardKey}>
+      style={{ '--max-em': String(v.maxEm || 1), ...(!phone && { '--max-em-d': String(maxEmD) }), ...(row !== null && { '--row-fit': `${row}px` }), ...(wave.length > 0 && { '--wave-at': `${wv.at}ms` }) } as CSSProperties} onKeyDown={onBoardKey}>
       {v.board.map((t, i) => {
         const marks = marksOn(v, i, me).map(who).filter((m) => m !== undefined);
         const cap = phone ? 2 : 3;   // до 3 чипів (на телефоні 2), а коли більше, останнє місце бере «+N»
@@ -791,7 +843,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
         const state = i === flip ? S.cnOpen : t.by !== null ? `${S.cnOpen}, ${S.cnKey[t.key ?? 'n']}` : t.key ? `${S.cnClosed}, ${S.cnKey[t.key]}` : S.cnClosed;
         return (
           // aria-disabled, а не disabled: вимкнена кнопка випадає з фокуса, і стрілки спотикались би об відкриті плитки
-          <button key={i} type="button" className={`${tileClass(v, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}${waving ? ' is-wave' : ''}`}
+          <button key={i} type="button" className={`${tileClass(v, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}${waving ? ' is-wave' : ''}${spotted.includes(i) ? ' is-spot' : ''}`}
             style={waving ? { '--d': Math.floor(i / 5) + (i % 5) } as CSSProperties : undefined}
             aria-disabled={t.by !== null || !(composing || guessing) || undefined} onClick={() => onTile(i)}
             data-i={i} tabIndex={i === stop ? 0 : -1} onFocus={() => setCur(i)}
@@ -799,7 +851,8 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
             aria-pressed={composing ? targets.includes(i) : guessing ? mine === i : undefined}
             aria-label={`${tileWord(t.word)}, ${state}${marks.length ? `, ${S.cnPropose}: ${marks.map((m) => m.name).join(', ')}` : ''}`}>
             <span className="tile__w">{tileWord(t.word)}</span>
-            {t.key && <i className="tile__g" aria-hidden="true" />}
+            {t.key && <Mark k={t.key} />}
+            {((composing && targets.includes(i)) || spotted.includes(i)) && <span className="tile__pin" aria-hidden="true"><i className="i i-check" /></span>}
             {shown.length > 0 && <span className="marks" aria-hidden="true">
               {shown.map((m) => <Av key={m.id} m={m} me={m.id === me} id />)}
               {marks.length > shown.length && <span className="marks__more">+{marks.length - shown.length}</span>}
@@ -837,6 +890,8 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   </>;
   const msg = <p className={`m-clue__msg${cmpBad ? ' is-bad' : ''}`} role="status">{cmpMsg}</p>;
 
+  // «Завершити хід» з’являється після першого відкриття (правило NEED_FIRST_GUESS): вимкнена кнопка без причини лише плутала
+  const canEnd = d.guessesMade > 0;
   const endTurn = (
     <button className={`btn btn--secondary${endOff ? ' is-off' : ''}`} type="button" aria-disabled={endOff || undefined} aria-keyshortcuts="E"
       onClick={doEnd}>{S.cnEndTurn}</button>
@@ -848,10 +903,10 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   const reveal = (
     <button className={`btn btn--primary cn-rev${revOff ? ' is-off' : ''}${all ? ' is-all' : ''}`} type="button" aria-disabled={revOff || undefined}
       onClick={doReveal}>
-      {mine !== null ? <>{!phone && (stack || <i className="i i-check" />)}{S.cnReveal} {upper(v.board[mine].word)}</> : S.cnReveal}
+      {mine !== null ? <>{!phone && stack}{S.cnReveal} {upper(v.board[mine].word)}</> : S.cnReveal}
     </button>
   );
-  const sendBtn = <button className="btn btn--primary" type="button" disabled={!ready} onClick={send}>{similar ? S.cnSendAnyway : S.cnSend}</button>;
+  const sendBtn = <button className="btn btn--primary" type="button" disabled={!ready} onClick={send}>{!similar && <i className="i i-send" />}{similar ? S.cnSendAnyway : S.cnSend}</button>;
 
   const wordInput = (
     <input className="field cmp__word" value={word} placeholder={S.cnClueWord} aria-label={S.cnClueWord} maxLength={24} autoComplete="off" spellCheck={false}
@@ -862,82 +917,94 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
         void send();
       }} />
   );
+  // ряд чисел (макет captain): шість поспіль, далі 0 і ∞. Вікно 1…6 зсувається до 4…9, коли число дійшло до краю (задумані плитки
+  // чи тап по останньому): ряд не росте й не забирає місце в поля підказки на 1280
+  const top = typeof n === 'number' ? Math.min(9, Math.max(6, n + 1)) : 6;
+  const numBtn = (x: Num) => (
+    <button key={x} type="button" className={n === x ? 'clue__n is-on' : undefined} aria-pressed={n === x} aria-label={x === 'inf' ? S.cnNoLimit : undefined} onClick={() => setManual(x)}>
+      {x === 'inf' ? <i className="i i-inf" /> : x}
+    </button>
+  );
   const stepper = (
-    <span className="cmp__num" role="group" aria-label={S.cnNumber}>
-      <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.cnLess} disabled={n === 0} onClick={() => setManual(step(n, -1))}><i className="i i-minus" /></button>
-      <span className={`clue__n${n === null ? ' is-empty' : ''}`} aria-live="polite">{n === null ? '' : num(n)}</span>
-      <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.cnMore} disabled={n === 'inf'} onClick={() => setManual(step(n, 1))}><i className="i i-plus" /></button>
+    <span className="cmp__num num" role="group" aria-label={S.cnNumber}>
+      {Array.from({ length: 6 }, (_, i) => numBtn(top - 5 + i))}<span className="cmp__gap" />{numBtn(0)}{numBtn('inf')}
     </span>
   );
 
   const triesEl = (() => {
     const tr = tries(d);
-    return (
-      <span className="tries">
-        <span className="t-label">{S.cnTries}</span>
-        {tr
-          ? <span className="tries__p" role="img" aria-label={S.cnTriesAria(tr.left, tr.total)} style={{ '--n': tr.total } as CSSProperties}>
-              <b>{tr.left}</b>{Array.from({ length: tr.total }, (_, i) => <i key={i} className={i < tr.left ? undefined : 'off'} />)}
-            </span>
-          : <span className="tries__p" role="img" aria-label={S.cnNoLimit}><b>∞</b></span>}
-      </span>
-    );
+    return tr
+      ? <span className="tries" role="img" aria-label={S.cnTriesAria(tr.left, tr.total)}>{S.cnLeft} <b>{tr.left}</b> {S.cnTryWord(tr.left)}</span>
+      : <span className="tries" role="img" aria-label={S.cnNoLimit}><b>∞</b></span>;
   })();
-  // хто підказує; нікого: чого бракує (В14); не на зв’язку: так і кажемо, бо хід стоїть
+  // хто підказує: фішка з оком; нікого: чого бракує (В14); не на зв’язку: так і кажемо, бо хід стоїть
   const from = (wait: boolean) => !capM
     ? <span className="clue__from"><span>{S.cnNeedCaptain}</span></span>
     : (
       <span className={`clue__from${capAway ? ' is-away' : ''}`}>
+        <Badged m={capM} capt />
+        <span><small>{capAway ? `${S.cnGives} · ${S.cnAway}` : S.cnGives}</small>{capM.name}</span>
         {wait && !capAway && <i className="spark spark--load" aria-hidden="true" />}
-        {!phone && <Av m={capM} />}<span><small>{capAway ? `${S.cnGives} · ${S.cnAway}` : S.cnGives}</small>{capM.name}</span>{phone && <Av m={capM} />}
       </span>
     );
   const clueWord = clue && <span className="clue__word" style={{ '--len': [...clue.word].length } as CSSProperties}>{clue.word}</span>;
   const clueN = clue && <span className="clue__n" role="img" aria-label={clue.number === 'inf' ? '∞' : S.cnWords(clue.number)}>{num(clue.number)}</span>;
-  const chip = <span className={`chip chip--solid-${team}`}>{S.cnTurn[team]}</span>;
+  // відлік стоїть на часі знімка, який видно (d): поки плитка перевертається, це ще старий хід
+  const chip = !over && <span className={`chip chip--solid-${team} turn`}><b>{S.cnTurn[team]}</b>{d.deadline !== null && <Countdown deadline={d.deadline} skew={c.skew} />}</span>;
   const sim = clue && <Sim w={clue.similar} />;
   const past = history(d);
 
+  const score = (t: Team) => (
+    <span className="score__n" role="img" aria-label={S.cnLeftOf(v.total[t] - found[t], v.total[t])}><small>{S.cnLeft}</small><span className="score__d">{v.total[t] - found[t]}</span></span>
+  );
   if (phone) {
-    const dock = composing ? sendBtn : guessing ? <>{endTurn}{reveal}</> : null;
+    const acts = composing ? sendBtn : guessing ? <>{canEnd && endTurn}{reveal}</> : null;
     return (
       <>
-        <main className={`cn-m${dock ? ' has-dock' : ''}${fx}`} {...root} ref={mainRef}>
+        <main className={`cn-m${over ? '' : ' has-dock'}${fx}`} {...root} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
-          {!over && <section className={`block m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
-            <div className="m-clue__top">{chip}{composing ? stepper : from(false)}</div>
-            {composing ? <span className="m-clue__main">{wordInput}</span>
-              : clue ? <><span className="m-clue__main">{clueWord}{clueN}</span>{lack || triesEl}{sim}{fill}</>
-              : <span className="m-clue__main">{lack || promote || fill ? <>{lack}{promote}{fill}</> : !capAway && <i className="spark spark--load" aria-hidden="true" />}</span>}
-            {composing && <>{msg}{fill}</>}
-          </section>}
-          {past.length > 0 && (
-            <ol className="m-hist" aria-label={S.cnPrevClues}>
-              {[...past].reverse().map((p, i) => <li key={i} className={`is-${p.team}`}>{p.word}<b>{num(p.number)}</b><Sim w={p.similar} /></li>)}
-            </ol>
-          )}
-          {board}
-          <p className="m-log">{line}</p>
-          {sayEl}
+          {chip}
           <div className="m-teams">
             {TEAMS.map((t) => {
-              // до 3 місць: той, хто підказує, я, далі «+N», як у капсулі; склад цілком на десктопі й у підсумках
+              // до 3 місць: той, хто підказує, я, далі «+N»; склад цілком на десктопі й у підсумках
               const ids = teamOf(v, t).sort((x, y) => Number(v.seats[y]?.role === 'captain') - Number(v.seats[x]?.role === 'captain') || Number(y === me) - Number(x === me));
               const shown = ids.length > 3 ? ids.slice(0, 2) : ids;
               return (
-                <section key={t} className={`block team team--${t} m-team${!over && t === team ? ' is-turn' : ''}`} aria-label={S.cnTeam[t]}>
+                <section key={t} className={`team team--${t} m-team${!over && t === team ? ' is-turn' : ''}`} aria-label={S.cnTeam[t]}>
                   <span className="team__name"><span>{S.cnTeam[t]}</span></span>
-                  <span className="score__n"><span className="score__d">{found[t]}</span><small>{S.cnOf(v.total[t])}</small></span>
+                  {score(t)}
                   <span className="ppl">
-                    {shown.map((p) => { const m = who(p); return m && <Badged key={p} m={m} me={p === me} capt={v.seats[p]?.role === 'captain'} sm label vt={!over} />; })}
+                    {shown.map((p) => {
+                      const m = who(p), av = m && <Badged key={p} m={m} me={p === me} capt={v.seats[p]?.role === 'captain'} sm label={!c.pick || !menuable(room, me, p)} vt={!over} />;
+                      // той, хто керує: фішка відкриває меню гравця (передати керування, прибрати) і посеред партії на телефоні
+                      return m && c.pick && menuable(room, me, p)
+                        ? <button key={p} className="ppl__b" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => c.pick!(p, anchorOf(e.currentTarget))}>{av}</button>
+                        : av;
+                    })}
                     {shown.length < ids.length && <span className="count">+{ids.length - shown.length}</span>}
                   </span>
-                  <Pips n={found[t]} total={v.total[t]} />
                 </section>
               );
             })}
           </div>
-          {dock && <div className="dock cn-dock" ref={dockRef}>{dock}</div>}
+          {board}
+          {past.length > 0 && (
+            <ol className="m-hist" aria-label={S.cnPrevClues}>
+              {[...past].reverse().map((p) => <li key={p.i} className={`is-${p.team}${spot === p.i ? ' is-spot' : ''}`}>{over && (v.clues[p.i]?.targets?.length ?? 0) > 0
+                ? <button type="button" aria-pressed={spot === p.i} onClick={() => toggleSpot(p.i)}>{p.word}<b>{num(p.number)}</b><Sim w={p.similar} /></button>
+                : <>{p.word}<b>{num(p.number)}</b><Sim w={p.similar} /></>}</li>)}
+            </ol>
+          )}
+          <p className="m-log">{line}</p>
+          {sayEl}
+          {!over && <div className="dock cn-dock" ref={dockRef}><div className="cn-dock__in">
+            <section className={`m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
+              {composing ? <><span className="m-clue__main">{wordInput}</span>{stepper}{msg}{fill}</>
+                : clue ? <><span className="m-clue__main">{from(false)}{clueWord}{clueN}{lack || triesEl}</span>{sim}{fill}</>
+                : <span className="m-clue__main">{from(true)}{lack}{promote}{fill}</span>}
+            </section>
+            {acts && <div className="cn-acts">{acts}</div>}
+          </div></div>}
         </main>
         {over && <Results {...c} live={ending} rise={ending && !wv.vt} at={wv.vt ? 0 : wv.at + SHEET_AT} />}
       </>
@@ -949,48 +1016,55 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
       <main className={`cn${fx}`} {...root} ref={mainRef}>
         <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
         {sayEl}
-        <Panel t="a" {...c} v={d} found={found} />
+        {chip}
+        <Panel t="a" {...c} v={d} score={score('a')} spot={spot} onSpot={over ? toggleSpot : undefined} />
         <section className="table">
-          {!over && <div className={`clue is-${team}${wrap ? ' is-wrap' : ''}${callClass(c.glow)}`} aria-live="polite" ref={clueRef}>
-            {chip}
-            {composing ? <>{wordInput}{stepper}{coarse && msg}{fill}</>
-              : clue ? <>{clueWord}{clueN}{sim}<span className="clue__side">{from(false)}{lack || triesEl}</span>{fill}</>
-              : <>{from(true)}{promote}{lack}{fill}</>}
-          </div>}
           {board}
-          <div className="foot">
-            <span className={`foot__log${composing && !coarse && cmpBad ? ' is-bad' : ''}`}>{line}</span>
-            {composing ? sendBtn : guessing && <>{endTurn}{reveal}</>}
+          {/* док під полем: тут той, хто підказує, пише підказку, решта її читає; праворуч дії ходу */}
+          <div className="cn-bar">
+            {!over && <div className={`clue is-${team}${wrap ? ' is-wrap' : ''}${callClass(c.glow)}`} aria-live="polite" ref={clueRef}>
+              {composing ? <>{wordInput}{stepper}{coarse && msg}{fill}</>
+                : clue ? <>{clueWord}{clueN}{sim}<span className="clue__side">{from(false)}{lack || triesEl}</span>{fill}</>
+                : <>{from(true)}{promote}{lack}{fill}</>}
+            </div>}
+            <div className="foot">
+              <span className={`foot__log${composing && !coarse && cmpBad ? ' is-bad' : ''}`}>{line}</span>
+              {composing ? sendBtn : guessing && <>{canEnd && endTurn}{reveal}</>}
+            </div>
           </div>
         </section>
-        <Panel t="b" {...c} v={d} found={found} />
+        <Panel t="b" {...c} v={d} score={score('b')} spot={spot} onSpot={over ? toggleSpot : undefined} />
       </main>
       {over && <Results {...c} live={ending} rise={ending && !wv.vt} at={wv.vt ? 0 : wv.at + SHEET_AT} />}
     </>
   );
 }
 
-function Panel({ t, v, me, room, who, found }: Ctx & { t: Team; found: View['found'] }) {
+function Panel({ t, v, me, room, who, score, pick, spot, onSpot }: Ctx & { t: Team; score: ReactNode; spot: number | null; onSpot?: (i: number) => void }) {
   const ids = teamOf(v, t);
   const past = history(v).filter((p) => p.team === t);
   return (
-    <aside className={`block team team--${t}${v.phase !== 'over' && v.team === t ? ' is-turn' : ''}`} aria-label={S.cnTeam[t]}>
+    <aside className={`team team--${t}${v.phase !== 'over' && v.team === t ? ' is-turn' : ''}`} aria-label={S.cnTeam[t]}>
       <div className="team__head"><span className="team__name">{S.cnTeam[t]}</span></div>
-      <div className="score">
-        <span className="score__n"><span className="score__d">{found[t]}</span><small>{S.cnOf(v.total[t])}</small></span>
-        <Pips n={found[t]} total={v.total[t]} />
-      </div>
+      <div className="score">{score}</div>
       <ul className="roster" aria-label={S.cnRoster}>
         {ids.map((p) => {
           const m = who(p);
-          return m && <li key={p}><Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={v.phase !== 'over'} /><span className="roster__n">{m.name}</span></li>;
+          const inner = <><Badged m={m!} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={v.phase !== 'over'} /><span className="roster__n">{m?.name}</span></>;
+          // той, хто керує: меню гравця (передати керування, прибрати) від його місця в рейці
+          return m && <li key={p}>{pick && menuable(room, me, p)
+            ? <button className="roster__b" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>{inner}</button>
+            : inner}</li>;
         })}
       </ul>
       <div className="history">
         <ol aria-label={S.cnClues}>
-          {past.map((p, i) => (
-            <li key={i}>
-              <span className="history__c">{p.word}<span>{num(p.number)}</span><Sim w={p.similar} /></span>
+          {past.map((p) => (
+            <li key={p.i} className={spot === p.i ? 'is-spot' : undefined}>
+              {/* розбір після партії: тап по підказці показує на полі, які слова було задумано */}
+              {onSpot && (v.clues[p.i]?.targets?.length ?? 0) > 0
+                ? <button className="history__c" type="button" aria-pressed={spot === p.i} onClick={() => onSpot(p.i)}>{p.word}<span>{num(p.number)}</span><Sim w={p.similar} /></button>
+                : <span className="history__c">{p.word}<span>{num(p.number)}</span><Sim w={p.similar} /></span>}
               {p.cards.length > 0 && <span className="words">{p.cards.map((k) => <span key={k} className={`w is-${v.board[k].key}`}>{v.board[k].word}</span>)}</span>}
             </li>
           ))}
@@ -1088,7 +1162,7 @@ function Results({ v, room, me, act, who, sealed, err, notice, endSession, live,
             {isHost
               ? <>
                   {/* місця ті самі, що в 08 і доці гри: другорядна ліворуч, головна праворуч */}
-                  <button className="btn btn--secondary btn--lg" type="button" onClick={endSession}>{S.cnToRoom}</button>
+                  <button className="btn btn--secondary btn--lg" type="button" onClick={() => act({ type: 'toSetup' })}>{S.cnChange}</button>
                   <button className="btn btn--primary btn--lg" type="button" onClick={() => act({ type: 'rematch' })}><i className="i i-play" />{S.cnAgain}</button>
                 </>
               : host && <span className="hold res__hold"><Badged m={host} host /><span className="hold__t">{S.cnDecides(host.name)}</span></span>}

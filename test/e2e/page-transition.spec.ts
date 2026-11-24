@@ -71,15 +71,17 @@ const transitioned = (p: Page, name = '::view-transition-group(table)') =>
 const groupWidths = (p: Page) => p.evaluate(() => document.documentElement.getAnimations({ subtree: true })
   .filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::view-transition-group(table)')
   .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().map((k) => [String(k.width), String(k.height)])));
-/** Натиск у поле ніку за координатами (locator.click чекав би кінця переходу) і ввід: чи дійшли посеред переходу. */
+/** Натиск у поле коду за координатами (locator.click чекав би кінця переходу) і ввід: чи дійшли посеред переходу.
+ *  Нік того, хто вже має профіль, тепер у панелі профілю, тож на сторінці тиснемо поле коду. */
 async function tapNick(p: Page, mid = true) {
-  const nick = p.locator('#nick'), before = await nick.inputValue();
+  const own = await p.locator('#nick').isVisible(), ch = own ? 'о' : '7';
+  const nick = p.locator(own ? '#nick' : '#code'), before = await nick.inputValue();
   const b = (await nick.boundingBox())!;
   await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   if (mid) expect((await flying(p)).length).toBeGreaterThan(0);   // натиск таки посеред переходу
   await p.keyboard.press('End');
-  await p.keyboard.type('о');
-  await expect(nick).toHaveValue(`${before}о`);
+  await p.keyboard.type(ch);
+  await expect(nick).toHaveValue(`${before}${ch}`);
 }
 const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 } } as const;
 
@@ -91,13 +93,8 @@ for (const w of [1440, 390] as const) {
     await slow(host);
     await host.evaluate(() => location.assign('/'));
     await host.waitForURL(/\/$/);
-    if (w === 1440) {
-      // стіл у колонці кімнати й на сцені головної: група летить і масштабується, пропорції ті самі (коло не двоїться)
-      await transitioned(host);
-      const [[w0, h0], [w1, h1]] = await groupWidths(host);
-      expect(w0).not.toBe(w1);
-      expect(parseFloat(w0) / parseFloat(h0)).toBeCloseTo(parseFloat(w1) / parseFloat(h1), 2);
-    } else await transitioned(host, '::view-transition-new(table)');   // у кімнаті на телефоні стола немає: коло лише з’являється
+    // у кімнаті сцени входу немає (кімната це підготовка гри з полем), тож на головній вона лише з’являється
+    await transitioned(host, '::view-transition-new(table)');
     await tapNick(host);
     await happened(host);
     await settled(host);

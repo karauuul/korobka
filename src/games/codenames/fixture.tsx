@@ -10,6 +10,7 @@ import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol
 import { rebase, useTurnSignal } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
+import { Bar, MBar } from '../../room/Capsule.tsx';
 import Game from './Game.tsx';
 import { MAX_EM } from './own.ts';
 import { turn } from './signal.ts';
@@ -56,7 +57,7 @@ function base(viewer: UserId, seats: Seats, o: Partial<View> = {}): View {
   return {
     phase: 'setup', me: seats[viewer] ?? null, seats, order: Object.keys(seats), exCaptains: [],
     board: [], maxEm: 0, first: 'b', team: 'b', turn: 0, guessesLeft: null, guessesMade: 0, clues: [], marks: {},
-    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], words: [], ...o,
+    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], words: [], timer: 0, deadline: null, ...o,
   };
 }
 
@@ -109,13 +110,50 @@ const OWN_WIDE = [...'їігґвєзктхчьяабдеийлнопрс'].map((
 const GUESS = { phase: 'guess', clues: 7, reveals: 10, guessesLeft: 2, guessesMade: 1, marks: { katia: 8, ivan: 12 } } as const;
 const LOBBY_BLOCK: Blocker[] = ['NEED_PLAYERS', 'NEED_CAPTAIN_A', 'NEED_GUESSER_A', 'NEED_GUESSER_B'];
 
+// ---- стан макетів agent/design/v6 (kit.mjs WORDS і KEY, screens.mjs G3 і G5): одна партія на всі ігрові кадри ----
+const V6_WORDS = ['динозавр', 'цирк', 'небо', 'перо', 'гриб', 'лимон', 'клітка', 'вовк', 'крило', 'якір', 'пісок', 'шахи', 'гніздо', 'кіт', 'потяг',
+  'сокира', 'блискавка', 'підводник', 'корона', 'міст', 'вертоліт', 'вікно', 'палац', 'ракета', 'парашут'];
+const V6_KEY: Record<string, Key> = { небо: 'b', перо: 'b', лимон: 'b', крило: 'b', гніздо: 'b', потяг: 'b', підводник: 'b', міст: 'b', парашут: 'b',
+  цирк: 'a', клітка: 'a', вовк: 'a', шахи: 'a', сокира: 'a', корона: 'a', вертоліт: 'a', ракета: 'a', кіт: 'x' };
+const V6_CLUES: [Team, string, number, UserId][] = [['b', 'птах', 2, 'olia'], ['a', 'ліс', 2, 'marko'], ['b', 'ріка', 2, 'olia'], ['a', 'турнір', 1, 'marko']];
+// [слово, хто відкрив, номер підказки]
+const V6_OPEN: [string, UserId, number][] = [['перо', 'ivan', 0], ['крило', 'katia', 0], ['вовк', 'denys', 1], ['гриб', 'denys', 1], ['міст', 'ivan', 2], ['пісок', 'katia', 2], ['шахи', 'denys', 3]];
+const v6i = (w: string) => V6_WORDS.indexOf(w);
+function v6(viewer: UserId, o: { clues: number; opens: number; keys?: boolean } & Omit<Partial<View>, 'clues'>): View {
+  const { clues, opens, keys, ...rest } = o;
+  const shown = V6_OPEN.slice(0, opens);
+  const board = V6_WORDS.map((word) => {
+    const r = shown.find(([w]) => w === word), key = V6_KEY[word] ?? 'n';
+    return { word, key: r || keys ? key : null, by: r?.[1] ?? null, clue: r?.[2] ?? null };
+  });
+  const found = (t: Team) => board.filter((x) => x.by !== null && x.key === t).length;
+  return base(viewer, SEATS5, {
+    board, maxEm: maxEm(V6_WORDS), turn: 2 * clues, log: shown.map(([w, by], i) => ({ n: i + 1, kind: 'reveal', card: v6i(w), by })),
+    clues: V6_CLUES.slice(0, clues).map(([team, word, number, by]) => ({ team, word, number, by, similar: null, targets: null })),
+    found: { a: found('a'), b: found('b') }, total: { a: 8, b: 9 }, ...rest,
+  });
+}
+const V6_FIX: Record<string, () => Fixture> = {
+  // кімната з підготовкою, погляд того, хто керує; Катя не на зв’язку на своєму місці
+  'v6-room': () => ({ me: 'ivan', room: room(FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m))), view: base('ivan', SEATS5, { timer: 90 }) }),
+  // хід 3: Іван відгадує, підказка «ріка 2», пропозиції Каті (пісок) і моя (міст)
+  'v6-guesser': () => ({ me: 'ivan', room: room(FIVE), view: v6('ivan', { phase: 'guess', clues: 3, opens: 4, guessesLeft: 3, guessesMade: 0, timer: 90, deadline: Date.now() + 48_400, marks: { katia: v6i('пісок'), ivan: v6i('міст') } }) }),
+  // найтісніша шапка: той, хто керує, на ході помаранчевих з таймером (корона, «Хід помаранчевих», відлік)
+  'v6-turn-a': () => ({ me: 'ivan', room: room(FIVE), view: v6('ivan', { phase: 'clue', team: 'a', clues: 3, opens: 4, timer: 90, deadline: Date.now() + 83_400 }) }),
+  // хід 5: Оля підказує (не керує), слово й задумані плитки набирає знімальний скрипт
+  'v6-captain': () => ({ me: 'olia', room: room(FIVE, 'ivan'), view: v6('olia', { phase: 'clue', clues: 4, opens: 7, keys: true, timer: 90, deadline: Date.now() + 48_400 }) }),
+};
+
 type Fixture = { view: View; room: RoomView; me: UserId };
 const FIXTURES: Record<string, () => Fixture> = {
+  ...V6_FIX,
   'lobby-host': () => ({ me: 'ivan', room: room(FIVE), view: base('ivan', SEATS5) }),
   'lobby-guest': () => ({ me: 'olia', room: room(FIVE), view: base('olia', SEATS5, { words: OWN }) }),
   // слова компанії в того, хто керує (панель за кнопкою в смузі)
   'lobby-words': () => ({ me: 'ivan', room: room(FIVE), view: base('ivan', SEATS5, { words: OWN }) }),
   'lobby-one': () => ({ me: 'ivan', room: room(FIVE.slice(0, 1)), view: base('ivan', { ivan: seat('b', 'captain') }, { startBlockers: LOBBY_BLOCK }) }),
+  // той, хто підказує в синіх, не на зв’язку: місце за ним, «Підказувати» на нього не пропонуємо
+  'lobby-capt-away': () => ({ me: 'ivan', room: room(FIVE.map((m) => (m.id === 'olia' ? { ...m, online: false } : m))), view: base('ivan', SEATS5) }),
   'lobby-need': () => ({ me: 'ivan', room: room(FIVE.slice(0, 4)), view: base('ivan', { ivan: seat('b', 'captain'), olia: seat('b'), marko: seat('a', 'captain'), denys: seat('b') }, { startBlockers: ['NEED_GUESSER_A'] }) }),
   'lobby-full': () => ({ me: 'ivan', room: room(ALL), view: base('ivan', SEATS12) }),
   'clue-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { phase: 'clue', clues: 6, reveals: 9, keys: true }) }),
@@ -184,44 +222,16 @@ const FIXTURES: Record<string, () => Fixture> = {
 };
 
 /* шапка як у 05/06: її в кімнаті малює оболонка, тут лише для порівняння з макетами */
-function Av({ m, me }: { m: MemberView; me?: boolean }) {
-  return <span className={me ? 'av is-me' : 'av'} data-c={m.avatar.c} data-shape={m.avatar.s} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} />;
-}
-function Bar({ room: r, me, view }: { room: RoomView; me: UserId; view: View }) {
-  const mine = r.members.find((m) => m.id === me) ?? r.members[0];
-  if (matchMedia('(max-width: 767px)').matches) {
-    return (
-      <header className="bar mbar">
-        <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room}><i className="i i-back" /></button>
-        <span className="logo logo--mark"><i className="spark" aria-hidden="true" /></span>
-        <span className="code-inline">{r.code}</span>
-        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.link}><i className="i i-link" /></button>
-        <button className="me-btn" type="button" aria-label={S.profile}><Av m={mine} /></button>
-      </header>
-    );
-  }
-  return (
-    <header className="bar">
-      <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>
-      <div className="capsule glass">
-        <button className="btn btn--secondary btn--sm capsule__back" type="button"><i className="i i-back" />{S.room}</button>
-        <span className="capsule__sep" />
-        {r.members.filter((m) => m.online).slice(0, 6).map((m) => (
-          <span key={m.id} className={m.id === me ? 'member is-me' : 'member'}>
-            <span className="av-wrap"><Av m={m} />{m.id === r.hostId && <span className="host"><i className="i i-crown" /></span>}</span>{m.name.slice(0, 6)}
-          </span>
-        ))}
-        <span className="capsule__sep" />
-        <span className="code-inline">{r.code}</span>
-        <button className="btn btn--secondary btn--sm" type="button"><i className="i i-link" />Запросити</button>
-      </div>
-      <div className="me-chip glass">
-        <Av m={mine} />
-        <span className="me-chip__t"><b>{mine.name}</b>{view.me && <span className={`t-${view.me.team}`}>{S.cnTeam[view.me.team]}</span>}</span>
-        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.profile}><i className="i i-edit" /></button>
-      </div>
-    </header>
-  );
+// шапка та сама, що в кімнаті (Capsule.tsx), лише без дій: стенд показує гру такою, якою її бачать у застосунку
+function Top({ room: r, me }: { room: RoomView; me: UserId }) {
+  const mine = r.members.find((m) => m.id === me)!;
+  const view = r.session!.view as unknown as View;
+  const no = () => {};
+  // як у Room.tsx: підготовка це кімната (повна шапка), корона лише в партії
+  const playing = view.phase !== 'setup';
+  const p = { room: r, me: { id: me, name: mine.name, avatar: mine.avatar }, online: r.members.filter((m) => m.online), inGame: playing, offline: false, restarting: false, regained: false,
+    back: no, openProfile: no, fresh: [], ret: no, crown: r.hostId === me && (view.phase === 'clue' || view.phase === 'guess') ? no : undefined };
+  return matchMedia('(max-width: 767px)').matches ? <MBar {...p} /> : <Bar {...p} />;
 }
 
 const q = new URLSearchParams(location.search);
@@ -242,7 +252,7 @@ function Shell({ view, children }: { view: View; children: ReactNode }) {
 // мітка й відкриття змінюють знімок прямо тут, щоб на стенді було видно переліт чипа, згоду й переворот плитки (ключ береться з BOARD)
 function draw() {
   root.render(f
-    ? <div className="app"><Bar {...f} /><Shell view={f.view}><Game {...f} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
+    ? <div className={f.view.phase === 'setup' ? 'app app--room' : 'app app--game'}><Top room={{ ...f.room, session: { id: 's1', game: 'codenames', view: f.view } } as unknown as RoomView} me={f.me} /><Shell view={f.view}><Game {...f} pick={f.room.hostId === f.me ? (id) => console.log('pick', id) : undefined} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 // хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає

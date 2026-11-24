@@ -5,7 +5,7 @@ import { GAMES, type GameId } from '../games/meta.ts';
 import type { Turn } from '../shared/attention.ts';
 import { S } from '../shared/strings/index.ts';
 import type { RoomView, UserId } from '../shared/protocol.ts';
-import type { GameProps, GameStatus, HostAction } from './game-props.ts';
+import type { GameProps, GameStatus, HostAction, PlayerAction } from './game-props.ts';
 
 type GameView = ComponentType<GameProps<any, any>>;
 const MODULES = import.meta.glob<{ default: GameView }>('../games/*/Game.tsx');
@@ -105,4 +105,7 @@ const HOSTS = import.meta.glob<(v: any) => HostAction[]>('../games/*/host.ts', {
 const END: HostAction = { key: 'end', label: S.endGame, icon: 'i-close', sure: S.endGameSure, msg: { t: 'game.end' } };
 export const hostActionsOf = (id: GameId, view: unknown): HostAction[] => HOSTS[`../games/${id}/host.ts`]?.(view) ?? [END];
 /** scope пункту завершення (хід, партія): його зміна гасить відмову завершення, що ще в дорозі (end-notice.ts). */
+const PLAYERS = import.meta.glob<(v: any, p: UserId) => PlayerAction[]>('../games/*/host.ts', { eager: true, import: 'playerActions' });
+/** Дії гри щодо гравця для меню того, хто керує (пересадити, зробити тим, хто підказує); гра без них дає порожньо. */
+export const playerActionsOf = (id: GameId, view: unknown, p: UserId): PlayerAction[] => PLAYERS[`../games/${id}/host.ts`]?.(view, p) ?? [];
 export const endScope = (id: string, view: unknown) => hostActionsOf(id as GameId, view).find((h) => h.sure)?.scope;

@@ -10,6 +10,7 @@ const DATA_DIR = (process.env.E2E_DATA ??= mkdtempSync(join(tmpdir(), 'korobka-e
 
 export default defineConfig({
   testDir: 'test/e2e',
-  use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
+  // E2E_ACTION=10000: межа на одну дію, щоб завислий крок назвав себе, а не весь тест вийшов за час (0: без межі)
+  use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', actionTimeout: Number(process.env.E2E_ACTION ?? 0) },
   webServer: { command: 'node src/server/main.ts', env: { PORT, DATA_DIR }, url: `http://localhost:${PORT}/healthz` },
 });

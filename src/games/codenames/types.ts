@@ -33,7 +33,15 @@ export type State = {
   over: Over | null;
   log: LogEntry[]; logN: number;                     // лог поточної партії, n монотонний на всю сесію
   words: string[];                                   // слова компанії: копія Memory.words, бо view пам’яті не бачить
+  // таймер ходу (бриф v5): 0 вимкнено. Пісковий годинник, а не правило: turnAt це мить початку фази (підказка, відгадування)
+  // у годиннику сервера, клієнти показують відлік; сервер по нулю нічого не робить (старі сесії без полів: restore)
+  timer: Timer; turnAt: number;
+  // розсадку вже хтось міняв руками (сів, пересадив, перемішав): доти кожен, хто заходить у підготовку, розсаджує стіл наново,
+  // як колись запуск (рівні суми перемог, підказують ті, хто за вечір ще не підказував)
+  touched: boolean;
 };
+export const TIMERS = [0, 60, 90, 120] as const;
+export type Timer = (typeof TIMERS)[number];
 
 /** Причини, чому не можна почати, у порядку рядка лотка (spec 5.4). */
 export type Blocker = 'NEED_PLAYERS' | 'NEED_CAPTAIN_A' | 'NEED_CAPTAIN_B' | 'NEED_GUESSER_A' | 'NEED_GUESSER_B';
@@ -58,6 +66,7 @@ export type View = {
   over: Over | null;
   log: LogEntry[];
   words: string[];                                                   // слова компанії; список бачить кожен, панель лише той, хто керує
+  timer: Timer; deadline: number | null;                             // таймер ходу в секундах (0 вимкнено) і кінець відліку фази в годиннику сервера
 };
 
 const team = z.enum(['a', 'b']);
@@ -73,6 +82,7 @@ export const action = z.union([
   z.object({ type: z.literal('setRole'), player, team: z.null() }),
   z.object({ type: z.literal('setRole'), player, team, role }),
   z.object({ type: z.literal('start') }),
+  z.object({ type: z.literal('timer'), sec: z.union([z.literal(0), z.literal(60), z.literal(90), z.literal(120)]) }),
   z.object({ type: z.literal('clue'), word: z.string().max(100), number: z.union([z.number().int().min(0).max(9), z.literal('inf')]), targets: z.array(card).max(9) }),
   z.object({ type: z.literal('mark'), card: card.nullable() }),
   z.object({ type: z.literal('reveal'), card, turn }),

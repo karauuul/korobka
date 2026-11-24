@@ -98,8 +98,10 @@ function seatAll(s: State, ids: PlayerId[], ctx: Ctx) {
     if (!s.order.includes(p)) s.order.push(p);
   }
   const table = ids.slice(0, MAX);
-  if (table.every((p) => captained(memory).includes(p))) memory.captained = [];
-  const fresh = table.filter((p) => !captained(memory).includes(p));
+  // усі за столом уже підказували: коло починається знову. Пам’ять вечора тут не чіпаємо (розсадка буває й для одного,
+  // хто зайшов у кімнату першим): її скидає старт партії (newMatch)
+  const rest = table.filter((p) => !captained(memory).includes(p));
+  const fresh = rest.length ? rest : table;
   const wins = new Map(ctx.members.map((m) => [m.id, m.wins]));
   const odd: Team = rng() < 0.5 ? 'a' : 'b';   // команда, якій дістанеться непарний гравець
   const gapOf = (seq: PlayerId[]) => Math.abs(seq.reduce((sum, p, j) => sum + (j % 2 === 0 ? 1 : -1) * (wins.get(p) ?? 0), 0));
@@ -123,7 +125,7 @@ function seatAll(s: State, ids: PlayerId[], ctx: Ctx) {
 const log = (s: State, e: LogEvent) => s.log.push({ n: ++s.logN, ...e });
 
 const toSetup = (s: State) =>
-  set(s, { phase: 'setup', board: [], maxEm: 0, clues: [], marks: {}, over: null, exCaptains: [], log: [], guessesLeft: null, guessesMade: 0 });
+  set(s, { touched: true, phase: 'setup', board: [], maxEm: 0, clues: [], marks: {}, over: null, exCaptains: [], log: [], guessesLeft: null, guessesMade: 0 });
 
 function newMatch(s: State, ctx: Ctx) {
   const words = pickWords(WORDS, ctx.memory, ctx.rng, ctx.memory.words);
@@ -135,6 +137,8 @@ function newMatch(s: State, ctx: Ctx) {
     maxEm: Math.ceil(Math.max(...words.map((w) => (ctx.memory.words?.includes(w) ? ownEm(w) : wordEm(w)))) * 1000) / 1000,
     exCaptains: TEAMS.map((t) => captainOf(s, t)).filter((p) => p !== undefined),
   });
+  const table = Object.keys(s.seats).filter((p) => s.seats[p]);
+  if (table.every((p) => captained(ctx.memory).includes(p))) ctx.memory.captained = [];   // коло вечора пройдено
   for (const p of s.exCaptains) noteCaptain(ctx.memory, p);
 }
 
@@ -159,7 +163,14 @@ function rotateCaptains(s: State) {
   }
 }
 
+/** Дія й відмітка часу: щойно почалась нова фаза ходу (підказка чи відгадування), її початок стає turnAt для відліку таймера. */
 function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
+  const was = `${s.phase}:${s.turn}`;
+  apply(s, by, a, ctx);
+  if (`${s.phase}:${s.turn}` !== was && (s.phase === 'clue' || s.phase === 'guess')) s.turnAt = ctx.now;
+}
+
+function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
   const host = () => need(by === ctx.hostId, 'NOT_HOST');
   const phase = (...ps: State['phase'][]) => need(ps.includes(s.phase), 'PHASE');
   const guesser = () => {
@@ -170,6 +181,7 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
   switch (a.type) {
     case 'seat': {
       phase('setup');
+      s.touched = true;
       if (a.team === null) {
         s.seats[by] = null;
         return;
@@ -183,11 +195,13 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
     }
     case 'shuffle':
       host(); phase('setup');
+      s.touched = true;
       return seatAll(s, ctx.members.filter((m) => m.online).map((m) => m.id), ctx);
     case 'setRole': {
       host(); phase('setup', 'clue', 'guess');
       const cur = seatOf(s, a.player);
       need(cur !== undefined, 'NO_PLAYER');
+      s.touched = true;
       const inGame = s.phase !== 'setup';
       if (a.team !== null) {
         need(!inGame || a.role === 'captain' || !s.exCaptains.includes(a.player), 'SAW_KEY');
@@ -208,6 +222,10 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       s.seats[a.player] = { team: a.team, role: a.role };
       return;
     }
+    case 'timer':
+      host(); phase('setup');
+      s.timer = a.sec;
+      return;
     case 'start': {
       host(); phase('setup');
       const [blocker] = blockers(s.seats, live(ctx));
@@ -314,6 +332,8 @@ function view(s: State, viewer: PlayerId | null): View {
     over: s.over && structuredClone(s.over),
     log: structuredClone(s.log),
     words: [...(s.words ?? [])],
+    timer: s.timer ?? 0,
+    deadline: (s.timer ?? 0) > 0 && (s.phase === 'clue' || s.phase === 'guess') && s.turnAt ? s.turnAt + s.timer * 1000 : null,
   };
 }
 
@@ -324,21 +344,29 @@ export const codenames: GameDef<State, Action, View> = {
     const s: State = {
       phase: 'setup', seats: {}, order: [], exCaptains: [], board: [], maxEm: 0,
       first: ctx.rng() < 0.5 ? 'a' : 'b', team: 'a', turn: 0, guessesLeft: null, guessesMade: 0,
-      clues: [], marks: {}, over: null, log: [], logN: 0, words: [...(ctx.memory.words ?? [])],
+      clues: [], marks: {}, over: null, log: [], logN: 0, words: [...(ctx.memory.words ?? [])], timer: 0, turnAt: 0, touched: false,
     };
     seatAll(s, members, ctx);
     return s;
   },
   act,
   view,
-  /** У setup новенький обирає місце сам; у грі сідає відгадувати в меншу команду (при рівності в сині). */
-  join(s, p) {
+  /** Новенький сідає в меншу команду (при рівності в сині): у підготовці першим у команді підказує, у грі відгадує. Хто вже був і дивиться, лишається глядачем. */
+  join(s, p, ctx) {
     if (seatOf(s, p) !== undefined) return;
+    // хто сидить, але зараз не на зв’язку (рестарт сервера, обрив): їхні місця чекають на них, тож стіл наново не розсаджуємо,
+    // інакше вони повернулись би глядачами (join для них нічого не робить), а start не набрав би гравців
+    const on = live(ctx), away = Object.keys(s.seats).some((x) => s.seats[x] && !on(x));
     s.seats[p] = null;
     s.order.push(p);
-    if (s.phase === 'setup' || s.exCaptains.includes(p) || seated(s) >= MAX) return;
+    // підготовка, якої ще ніхто не чіпав: стіл розсаджується наново з усіма, хто на зв’язку, тож перша партія має те саме,
+    // що давав запуск (рівні суми перемог, свіжі в ролі тих, хто підказує), і тому, хто керує, не треба знати про «Перемішати»
+    if (s.phase === 'setup' && !s.touched && !away) return seatAll(s, [...new Set([...ctx.members.filter((m) => m.online).map((m) => m.id), p])].filter((id) => Object.hasOwn(s.seats, id)), ctx);
+    if (s.exCaptains.includes(p) || seated(s) >= MAX) return;
     const size = (t: Team) => Object.values(s.seats).filter((x) => x?.team === t).length;
-    s.seats[p] = { team: size('a') < size('b') ? 'a' : 'b', role: 'guesser' };
+    const team: Team = size('a') < size('b') ? 'a' : 'b';
+    // у підготовці (вона ж кімната) новенький одразу сідає: перший у команді підказує. У грі лише відгадувати
+    s.seats[p] = { team, role: s.phase === 'setup' && captainOf(s, team) === undefined ? 'captain' : 'guesser' };
   },
   leave(s, p) {
     delete s.seats[p];
@@ -349,6 +377,9 @@ export const codenames: GameDef<State, Action, View> = {
   restore(s, memory) {
     memory.captained ??= [...s.exCaptains];
     s.words ??= [...(memory.words ?? [])];   // сесія з часів до слів компанії
+    s.timer ??= 0;                           // і до таймера ходу
+    s.turnAt ??= 0;
+    s.touched ??= true;                      // розсадку старої сесії вже бачили: наново не розсаджуємо
   },
   playing: (s) => s.phase === 'clue' || s.phase === 'guess',
   result(s) {

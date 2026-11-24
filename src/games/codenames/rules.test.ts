@@ -20,10 +20,10 @@ function mulberry32(seed: number) {
 }
 
 // offline: учасники кімнати без сокета й поза grace (ctx.members[].online = false)
-type G = { s: State; memory: Memory; members: string[]; host: string; rng: () => number; wins?: Record<string, number>; offline?: Set<string> };
+type G = { s: State; memory: Memory; members: string[]; host: string; rng: () => number; wins?: Record<string, number>; offline?: Set<string>; now?: number };
 
 const ctxOf = (g: G): Ctx => ({
-  now: 0, rng: g.rng, hostId: g.host, memory: g.memory,
+  now: g.now ?? 0, rng: g.rng, hostId: g.host, memory: g.memory,
   members: g.members.map((id) => ({ id, name: id, online: !g.offline?.has(id), wins: g.wins?.[id] ?? 0 })),
 });
 
@@ -107,10 +107,12 @@ test('перемішування: капітани спершу з тих, хт�
   const one = launch(six, 3, { usedWords: [], seenCards: [], captained: ['p0', 'p1', 'p2', 'p3', 'p4'] });
   assert.ok(capsOf(one.s).includes('p5'));
   assert.deepEqual(one.memory.captained, ['p0', 'p1', 'p2', 'p3', 'p4']);
-  // усі вже підказували: вечір починає коло спочатку
+  // усі вже підказували: коло починається спочатку; пам’ять вечора скидає старт партії, а не розсадка (розсадка буває й для одного)
   const all = launch(six, 3, { usedWords: [], seenCards: [], captained: [...six] });
-  assert.deepEqual(all.memory.captained, []);
+  assert.deepEqual(all.memory.captained, [...six]);
   assert.equal(capsOf(all.s).length, 2);
+  ok(all, 'p0', { type: 'start' });
+  assert.deepEqual([...all.memory.captained!].sort(), capsOf(all.s).sort());
 });
 
 test('пам’ять вечора: капітан записується на старті, при заміні в грі й після реванша; старий запис без поля працює', () => {
@@ -692,10 +694,85 @@ test('join і leave, заміна капітана посеред гри', () =>
   assert.deepEqual(h.s.seats.p4, { team: ht, role: 'captain' });
   assert.deepEqual(codenames.view(h.s, null).startBlockers, []);
   ok(h, 'p4', { type: 'clue', word: 'абв', number: 1, targets: [] });
-  // у setup новенький обирає сам
+  // у підготовці (вона ж кімната) новенький одразу сідає в меншу команду: відгадує, а без того, хто підказує, підказує сам
+  // підготовку ще ніхто не чіпав: кожен, хто заходить, розсаджує стіл наново, як колись запуск (двоє підказують, команди порівну,
+  // свіжі за вечір у ролі тих, хто підказує), тож перша партія не залежить від порядку входу
+  const solo = launch(['p0'], 3, { usedWords: [], seenCards: [], captained: ['p0', 'p1'] });
+  for (const p of ['p1', 'p2', 'p3', 'p4', 'p5']) {
+    solo.members.push(p);
+    join(solo.s, p, ctxOf(solo));
+  }
+  const caps = Object.keys(solo.s.seats).filter((p) => solo.s.seats[p]?.role === 'captain');
+  assert.equal(caps.length, 2);
+  assert.ok(caps.every((p) => !['p0', 'p1'].includes(p)), `підказують свіжі: ${caps}`);
+  assert.deepEqual(['a', 'b'].map((t) => Object.values(solo.s.seats).filter((x) => x?.team === t).length), [3, 3]);
+  assert.deepEqual(codenames.view(solo.s, null).startBlockers, []);
+  // розсадку чіпали руками (сів сам, пересадили, перемішали): новенький лише сідає в меншу команду відгадувати
   const s = launch(['p0', 'p1', 'p2', 'p3']);
+  ok(s, 'p0', { type: 'shuffle' });
+  const before = structuredClone(s.s.seats);
+  s.members.push('p4');
   join(s.s, 'p4', ctxOf(s));
-  assert.equal(s.s.seats.p4, null);
+  assert.equal(s.s.seats.p4?.role, 'guesser');
+  for (const p of ['p0', 'p1', 'p2', 'p3']) assert.deepEqual(s.s.seats[p], before[p]);
+  // рестарт сервера посеред автопідготовки: повернувся лише p0, входить новачок, решта ще не на зв’язку. Їхні місця чекають
+  // на них (стіл наново не розсаджується), новачок сідає поруч, і коли всі повернулись, почати можна
+  const r = launch(['p0']);
+  for (const p of ['p1', 'p2', 'p3']) { r.members.push(p); join(r.s, p, ctxOf(r)); }
+  const kept = structuredClone(r.s.seats);
+  r.offline = new Set(['p1', 'p2', 'p3']);
+  r.members.push('p4');
+  join(r.s, 'p4', ctxOf(r));
+  for (const p of ['p0', 'p1', 'p2', 'p3']) assert.deepEqual(r.s.seats[p], kept[p], `місце ${p} лишилось за ним`);
+  assert.equal(r.s.seats.p4?.role, 'guesser');
+  r.offline = new Set();
+  for (const p of ['p1', 'p2', 'p3']) join(r.s, p, ctxOf(r));   // повернення: для того, хто вже за столом, join нічого не робить
+  ok(r, 'p0', { type: 'start' });
+  // хто обрав «Дивитися», лишається глядачем і після чужого входу
+  const w = launch(['p0', 'p1', 'p2', 'p3']);
+  ok(w, 'p3', { type: 'seat', team: null });
+  w.members.push('p4');
+  join(w.s, 'p4', ctxOf(w));
+  assert.equal(w.s.seats.p3, null);
+});
+
+test('таймер ходу: лише той, хто керує, і лише в підготовці; початок кожної фази дає кінець відліку, без таймера його немає', () => {
+  const g = launch(['p0', 'p1', 'p2', 'p3']);
+  const v = () => codenames.view(g.s, null);
+  assert.deepEqual([v().timer, v().deadline], [0, null]);
+  no(g, 'p1', { type: 'timer', sec: 90 }, 'NOT_HOST');
+  assert.equal(run(g, 'p0', { type: 'timer', sec: 45 }), 'BAD_ACTION');
+  ok(g, 'p0', { type: 'timer', sec: 90 });
+  assert.deepEqual([v().timer, v().deadline], [90, null]);   // у підготовці відліку немає
+  g.now = 1000;
+  ok(g, 'p0', { type: 'start' });
+  assert.equal(v().deadline, 91_000);
+  no(g, 'p0', { type: 'timer', sec: 60 }, 'PHASE');
+  const cap = Object.keys(g.s.seats).find((p) => g.s.seats[p]?.team === g.s.team && g.s.seats[p]?.role === 'captain')!;
+  const guesser = Object.keys(g.s.seats).find((p) => g.s.seats[p]?.team === g.s.team && g.s.seats[p]?.role === 'guesser')!;
+  g.now = 5000;
+  ok(g, cap, { type: 'clue', word: 'абв', number: 1, targets: [] });
+  assert.equal(v().deadline, 95_000);   // відгадування має свій відлік
+  g.now = 6000;
+  ok(g, guesser, { type: 'mark', card: 0 });
+  assert.equal(v().deadline, 95_000);   // дії всередині фази відлік не зсувають
+  g.now = 9000;
+  ok(g, guesser, { type: 'reveal', card: g.s.board.findIndex((x) => x.key === 'n'), turn: g.s.turn });
+  assert.deepEqual([v().phase, v().deadline], ['clue', 99_000]);   // хід перейшов: новий відлік
+  ok(g, 'p0', { type: 'endGame' });
+  assert.equal(v().deadline, null);
+  // по нулю сервер нічого не робить сам: це пісковий годинник, а не правило
+  g.now = 10_000_000;
+  assert.equal(codenames.view(g.s, null).phase, 'over');
+});
+
+test('стара сесія без таймера й позначки розсадки: restore дає вимкнений таймер і не розсаджує наново', () => {
+  const g = launch(['p0', 'p1', 'p2', 'p3']);
+  const old = structuredClone(g.s) as Partial<State>;
+  delete old.timer; delete old.turnAt; delete old.touched;
+  codenames.restore!(old as State, g.memory);
+  assert.deepEqual([old.timer, old.turnAt, old.touched], [0, 0, true]);
+  assert.deepEqual([codenames.view(old as State, null).timer, codenames.view(old as State, null).deadline], [0, null]);
 });
 
 test('fuzz: 5 seeds, випадкові дії, інваріанти, ключ не витікає, партії закінчуються', () => {

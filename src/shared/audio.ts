@@ -8,6 +8,13 @@ export const isMuted = () => muted;
 export function setMuted(m: boolean) {
   muted = m;
   try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* сторінка працює і без сховища */ }
+  for (const f of mutedSubs) f();
+}
+const mutedSubs = new Set<() => void>();
+/** Перемикачі звуку (шапка, профіль, клавіша) бачать зміну одне одного. */
+export function onMuted(f: () => void) {
+  mutedSubs.add(f);
+  return () => { mutedSubs.delete(f); };
 }
 
 /** AudioContext уже грає: жести більше не потрібні. */

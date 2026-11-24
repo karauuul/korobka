@@ -128,25 +128,35 @@ export function ProfileStep() {
       {name ? S.enter : S.needNick}
     </button>
   );
+  // заголовок: хто там зараз, а не код кімнати (бриф v5); код тихим рядком під ним
+  const [l1, l2] = S.here(present.length, present[0]?.name ?? '');
   return (
     <div className="app app--invite">
       <header className="bar"><span className="logo"><i className="spark" aria-hidden="true" />коробка</span></header>
       <main className="entry entry--invite">
         <section className={cls('door door--room', landing && 'is-landing')} aria-labelledby="door-t" data-c={p.avatar.c}>
-          <Ring me={p.avatar} others={present.map((m, i) => ({ id: String(i), a: m.avatar }))} />
-          <span className="t-label">{S.room}</span>
-          <h1 className="door__code num" id="door-t">{code}</h1>
-          {game && <p className="door__live"><i className="dot dot--live" aria-hidden="true" /><span><b>{S.title(game.id)}</b> · {S.minutesN(minutes)}</span></p>}
+          <Ring me={p.avatar} others={[]} name={name} />
+          <div className="door__t">
+            <h1 className="door__title" id="door-t">{l1}<br />{l2}</h1>
+            <p className="door__room num">{S.roomAria(code ?? '')}</p>
+            {game && <p className="door__live"><i className="dot dot--live" aria-hidden="true" /><span><b>{S.title(game.id)}</b> · {S.minutesN(minutes)}</span></p>}
+            <div className="me">
+              <NameBar id="nick" name={p.name} setName={(n) => setP({ ...p, name: n })} onEnter={enter}
+                dice={() => setP({ ...p, avatar: randomAvatar(present.map((x) => x.avatar.c)) })} />
+            </div>
+            {!phone && <div className="door__cta">{go}</div>}
+            <p className="door__msg" role="status">{err}</p>
+          </div>
           <div className="door__party" role="group" aria-label={S.inRoom(present.length)}>
             {present.map((m, i) => (
               <div className="player" key={i}><Who a={m.avatar} host={!!m.host} name={m.name} /><span className="player__n">{m.name}</span></div>
             ))}
             {landing && <div className="player player--me"><Who a={p.avatar} host={false} name={name} /><span className="player__n">{name}</span></div>}
           </div>
-          {!phone && <div className="door__cta">{go}</div>}
-          <p className="door__msg" role="status">{err}</p>
+        </section>
+        <section className="shelf">
           <div className="door__games">
-            <div className="t-label">{S.games}</div>
+            <h2 className="sr-only">{S.games}</h2>
             <div className="switcher">
               {PLAYABLE.map((id) => (
                 <div className="switch" key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
@@ -154,21 +164,12 @@ export function ProfileStep() {
               {SOON.map((id) => <SoonTile key={id} game={id} />)}
             </div>
           </div>
-        </section>
-        <section className="block me" aria-labelledby="me-t">
-          <div className="block__head"><h2 className="t-label" id="me-t">{S.profile}</h2></div>
-          <div className="me__row">
-            <div className="me__stage" data-c={p.avatar.c}><Av a={p.avatar} /></div>
-            <div className="mk-row me__nick">
-              <label className="mk-row__h" htmlFor="nick"><span className="t-label">{S.nick}</span></label>
-              <NameBar id="nick" name={p.name} setName={(n) => setP({ ...p, name: n })} onEnter={enter}
-                dice={() => setP({ ...p, avatar: randomAvatar(present.map((x) => x.avatar.c)) })} />
-            </div>
+          <div className="eside">
+            <Maker a={p.avatar} pick={(avatar) => setP({ ...p, avatar })} />
           </div>
-          <Maker a={p.avatar} pick={(avatar) => setP({ ...p, avatar })} />
         </section>
       </main>
-      {phone && <div className="dock dock--kb"><div className="dock__in glass">{go}</div></div>}
+      {phone && <div className="dock dock--kb"><div className="dock__in">{go}</div></div>}
     </div>
   );
 }

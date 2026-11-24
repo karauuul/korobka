@@ -1,6 +1,7 @@
 // Дрібні спільні шматки кімнати: аватар, корона, арт ігор, медіазапит, «Запросити».
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type RefObject } from 'react';
 import type { GameId } from '../games/meta.ts';
+import { isMuted, onMuted, setMuted } from '../shared/audio.ts';
 import type { Avatar } from '../shared/avatar.ts';
 import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
@@ -31,18 +32,17 @@ export function Who({ a, host, me, name }: { a: Avatar; host: boolean; me?: bool
   );
 }
 
-const TILES = ['', 'b', 'n', 'a', '', 'a', '', 'b', '', 'n', 'b', 'n', 'b up', 'a', '', '', 'a', 'k', '', 'b', 'n', '', 'a', 'b', 'n'];
-const board = (hop?: { id: UserId; k: number; c: number }, live?: boolean) => <div className="board">{TILES.map((t, i) => (hop?.k === i
+// арт гри в тонах ключа (agent/design/v6 ART_KEY): це не справжній ключ, гру ще не роздано
+const TILES = [...'.b...a..b...k.a.ab...a..b'].map((c) => (c === '.' ? '' : c));
+const board = (hop?: { id: UserId; k: number; c: number }) => <div className="art__vt"><div className="board">{TILES.map((t, i) => (hop?.k === i
   ? <i key={`${i}-${hop.id}`} className="hop" data-c={hop.c} />
-  : <i key={i} className={cls(t, live && t.includes('up') && 'ambient') || undefined} />))}</div>;
-/** Арт гри лише CSS (system.md «Арт ігор»): ізометрична дошка або віяло карт.
- *  hop: порожня плитка k підскакує кольором аватара того, хто щойно прийшов; новий id дає новий key, тож рух повторюється.
- *  live: арт сцени Кодових імен, тло (`.ambient`) рухається само: світло дрейфує, піднята плитка колишеться. Мініатюри стоять.
- *  Дошка сцени в рамці `.art__vt` без 3D: під переходом між екранами летить рамка (ім’я на самій дошці сплющило б її). */
-export function Art({ game, className, hop, live }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
+  : <i key={i} className={t || undefined} />))}</div></div>;
+/** Арт гри лише CSS (agent/design/v6): поле, що лежить, або віяло карт.
+ *  hop: порожня плитка k підскакує кольором фішки того, хто щойно прийшов; новий id дає новий key, тож рух повторюється.
+ *  Дошка в рамці `.art__vt` без 3D: під переходом між екранами летить рамка (ім’я на самій дошці сплющило б її). */
+export function Art({ game, className, hop }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
   return game === 'codenames'
-    ? <div className={cls(className, 'art-cn')} aria-hidden="true">{live ? <div className="art__vt">{board(hop, live)}</div> : board(hop, live)}
-        {live && <i className="art__light ambient" />}</div>
+    ? <div className={cls(className, 'art-cn')} aria-hidden="true">{board(hop)}</div>
     : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;
 }
 
@@ -55,21 +55,20 @@ export function SoonTile({ game, button }: { game: GameId; button?: boolean }) {
   return button ? <button type="button" className="switch is-soon" disabled>{inner}</button> : <div className="switch is-soon">{inner}</div>;
 }
 
-const SEATS = [0, 2, 3, 5, 1, 4, 6, 8, 9, 10, 11];
+const SEATS = [0, 2, 10, 4, 1, 9, 5, 11, 3, 8, 6];
 const seat = (n: number) => ({ '--k': n }) as CSSProperties;
-/** Коло з 12 місць (door.css, 01-entry-invite): світле місце 7 моє, хто ще тут, на інших. Крок профілю і стіл кімнати.
+/** Сцена (door.css, макет entry): поле лежить, друзі навколо нього на 12 місцях, моє місце 7 спереду. Крок профілю і кімната.
  *  fresh: id тих, хто щойно прийшов, їхні аватари сідають на місце. */
-export function Ring({ me, others, fresh }: { me: Avatar; others: { id: string; a: Avatar }[]; fresh?: readonly string[] }) {
+export function Ring({ me, others, fresh, name }: { me: Avatar; others: { id: string; a: Avatar }[]; fresh?: readonly string[]; name?: string }) {
   return (
     <div className="door__art" aria-hidden="true">
       <div className="door__table"><div className="ring">
-        <i className="ring__floor" /><i className="ring__pool ambient" />
-        {Array.from({ length: 12 }, (_, n) => <i key={n} className={cls('ring__seat', n === 7 && 'ring__seat--lit')} style={seat(n)} />)}
+        <div className="art-cn">{board()}</div>
         {others.slice(0, SEATS.length).map((o, i) => <Fragment key={o.id}>
-          <i className={cls('ring__sh', fresh?.includes(o.id) && 'is-new')} style={seat(SEATS[i])} />
           <Av a={o.a} className={cls('ring__av', fresh?.includes(o.id) && 'is-new')} style={seat(SEATS[i])} />
         </Fragment>)}
-        <i className="ring__sh" style={seat(7)} /><Av a={me} className="ring__av ring__av--me" style={seat(7)} />
+        <Av a={me} me className="ring__av ring__av--me" style={seat(7)} />
+        {name !== undefined && <span className="ring__me"><span>{name}</span><span className="pill-me">{S.you}</span></span>}
       </div></div>
     </div>
   );
@@ -153,6 +152,16 @@ export function useMedia(q: string) {
 }
 export const PHONE = '(max-width: 767px)';
 
+/** Перемикач звуку в шапці (бриф v5: не в глибині профілю). Стан спільний з клавішею й панеллю профілю (audio.ts onMuted). */
+export function Sound() {
+  const muted = useSyncExternalStore(onMuted, isMuted);
+  return (
+    <button className="btn btn--secondary btn--icon btn--sm snd" type="button" role="switch" aria-checked={!muted} aria-label={S.sound} title={S.sound} onClick={() => setMuted(!muted)}>
+      <i className={cls('i', muted ? 'i-mute' : 'i-sound')} />
+    </button>
+  );
+}
+
 /** Посилання на кімнату: на дотиковому екрані системне «Поділитися», інакше буфер обміну (spec v2 3.1). */
 async function share(url: string): Promise<boolean> {
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -223,7 +232,7 @@ export function Live({ status, since, until, lg, onClick }: { status: GameStatus
   const tick = useMinutes(since === undefined || until !== undefined ? null : since);
   const m = since === undefined ? '' : S.minutesN(until === undefined ? tick : minuteOf(since, until));
   return (
-    <button className={cls('btn live', lg ? 'btn--primary btn--lg live--lg' : 'btn--secondary btn--sm')} type="button" data-tone={status.tone}
+    <button className={cls('btn live', lg ? 'btn--primary live--lg' : 'btn--secondary btn--sm')} type="button" data-tone={status.tone}
       aria-label={S.liveAria(m ? `${status.text} · ${m}` : status.text)} title={lg ? undefined : status.text} onClick={onClick}>
       <i className="live__dot" aria-hidden="true" />
       <span className="live__l"><span className="live__t">{status.text}</span>{m && <span className="live__m">{` · ${m}`}</span>}</span>
