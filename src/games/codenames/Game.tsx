@@ -465,9 +465,9 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
           );
         })}
         {/* бракує того, хто підказує: порожнє місце з оком; сісти може будь-хто з команди («Підказувати» в доці) чи з глядачів */}
-        {/* лише коли місце справді вільне: той, хто підказує, не на зв’язку тримає його за собою (сервер відмовив би SEAT_TAKEN) */}
+        {/* лише коли місце справді вільне: той, хто підказує, не на зв’язку тримає його за собою (сервер відмовив би SEAT_TAKEN); глядачу при повному столі теж ні (TABLE_FULL) */}
         {!ro && need.captain && captainOf(v, t) === undefined && (
-          <li data-fly={`capt:${t}`}>{v.me?.team === t || !v.me
+          <li data-fly={`capt:${t}`}>{v.me?.team === t || (!v.me && !tableFull)
             ? <button className="place place--free is-need" type="button" onClick={() => act({ type: 'seat', team: t, role: 'captain' })}>
                 <span className="place__slot"><i className="i i-eye" /></span><span className="place__n">{S.cnBeCaptain}</span>
               </button>
