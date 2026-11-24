@@ -152,6 +152,8 @@ const FIXTURES: Record<string, () => Fixture> = {
   // слова компанії в того, хто керує (панель за кнопкою в смузі)
   'lobby-words': () => ({ me: 'ivan', room: room(FIVE), view: base('ivan', SEATS5, { words: OWN }) }),
   'lobby-one': () => ({ me: 'ivan', room: room(FIVE.slice(0, 1)), view: base('ivan', { ivan: seat('b', 'captain') }, { startBlockers: LOBBY_BLOCK }) }),
+  // той, хто підказує в синіх, не на зв’язку: місце за ним, «Підказувати» на нього не пропонуємо
+  'lobby-capt-away': () => ({ me: 'ivan', room: room(FIVE.map((m) => (m.id === 'olia' ? { ...m, online: false } : m))), view: base('ivan', SEATS5) }),
   'lobby-need': () => ({ me: 'ivan', room: room(FIVE.slice(0, 4)), view: base('ivan', { ivan: seat('b', 'captain'), olia: seat('b'), marko: seat('a', 'captain'), denys: seat('b') }, { startBlockers: ['NEED_GUESSER_A'] }) }),
   'lobby-full': () => ({ me: 'ivan', room: room(ALL), view: base('ivan', SEATS12) }),
   'clue-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { phase: 'clue', clues: 6, reveals: 9, keys: true }) }),

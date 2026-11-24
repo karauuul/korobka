@@ -367,6 +367,21 @@ test('ширина перемкнула дерево посеред відкри
   await ctx.close();
 });
 
+// Рев’ю PR #32: той, хто підказує, не на зв’язку тримає місце за собою (сервер відмовив би SEAT_TAKEN), тож «Підказувати» на нього
+// не пропонуємо; чого бракує, каже кнопка запуску
+test('підготовка, той, хто підказує, не на зв’язку: «Підказувати» на зайняте місце немає', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=lobby-capt-away`);
+  await page.waitForSelector('main.launch');
+  await expect(page.getByRole('button', { name: S.cnBeCaptain, exact: true })).toHaveCount(0);
+  await expect(page.locator('.place--free')).toHaveCount(0);
+  await expect(page.locator('.lob-dock .btn--primary')).toBeDisabled();
+  await expect(page.locator('.lob-dock .btn--primary')).toHaveText(S.cnNeedCaptain);
+  await expect(page.locator('main.launch .place', { hasText: 'Оля' })).toContainText(S.away);
+  await ctx.close();
+});
+
 // Хвости #24: відкриття, що закінчило хід, передає його, лише коли плитка лягла; подія відкриття для скрінрідера не губиться,
 // коли за переворот прийшла нова підказка. Стенд передає хід тим самим знімком, що й відкриття чужої чи нейтральної плитки
 /** Що видно про хід: чип і колір смуги, рейка, рух передачі, хто підказує, слово підказки, кнопки ходу, композер і оголошення. */

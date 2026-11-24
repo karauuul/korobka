@@ -401,6 +401,8 @@ test('справжні Кодові імена через рушій: запус
     await all((v) => v.phase === 'clue');
     assert.equal(ses().matchStartedAt, launched + 5_000, 'старт партії, а не запуск сесії');
     assert.deepEqual([ses().match, ses().matchEndedAt], [0, null], 'старт з лобі не нова партія');
+    // хвилини гри на вході й у розгортці посилання теж від старту партії: очікування в кімнаті в них не входить
+    assert.equal((await bots[0].http('GET', `/api/boot?room=${code}`)).body.startedAt, launched + 5_000);
     const team = cn(bots[0]).team;
     const seat = (b: Bot) => cn(b).me;
     const cap = bots.find((b) => seat(b)?.team === team && seat(b)?.role === 'captain')!;

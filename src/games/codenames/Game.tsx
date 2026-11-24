@@ -316,7 +316,7 @@ function Lobby(c: Ctx) {
           <h2 className="sr-only" id="cn-watch">{S.cnWatchers}</h2>
           <ul className="watch__l">
             {watchers.map((m) => (
-              <li key={m.id}>{pick && !ro
+              <li key={m.id}>{pick && (!ro || menuable(room, me, m.id))
                 ? <button className="who" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(m.id, anchorOf(e.currentTarget))}><Av m={m} me={m.id === me} vt /><span>{m.name}</span></button>
                 : <span className="who"><Av m={m} me={m.id === me} vt /><span>{m.name}</span></span>}
               </li>
@@ -427,6 +427,9 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
   const need = needs(blocks, t);
   const words = v.first === t ? 9 : 8;
   const tableFull = seatedCount(v) >= MAX;
+  // меню гравця в того, хто керує: у підготовці на кожному місці (і на своєму: дії гри), у підгляді посеред партії лише там,
+  // де воно щось дає (передати керування, прибрати)
+  const canPick = (p: UserId) => !!pick && (!ro || menuable(room, me, p));
   // той, хто підказує, першим: його місце читається як перше в команді
   const sorted = [...ids].sort((x, y) => Number(v.seats[y]?.role === 'captain') - Number(v.seats[x]?.role === 'captain'));
 
@@ -443,7 +446,7 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
           const capt = v.seats[p]?.role === 'captain';
           const body = <>
             <Badged m={m} me={p === me} host={p === room.hostId} capt={capt} vt />
-            <span className="place__h"><span className="place__n">{m.name}</span>{p === me && <span className="pill-me">{S.you}</span>}{pick && !ro && <i className="i i-more place__more" aria-hidden="true" />}</span>
+            <span className="place__h"><span className="place__n">{m.name}</span>{p === me && <span className="pill-me">{S.you}</span>}{canPick(p) && <i className="i i-more place__more" aria-hidden="true" />}</span>
             <span className="place__s">
               {!m.online ? <span>{S.away}</span> : <>
                 {capt && <span className="place__r">{S.cnGives.toLocaleLowerCase('uk')}</span>}
@@ -453,7 +456,7 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
           </>;
           // той, хто керує: тап по місцю відкриває меню гравця (хто підказуватиме, до іншої команди, у глядачі, передати керування, прибрати)
           return (
-            <li key={p} data-fly={p} data-me={p === me || undefined}>{pick && !ro
+            <li key={p} data-fly={p} data-me={p === me || undefined}>{pick && canPick(p)
               ? <button className="place" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>
                   {body}
                 </button>
@@ -462,7 +465,8 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
           );
         })}
         {/* бракує того, хто підказує: порожнє місце з оком; сісти може будь-хто з команди («Підказувати» в доці) чи з глядачів */}
-        {!ro && need.captain && (
+        {/* лише коли місце справді вільне: той, хто підказує, не на зв’язку тримає його за собою (сервер відмовив би SEAT_TAKEN) */}
+        {!ro && need.captain && captainOf(v, t) === undefined && (
           <li data-fly={`capt:${t}`}>{v.me?.team === t || !v.me
             ? <button className="place place--free is-need" type="button" onClick={() => act({ type: 'seat', team: t, role: 'captain' })}>
                 <span className="place__slot"><i className="i i-eye" /></span><span className="place__n">{S.cnBeCaptain}</span>
@@ -970,7 +974,13 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
                   <span className="team__name"><span>{S.cnTeam[t]}</span></span>
                   {score(t)}
                   <span className="ppl">
-                    {shown.map((p) => { const m = who(p); return m && <Badged key={p} m={m} me={p === me} capt={v.seats[p]?.role === 'captain'} sm label vt={!over} />; })}
+                    {shown.map((p) => {
+                      const m = who(p), av = m && <Badged key={p} m={m} me={p === me} capt={v.seats[p]?.role === 'captain'} sm label={!c.pick || !menuable(room, me, p)} vt={!over} />;
+                      // той, хто керує: фішка відкриває меню гравця (передати керування, прибрати) і посеред партії на телефоні
+                      return m && c.pick && menuable(room, me, p)
+                        ? <button key={p} className="ppl__b" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => c.pick!(p, anchorOf(e.currentTarget))}>{av}</button>
+                        : av;
+                    })}
                     {shown.length < ids.length && <span className="count">+{ids.length - shown.length}</span>}
                   </span>
                 </section>

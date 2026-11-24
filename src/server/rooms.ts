@@ -498,7 +498,9 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       code,
       // гра «йде» лише від старту партії: підготовка є в кімнаті завжди й на вході та в розгортці посилання не рахується
       game: started ? cur!.game : null,
-      startedAt: started ? cur!.startedAt : null,
+      // від старту партії (matchStartedAt), а не сесії: підготовка в кімнаті може стояти годинами. Сесія старої збірки без
+      // відомого старту партії лишає початок сесії
+      startedAt: started ? (cur!.startUnknown ? cur!.startedAt : cur!.matchStartedAt ?? cur!.startedAt) : null,
       members: [...names(ids).entries()].map(([id, p]) => ({
         name: p.name, avatar: p.avatar, online: r ? shown(r, id, now) : was!.has(id), host: crown === id,
       })),

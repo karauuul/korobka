@@ -442,6 +442,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .m-team .ppl .av.is-me{outline-offset:2px}
 .m-team .ppl .av-wrap{--bs:14px}
 .m-team .ppl .count{height:24px}
+.ppl__b{display:inline-flex;border-radius:10px;padding:8px 4px;margin:-8px -4px}   /* ціль тапу 44 по висоті */
 .m-hist{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none;flex:none;font:600 13px/1 var(--font-body);letter-spacing:.06em;text-transform:uppercase}
 .m-hist::-webkit-scrollbar{display:none}
 .m-hist li{flex:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}

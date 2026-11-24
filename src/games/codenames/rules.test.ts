@@ -715,6 +715,19 @@ test('join і leave, заміна капітана посеред гри', () =>
   join(s.s, 'p4', ctxOf(s));
   assert.equal(s.s.seats.p4?.role, 'guesser');
   for (const p of ['p0', 'p1', 'p2', 'p3']) assert.deepEqual(s.s.seats[p], before[p]);
+  // рестарт сервера посеред автопідготовки: повернувся лише p0, входить новачок, решта ще не на зв’язку. Їхні місця чекають
+  // на них (стіл наново не розсаджується), новачок сідає поруч, і коли всі повернулись, почати можна
+  const r = launch(['p0']);
+  for (const p of ['p1', 'p2', 'p3']) { r.members.push(p); join(r.s, p, ctxOf(r)); }
+  const kept = structuredClone(r.s.seats);
+  r.offline = new Set(['p1', 'p2', 'p3']);
+  r.members.push('p4');
+  join(r.s, 'p4', ctxOf(r));
+  for (const p of ['p0', 'p1', 'p2', 'p3']) assert.deepEqual(r.s.seats[p], kept[p], `місце ${p} лишилось за ним`);
+  assert.equal(r.s.seats.p4?.role, 'guesser');
+  r.offline = new Set();
+  for (const p of ['p1', 'p2', 'p3']) join(r.s, p, ctxOf(r));   // повернення: для того, хто вже за столом, join нічого не робить
+  ok(r, 'p0', { type: 'start' });
   // хто обрав «Дивитися», лишається глядачем і після чужого входу
   const w = launch(['p0', 'p1', 'p2', 'p3']);
   ok(w, 'p3', { type: 'seat', team: null });

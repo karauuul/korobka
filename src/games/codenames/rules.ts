@@ -354,11 +354,14 @@ export const codenames: GameDef<State, Action, View> = {
   /** Новенький сідає в меншу команду (при рівності в сині): у підготовці першим у команді підказує, у грі відгадує. Хто вже був і дивиться, лишається глядачем. */
   join(s, p, ctx) {
     if (seatOf(s, p) !== undefined) return;
+    // хто сидить, але зараз не на зв’язку (рестарт сервера, обрив): їхні місця чекають на них, тож стіл наново не розсаджуємо,
+    // інакше вони повернулись би глядачами (join для них нічого не робить), а start не набрав би гравців
+    const on = live(ctx), away = Object.keys(s.seats).some((x) => s.seats[x] && !on(x));
     s.seats[p] = null;
     s.order.push(p);
     // підготовка, якої ще ніхто не чіпав: стіл розсаджується наново з усіма, хто на зв’язку, тож перша партія має те саме,
     // що давав запуск (рівні суми перемог, свіжі в ролі тих, хто підказує), і тому, хто керує, не треба знати про «Перемішати»
-    if (s.phase === 'setup' && !s.touched) return seatAll(s, [...new Set([...ctx.members.filter((m) => m.online).map((m) => m.id), p])].filter((id) => Object.hasOwn(s.seats, id)), ctx);
+    if (s.phase === 'setup' && !s.touched && !away) return seatAll(s, [...new Set([...ctx.members.filter((m) => m.online).map((m) => m.id), p])].filter((id) => Object.hasOwn(s.seats, id)), ctx);
     if (s.exCaptains.includes(p) || seated(s) >= MAX) return;
     const size = (t: Team) => Object.values(s.seats).filter((x) => x?.team === t).length;
     const team: Team = size('a') < size('b') ? 'a' : 'b';
