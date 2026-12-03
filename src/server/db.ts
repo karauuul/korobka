@@ -1,4 +1,4 @@
-// SQLite (spec v2 4.4, v1 3.9): схема, міграції через user_version, весь SQL тут. Бекап і очищення 90 днів (v2 1.8).
+// SQLite (spec v2 4.4, v1 3.9): схема, міграції через user_version, весь SQL тут. Бекап; кімнати на один вечір (decisions-log 2026-12-03).
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,7 +51,25 @@ CREATE INDEX matches_room ON matches(room);
     }
     set.run(start, r.code);
   }
-}];
+},
+// кімнати на один вечір (product-v3, decisions-log 2026-12-03): старі постійні кімнати геть, а результати партій лишаються для
+// рейтингу. matches.room стає NULL при видаленні кімнати, тож кімната з тим самим кодом не бачить чужих партій. Спершу
+// перебудова matches (каскад старої схеми стер би партії), потім видалення кімнат; members ідуть каскадом
+`
+CREATE TABLE matches_new(
+  id INTEGER PRIMARY KEY,
+  room TEXT REFERENCES rooms(code) ON DELETE SET NULL,
+  game TEXT NOT NULL,
+  players TEXT NOT NULL,
+  result TEXT NOT NULL,
+  started_at INTEGER NOT NULL, finished_at INTEGER NOT NULL);
+INSERT INTO matches_new(id, room, game, players, result, started_at, finished_at)
+  SELECT id, NULL, game, players, result, started_at, finished_at FROM matches;
+DROP TABLE matches;
+ALTER TABLE matches_new RENAME TO matches;
+CREATE INDEX matches_room ON matches(room);
+DELETE FROM rooms;
+`];
 
 export type RoomRow = { code: string; owner: string | null; host: string | null; pick: string; session: string | null; memory: string; rev: number; updated_at: number; evening_at: number };
 export type Db = ReturnType<typeof openDb>;
@@ -119,18 +137,16 @@ export function openDb(dir: string) {
     stats: all<{ user: string; wins: number; plays: number }>(`SELECT p.value->>'id' AS user, SUM(p.value->>'won') AS wins, COUNT(*) AS plays
       FROM matches, json_each(matches.players) p WHERE matches.room = ? GROUP BY 1`),
 
-    /** Щоденне завдання: VACUUM INTO backup/app-YYYY-MM-DD.db, 7 файлів; кімнати без входу 90 днів, крім permanent. */
-    daily(now: number, permanent: string[]) {
+    /** Щоденне завдання: VACUUM INTO backup/app-YYYY-MM-DD.db, 7 файлів. */
+    daily(now: number) {
       const backups = join(dir, 'backup'), file = join(backups, `app-${new Date(now).toISOString().slice(0, 10)}.db`);
       mkdirSync(backups, { recursive: true });
       if (!existsSync(file)) backupInto.run(file);
       for (const old of readdirSync(backups).filter((n) => /^app-[\d-]+\.db$/.test(n)).sort().slice(0, -7)) rmSync(join(backups, old));
-      return db.prepare('DELETE FROM rooms WHERE updated_at < ? AND code NOT IN (SELECT value FROM json_each(?))')
-        .run(now - 90 * 86_400_000, JSON.stringify(permanent)).changes;
     },
-    /** Кімнати без жодного учасника, старші за before: створені й покинуті до першого входу. keep: permanent і живі в пам’яті. */
-    orphans: (before: number, keep: string[]) => db.prepare(`DELETE FROM rooms WHERE updated_at < ? AND code NOT IN (SELECT value FROM json_each(?))
-      AND NOT EXISTS (SELECT 1 FROM members WHERE members.room = rooms.code)`).run(before, JSON.stringify(keep)).changes,
+    /** Кімнати без руху з before і не з keep (живі з людьми): геть разом з members, партії лишаються з room = NULL. Повертає коди. */
+    expire: (before: number, keep: string[]) => (db.prepare(`DELETE FROM rooms WHERE updated_at <= ? AND code NOT IN (SELECT value FROM json_each(?)) RETURNING code`)
+      .all(before, JSON.stringify(keep)) as { code: string }[]).map((r) => r.code),
     close: () => db.close(),
   };
 }

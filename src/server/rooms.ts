@@ -17,7 +17,7 @@ const GRACE = 5_000;              // away після останнього сок
 const HOST_GRACE = 30_000;        // запас власника (v1 р. 17)
 const RESUME = 12_000;            // тихий рестарт: хто був онлайн до зупинки, лишається онлайн, доки перепідключається
 const EVENING = 6 * 3600_000;     // новий вечір (В18)
-const UNLOAD = 2 * 3600_000;      // вивантаження з пам’яті (v2 1.8)
+const EXPIRE = 2 * 3600_000;      // кімната на один вечір: геть через 2 год після того, як пішов останній (decisions-log 2026-12-03)
 const IDLE = 60_000, HB = 25_000; // heartbeat (v1 3.4)
 const FLOOD = 20;                 // повідомлень за секунду
 const TOUCH = 10 * 60_000;        // кімната з людьми без дій: updated_at рухається не рідше, ніж раз на 10 хв
@@ -38,7 +38,6 @@ type Room = {
   resumed: Set<UserId>;                                      // були онлайн у мить зупинки попереднього процесу: онлайн до bootAt + resume
   kicked: Set<UserId>;                                       // прибрані до нового вечора; ponytail: лише в пам’яті, рестарт забуває
   ring: object[];                                            // останні 100 дій, дамп при неочікуваній помилці
-  emptyAt: number;
 };
 
 const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
@@ -174,7 +173,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       members: new Map(db.members(code).map((m) => [m.user, m.joined_at])),
       stats: new Map(db.stats(code).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
       eveningAt: row.evening_at, evening: db.played(code, row.evening_at).map(played),
-      clients: new Set(), away: new Map(), resumed: resumedOf(code), kicked: new Set(), ring: [], emptyAt: clock.now(),
+      clients: new Set(), away: new Map(), resumed: resumedOf(code), kicked: new Set(), ring: [],
     };
     legacyEnd(r, row);
     evening(r, clock.now());
@@ -455,10 +454,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       if (stopped || !r.members.has(c.user) || hasSocket(r, c.user)) return;
       const t = clock.now();
       r.away.set(c.user, t);
-      if (!r.clients.size) {
-        r.emptyAt = r.updatedAt = t;
-        db.touchRoom(t, r.code);
-      }
+      if (!r.clients.size) touch(r, t);
       // ponytail: таймери на межі grace і запасу власника; зайвий broadcast нічого не шле, бо знімок не змінився
       clock.after(GRACE + 50, () => broadcast(r));
       if (c.user === r.ownerId) clock.after(hostGrace + 50, () => broadcast(r));
@@ -507,7 +503,20 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     };
   }
 
-  // Heartbeat: hb кожні 25 с, сокет без вхідних 60 с отримує terminate. Вивантаження кімнат без людей 2 год.
+  /** Кімната на один вечір (decisions-log 2026-12-03): без жодного сокета й 2 год без руху updated_at (його рухають вхід, дія
+   *  і вихід останнього) кімната зникає з пам’яті й БД, код вільний, партії лишаються. Невантажені після рестарту теж: stop()
+   *  записав updated_at кімнатам з людьми. Під час запасу тихого рестарту нічого не видаляє: люди саме перепідключаються. */
+  function sweep() {
+    const now = clock.now();
+    if (stopped || now < bootAt + resume) return [];
+    const busy = [...live].filter(([, r]) => r.clients.size).map(([code]) => code);
+    const gone = db.expire(now - EXPIRE, busy);
+    for (const code of gone) live.delete(code);
+    if (gone.length) log('rooms_expired', { rooms: gone });
+    return gone;
+  }
+
+  // Heartbeat: hb кожні 25 с, сокет без вхідних 60 с отримує terminate. Раз на хвилину кімнати, що відслужили вечір.
   const timers = [
     setInterval(() => {
       const now = clock.now();
@@ -517,8 +526,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       }
     }, HB),
     setInterval(() => {
-      const now = clock.now();
-      for (const [code, r] of live) if (!r.clients.size && now - r.emptyAt > UNLOAD) live.delete(code);
+      try { sweep(); } catch (e) { log('error', { ev: 'sweep', msg: (e as Error).message }); }
     }, 60_000),
     // хтось на зв’язку, але 6 год без жодної дії (heartbeat updated_at не рухає): без цього падіння процесу без stop()
     // після рестарту почало б новий вечір (В18) і стерло історію
@@ -553,5 +561,5 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
   }
 
-  return { connect, profile, profileChanged, peek, stop, live };
+  return { connect, profile, profileChanged, peek, stop, sweep, live };
 }
