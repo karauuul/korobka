@@ -19,7 +19,6 @@ import { createHub, type Clock, type Defs } from './rooms.ts';
 
 const DIST = resolve(import.meta.dirname, '../../dist');
 const MAX_ROOMS = 300;
-const PERMANENT = (process.env.PERMANENT_ROOMS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 // Серверний реєстр правил; тести передають власний через start({ games }).
 const GAME_DEFS: Defs = { codenames };
 
@@ -265,16 +264,14 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     });
   });
 
-  // Раз на хвилину: прострочені вікна лімітів, кімнати, куди за годину ніхто не зайшов (POST /api/rooms без входу);
-  // о 04:00 бекап VACUUM INTO і очищення кімнат без входу 90 днів (v2 1.8)
+  // Раз на хвилину: прострочені вікна лімітів; о 04:00 бекап VACUUM INTO. Кімнати видаляє сам hub (sweep, 2 год без людей)
   let lastDaily = '';
   const minute = setInterval(() => {
     const now = Date.now(), d = new Date(now), day = d.toDateString();
     for (const [k, h] of hits) if (h.reset <= now) hits.delete(k);
-    try { db.orphans(now - 3_600_000, [...PERMANENT, ...hub.live.keys()]); } catch (e) { log('error', { ev: 'orphans', msg: (e as Error).message }); }
     if (d.getHours() !== 4 || day === lastDaily) return;
     lastDaily = day;
-    try { log('daily', { deleted: db.daily(now, PERMANENT) }); } catch (e) { log('error', { ev: 'daily', msg: (e as Error).message }); }
+    try { db.daily(now); log('daily', {}); } catch (e) { log('error', { ev: 'daily', msg: (e as Error).message }); }
   }, 60_000);
 
   await new Promise<void>((ok) => server.listen(port, ok));

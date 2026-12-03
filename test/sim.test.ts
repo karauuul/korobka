@@ -11,7 +11,7 @@ import WebSocket from 'ws';
 import { z } from 'zod';
 import { GameError, type GameDef } from '../src/games/types.ts';
 import type { Avatar } from '../src/shared/avatar.ts';
-import type { RoomView, ServerMsg } from '../src/shared/protocol.ts';
+import { CLOSE, type RoomView, type ServerMsg } from '../src/shared/protocol.ts';
 import type { View as CnView } from '../src/games/codenames/types.ts';
 import { start } from '../src/server/main.ts';
 import { DatabaseSync } from 'node:sqlite';
@@ -992,6 +992,105 @@ test('корона не йде тому, хто від’єднується чи
   }
 });
 
+// Кімната на один вечір (decisions-log 2026-12-03): 2 год після того, як пішов останній, кімната геть з пам’яті й БД, код
+// вільний, партії лишаються, а новий власник того самого коду їх не бачить. Годинник кімнат керований, sweep викликається явно
+test('кімната на один вечір: геть рівно через 2 год після останнього, з людьми лишається, код наново без старих перемог', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const clock = fakeClock(), H2 = 2 * 3600_000;
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, clock });
+  port = srv.port;
+  const [A, B] = ['Аня', 'Богдан'].map((n) => new Bot(n));
+  try {
+    for (const b of [A, B]) await b.profile();
+    code = (await A.http('POST', '/api/rooms')).body.code;
+    for (const b of [A, B]) await b.connect();
+    ok(await A.send({ t: 'game.launch' }));
+    ok(await A.act('start'));
+    for (let i = 0; i < 2; i++) ok(await B.act('point'));
+    const win = ok(await B.act('point'));
+    await A.until((x) => x.rev >= win.rev && x.evening.length === 1);
+    // хтось на зв’язку: кімната лишається, хоч updated_at у БД давній
+    const db = openDb(dataDir);
+    db.touchRoom(clock.now() - 3 * H2, code);
+    db.close();
+    clock.advance(3 * H2);
+    assert.deepEqual(srv.hub.sweep(), []);
+    // B вийшов насовсім, A закрив вкладку: відлік від того, хто пішов останнім
+    ok(await B.send({ t: 'room.leave' }));
+    clock.advance(60_000);
+    A.ws!.close();
+    await poll(() => srv.hub.live.get(code)!.clients.size === 0, 'кімната без сокетів');
+    clock.advance(H2 - 1);
+    assert.deepEqual(srv.hub.sweep(), []);
+    assert.equal((await A.http('GET', `/api/rooms/${code}`)).status, 200);
+    clock.advance(1);
+    assert.deepEqual(srv.hub.sweep(), [code]);
+    assert.equal(srv.hub.live.has(code), false);
+    assert.equal((await A.http('GET', `/api/rooms/${code}`)).status, 404);
+    A.open();
+    assert.equal(await A.closeCode(), CLOSE.NO_ROOM);
+    // партія лишилась без кімнати; той самий код наново: нова компанія без старих перемог і вечора
+    const raw = new DatabaseSync(join(dataDir, 'app.db'));
+    assert.deepEqual((raw.prepare('SELECT room FROM matches').all() as { room: string | null }[]).map((m) => m.room), [null]);
+    raw.close();
+    const again = openDb(dataDir);
+    again.createRoom(code, null, 'codenames', clock.now(), clock.now());
+    again.close();
+    for (const b of [A, B]) await b.connect();
+    const r = await A.until((x) => x.members.length === 2);
+    assert.deepEqual([r.evening.length, ...r.members.map((m) => [m.wins, m.plays])], [0, [0, 0], [0, 0]]);
+  } finally {
+    [A, B].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('кімната на один вечір через рестарт: хто не повернувся, втрачає кімнату за 2 год; запас тихого рестарту нічого не видаляє', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const clock = fakeClock(), H2 = 2 * 3600_000, resume = 800;
+  const opts = { port: 0, dataDir, games: { codenames: fake }, resume, clock };
+  let srv = await start(opts);
+  port = srv.port;
+  const [A, B] = ['Аня', 'Богдан'].map((n) => new Bot(n));
+  try {
+    for (const b of [A, B]) await b.profile();
+    const one = (await A.http('POST', '/api/rooms')).body.code as string;
+    const two = (await B.http('POST', '/api/rooms')).body.code as string;
+    A.open(one);
+    B.open(two);
+    await A.until(() => true);
+    await B.until(() => true);
+    await srv.close();
+    for (const b of [A, B]) assert.equal(await b.closeCode(), 1012);
+    // рестарт: A повертається, B ні. Кімната B не завантажена, відлік від зупинки (stop() записав updated_at)
+    srv = await start({ ...opts, port });
+    A.open(one);
+    await A.until(() => true);
+    clock.advance(H2 - 1);
+    assert.deepEqual(srv.hub.sweep(), []);
+    clock.advance(1);
+    assert.deepEqual(srv.hub.sweep(), [two]);
+    assert.deepEqual([(await A.http('GET', `/api/rooms/${one}`)).status, (await A.http('GET', `/api/rooms/${two}`)).status], [200, 404]);
+    // A пішов, процес зупинився й піднявся через 3 год: у запасі тихого рестарту кімнату не чіпаємо, A встигає повернутись
+    A.ws!.close();
+    await poll(() => srv.hub.live.get(one)!.clients.size === 0, 'кімната без сокетів');
+    await srv.close();
+    clock.advance(3 * H2 / 2);
+    srv = await start({ ...opts, port });
+    assert.deepEqual(srv.hub.sweep(), []);
+    A.open(one);
+    await A.until(() => true);
+    clock.advance(resume + 51);
+    assert.deepEqual(srv.hub.sweep(), []);
+    assert.equal(srv.hub.live.has(one), true);
+  } finally {
+    [A, B].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('порядок учасників з однаковим joined_at той самий після повторного відкриття БД', () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
   let db = openDb(dataDir);
@@ -1025,28 +1124,64 @@ for (const from of [2, 3]) test(`міграція 4 з версії ${from}: п�
   match.run('3333', now - 17 * H, now - 16 * H);
   match.run('3333', now - 8.5 * H, now - 8 * H);
   room.run('4444', null, 5000);                 // без партій: остання активність
-  old.close();
-  const db = openDb(dataDir);
+  // міграція 5 далі видаляє всі кімнати, тож четверта йде напряму на старій БД
   try {
-    assert.deepEqual(['1111', '2222', '3333', '4444'].map((c) => db.room(c)!.evening_at), [now - 8 * H, now - H, now - 9 * H, 5000]);
-    assert.equal(db.played('1111', db.room('1111')!.evening_at).length, 3);
-    db.setEvening(1, '1111');   // стовпець є: запис не падає з «no column named evening_at»
+    (MIGRATIONS[3] as (db: DatabaseSync) => void)(old);
+    const at = (c: string) => (old.prepare('SELECT evening_at FROM rooms WHERE code = ?').get(c) as { evening_at: number }).evening_at;
+    assert.deepEqual(['1111', '2222', '3333', '4444'].map(at), [now - 8 * H, now - H, now - 9 * H, 5000]);
+    assert.equal((old.prepare('SELECT COUNT(*) AS n FROM matches WHERE room = ? AND finished_at >= ?').get('1111', at('1111')) as { n: number }).n, 3);
   } finally {
-    db.close();
+    old.close();
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
 
-test('кімнати, куди ніхто не зайшов, прибирає хвилинне завдання; permanent і живі лишаються', () => {
+// Кімнати на один вечір (decisions-log 2026-12-03): міграція 5 видаляє всі старі кімнати й учасників, а партії лишаються без кімнати
+test('міграція 5: старі кімнати геть, партії лишаються; код, виданий наново, не бачить старих партій', () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
-  const db = openDb(dataDir);
+  const file = join(dataDir, 'app.db');
+  const old = new DatabaseSync(file);
+  for (const m of MIGRATIONS.slice(0, 4)) if (typeof m === 'string') old.exec(m); else m(old);
+  old.exec('PRAGMA user_version = 4');
+  const room = old.prepare(`INSERT INTO rooms(code, owner, pick, session, memory, rev, created_at, updated_at) VALUES (?, 'u1', 'codenames', NULL, '{}', 0, 0, ?)`);
+  const match = old.prepare(`INSERT INTO matches(room, game, players, result, started_at, finished_at) VALUES (?, 'codenames', ?, '{"players":[],"winners":[]}', 1, 2)`);
+  room.run('1111', Date.now());   // свіжа постійна кімната теж іде геть
+  room.run('2222', 0);
+  for (const c of ['1111', '2222']) old.prepare('INSERT INTO members(room, user, joined_at) VALUES (?, ?, 0)').run(c, 'u1');
+  const players = JSON.stringify([{ id: 'u1', won: 1 }, { id: 'u2', won: 0 }]);
+  for (const c of ['1111', '1111', '2222']) match.run(c, players);
+  old.close();
+  const raw = () => {
+    const d = new DatabaseSync(file);
+    try {
+      return {
+        matches: (d.prepare('SELECT room, players FROM matches ORDER BY id').all() as { room: string | null; players: string }[]).map((m) => ({ ...m })),
+        members: (d.prepare('SELECT COUNT(*) AS n FROM members').get() as { n: number }).n,
+        fk: d.prepare('PRAGMA foreign_key_check').all().length,
+      };
+    } finally { d.close(); }
+  };
+  let db = openDb(dataDir);
   try {
-    for (const c of ['1111', '2222', '3333', '4444']) db.createRoom(c, null, 'codenames', 0, 0);
-    db.addMember('1111', 'u', 0);
-    assert.equal(db.orphans(1, ['3333', '4444']), 1);
-    assert.deepEqual(['1111', '2222', '3333', '4444'].map((c) => !!db.room(c)), [true, false, true, true]);
-  } finally {
+    assert.deepEqual([db.room('1111'), db.room('2222')], [undefined, undefined]);
     db.close();
+    assert.deepEqual(raw(), { matches: [0, 1, 2].map(() => ({ room: null, players })), members: 0, fk: 0 });
+    db = openDb(dataDir);
+    // той самий код наново: ні перемог, ні партій вечора від попередньої компанії
+    db.createRoom('1111', 'u3', 'codenames', 10, 10);
+    assert.deepEqual([db.stats('1111'), db.played('1111', 0)], [[], []]);
+    // нова схема: видалення кімнати лишає її партію з room = NULL, а не стирає каскадом
+    db.addMember('1111', 'u3', 10);
+    db.addMatch('1111', 'codenames', players, '{"players":[],"winners":[]}', 11, 12);
+    assert.equal(db.stats('1111').length, 2);
+    assert.deepEqual(db.expire(9, []), [], 'межа: updated_at пізніше за before');
+    assert.deepEqual(db.expire(10, ['1111']), [], 'keep');
+    assert.deepEqual(db.expire(10, []), ['1111']);
+    db.close();
+    const after = raw();
+    assert.deepEqual([after.matches.length, after.matches.every((m) => m.room === null), after.members, after.fk], [4, true, 0, 0]);
+  } finally {
+    try { db.close(); } catch { /* уже закрита */ }
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
