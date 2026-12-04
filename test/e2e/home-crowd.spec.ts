@@ -27,7 +27,9 @@ const ctxAt = (w: keyof typeof WIDTHS, state: BrowserContextOptions['storageStat
   ({ viewport: WIDTHS[w], isMobile: w < 500, hasTouch: w < 500, storageState: state, ...extra });
 
 async function crowd(browser: Browser, baseURL: string) {
-  const ctx = await browser.newContext({ viewport: WIDTHS[1440], permissions: ['clipboard-read', 'clipboard-write'] });
+  // своя адреса й для хоста: кімнати цих тестів не з’їдають ліміт створення (10 за хвилину) у решти паралельних тестів
+  const ip = `10.${Math.floor(Math.random() * 250)}.250.1`;
+  const ctx = await browser.newContext({ viewport: WIDTHS[1440], permissions: ['clipboard-read', 'clipboard-write'], extraHTTPHeaders: { 'x-real-ip': ip } });
   const host = await ctx.newPage();
   await host.goto('/');
   await host.fill('#nick', 'Я-керую-тут-усім');
