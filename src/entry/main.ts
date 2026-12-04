@@ -427,10 +427,26 @@ async function copyLink() {
 }
 let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
+let leaving = false;
 async function leaveRoom() {
   const room = st.room;
-  if (!room) return;
-  try { await fetch(`/api/rooms/${room.code}/leave`, { method: 'POST', signal: AbortSignal.timeout(8000) }); } catch { /* сервер прибере кімнату сам через 2 год */ }
+  if (!room || leaving) return;
+  leaving = true;
+  const btn = $('#slot .leave');
+  btn.setAttribute('aria-busy', 'true');
+  let status = 0;
+  try { status = (await fetch(`/api/rooms/${room.code}/leave`, { method: 'POST', signal: AbortSignal.timeout(8000) })).status; } catch { /* мережа */ }
+  leaving = false;
+  btn.removeAttribute('aria-busy');
+  // 404: мене там уже немає (вийшов з іншої вкладки), це теж вихід. Інакше кімната лишається, і вихід можна повторити (рев’ю #34)
+  if (status !== 204 && status !== 404) {
+    st.err = status === 429 ? S.codeTooMany : S.offline;
+    paintSlot();
+    shake($('#slot .hkeys'), 0.8);
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { st.err = ''; paintSlot(); }, 2400);
+    return;
+  }
   st.room = null;
   st.copied = false;
   paintAll(true);
