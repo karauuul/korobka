@@ -7,9 +7,9 @@ import { randomInt } from 'node:crypto';
 import { pipeline } from 'node:stream';
 import { createGzip, gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
-import { GAMES, GAME_IDS, READY, isGame } from '../games/meta.ts';
+import { GAMES, GAME_IDS, READY, isGame, type GameId } from '../games/meta.ts';
 import { codenames } from '../games/codenames/rules.ts';
-import { CLOSE, type Champ, type Friends, type IndexBoot, type Person, type ProfileUpdate, type RateRow, type RoomBoot, type UserId } from '../shared/protocol.ts';
+import { CLOSE, type Champ, type Film, type Friends, type IndexBoot, type Person, type ProfileUpdate, type RateRow, type RoomBoot, type UserId } from '../shared/protocol.ts';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { S } from '../shared/strings/index.ts';
 import { isCode, isRoomId } from '../shared/text.ts';
@@ -194,15 +194,17 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     const rows = db.friendsOf(me), known = new Set(rows.map((r) => r.id));
     const pick = (f: (r: (typeof rows)[number]) => boolean) => rows.filter(f).flatMap((r) => person(r.id) ?? []);
     const ok = pick((r) => !!r.ok), on = hub.present(ok.map((f) => f.id));
-    const friends = ok.map((f) => (on.has(f.id) ? { ...f, room: true } : f));
+    // хто на зв’язку, нагорі: у кімнаті, далі на головній, далі решта (у порядку дружби)
+    const rank = (id: UserId) => { const o = on.get(id); return o === 'room' ? 0 : o === 'site' ? 1 : 2; };
+    const friends = ok.map((f) => (on.has(f.id) ? { ...f, on: on.get(f.id) } : f)).sort((a, b) => rank(a.id) - rank(b.id));
     const played = db.coPlayers(me).filter((x) => !known.has(x.id) && db.isAccount(x.id)).flatMap((x) => person(x.id) ?? []);
-    return { friends, incoming: pick((r) => !r.ok && r.asker !== me), outgoing: pick((r) => !r.ok && r.asker === me), played, rating: rating(me, friends.map((f) => f.id)) };
+    const history = db.history(me).flatMap((m) => (isGame(m.game) ? [{ game: m.game, at: m.at, won: !!m.won, place: m.place, players: m.players }] : []));
+    return { friends, incoming: pick((r) => !r.ok && r.asker !== me), outgoing: pick((r) => !r.ok && r.asker === me), played, rating: rating(me, friends.map((f) => f.id)), history };
   }
   /** Чемпіони на плитках ігор: акаунт бачить перше місце серед себе й друзів, гість переможців цього вечора. */
-  function champs(me: UserId | null, room: ReturnType<typeof hub.peek>): IndexBoot['champs'] {
+  function champs(me: UserId | null, room: ReturnType<typeof hub.peek>, rate: Friends['rating'] | null): IndexBoot['champs'] {
     const out: IndexBoot['champs'] = {};
-    if (me && db.isAccount(me)) {
-      const rate = rating(me, db.friendsOf(me).filter((r) => r.ok).map((r) => r.id));
+    if (rate) {
       for (const [game, rows] of Object.entries(rate) as [keyof typeof GAMES, RateRow[]][]) {
         const top = rows.filter((r) => r.place === 1 && r.wins > 0).slice(0, 3);
         if (top.length) out[game] = top.map(({ name, avatar, wins, me: mine }) => ({ name, avatar, wins, me: mine }));
@@ -218,6 +220,21 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       const top: Champ[] = [...wins].filter(([id, n]) => n === best && best > 0 && names.has(id)).slice(0, 3)
         .map(([id, n]) => ({ name: names.get(id)!.name, avatar: names.get(id)!.avatar, wins: n, me: id === me }));
       if (top.length) out[game] = top;
+    }
+    return out;
+  }
+  /** Плівка вечора під плитою гри (прототип home-pitch/zrist-v2, stripesHtml): рядок кольорів переможців на кожну партію вечора
+   *  цієї гри в чинній кімнаті; в акаунта зверху смуга рейтингу серед мене й друзів (колір, перемоги). Лише кольори фішок. */
+  function film(room: ReturnType<typeof hub.peek>, rate: Friends['rating'] | null): IndexBoot['film'] {
+    const out: IndexBoot['film'] = {};
+    const colors = new Map(room?.members.map((m) => [m.id, m.avatar.c]));
+    for (const game of GAME_IDS) {
+      const rows = (room?.evening ?? []).filter((m) => m.game === game && m.winners.length)
+        .map((m) => [...new Set(m.winners)].flatMap((w) => colors.get(w) ?? []));
+      const band = (rate?.[game] ?? []).filter((r) => r.wins > 0).map((r) => ({ c: r.avatar.c, n: r.wins }));
+      const f: Film = { rows: rows.filter((r) => r.length) };
+      if (band.length > 1) f.band = band;   // смуга з одного кольору нічого не порівнює
+      if (f.rows.length || f.band) out[game as GameId] = f;
     }
     return out;
   }
@@ -248,16 +265,19 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   };
   const indexBoot = (id: UserId | null, gone?: string | null): IndexBoot => {
     const me = hub.profile(id), r = me ? backRoom(me) : null;
+    if (id) hub.visit(id);   // головна: «на сайті» для друзів (присутність без сокета)
+    const rate = id && db.isAccount(id) ? rating(id, db.friendsOf(id).filter((x) => x.ok).map((x) => x.id)) : null;
     return {
       me,
       room: r && {
         id: r.id, code: r.code, game: r.game, host: r.members.some((m) => m.host && m.id === me!.id), owner: r.owner === me!.id,
-        members: r.members.map(({ id: m, name, avatar, online, wins, host }) => ({ id: m, name, avatar, online, wins, host, me: m === me!.id })),
+        members: r.members.map(({ id: m, name, avatar, online, wins, won, host }) => ({ id: m, name, avatar, online, wins, won, host, me: m === me!.id })),
       },
       // ?gone без цифр: закрита кімната з новим id; цифри лише в старого цифрового посилання
       ...(gone != null && !r ? { gone: isCode(gone) ? gone : '' } : {}),
       auth: authOf(id),
-      champs: champs(id, r),
+      champs: champs(id, r, rate),
+      film: film(r, rate),
     };
   };
   const roomBoot = (me: ReturnType<typeof hub.profile>, id: string): RoomBoot | null => {

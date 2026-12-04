@@ -2,7 +2,7 @@
 // Сокет: wss://<PUBLIC_URL>/ws?room=<id>. Відкриття сокета і є room.join, reconnect це той самий URL. id незмінний, code лише 4 цифри для вводу.
 import type { GameId } from '../games/meta.ts';
 import type { Outcome } from '../games/types.ts';
-import type { Avatar } from './avatar.ts';
+import type { Avatar, AvatarColor } from './avatar.ts';
 
 export type UserId = string;
 export type Profile = { id: UserId; name: string; avatar: Avatar };   // = рядок users
@@ -32,7 +32,12 @@ export type RoomView = {
 
 /** Людина чинної кімнати на головній: me лише в мене, wins перемоги цього вечора, host: зараз керує (корона на плиті). id для меню
  *  гравця того, хто керує (передати керування, прибрати): той самий, що всі учасники й так бачать у RoomView. */
-export type HomeMember = { id: UserId; name: string; avatar: Avatar; online: boolean; me: boolean; wins: number; host: boolean };
+export type HomeMember = { id: UserId; name: string; avatar: Avatar; online: boolean; me: boolean; wins: number; host: boolean;
+  /** Перемоги вечора по одній, від найдавнішої: гра кожної (цеглинки на плиті людини). */
+  won: GameId[] };
+/** Плівка вечора під плитою гри: рядок на кожну партію вечора з переможцем (кольори переможців), в акаунта ще й смуга рейтингу
+ *  серед мене й друзів (колір і перемоги кожного, від лідера). Лише кольори: хто саме, видно в поповері рейтингу. */
+export type Film = { rows: AvatarColor[][]; band?: { c: AvatarColor; n: number }[] };
 /** Boot JSON сторінок (4.3). room: остання ще чинна кімната, куди можна повернутися того самого вечора (product-v3, розділ 3). */
 export type IndexBoot = {
   me: Profile | null;
@@ -44,16 +49,19 @@ export type IndexBoot = {
   auth: 'off' | 'guest' | 'account' | 'pending';
   /** Чемпіон гри на плитці: в акаунта перше місце серед мене й друзів, у гостя переможці цього вечора в цій грі. */
   champs: Partial<Record<GameId, Champ[]>>;
+  film: Partial<Record<GameId, Film>>;
 };
 export type Champ = { name: string; avatar: Avatar; wins: number; me: boolean };
 /** Людина в профілі: друг, запит, той, з ким грали. */
 export type Person = { id: UserId; name: string; avatar: Avatar };
-/** Друг у профілі: room, якщо зараз на зв’язку в якійсь кімнаті (присутність, без того, в якій). */
-export type Friend = Person & { room?: boolean };
+/** Друг у профілі: on, якщо зараз на зв’язку: у якійсь кімнаті чи на головній (присутність, без того, де саме). */
+export type Friend = Person & { on?: 'room' | 'site' };
+/** Партія з історії акаунта: лише своя участь (гра, коли, перемога чи місце, скільки було за столом), без кімнати й логу. */
+export type PastMatch = { game: GameId; at: number; won: boolean; place: number | null; players: number };
 /** Рядок рейтингу серед мене й друзів за грою: рівні перемоги дають спільне місце. */
 export type RateRow = Person & { wins: number; plays: number; place: number; me: boolean };
 /** GET /api/friends (лише акаунт). played: акаунти, з якими була спільна завершена партія, ще не друзі й без запиту. */
-export type Friends = { friends: Friend[]; incoming: Person[]; outgoing: Person[]; played: Person[]; rating: Partial<Record<GameId, RateRow[]>> };
+export type Friends = { friends: Friend[]; incoming: Person[]; outgoing: Person[]; played: Person[]; rating: Partial<Record<GameId, RateRow[]>>; history: PastMatch[] };
 /** startedAt: початок сесії, що йде (хвилини гри на кроці профілю); now: годинник сервера, від нього рахує клієнт. */
 export type RoomBoot = {
   me: Profile | null; id: string; code: string; game: GameId | null; startedAt: number | null; now: number;
@@ -70,7 +78,9 @@ export type ClientMsg =
   | { t: 'hb' };
 
 export type ServerMsg =
-  | { t: 'welcome'; me: Profile; build: string; now: number }
+  // pending: цей гість чекає злиття з акаунтом (product-v3 розділ 2): клієнт питає HTTP, щоб сервер злив і дав sid акаунта
+  | { t: 'welcome'; me: Profile; build: string; now: number; pending?: true }
+  | { t: 'merge' }                                  // партія, що тримала злиття, скінчилась: те саме HTTP-питання
   | { t: 'room.state'; room: RoomView }
   | { t: 'ack'; id: string; ok: true; rev: number }
   | { t: 'ack'; id: string; ok: false; code: string }   // ErrorCode або код GameError гри

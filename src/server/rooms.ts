@@ -21,7 +21,8 @@ const EVENING = 6 * 3600_000;     // новий вечір (В18)
 const EXPIRE = 2 * 3600_000;      // кімната на один вечір: геть через 2 год після того, як пішов останній (decisions-log 2026-12-03)
 const IDLE = 60_000, HB = 25_000; // heartbeat (v1 3.4)
 const FLOOD = 20;                 // повідомлень за секунду
-const TOUCH = 10 * 60_000;        // кімната з людьми без дій: updated_at рухається не рідше, ніж раз на 10 хв
+const TOUCH = 10 * 60_000;
+const SITE = 45_000;              // головна без сокета: «на сайті», якщо питала boot за останні 45 с (питає кожні 20 с)        // кімната з людьми без дій: updated_at рухається не рідше, ніж раз на 10 хв
 
 // match: номер партії в сесії (rematch +1); matchEndedAt: кінець поточної партії (over), до rematch чи toSetup. Нова сесія пише
 // обидва з запуску, тож сесія без них записана старою збіркою (legacyEnd). startUnknown: стара сесія піднялась посеред партії чи
@@ -288,7 +289,14 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
     if (!prev && next) s.matchEndedAt = now;
     commit(r, !prev && next ? { ...(next as NonNullable<Result>), game: s.game, startedAt: s.matchStartedAt, log: matchLog } : undefined);
+    if ((wasPlaying && !isPlaying) || (!prev && next)) nudge(r);
     return null;
+  }
+
+  /** Партія скінчилась: гостю, чиє злиття з акаунтом чекало її кінця, сокет каже спитати HTTP. Злити тут же не можна: рядок гостя
+   *  зникає, а sid браузера міняє лише HTTP-відповідь (main.ts identify), тож без неї браузер лишився б з мертвою cookie. */
+  function nudge(r: Room) {
+    for (const c of r.clients) if (db.pendingOf(c.user)) send(c.ws, { t: 'merge' });
   }
 
   function broadcast(r: Room) {
@@ -403,6 +411,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
         if (!r.session) return 'NO_SESSION';
         r.session = null;
         { const err = ensureSession(r, now); if (err) return err; }   // одразу нова підготовка: кімнати без неї немає
+        nudge(r);
         break;
       // Передає й прибирає власника лише сам власник: той, хто керує замість нього, не забирає кімнату собі (spec 2.8, decisions-log)
       case 'room.crown':
@@ -491,7 +500,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       clock.after(GRACE + 50, () => broadcast(r));
       if (c.user === r.ownerId) clock.after(hostGrace + 50, () => broadcast(r));
     });
-    send(ws, { t: 'welcome', me, build, now });
+    send(ws, { t: 'welcome', me, build, now, ...(db.pendingOf(me.id) ? { pending: true as const } : {}) });
     // Хто з’являється онлайн під час сесії, іде в def.join() за правилами гри; для того, хто вже за столом, join нічого не робить
     if (r.session && !mine.length && defs[r.session.game]?.join) run(r, { by: me.id, join: true }, (def, s, cx) => def.join!(s, me.id, cx));
     // перший, хто зайшов у кімнату без сесії (нова кімната, новий вечір): підготовка обраної гри одразу
@@ -522,8 +531,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const was = r ? null : resumedOf(id);
     // перемоги цього вечора (головна: цеглинки на плитах людей); вечір, що минув (В18), уже не рахується
     const ev = r ? r.evening : now - row!.updated_at < EVENING ? db.played(id, row!.evening_at).map(played) : [];
-    const wins = new Map<UserId, number>();
-    for (const m of ev) for (const w of m.winners) wins.set(w, (wins.get(w) ?? 0) + 1);
+    const won = new Map<UserId, GameId[]>();
+    for (const m of ev) for (const w of new Set(m.winners)) won.set(w, [...won.get(w) ?? [], m.game]);
     // невантажена кімната в межах запасу після рестарту: корона там, де її бачитиме перший, хто зайде (hostOf, kept)
     const kept = row?.host ?? row?.owner;
     const crown = r ? hostOf(r, now) : now - bootAt < hostGrace && kept && ids.includes(kept) ? kept : row!.owner;
@@ -536,7 +545,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       // відомого старту партії лишає початок сесії
       startedAt: started ? (cur!.startUnknown ? cur!.startedAt : cur!.matchStartedAt ?? cur!.startedAt) : null,
       members: [...names(ids).entries()].map(([u, p]) => ({
-        id: u, name: p.name, avatar: p.avatar, online: r ? shown(r, u, now) : was!.has(u), host: crown === u, wins: wins.get(u) ?? 0,
+        id: u, name: p.name, avatar: p.avatar, online: r ? shown(r, u, now) : was!.has(u), host: crown === u, wins: won.get(u)?.length ?? 0, won: won.get(u) ?? [],
       })),
       /** Партії цього вечора: лише для серверних підсумків (чемпіон гри на головній), у мережу не йде. */
       evening: ev,
@@ -579,11 +588,15 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   /** Чинна кімната за кодом (ввід 4 цифр): id або null, якщо такої немає чи її строк минув. */
   const find = (code: string) => { const id = db.roomByCode(code); return id && !expired(id) ? id : null; };
 
-  /** Присутність (council fable 5.1): хто з ids зараз має живий сокет у будь-якій кімнаті. Єдине місце, де головна й профіль
-   *  питають «хто на зв’язку»; колись другий процес замінить лише цю функцію. */
+  /** Присутність (council fable 5.1): хто з ids зараз на зв’язку: room, якщо має живий сокет у будь-якій кімнаті, site, якщо
+   *  головна питала boot за останні SITE мс (вона питає кожні 20 с, поки вкладку видно). Єдине місце, де головна й профіль питають
+   *  «хто на зв’язку»; окремий канал присутності чи другий процес колись замінить лише цю функцію й visit(). */
+  const visits = new Map<UserId, number>();
+  const visit = (id: UserId) => { visits.set(id, clock.now()); };
   function present(ids: UserId[]) {
-    const want = new Set(ids), out = new Set<UserId>();
-    for (const r of live.values()) for (const c of r.clients) if (want.has(c.user)) out.add(c.user);
+    const want = new Set(ids), out = new Map<UserId, 'room' | 'site'>(), now = clock.now();
+    for (const r of live.values()) for (const c of r.clients) if (want.has(c.user)) out.set(c.user, 'room');
+    for (const id of want) if (!out.has(id) && now - (visits.get(id) ?? -Infinity) < SITE) out.set(id, 'site');
     return out;
   }
 
@@ -667,6 +680,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }, HB),
     setInterval(() => {
       try { sweep(); } catch (e) { log('error', { ev: 'sweep', msg: (e as Error).message }); }
+      const now = clock.now();
+      for (const [id, at] of visits) if (now - at >= SITE) visits.delete(id);
     }, 60_000),
     // хтось на зв’язку, але 6 год без жодної дії (heartbeat updated_at не рухає): без цього падіння процесу без stop()
     // після рестарту почало б новий вечір (В18) і стерло історію
@@ -701,5 +716,5 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
   }
 
-  return { connect, profile, profileChanged, peek, leave, manage, create, find, present, merge, stop, sweep, live };
+  return { connect, profile, profileChanged, peek, leave, manage, create, find, present, visit, merge, stop, sweep, live };
 }

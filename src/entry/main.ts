@@ -26,7 +26,7 @@ const later = (fn: () => void, ms: number) => setTimeout(fn, still() ? 0 : ms);
 
 // У dev HTML віддає Vite без boot, тож той самий JSON беремо з GET /api/boot
 const bootTag = document.getElementById('boot');
-const boot: IndexBoot = { me: null, room: null, auth: 'off', champs: {}, ...(bootTag ? JSON.parse(bootTag.textContent ?? '{}')
+const boot: IndexBoot = { me: null, room: null, auth: 'off', champs: {}, film: {}, ...(bootTag ? JSON.parse(bootTag.textContent ?? '{}')
   : await fetch(`/api/boot${location.search}`).then((r) => r.json()).catch(() => ({}))) };
 
 // ---------- стан ----------
@@ -34,7 +34,7 @@ const me: ProfileUpdate = boot.me ? { name: boot.me.name, avatar: boot.me.avatar
 const st = {
   room: boot.room,
   /** Google: чи є вхід і хто я (product-v3 розділ 2); champs: чемпіони на плитках ігор. Оновлюються разом з boot. */
-  auth: boot.auth, champs: boot.champs,
+  auth: boot.auth, champs: boot.champs, film: boot.film,
   /** Відкритий поповер рейтингу: гра. */
   pop: null as GameId | null,
   digits: '', err: '', copied: false,
@@ -51,13 +51,13 @@ let L: Layout;
 const phone = () => L?.M === 'phone';
 const inRoom = () => !!st.room;
 
-type Person = { key: string; id: string; name: string; avatar: Avatar; me: boolean; wins: number; online: boolean; host: boolean };
+type Person = { key: string; id: string; name: string; avatar: Avatar; me: boolean; wins: number; won: GameId[]; online: boolean; host: boolean };
 /** Я першим, далі ті, хто на зв’язку, у кінці ті, хто відійшов (притьмарені). */
 function people(): Person[] {
   const mine = st.room?.members.find((m) => m.me);
-  const meP: Person = { key: 'me', id: mine?.id ?? '', name: me.name, avatar: me.avatar, me: true, wins: mine?.wins ?? 0, online: true, host: !!mine?.host };
+  const meP: Person = { key: 'me', id: mine?.id ?? '', name: me.name, avatar: me.avatar, me: true, wins: mine?.wins ?? 0, won: mine?.won ?? [], online: true, host: !!mine?.host };
   const others = (st.room?.members ?? []).filter((m) => !m.me)
-    .map((m: HomeMember): Person => ({ key: m.id, id: m.id, name: m.name, avatar: m.avatar, me: false, wins: m.wins, online: m.online, host: m.host }))
+    .map((m: HomeMember): Person => ({ key: m.id, id: m.id, name: m.name, avatar: m.avatar, me: false, wins: m.wins, won: m.won ?? [], online: m.online, host: m.host }))
     .sort((a, b) => Number(b.online) - Number(a.online));
   return [meP, ...others];
 }
@@ -114,15 +114,30 @@ function plateEl(p: Person) {
     el.innerHTML = `<div class="sl-f"><i class="pat"></i><button class="shuf" type="button" data-act="shuf" aria-label="${S.otherChip}">${ic('redo', 22, 2.2)}</button>` +
       `<i class="sp sp1"></i><button class="ps-g" type="button" data-act="glyph" aria-label="${S.otherSign}"><svg viewBox="0 0 100 100" aria-hidden="true"></svg></button>` +
       `<input class="nick" id="nick" placeholder="${S.yourNick}" aria-label="${S.yourNick}" maxlength="64" autocomplete="nickname" spellcheck="false" enterkeyhint="go">` +
-      `<i class="sp sp2"></i><span class="ps-w"><b class="ps-n num"></b></span>${CROWN}</div>`;
+      `<i class="sp sp2"></i>${WINS}${CROWN}</div>`;
   } else {
     el.innerHTML = `<div class="sl-f"><i class="pat"></i><i class="sp sp1"></i><span class="ps-g"><svg viewBox="0 0 100 100" aria-hidden="true"></svg></span>` +
-      `<b class="ps-name"></b><i class="sp sp2"></i><span class="ps-w"><b class="ps-n num"></b></span>${CROWN}` +
+      `<b class="ps-name"></b><i class="sp sp2"></i>${WINS}${CROWN}` +
       `<button class="ps-hit" type="button" data-act="all"></button></div>`;
   }
   return el;
 }
 const CROWN = '<i class="ps-k i i-crown" hidden></i>';
+const WINS = '<span class="ps-w"><span class="bricks" aria-hidden="true"></span><b class="ps-n num"></b></span>';
+/** Цеглинки вечора (прототип zrist-v2): одна на перемогу, кольору й зі значком гри. Лише на широкій плиті поза телефоном: на вузькій
+ *  вони дублюють число тонкими смужками (council neon, polish 2.11), тож там лише число. */
+const MAX_BRICKS = 5;
+function paintBricks(el: HTMLElement, won: GameId[]) {
+  const box = $('.bricks', el), show = !phone() && L.pw >= 96 ? won.slice(-MAX_BRICKS) : [];
+  const sig = show.join();
+  if (box.dataset.sig === sig) return;
+  const had = box.childElementCount;
+  box.dataset.sig = sig;
+  box.innerHTML = show.map((g) => `<i class="br" style="--bf:${GAMES[g].paint.accent};--bg:${GAMES[g].paint.edge}">` +
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${homeOf(g)?.icon ?? ''}</svg></i>`).join('');
+  // нова перемога: цеглинка падає згори й сідає на стос (лише transform/opacity)
+  if (had && show.length > had) A(box.lastElementChild, [{ transform: 'translateY(-240%)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: EO, delay: 120 });
+}
 /** Нік з дедуп-хвостом: основа обрізається трьома крапками, « 2» лишається видно. */
 function nameInto(el: HTMLElement, name: string) {
   if (el.dataset.n === name) return;
@@ -150,8 +165,9 @@ function paintPlate(el: HTMLElement, p: Person) {
   const k = $('.ps-k', el);
   k.hidden = !(inRoom() && p.host);
   k.setAttribute('aria-hidden', 'true');
-  // перемоги вечора числом
+  // перемоги вечора: число, а на широкій плиті ще й цеглинки ігор
   const w = p.wins;
+  paintBricks(el, p.won);
   el.classList.toggle('has-w', w > 0);
   const n = $('.ps-n', el);
   n.textContent = w ? String(w) : '';
@@ -257,9 +273,11 @@ function syncPeople(anim = false) {
 const ORDER = [...GAME_IDS].sort((a, b) => Number(GAMES[a].status === 'soon') - Number(GAMES[b].status === 'soon'));
 const previews = new Map<GameId, Preview>();
 
-const meta = (id: GameId) => {
+const meta = (id: GameId, rules: boolean) => {
   const g: GameMeta = GAMES[id];
-  return `<span class="hmeta num"><span>${ic('users', 16)}${g.min === g.max ? g.min : `${g.min}–${g.max}`}</span><span>${ic('clock', 16)}${S.cnMinutes(g.minutes)}</span></span>`;
+  return `<span class="hmeta num"><span>${ic('users', 16)}${g.min === g.max ? g.min : `${g.min}–${g.max}`}</span><span>${ic('clock', 16)}${S.cnMinutes(g.minutes)}</span>` +
+    // правила гри окремою сторінкою /rules/<id> (у грі «скоро» їх ще немає)
+    (rules ? `<a class="hrules" href="/rules/${id}" target="_blank" rel="noopener" aria-label="${S.rulesAria(id)}"><i class="i i-rules" aria-hidden="true"></i>${S.rules}</a>` : '') + '</span>';
 };
 function slabEl(id: GameId) {
   const g = GAMES[id], h = homeOf(id), soon = g.status === 'soon';
@@ -269,14 +287,15 @@ function slabEl(id: GameId) {
   el.setAttribute('aria-labelledby', `g-${id}`);
   el.style.cssText = `--f:${g.paint.face};--g:${g.paint.edge};--ga:${g.paint.accent}`;
   const words = g.title.split(' '), title = words.length > 1 ? `${words.slice(0, -1).join(' ')}<br> ${words.at(-1)}` : g.title;
-  el.innerHTML = `<div class="sl-f"><div class="gs-h"><div><h3 class="gs-n" id="g-${id}">${title}</h3>${meta(id)}</div>` +
+  el.innerHTML = `<div class="sl-f"><div class="gs-h"><div><h3 class="gs-n" id="g-${id}">${title}</h3>${meta(id, !soon)}</div>` +
     `<i class="ik" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${h?.icon ?? ''}</svg></i>` +
-    `<button class="champ" type="button" data-act="rate" data-g="${id}" aria-haspopup="dialog" hidden><span class="cc"></span><b class="num"></b></button></div>` +
+    `<button class="champ" type="button" data-act="rate" data-g="${id}" aria-haspopup="dialog" hidden><span class="cc"></span><i class="i i-cup" aria-hidden="true"></i><b class="num"></b></button></div>` +
     `<div class="hfan" aria-hidden="true">${h?.cover() ?? ''}</div>` +
     (soon ? `<i class="tag" data-act="soon">${S.soonTag}</i></div>`
       : `<div class="gs-b"><span class="seats"></span><button class="go" type="button" data-act="go" data-g="${id}"><span>${ic('play', 20)}${S.play}</span></button>` +
         `<button class="by" type="button" data-act="back" hidden><i class="i i-crown" aria-hidden="true"></i><span>${S.startsBy}</span><b class="by-n"></b></button></div>` +
-        `<div class="wcta" hidden><button class="call" type="button" data-act="play-friends" data-g="${id}"><span>${S.playWithFriends}</span></button></div></div>`);
+        `<div class="wcta" hidden><button class="call" type="button" data-act="play-friends" data-g="${id}"><span>${S.playWithFriends}</span></button></div></div>` +
+        `<span class="wins" aria-hidden="true"></span>`);
   if (!soon && h?.preview) {
     const pv = h.preview({ phone, meChip: (size) => chip(me.avatar, size, { me: true }), done: (d) => previewDone(id, d) });
     previews.set(id, pv);
@@ -316,6 +335,9 @@ function paintSeats() {
     let h = '';
     for (let i = 0; i < lim; i++) h += i < ppl.length ? chip(ppl[i].avatar, size, { label: ppl[i].me ? me.name || S.you : ppl[i].name, key: ppl[i].key }) : '<i></i>';
     if (rest) h += `<em class="num">+${ppl.length - lim}</em>`;
+    // за столом місць менше, ніж людей: решта дивиться (у кімнаті гра сама розсаджує перших max)
+    const watch = GAMES[id].spectators && inRoom() ? ppl.length - GAMES[id].max : 0;
+    if (watch > 0) h += `<em class="watch num" role="img" aria-label="${S.watching(watch)}"><i class="i i-eye" aria-hidden="true"></i>${watch}</em>`;
     if (box.dataset.sig === h) continue;
     const had = new Set($$('.av', box).map((a) => a.dataset.key));
     box.dataset.sig = h;
@@ -408,8 +430,32 @@ function applyLayout() {
     el.style.width = many ? '' : `${w}px`;
     el.classList.toggle('is-narrow', !many && w < 250);
   });
+  paintFilm(many);
   fitFans();
   for (const pv of previews.values()) pv.fit();
+}
+/** Плівка вечора під плитою гри (прототип zrist-v2, stripesHtml): рядок кольорів переможців на кожну партію вечора, в акаунта зверху
+ *  смуга рейтингу серед друзів. Плівка стає гранню плити й росте до стелі; лице над нею коротшає, прев’ю потім підганяється (fit).
+ *  Лише на плитах на весь зріст: у сітці 3+ ігор плита мала, і смуги лише з’їдали б її (council neon). */
+const ROW = { phone: 6, wide: 8 }, CAP = { phone: 4, wide: 5 };
+function paintFilm(many: boolean) {
+  for (const el of $$('.gs', gamesBox)) {
+    const box = el.querySelector<HTMLElement>('.wins');
+    if (!box) continue;
+    const f = many ? undefined : st.film[el.dataset.g as GameId], ph = phone();
+    const rows = [...(f?.rows ?? []).map((r) => r.map((c) => `<b data-c="${c}"></b>`).join('')),
+      ...(f?.band ? [f.band.map((x) => `<b data-c="${x.c}" style="flex-grow:${x.n}"></b>`).join('')] : [])];
+    const shown = rows.slice(-(ph ? CAP.phone : CAP.wide)), sig = shown.join('|');
+    el.classList.toggle('has-wins', shown.length > 0);
+    el.style.setProperty('--e', shown.length ? `${Math.max(12, shown.length * (ph ? ROW.phone : ROW.wide))}px` : '');
+    if (box.dataset.sig === sig) continue;
+    const had = box.childElementCount;
+    box.dataset.sig = sig;
+    // рядки знизу вгору від найдавнішої (column-reverse): свіжа партія сідає нагору стосу
+    box.innerHTML = shown.map((r, i) => `<i${f?.band && i === shown.length - 1 ? ' class="is-band"' : ''}>${r}</i>`).join('');
+    const fresh = f?.band ? box.children[box.childElementCount - 2] : box.lastElementChild;
+    if (had && shown.length > had && fresh) A(fresh, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: T.enter, easing: EO, delay: 80 });
+  }
 }
 function fitFans() {
   for (const f of $$('.hfan', gamesBox)) {
@@ -847,15 +893,18 @@ async function refresh(force = false) {
   if (document.hidden && !force) return;
   try {
     const b = (await (await fetch('/api/boot', { signal: AbortSignal.timeout(8000) })).json()) as IndexBoot;
-    const sig = (x: Pick<IndexBoot, 'room' | 'auth' | 'champs'>) => JSON.stringify([x.room, x.auth, x.champs]);
+    const sig = (x: Pick<IndexBoot, 'room' | 'auth' | 'champs' | 'film'>) => JSON.stringify([x.room, x.auth, x.champs, x.film]);
     if (sig(b) === sig(st)) return;
     st.room = b.room;
     st.auth = b.auth ?? 'off';
     st.champs = b.champs ?? {};
+    st.film = b.film ?? {};
     paintAll(true);
   } catch { /* мережа: лишаємо, що було */ }
 }
-setInterval(() => { if (inRoom()) void refresh(); }, 10_000);
+// у кімнаті кожні 10 с (компанія вечора), акаунт поза кімнатою кожні 20 с: друзі бачать його «на сайті» (присутність без сокета)
+let tick = 0;
+setInterval(() => { tick++; if (inRoom() || (st.auth === 'account' && tick % 2 === 0)) void refresh(); }, 10_000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
 // Назад з bfcache: знімаємо очікування й беремо свіжий стан
 addEventListener('pageshow', (e) => {
@@ -877,6 +926,7 @@ setupSheet({
   sound: { get: () => !isMuted(), set: (v: boolean) => setMuted(!v) },
   vibration: () => (phone() && canVibrate() ? { get: () => !isStill(), set: (v: boolean) => setStill(!v) } : null),
   auth: () => st.auth,
+  room: () => (st.room ? { url: `${location.origin}/r/${st.room.id}`, members: st.room.members.map((m) => m.id) } : null),
   async signOut() {
     try { await fetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) }); } catch { /* мережа: перезавантаження покаже, що вийшло */ }
     location.reload();

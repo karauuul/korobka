@@ -51,6 +51,17 @@ export function connect() {
   s.onclose = (e) => { if (ws === s) onClose(e.code); };
 }
 
+/** Гість чекає злиття з акаунтом (вхід Google посеред партії): будь-який HTTP-запит цього браузера дає серверу злити його й видати
+ *  sid акаунта (main.ts identify). Сокет тоді отримує новий welcome з me акаунта, перепідключатися не треба. Партія ще йде:
+ *  сервер знову відкладе, і наступну спробу дасть повідомлення merge, коли вона скінчиться. */
+let merging = false;
+async function merge() {
+  if (merging) return;
+  merging = true;
+  try { await fetch(`/api/boot?room=${encodeURIComponent(get().id)}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) }); } catch { /* мережа: спробуємо з наступним welcome */ }
+  merging = false;
+}
+
 function drop() {
   if (ws) {
     ws.onopen = ws.onmessage = ws.onclose = null;
@@ -93,6 +104,10 @@ function onMessage(m: ServerMsg) {
       stale = m.build !== __BUILD__;
       fresh = true;
       set({ me: m.me, limited: false, ...skew(m.now) });
+      if (m.pending) void merge();
+      break;
+    case 'merge':
+      void merge();
       break;
     case 'room.state': {
       if (fresh) rebase();

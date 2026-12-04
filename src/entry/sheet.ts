@@ -3,8 +3,8 @@
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { GLYPH } from '../shared/glyph.ts';
 import { A, EIN, EO, SPR, still } from '../shared/motion.ts';
-import type { Friends, IndexBoot, Person, ProfileUpdate } from '../shared/protocol.ts';
-import { GAMES, type GameId } from '../games/meta.ts';
+import type { Friends, IndexBoot, PastMatch, Person, ProfileUpdate } from '../shared/protocol.ts';
+import { GAMES, type GameId, type GameMeta } from '../games/meta.ts';
 import { S } from '../shared/strings/index.ts';
 import { clipNick } from '../shared/text.ts';
 import { chip, googleMark, ic } from './chips.ts';
@@ -13,6 +13,8 @@ type Toggle = { get(): boolean; set(v: boolean): void };
 type Api = {
   phone(): boolean; me: ProfileUpdate; changed(spin?: boolean): void; sound: Toggle; vibration(): Toggle | null;
   auth(): IndexBoot['auth']; signOut(): Promise<void>;
+  /** Чинна кімната цього вечора: посилання, щоб покликати друга, і хто вже там. */
+  room(): { url: string; members: string[] } | null;
 };
 let api: Api;
 export const setupSheet = (a: Api) => { api = a; };
@@ -43,14 +45,26 @@ function html() {
 let friends: Friends | null = null, rateG: GameId | null = null;
 const who = (p: Person, tail: string, act = '') =>
   `<div class="fr-r"${act}>${chip(p.avatar, 34)}<span>${esc(p.name)}</span>${tail}</div>`;
+const DAY = new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'short' });
+/** Своя участь у партії: перемога, місце (гра з місцями), поразка або лише зіграно (гра без переможця). */
+const outcome = (m: PastMatch) => (m.won ? S.won : m.place === null ? S.playedOnly : (GAMES[m.game] as GameMeta).result === 'places' ? S.place(m.place) : S.lost);
 function friendsHtml(f: Friends) {
   const games = (Object.keys(f.rating) as GameId[]).filter((g) => f.rating[g]?.length);
   if (!rateG || !games.includes(rateG)) rateG = games[0] ?? null;
+  const room = api.room();
+  // друг на зв’язку: де він; покликати можна лише в чинну кімнату, посиланням (model розділ 2: без сповіщень-запрошень)
+  const friend = (p: Friends['friends'][number]) => {
+    if (room?.members.includes(p.id)) return `<small class="is-on">${S.friendWithMe}</small>`;
+    const on = p.on ? `<small class="is-on">${p.on === 'room' ? S.friendHere : S.friendSite}</small>` : '';
+    return on + (room ? `<button class="bt inv" type="button" data-fi="${esc(p.id)}" aria-label="${esc(S.inviteAria(p.name))}"><span>${S.invite}</span><span>${S.copied}</span></button>` : '');
+  };
   const list = [
     ...f.incoming.map((p) => who(p, `<button class="bt" type="button" data-fa="${p.id}">${S.accept}</button>`)),
-    ...f.friends.map((p) => who(p, p.room ? `<small>${S.friendHere}</small>` : '')),
+    ...f.friends.map((p) => who(p, friend(p))),
     ...f.outgoing.map((p) => who(p, `<small>${S.asked}</small>`)),
   ].join('');
+  const past = f.history.slice(0, 8).map((m) => `<div class="hi-r${m.won ? ' is-won' : ''}"><span>${GAMES[m.game].title}</span>` +
+    `<small class="num">${DAY.format(m.at)}</small><b>${outcome(m)}</b></div>`).join('');
   const played = f.played.map((p) => who(p, `<button class="add" type="button" data-fq="${p.id}" aria-label="${esc(S.addFriend(p.name))}">${ic('plus', 18, 2.4)}</button>`)).join('');
   const rows = rateG ? (f.rating[rateG] ?? []).slice(0, 5).map((r) =>
     `<div class="rr${r.me ? ' is-me' : ''}"><span class="k num">${r.place}</span>${chip(r.avatar, 32)}<span>${esc(r.name)}</span><b class="num">${r.wins}</b><small class="num">${S.ofPlays(r.plays)}</small></div>`).join('') : '';
@@ -58,7 +72,28 @@ function friendsHtml(f: Friends) {
     (played ? `<div class="ac-t">${S.playedWith}</div><div class="fl">${played}</div>` : '') +
     (rows ? `<div class="ac-t">${S.rating}</div>` +
       (games.length > 1 ? `<div class="seg" role="group" aria-label="${S.rating}">${games.map((g) => `<button type="button" data-rg="${g}" class="${g === rateG ? 'is-on' : ''}" aria-pressed="${g === rateG}">${GAMES[g].title}</button>`).join('')}</div>` : '') +
-      `<div class="rt">${rows}</div>` : '');
+      `<div class="rt">${rows}</div>` : '') +
+    (past ? `<div class="ac-t">${S.history}<i class="num">${f.history.length}</i></div><div class="hl">${past}</div>` : '');
+}
+/** Покликати друга: на сенсорному телефоні системне «Поділитися», інакше посилання в буфер («Скопійовано» лише після успіху).
+ *  Не вийшло: посилання виділеним полем на місці кнопки, його копіюють руками. */
+async function invite(b: HTMLElement) {
+  const room = api.room();
+  if (!room) return;
+  if (api.phone() && typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ url: room.url }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(room.url);
+    b.classList.add('is-done');
+    setTimeout(() => b.classList.remove('is-done'), 2400);
+  } catch {
+    const inp = Object.assign(document.createElement('input'), { className: 'inv-url', readOnly: true, value: room.url });
+    inp.setAttribute('aria-label', S.copyLink);
+    b.replaceWith(inp);
+    inp.focus();
+    inp.select();
+  }
 }
 function paintFriends() {
   const box = root.querySelector<HTMLElement>('#acFriends');
@@ -116,6 +151,7 @@ function onClick(e: MouseEvent) {
   if (b.hasAttribute('data-x')) return closeSheet();
   if (b.hasAttribute('data-out')) { b.setAttribute('aria-busy', 'true'); return void api.signOut(); }
   if (b.dataset.fa) return void loadFriends('/api/friends/accept', { id: b.dataset.fa });
+  if (b.dataset.fi) return void invite(b);
   if (b.dataset.fq) { b.setAttribute('aria-busy', 'true'); return void loadFriends('/api/friends/ask', { id: b.dataset.fq }); }
   if (b.dataset.rg) {
     rateG = b.dataset.rg as GameId;
