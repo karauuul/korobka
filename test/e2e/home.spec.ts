@@ -164,3 +164,36 @@ for (const w of [1440, 390] as const) {
     await expect(p.locator('#nick')).toHaveValue('Іван');
   });
 }
+
+// Аудит фокуса (merged 10.2): Tab по головній, кільце кожної цілі контрастне до тла під ним (≥ 3:1, WCAG 1.4.11), і на світлих плитах людей
+for (const w of [1440, 390] as const) {
+  test(`${w}: кільце фокуса видно на кожній цілі головної`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: w === 1440 ? { width: 1440, height: 900 } : { width: 390, height: 844 } });
+    await ctx.addInitScript(() => sessionStorage.setItem('kb-in', '1'));
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await page.locator('.ps').first().waitFor();
+    const seen = new Set<string>(), bad: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      const f = await page.evaluate(() => {
+        const e = document.activeElement as HTMLElement | null;
+        if (!e || e === document.body) return null;
+        const cs = getComputedStyle(e), rgb = (s: string) => (s.match(/[\d.]+/g) ?? []).map(Number);
+        const lum = ([r, g, b]: number[]) => [r, g, b].map((c) => (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).reduce((a, c, k) => a + c * [0.2126, 0.7152, 0.0722][k], 0);
+        // кільце зовні (offset ≥ 0) лежить на тлі предка: перший непрозорий
+        let n: HTMLElement | null = parseFloat(cs.outlineOffset) >= 0 ? e.parentElement : e, bg: number[] | null = null;
+        for (; n; n = n.parentElement) { const v = rgb(getComputedStyle(n).backgroundColor); if (v.length === 3 || (v.length === 4 && v[3] > 0.5)) { bg = v; break; } }
+        const oc = rgb(cs.outlineColor), [a, b] = [lum(oc), bg ? lum(bg) : 0];
+        return { key: `${e.className}|${e.getAttribute('aria-label') ?? e.textContent?.trim().slice(0, 20)}`, ring: cs.outlineStyle !== 'none' || cs.boxShadow !== 'none', ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), shadow: cs.boxShadow !== 'none' };
+      });
+      if (!f) continue;
+      if (seen.has(f.key)) break;
+      seen.add(f.key);
+      if (!f.ring || (!f.shadow && f.ratio < 3)) bad.push(`${f.key}: ${f.ratio.toFixed(2)}`);
+    }
+    expect(seen.size, 'цілей фокуса').toBeGreaterThan(8);
+    expect(bad, 'кільце зливається з тлом').toEqual([]);
+    await ctx.close();
+  });
+}

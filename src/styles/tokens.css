@@ -1,8 +1,17 @@
 /* коробка «Іскра» v6: токени (agent/design/v6/kit.mjs). Лише темна тема. Шрифти свої (scripts/fonts.sh), без Google Fonts.
    Об’єм один на всю систему: лице над гранню того самого кольору й коротка нейтральна тінь. Світіння, радіальних плям,
    text-shadow і розмиття немає (scripts/lint-css.ts). */
-@font-face{font-family:"Onest";src:url(/fonts/onest.v1.woff2) format("woff2");font-weight:400 700;font-display:block}
-@font-face{font-family:"Unbounded";src:url(/fonts/unbounded.v1.woff2) format("woff2");font-weight:500 700;font-display:block}
+/* swap: текст видно одразу (без FOIT), поки шрифт вантажиться, системним шрифтом, підігнаним під метрики Onest і Unbounded
+   (size-adjust від середньої ширини українського тексту, ascent/descent з hhea): рядки й кнопки не стрибають, коли шрифт приходить.
+   Кегль плиток рахується з таблиць метрик (shared/fit.ts), не з відмальованого тексту, тож і він не міняється. */
+@font-face{font-family:"Onest";src:url(/fonts/onest.v1.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Unbounded";src:url(/fonts/unbounded.v1.woff2) format("woff2");font-weight:500 700;font-display:swap}
+@font-face{font-family:"Onest Fallback";src:local("Arial"),local("ArialMT"),local("Helvetica"),local("Liberation Sans"),local("Roboto");font-weight:400 500;
+  size-adjust:104.9%;ascent-override:92.5%;descent-override:29.1%;line-gap-override:0%}
+@font-face{font-family:"Onest Fallback";src:local("Arial Bold"),local("Arial-BoldMT"),local("Helvetica Bold"),local("Liberation Sans Bold"),local("Roboto Bold");font-weight:600 700;
+  size-adjust:98.9%;ascent-override:98.1%;descent-override:30.8%;line-gap-override:0%}
+@font-face{font-family:"Unbounded Fallback";src:local("Arial Bold"),local("Arial-BoldMT"),local("Helvetica Bold"),local("Liberation Sans Bold"),local("Roboto Bold");font-weight:500 700;
+  size-adjust:127%;ascent-override:78.3%;descent-override:19.3%;line-gap-override:0%}
 
 :root{
   color-scheme:dark;
@@ -75,8 +84,8 @@
   --rail:224px;
 
   /* шрифти: Unbounded лише великі заголовки, слово підказки, рахунок і слова на плитках */
-  --font-display:"Unbounded",system-ui,sans-serif;
-  --font-body:"Onest",system-ui,sans-serif;
+  --font-display:"Unbounded","Unbounded Fallback",system-ui,sans-serif;
+  --font-body:"Onest","Onest Fallback",system-ui,sans-serif;
 
   /* шкала: 13, 15, 20, 32, 64 */
   --fs-hero:64px; --fs-d1:64px; --fs-h1:32px; --fs-h2:20px; --fs-h3:20px;

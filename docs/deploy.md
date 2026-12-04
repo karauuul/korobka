@@ -113,7 +113,19 @@ ssh -F none -o BatchMode=yes root@100.80.115.57 'cd /root/korobka && docker comp
 
 ## Змінні середовища
 
-Окрім `PUBLIC_URL`, `SESSION_SECRET` і Google (вище): `TRUST_PROXY` (регулярка адреси проксі, чий `X-Real-IP` беремо; за замовчуванням loopback і docker bridge 172.16/12) і `MAX_ROOMS` (живих кімнат на процес, 300). CSP `connect-src` бере `wss://` з `PUBLIC_URL`.
+Окрім `PUBLIC_URL`, `SESSION_SECRET` і Google (вище): `SESSION_SECRET_OLD` (ротація, нижче), `TRUST_PROXY` (регулярка адреси проксі, чий `X-Real-IP` беремо; за замовчуванням loopback і docker bridge 172.16/12) і `MAX_ROOMS` (живих кімнат на процес, 300). CSP `connect-src` бере `wss://` з `PUBLIC_URL`.
+
+## Ротація SESSION_SECRET
+
+Секрет підписує cookie `sid` (хто ти: гість чи акаунт). Нова пара без розлогінення всіх:
+
+```sh
+ssh -F none -o BatchMode=yes root@100.80.115.57 'cd /root/korobka && old=$(sed -n "s/^SESSION_SECRET=//p" .env) \
+  && sed -i "/^SESSION_SECRET_OLD=/d; s/^SESSION_SECRET=.*/SESSION_SECRET=$(openssl rand -hex 32)/" .env \
+  && echo "SESSION_SECRET_OLD=$old" >> .env && docker compose up -d'
+```
+
+Сервер підписує новим, а старим лише перевіряє: перший HTTP-запит браузера зі старим `sid` (головна, кімната, `/api/boot`) отримує той самий userId з підписом новим. Сокет зі старим `sid` теж пускає. Через кілька тижнів рядок `SESSION_SECRET_OLD` прибрати й `docker compose up -d`: хто за цей час не зайшов, стане новим гостем, акаунт повертається входом Google. Вхід Google, що триває саме в мить перезапуску (cookie потоку 10 хв, підписана поточним секретом), доведеться почати знову. Якщо секрет витік, старий у `SESSION_SECRET_OLD` не кладуть: усі отримують нових гостів, акаунти входять Google знову.
 
 ## Зупинка й відкат
 
