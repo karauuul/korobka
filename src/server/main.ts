@@ -13,7 +13,7 @@ import { CLOSE, type Champ, type Film, type Friends, type IndexBoot, type Person
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { S } from '../shared/strings/index.ts';
 import { isCode, isRoomId } from '../shared/text.ts';
-import { ProfileBody, SESSION_KEY, newUserId, readSid, sidClear, sidCookie } from './auth.ts';
+import { ProfileBody, SESSION_KEY, checkSid, newUserId, readSid, sidClear, sidCookie } from './auth.ts';
 import { createGoogle, googleFromEnv, safeNext, type GoogleConf } from './google.ts';
 import { injectBoot, renderRoom } from './boot.ts';
 import { openDb } from './db.ts';
@@ -68,7 +68,7 @@ function html(req: IncomingMessage, res: ServerResponse, body: string | null) {
 // 404: один рядок і локап додому, без пояснень, куди йти далі. Кольори й шрифти «Іскри» (agent/design/v2/tokens.css).
 const NOT_FOUND = '<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
   '<meta name="robots" content="noindex"><meta name="theme-color" content="#0a0a0d"><title>коробка</title>' +
-  '<style>@font-face{font-family:U;src:url(/fonts/unbounded.v1.woff2)}@font-face{font-family:O;src:url(/fonts/onest.v1.woff2)}' +
+  '<style>@font-face{font-family:U;src:url(/fonts/unbounded.v1.woff2);font-display:swap}@font-face{font-family:O;src:url(/fonts/onest.v1.woff2);font-display:swap}' +
   'body{margin:0;min-height:100svh;display:grid;place-content:center;padding:16px;box-sizing:border-box;background:#0a0a0d;color:#f3f1ec;text-align:center}' +
   'main{display:grid;gap:16px;justify-items:center}a{font:600 32px/1 U,sans-serif;color:inherit;text-decoration:none;padding:6px 8px}h1{margin:0;font:500 18px/1.3 O,sans-serif;color:#a3a2ad}</style>' +
   `<main><a href="/" aria-label="${S.homeAria}">коробка</a><h1>${S.notFound}</h1></main>`;
@@ -138,7 +138,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   /** sid з cookie або новий (v1 р. 8): рядок users з’являється лише з першим POST /api/profile. Гість, чиє злиття з акаунтом
    *  чекало кінця партії: тут воно повторюється, і вдале дає браузеру sid акаунта (сокети hub уже переписав). */
   function identify(req: IncomingMessage, res: ServerResponse): UserId {
-    const id = readSid(req.headers.cookie);
+    const sid = checkSid(req.headers.cookie), id = sid?.id;
     if (id) {
       const acc = db.pendingOf(id);
       if (acc && hub.merge(id, acc) === 'done') {
@@ -146,6 +146,8 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
         log('google_merged', { late: true });
         return acc;
       }
+      // підписаний старим секретом (ротація): той самий userId, підпис новим
+      if (sid.stale) res.setHeader('Set-Cookie', sidCookie(id));
       return id;
     }
     const fresh = newUserId();

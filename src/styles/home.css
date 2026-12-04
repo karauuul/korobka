@@ -495,3 +495,6 @@ body.is-land .well{margin-top:12px}
 body.is-land .gh h2{line-height:28px}
 body.is-land .gs-n{font-size:26px;white-space:normal}
 body.is-land .gs-n br{display:none}
+
+/* фокус на світлих плитах людей (аудит 10.2): світле кільце на жовтій чи рожевій плиті давало 1.4:1, темне чорнилом дає 11:1 */
+.ps .shuf:focus-visible,.ps .ps-g:focus-visible{outline-color:var(--ink)}
