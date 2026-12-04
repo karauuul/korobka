@@ -84,8 +84,8 @@ let tap = -Infinity;
 export const tapPlay = () => { tap = performance.now(); };
 export const sinceTap = () => performance.now() - tap;
 
-/** Ігри, які можна обрати й запустити: є екран. Решта реєстру в перемикачі лише «скоро». Сервер так само відмовляє в room.pick грі без правил у реєстрі. */
-export const PLAYABLE = (Object.keys(GAMES) as GameId[]).filter((id) => `../games/${id}/Game.tsx` in MODULES);
+/** Ігри, які можна обрати й запустити: готові в маніфесті й мають екран. Решта маніфесту в перемикачі лише «скоро». Сервер так само відмовляє в room.pick грі без правил у реєстрі. */
+export const PLAYABLE = (Object.keys(GAMES) as GameId[]).filter((id) => GAMES[id].status === 'ready' && `../games/${id}/Game.tsx` in MODULES);
 /** Решта реєстру: у перемикачі й вітрині плиткою «скоро» після готових. */
 export const SOON = (Object.keys(GAMES) as GameId[]).filter((id) => !PLAYABLE.includes(id));
 

@@ -50,7 +50,7 @@ async function enter(browser: Browser, o: BrowserContextOptions = {}) {
   await host.fill('#nick', 'Іван');
   expect(await names(host)).toEqual([]);
   await painted(host);
-  await host.getByRole('button', { name: 'Створити' }).click();
+  await host.getByRole('button', { name: 'Покликати друзів' }).click();
   await host.waitForURL(/\/r\/\d{4}$/);
   if (!o.reducedMotion) await happened(host);
   await expect(host.locator('.bar .code-inline')).toHaveText(/^\d{4}$/);

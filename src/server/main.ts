@@ -7,7 +7,7 @@ import { randomInt } from 'node:crypto';
 import { pipeline } from 'node:stream';
 import { createGzip, gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
-import { GAMES } from '../games/meta.ts';
+import { GAMES, READY, isGame } from '../games/meta.ts';
 import { codenames } from '../games/codenames/rules.ts';
 import { CLOSE, type IndexBoot, type ProfileUpdate, type RoomBoot, type UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
@@ -96,13 +96,14 @@ function identify(req: IncomingMessage, res: ServerResponse): UserId {
   return fresh;
 }
 
-async function readJson(req: IncomingMessage, limit = 1024): Promise<unknown> {
+/** empty: порожнє тіло дає null, а не помилку. */
+async function readJson(req: IncomingMessage, limit = 1024, empty = false): Promise<unknown> {
   let body = '';
   for await (const chunk of req) {
     body += chunk;
     if (body.length > limit) throw new Error('body too large');
   }
-  return JSON.parse(body);
+  return empty && !body.trim() ? null : JSON.parse(body);
 }
 
 function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
@@ -145,9 +146,17 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   // 16 людей за одним NAT заходять в існуючу кімнату вільно. Вичерпаний кошик дає 429 і на влучання, тож не каже, яка кімната є
   const CODES = 30;
 
+  // Повернення того самого вечора (product-v3, розділ 3): лише остання чинна кімната, без списку старих
+  const backRoom = (me: NonNullable<ReturnType<typeof hub.profile>>): IndexBoot['room'] => {
+    for (const { code } of db.userRooms(me.id)) {
+      const r = hub.peek(code);
+      if (r) return { code, game: r.game, members: r.members.map(({ id, name, avatar, online, wins }) => ({ name, avatar, online, wins, me: id === me.id })) };
+    }
+    return null;
+  };
   const indexBoot = (me: ReturnType<typeof hub.profile>, gone?: string): IndexBoot => ({
     me,
-    rooms: me ? db.userRooms(me.id).flatMap(({ code }) => hub.peek(code) ?? []) : [],
+    room: me ? backRoom(me) : null,
     ...(gone && /^\d{4}$/.test(gone) ? { gone } : {}),
   });
   const roomBoot = (me: ReturnType<typeof hub.profile>, code: string): RoomBoot | null => {
@@ -159,11 +168,16 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
     if (limited(req, 'rooms', 10)) return json(res, 429, { error: 'rate' });
     if (hub.live.size >= MAX_ROOMS) return json(res, 503, { error: 'full' });
+    // Тіло необов’язкове: { game } з головної (тап по грі створює кімнату з нею, product-v3 розділ 3). Невідома чи не готова гра
+    // дає першу готову: кімната однаково відкриється, а гру можна змінити в підготовці
+    let want: unknown;
+    try { want = ((await readJson(req, 256, true)) as { game?: unknown } | null)?.game; } catch { return json(res, 400, { error: 'bad_request' }); }
+    const pick = isGame(want) && READY.includes(want) && games[want] ? want : READY.find((g) => games[g]) ?? Object.keys(GAMES)[0];
     const owner = identify(req, res), now = Date.now();
     // Колізію ловить PRIMARY KEY таблиці rooms; 50 промахів поспіль означає, що вільних кодів майже немає
     for (let i = 0; i < 50; i++) {
       const code = String(randomInt(1000, 10000));
-      if (db.createRoom(code, owner, Object.keys(GAMES)[0], now, now)) {
+      if (db.createRoom(code, owner, pick, now, now)) {
         log('room_created', { room: code });
         return json(res, 201, { code });
       }
@@ -213,6 +227,13 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     }
     if (req.method === 'POST' && p === '/api/profile') return postProfile(req, res);
     if (req.method === 'POST' && p === '/api/rooms') return createRoom(req, res);
+    // Вийти з кімнати з головної: як room.leave, лише для того, хто там учасник
+    if (req.method === 'POST' && (m = p.match(/^\/api\/rooms\/(\d{4})\/leave$/))) {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
+      if (limited(req, 'leave', 30)) return json(res, 429, { error: 'rate' });
+      const id = readSid(req.headers.cookie);
+      return id && hub.leave(m[1], id) ? send(res, 204, '') : json(res, 404, { error: 'not_found' });
+    }
     if (get && (m = p.match(/^\/api\/rooms\/(\d{4})$/))) {
       if (over(req, 'room', CODES)) return json(res, 429, { error: 'rate' });
       const r = hub.peek(m[1]);

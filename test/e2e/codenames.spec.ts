@@ -164,7 +164,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     all.push(host);
     await host.page.goto(base + '/');
     await host.page.fill('#nick', 'Іван');
-    await host.page.getByRole('button', { name: 'Створити' }).click();
+    await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
     await host.page.waitForURL(/\/r\/\d{4}$/);
     const url = host.page.url();
     await host.page.getByRole('button', { name: 'Профіль', exact: true }).click();
@@ -469,7 +469,7 @@ test('рестарт: bye без close-фрейму не чекає watchdog', a
     });
     await p.page.goto(`http://localhost:${port}/`);
     await p.page.fill('#nick', 'Іван');
-    await p.page.getByRole('button', { name: 'Створити' }).click();
+    await p.page.getByRole('button', { name: 'Покликати друзів' }).click();
     await expect(p.page.locator('main.launch')).toBeVisible();
     await srv.close();
     await expect(p.page.locator('.conn--wait .spark')).toBeVisible();
@@ -500,7 +500,7 @@ test('Кодові імена: той, хто підказує, і ті, хто 
     all.push(host);
     await host.page.goto(base + '/');
     await host.page.fill('#nick', 'Іван');
-    await host.page.getByRole('button', { name: 'Створити' }).click();
+    await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
     await host.page.waitForURL(/\/r\/\d{4}$/);
     for (const [name, phone] of [['Оля', true], ['Марко', false], ['Денис', false], ['Катя', false], ['Тарас', false]] as const) {
       const g = await player(browser, name, phone);

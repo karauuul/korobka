@@ -19,93 +19,16 @@
   <script type="module" src="/src/entry/main.ts"></script>
 </head>
 <body>
-<div class="app app--entry">
-
-<header class="bar">
-  <span class="logo"><i class="spark" aria-hidden="true"></i>коробка</span>
-  <button class="btn btn--secondary btn--icon btn--sm snd" type="button" id="snd" role="switch" aria-checked="true" aria-label="%sound%" title="%sound%"><i class="i i-sound"></i></button>
-  <button class="me-chip" type="button" id="me-stage" data-me-c aria-label="%profile%"><span class="av" data-me></span><span class="me-chip__t"><b data-me-name></b></span></button>
+<header class="top">
+  <a class="logo" href="/" aria-label="%homeAria%"><i class="spark" aria-hidden="true"></i>коробка</a>
+  <span class="top-r" id="topR"></span>
 </header>
-
-<main class="entry">
-
-  <section class="door" id="door" aria-labelledby="door-t">
-    <div class="door__art" aria-hidden="true">
-      <div class="door__table"><div class="ring" id="ring">
-        <div class="art-cn"><div class="art__vt"><div class="board"><i></i><i class="b"></i><i></i><i></i><i></i><i class="a"></i><i></i><i></i><i class="b"></i><i></i><i></i><i></i><i class="k"></i><i></i><i class="a"></i><i></i><i class="a"></i><i class="b"></i><i></i><i></i><i></i><i class="a"></i><i></i><i></i><i class="b"></i></div></div></div>
-        <i class="av ring__av ring__av--me is-me" data-me data-mine style="--k:7"></i>
-        <span class="ring__me" data-mine><span data-me-name></span><span class="pill-me">%you%</span></span>
-      </div></div>
-    </div>
-
-    <div class="door__t">
-      <div class="door__v" id="door-new">
-        <h1 class="door__title" id="door-t">%newRoom%</h1>
-        <section class="me" id="me" aria-labelledby="me-t">
-          <h2 class="sr-only" id="me-t">%profile%</h2>
-          <div class="namebar">
-            <input id="nick" class="field" placeholder="%nick%" aria-label="%nick%" maxlength="16" autocomplete="nickname" spellcheck="false" enterkeyhint="done">
-            <button class="btn btn--secondary btn--icon" type="button" data-dice aria-label="%dice%"><i class="i i-dice"></i></button>
-          </div>
-          <span class="block__msg" id="me-msg" role="status"></span>
-        </section>
-        <div class="door__cta"><button class="btn btn--primary btn--lg" type="button" data-create><i class="i i-plus"></i>%create%</button></div>
-      </div>
-
-      <div class="door__v" id="door-back" hidden>
-        <h1 class="door__title" id="back-t"></h1>
-        <p class="door__live" id="back-live" hidden><i class="dot dot--live" aria-hidden="true"></i><span id="back-game"></span></p>
-        <div class="door__cta">
-          <a class="btn btn--primary btn--lg" id="back-go">%enter%<i class="i i-right"></i></a>
-          <span class="invite"><button class="btn btn--secondary btn--sm" type="button" id="back-invite"><i class="i i-link"></i>%invite%</button><span class="code-inline num" id="back-code"></span></span>
-          <span class="sr-only" id="back-copied" role="status"></span>
-        </div>
-      </div>
-      <p class="door__msg" id="door-msg" role="status"></p>
-    </div>
-
-    <div class="door__party" id="party"></div>
-  </section>
-
-  <section class="shelf">
-    <div class="door__games">
-      <h2 class="sr-only">%games%</h2>
-      <div class="switcher">
-        <div class="switch"><div class="art-cn" aria-hidden="true"><div class="art__vt"><div class="board"><i></i><i class="b"></i><i></i><i></i><i></i><i class="a"></i><i></i><i></i><i class="b"></i><i></i><i></i><i></i><i class="k"></i><i></i><i class="a"></i><i></i><i class="a"></i><i class="b"></i><i></i><i></i><i></i><i class="a"></i><i></i><i></i><i class="b"></i></div></div></div>
-          <span class="switch__l"><b>%title:codenames%</b><span>%gameMeta:codenames%</span></span></div>
-        <div class="switch is-soon"><div class="art-dc" aria-hidden="true"><div class="fan"><i></i><i></i><i></i><i></i><i></i></div></div>
-          <span class="switch__l"><b>%title:detective%</b><span>%gameMeta:detective%</span></span><span class="sr-only">, </span><span class="switch__soon">%soon%</span></div>
-      </div>
-    </div>
-
-    <div class="eside">
-      <nav class="door__more" id="more" aria-label="%rooms%" hidden></nav>
-      <div class="side-b">
-        <form class="join" id="join" aria-labelledby="join-t">
-          <div class="join__code">
-            <span class="join__ph" id="join-t">%codeLabel%</span>
-            <div class="code" id="keys" aria-hidden="true"><b class="key is-empty"></b><b class="key is-empty"></b><b class="key is-empty"></b><b class="key is-empty"></b></div>
-            <input id="code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="go" aria-labelledby="join-t">
-          </div>
-          <button class="join__go" id="join-go" aria-label="%enter%" disabled><i class="i i-right"></i></button>
-          <span class="block__msg" id="join-msg" role="status"></span>
-        </form>
-        <button class="btn btn--secondary" type="button" id="create-2" data-create hidden><i class="i i-plus"></i>%newRoom%</button>
-      </div>
-    </div>
-  </section>
+<main class="stage" id="stage">
+  <h1 class="sr-only">коробка</h1>
+  <section class="people" id="people" aria-label="%callFriends%"></section>
+  <section class="games" id="games" aria-labelledby="games-t"></section>
 </main>
-</div>
-
-<dialog class="pf glass" id="sheet" aria-labelledby="sheet-t">
-  <i class="pf__grab" aria-hidden="true"></i>
-  <header class="pf__head">
-    <span class="t-label" id="sheet-t">%profile%</span>
-    <button class="btn btn--secondary btn--icon btn--sm" type="button" id="sheet-close" aria-label="%close%"><i class="i i-close"></i></button>
-  </header>
-  <div class="pf-stage" data-me-c><span class="av" data-me></span><b class="pf-name" data-me-name></b></div>
-  <div class="mk" id="mk" data-me-c></div>
-</dialog>
+<div id="sheetRoot"></div>
 <!--boot-->
 </body>
 </html>
