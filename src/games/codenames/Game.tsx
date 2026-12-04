@@ -24,13 +24,17 @@ import {
 } from './ui.ts';
 import './codenames.css';
 
-// телефон боком (низький і ширший за 567) грає деревом широкого екрана: команди рейками обабіч дошки (codenames.css «боком»)
-const PHONE = typeof matchMedia === 'function' ? matchMedia('(max-width: 767px) and (min-height: 501px), (max-width: 567px)') : null;
-const onPhone = (f: () => void) => {
-  PHONE?.addEventListener('change', f);
-  return () => PHONE?.removeEventListener('change', f);
+const media = (q: string) => (typeof matchMedia === 'function' ? matchMedia(q) : null);
+const subscribe = (m: MediaQueryList | null) => (f: () => void) => {
+  m?.addEventListener('change', f);
+  return () => m?.removeEventListener('change', f);
 };
-const usePhone = () => useSyncExternalStore(onPhone, () => PHONE?.matches ?? false);
+// лобі й підсумки: телефон за шириною, як у CSS (max-width:767px)
+const NARROW = media('(max-width: 767px)'), onNarrow = subscribe(NARROW);
+// партія: телефон боком (низький і ширший за 567) грає деревом широкого екрана, команди рейками обабіч дошки (codenames.css «боком»)
+const PHONE = media('(max-width: 767px) and (min-height: 501px), (max-width: 567px)'), onPhone = subscribe(PHONE);
+const usePhone = () => useSyncExternalStore(onNarrow, () => NARROW?.matches ?? false);
+const usePlayPhone = () => useSyncExternalStore(onPhone, () => PHONE?.matches ?? false);
 // дотиковий екран ширший за 767 (ландшафт телефона, планшет): клавіатура закриває рядок під дошкою
 const COARSE = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : null;
 const onCoarse = (f: () => void) => {
@@ -56,11 +60,11 @@ const num = (n: Num) => (n === 'inf' ? '∞' : String(n));
 const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn-sim" role="img" aria-label={`${S.cnSimilar} ${w}`}>≈ {upper(w)}</span> : null;
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
-type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined;
+type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; play: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined;
   peek?: GameProps<View, Action>['peek']; pick?: (id: UserId, at: Anchor) => void; skew: number };
 
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
-  const phone = usePhone();
+  const phone = usePhone(), play = usePlayPhone();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (!err) return;
@@ -76,7 +80,7 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   };
   const who = (id: UserId | undefined) => room.members.find((m) => m.id === id);
   // notice: відмова дії, яку послала оболонка (завершити партію з меню корони), тим самим рядком, що й відмова своєї дії
-  const ctx: Ctx = { v, room, me, act, phone, err, notice, sealed, who, peek, pick, skew };
+  const ctx: Ctx = { v, room, me, act, phone, play, err, notice, sealed, who, peek, pick, skew };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
   // підготовка це кімната; «← Кімната» посеред партії показує її ж, лише для читання (peek)
   return v.phase === 'setup' || peek ? <Lobby {...ctx} /> : <Play {...ctx} endSession={endSession} glow={glow} />;
@@ -487,7 +491,7 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
 /* ---------- 06 гра і 08 підсумки ---------- */
 
 function Play(c: Ctx & { endSession: () => void; glow: number }) {
-  const { v, room, me, act, phone, err, who } = c;
+  const { v, room, me, act, play: phone, err, who } = c;   // партія боком: дерево широкого екрана
   const coarse = useCoarse();
   const isHost = room.hostId === me;
   const over = v.phase === 'over';

@@ -120,6 +120,20 @@ for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
   });
 }
 
+// Лобі боком лишається телефонним (рев’ю #38): дерево широкого екрана бере лише партія, тож у сітці лобі немає зайвих елементів
+for (const [width, height] of [[667, 375], [740, 360]] as const) {
+  test(`lobby-host ${width}x${height}: лобі телефонне, без бічної прокрутки`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=lobby-host`);
+    await page.locator('.launch').waitFor();
+    await expect(page.locator('.band__games')).toHaveCount(0);
+    expect(await page.locator('.launch').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length), 'дві колонки телефонного лобі').toBe(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
+}
+
 // Клавіатура на дошці (рев’ю #10): з модифікаторами дошка не відкриває й не ходить (Alt+← це «Назад» браузера),
 // E не завершує хід за модальним діалогом. Стенд застосовує mark і reveal до знімка й пише кожну дію в консоль
 test('клавіатура: модифікатори й E за модальним діалогом', async ({ browser }) => {
