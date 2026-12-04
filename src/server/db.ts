@@ -278,6 +278,10 @@ export function openDb(dir: string) {
     /** Перемоги й партії кожної людини з ids за грою, з усіх завершених партій (між вечорами). */
     rating: (ids: UserId[]) => db.prepare(`SELECT game, user AS id, SUM(won) AS wins, COUNT(*) AS plays
       FROM match_players WHERE user IN (SELECT value FROM json_each(?)) GROUP BY 1, 2`).all(JSON.stringify(ids)) as { game: string; id: string; wins: number; plays: number }[],
+    /** Історія акаунта (product-v3 розділ 2): лише своя участь, від найсвіжішої: гра, коли, перемога, місце, скільки було за столом. */
+    history: (me: UserId, limit = 30) => db.prepare(`SELECT p.game, p.finished_at AS at, p.won, p.place,
+      (SELECT COUNT(*) FROM match_players q WHERE q.match = p.match) AS players
+      FROM match_players p WHERE p.user = ? ORDER BY p.finished_at DESC, p.match DESC LIMIT ?`).all(me, limit) as { game: string; at: number; won: number; place: number | null; players: number }[],
     close: () => db.close(),
   };
 }

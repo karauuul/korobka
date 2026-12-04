@@ -75,6 +75,9 @@ test('24 людини на 1440/768/390/320: без бічної прокрут�
       // «Грати» в того, хто керує; пігулки «Запускає» немає
       await expect(p.locator('.gs[data-g="codenames"] .go')).toBeVisible();
       await expect(p.locator('.gs[data-g="codenames"] .by')).toBeHidden();
+      // за столом Кодових імен 12 місць: решта дивиться
+      await expect(p.locator('.gs[data-g="codenames"] .seats .watch')).toHaveText('12');
+      await expect(p.locator('.gs[data-g="codenames"] .seats .watch')).toHaveAttribute('aria-label', '12 дивляться');
 
       // список усіх з «+N»: 24 рядки, однакові ніки з видимим « 2», нік з розміткою лишається текстом
       await p.locator('.pm').click();

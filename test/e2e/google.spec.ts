@@ -111,3 +111,40 @@ test('без налаштованого Google кнопки входу нема�
     rmSync(offDir, { recursive: true, force: true });
   }
 });
+
+test('профіль акаунта: історія партій, друг «на сайті» й «Покликати» посиланням кімнати; кубок біля числа чемпіона', async ({ browser }) => {
+  const a = await guest(browser, 1440, 'Аня'), b = await guest(browser, 390, 'Богдан');
+  await a.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await signIn(a, 'sub-a');
+  await signIn(b, 'sub-b');
+  const [ia, ib] = [await meId(a), await meId(b)];
+  const db = openDb(dataDir);
+  const match = (won: string[], at: number) => db.addMatch(null as unknown as string, 'codenames', [ia, ib].map((id) => ({ id, won: won.includes(id) ? 1 : 0, place: won.includes(id) ? 1 : 2 })), JSON.stringify({ players: [ia, ib], winners: won }), at - 1, at);
+  match([ib], Date.now() - 3 * 86_400_000);
+  match([ia], Date.now() - 60_000);
+  db.close();
+  expect((await a.request.post('/api/friends/ask', { data: { id: ib }, headers: { origin: base } })).status()).toBe(200);
+  expect((await b.request.post('/api/friends/accept', { data: { id: ia }, headers: { origin: base } })).status()).toBe(200);
+  // Аня у своїй кімнаті цього вечора, Богдан на головній
+  await a.getByRole('button', { name: 'Покликати друзів' }).click();
+  await a.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
+  const link = a.url();
+  await a.goto('/');
+  await b.reload();
+
+  // кубок стоїть між фішками чемпіонів і числом
+  await expect(a.locator('.gs[data-g="codenames"] .champ .i-cup')).toBeVisible();
+  await a.locator('.meb').click();
+  const sheet = a.getByRole('dialog');
+  const row = sheet.locator('.fr-r', { hasText: 'Богдан' });
+  await expect(row.locator('small')).toHaveText('на сайті');
+  await row.getByRole('button', { name: 'Покликати в кімнату: Богдан' }).click();
+  await expect(row.locator('.inv')).toHaveClass(/is-done/);
+  expect(await a.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  // історія: лише своя участь, від найсвіжішої
+  await expect(sheet.locator('.ac-t', { hasText: 'Партії' })).toContainText('2');
+  await expect(sheet.locator('.hi-r')).toHaveCount(2);
+  await expect(sheet.locator('.hi-r').nth(0)).toContainText('Кодові імена');
+  await expect(sheet.locator('.hi-r').nth(0)).toContainText('перемога');
+  await expect(sheet.locator('.hi-r').nth(1)).toContainText('поразка');
+});

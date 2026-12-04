@@ -67,6 +67,9 @@ class Bot {
   room: RoomView | null = null;
   me = '';
   bye = false;
+  /** welcome казав, що цей гість чекає злиття; merges: скільки разів сокет просив спитати HTTP (партія, що тримала, скінчилась). */
+  pending = false;
+  merges = 0;
   closed: number | null = null;
   acks = new Map<string, Ack>();
   waiters = new Set<() => void>();
@@ -91,7 +94,8 @@ class Bot {
     ws.on('message', (d) => {
       const m = JSON.parse(String(d)) as ServerMsg;
       if (m.t === 'room.state') this.room = m.room;
-      if (m.t === 'welcome') this.me = m.me.id;
+      if (m.t === 'welcome') { this.me = m.me.id; this.pending = !!m.pending; }
+      if (m.t === 'merge') this.merges++;
       if (m.t === 'ack') this.acks.set(m.id, m);
       if (m.t === 'bye') this.bye = true;
       if (m.t === 'hb') ws.send(JSON.stringify({ t: 'hb' }));
@@ -1562,6 +1566,146 @@ test('друзі: запит лише після спільної партії �
     assert.deepEqual((await bootOf(D)).champs.codenames?.map((c) => [c.name, c.wins]), [['Богдан', 1]]);
     // прибрати друга
     assert.deepEqual(((await ask(A, ids[2]!, 'drop')).body as Friends).friends.map((p) => p.name), ['Богдан']);
+  } finally {
+    [A, B, C, D].forEach((b) => b.ws?.close());
+    await srv.close();
+    await fg.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('злиття на сторінці кімнати: кінець партії просить сокет гостя спитати HTTP, і sid акаунта приходить без перезавантаження', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const fg = await fakeGoogle();
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, google: fg.conf });
+  port = srv.port;
+  const [U, G, X] = ['Акаунт', 'Гість', 'Друг'].map((n) => new Bot(n));
+  try {
+    for (const b of [U, G, X]) await b.profile();
+    await login(U, fg, 'sub-u');
+    ({ id: room, code } = (await U.http('POST', '/api/rooms')).body);
+    for (const b of [U, G, X]) await b.connect();
+    await U.until((x) => (x.session?.view as unknown as View | undefined)?.seats.length === 3);
+    ok(await U.act('start'));
+    const gCookie = G.cookie, gid = G.me;
+    await login(G, fg, 'sub-u');
+    assert.equal(G.cookie, gCookie, 'посеред партії злиття відкладено');
+    assert.equal(G.merges, 0);
+    // сокет, відкритий посеред чекання, знає, що він гість, який чекає злиття
+    G.ws!.close();
+    await G.connect();
+    assert.equal(G.pending, true);
+    assert.equal(U.pending, false);
+    // партія скінчилась: сокет гостя просить спитати HTTP, інші ні
+    for (let i = 0; i < 3; i++) ok(await X.act('point'));
+    await G.waitFor(() => (G.merges ? true : undefined), 'merge');
+    assert.deepEqual([U.merges, X.merges], [0, 0]);
+    // те, що робить клієнт кімнати: GET /api/boot?room=<id>; відповідь дає sid акаунта, а сокет отримує welcome акаунта
+    const r = await G.http('GET', `/api/boot?room=${room}`);
+    assert.equal(r.status, 200);
+    assert.notEqual(G.cookie, gCookie);
+    assert.equal(await meId(G), U.me);
+    await G.waitFor(() => (G.me === U.me ? true : undefined), 'welcome акаунта');
+    assert.ok(!JSON.stringify(G.room).includes(gid), 'старий id гостя ніде в кімнаті');
+    // «До кімнати» (game.end) теж просить: новий гість чекає злиття, поки партія йде, і хост її закінчує
+    const H = new Bot('Ще гість');
+    await H.profile();
+    await H.connect();
+    ok(await U.act('rematch'));
+    await login(H, fg, 'sub-u');
+    assert.equal((await bootOf(H)).auth, 'pending');
+    ok(await U.send({ t: 'game.end' }));
+    await H.waitFor(() => (H.merges ? true : undefined), 'merge після game.end');
+    H.ws?.close();
+  } finally {
+    [U, G, X].forEach((b) => b.ws?.close());
+    await srv.close();
+    await fg.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('гість чекав злиття з акаунтом A і увійшов іншим Google: новим він стає ним, наявний забирає гостя, чекання з A знято', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const fg = await fakeGoogle();
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, google: fg.conf });
+  port = srv.port;
+  const [A, B, G1, G2, X] = ['Акаунт А', 'Акаунт Б', 'Гість 1', 'Гість 2', 'Друг'].map((n) => new Bot(n));
+  try {
+    for (const b of [A, B, G1, G2, X]) await b.profile();
+    await login(A, fg, 'sub-a');
+    await login(B, fg, 'sub-b');
+    ({ id: room, code } = (await A.http('POST', '/api/rooms')).body);
+    for (const b of [A, G1, G2, X]) await b.connect();
+    await A.until((x) => (x.session?.view as unknown as View | undefined)?.seats.length === 4);
+    ok(await A.act('start'));
+    // обидва гості за столом з акаунтом А посеред партії: злиття з А відкладено
+    for (const g of [G1, G2]) {
+      await login(g, fg, 'sub-a');
+      assert.equal((await bootOf(g)).auth, 'pending');
+    }
+    // гість 1 обрав новий Google: стає ним сам, з тим самим id, і більше нічого не чекає
+    const g1 = G1.me;
+    await login(G1, fg, 'sub-new');
+    assert.equal(await meId(G1), g1);
+    assert.equal((await bootOf(G1)).auth, 'account');
+    // гість 2 обрав наявний акаунт Б (Б не за столом): злиття з Б проходить одразу, чекання з А знято
+    await login(G2, fg, 'sub-b');
+    assert.equal(await meId(G2), B.me || (await meId(B)));
+    assert.equal((await bootOf(G2)).auth, 'account');
+    // кінець партії: ні А, ні гостю 1 нічого зливати не треба
+    for (let i = 0; i < 3; i++) ok(await X.act('point'));
+    await A.until((x) => (x.session?.view as unknown as View).phase === 'over');
+    assert.equal(await meId(A), A.me);
+    assert.equal(await meId(G1), g1);
+    assert.equal(G1.merges, 0);
+  } finally {
+    [A, B, G1, G2, X].forEach((b) => b.ws?.close());
+    await srv.close();
+    await fg.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('профіль акаунта: друзі на зв’язку в кімнаті й на сайті, історія лише своєї участі; плівка вечора й цеглинки на головній', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const fg = await fakeGoogle();
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, google: fg.conf });
+  port = srv.port;
+  const [A, B, C, D] = ['Аня', 'Богдан', 'Віра', 'Гість'].map((n) => new Bot(n));
+  try {
+    for (const [b, c] of [[A, 1], [B, 2], [C, 3], [D, 4]] as const) await b.profile({ c, s: 'leaf', p: 'solid' });
+    for (const [b, s] of [[A, 'a'], [B, 'b'], [C, 'c']] as const) await login(b, fg, `sub-${s}`);
+    ({ id: room, code } = (await A.http('POST', '/api/rooms')).body);
+    for (const b of [A, B, C, D]) await b.connect();
+    await A.until((x) => (x.session?.view as unknown as View | undefined)?.seats.length === 4);
+    ok(await A.act('start'));
+    for (let i = 0; i < 3; i++) ok(await B.act('point'));
+    await A.until((x) => (x.session?.view as unknown as View).phase === 'over');
+    ok(await A.act('rematch'));
+    for (let i = 0; i < 3; i++) ok(await A.act('point'));
+    await A.until((x) => (x.session?.view as unknown as View).phase === 'over');
+    for (const [b, id] of [[A, B.me], [A, C.me]] as const) await b.http('POST', '/api/friends/ask', { id });
+    await B.http('POST', '/api/friends/accept', { id: A.me });
+    await C.http('POST', '/api/friends/accept', { id: A.me });
+
+    // плівка вечора: рядок кольорів переможців на партію; в акаунта ще й смуга рейтингу (Аня 1, Богдан 1)
+    const ba = await bootOf(A);
+    assert.deepEqual(ba.film.codenames?.rows, [[2], [1]]);
+    assert.deepEqual(ba.film.codenames?.band?.map((x) => x.n), [1, 1]);
+    assert.deepEqual((await bootOf(D)).film.codenames, { rows: [[2], [1]] }, 'гість бачить лише плівку вечора');
+    // цеглинки: перемоги вечора по одній, з грою
+    assert.deepEqual(ba.room!.members.map((m) => [m.name, m.won]), [['Аня', ['codenames']], ['Богдан', ['codenames']], ['Віра', []], ['Гість', []]]);
+
+    // присутність: Богдан у кімнаті; Віра пішла з кімнати й дивиться головну, тож «на сайті»
+    C.ws!.close();
+    await C.closeCode();
+    await bootOf(C);
+    const f = (await A.http('GET', '/api/friends')).body as Friends;
+    assert.deepEqual(f.friends.map((p) => [p.name, p.on ?? null]), [['Богдан', 'room'], ['Віра', 'site']]);
+    // історія: лише своя участь, від найсвіжішої, без кімнати й логу
+    assert.deepEqual(f.history.map((m) => [m.game, m.won, m.place, m.players]), [['codenames', true, 1, 4], ['codenames', false, 2, 4]]);
+    assert.deepEqual(Object.keys(f.history[0]).sort(), ['at', 'game', 'place', 'players', 'won']);
   } finally {
     [A, B, C, D].forEach((b) => b.ws?.close());
     await srv.close();
