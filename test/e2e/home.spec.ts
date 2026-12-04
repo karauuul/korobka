@@ -65,7 +65,8 @@ for (const w of [1440, 390] as const) {
     const p = await open(browser, w);
     const keys = p.locator('.hkey');
     await expect(keys).toHaveCount(4);
-    const ys = await Promise.all((await keys.all()).map(async (k) => Math.round((await box(k)).y)));
+    // усі чотири одним знімком: розкладка ще може сідати, і почергові виміри ловили б різні кадри
+    const ys = await keys.evaluateAll((ks) => ks.map((k) => Math.round(k.getBoundingClientRect().y)));
     expect(new Set(ys).size).toBe(1);
     expect(await inside(p.locator('.hkeys'), p.locator('#slot'))).toBe(true);
 
