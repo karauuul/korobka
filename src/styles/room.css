@@ -245,3 +245,8 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
   .app--game .mbar .invite .code-inline,.mbar:has(.live,.crown-btn) .invite .code-inline{display:none}
   .mbar:has(.live,.crown-btn) .logo--mark{display:none}   /* лобі: «←», корона, посилання, звук і я в 296 px */
 }
+
+/* Нік з дедуп-хвостом « 2» (ui.tsx Nick): обрізається основа, номер лишається видно; батько тримає ширину й ellipsis для звичайних ніків */
+.nk{display:inline-flex;max-width:100%;min-width:0;vertical-align:top}
+.nk>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nk>span+span{flex:none;white-space:pre}

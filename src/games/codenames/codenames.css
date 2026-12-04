@@ -194,7 +194,7 @@ li.place--free{width:auto}
 
 /* ================= гра ================= */
 .app:has(.cn){height:100dvh;min-height:720px}
-.cn{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);column-gap:32px}
+.cn{--rail:clamp(200px,15.5vw,224px);flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);column-gap:32px}   /* #29: на 1280 рейки 200, поле й док ширші; від 1445 як у макеті */
 /* «Хід синіх» стоїть у шапці по центру (над грою), а не в доці: шапка в грі компактна, док віддано підказці */
 .turn{position:absolute;z-index:2;top:28px;left:50%;translate:-50% 0;height:40px;padding:0 16px;gap:10px;font:600 15px/1 var(--font-body);pointer-events:none}
 .turn b{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -293,6 +293,13 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .tries{flex:none;margin-left:12px;padding-left:24px;border-left:1px solid var(--line);height:32px;display:flex;align-items:center;gap:5px;
   font:500 15px/1 var(--font-body);color:var(--t2);white-space:nowrap}
 .tries b{color:var(--t1);font-weight:600;font-variant-numeric:tabular-nums}
+/* тісний док (1280 з повними рейками, 768–1023): «ще 2» без слова й з меншим відступом, щоб не налазити на «Завершити хід» */
+@container (max-width:380px){
+  .tries{margin-left:0;padding-left:12px}
+  .tries__w{display:none}
+  .clue__word{font-size:clamp(13px,calc((100cqi - 200px) / var(--len,4) / .9),32px)}   /* звільнене «спроби» віддано слову */
+  .clue:has(.cn-sim) .clue__word{font-size:clamp(13px,calc((100cqi - 310px) / var(--len,4) / .9),32px)}
+}
 
 /* композер того, хто підказує: слово, ряд чисел, задумані плитки на полі */
 .cmp__word{flex:1;min-width:0;height:52px;padding:0 16px;margin-left:-6px;border:2px solid var(--tc);border-radius:12px;background:var(--bg);
@@ -402,14 +409,14 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 @media (min-width:768px) and (max-width:1279px){
   .app:has(.cn){height:auto;min-height:100dvh}
   .cn{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;row-gap:16px;column-gap:16px;align-content:start}
-  .cn .team{flex-direction:row;align-items:center;gap:12px;height:48px}
+  .cn .team{flex-direction:row;align-items:center;gap:12px;min-height:48px}
   .cn .team--a{grid-column:1;grid-row:1}
   .cn .team--b{grid-column:2;grid-row:1;flex-direction:row-reverse}
   .table{grid-column:1/-1;grid-row:2}
   .cn .team__head{display:none}
   .score{margin:0}
   .score__n{height:32px;font-size:32px;gap:6px}
-  .roster{flex-direction:row;flex-wrap:wrap;gap:8px;margin:0;height:48px;overflow:hidden;align-items:center;padding:4px}
+  .roster{flex-direction:row;flex-wrap:wrap;gap:8px;margin:0;min-height:48px;align-items:center;padding:4px}   /* #29: склад переноситься, а не ховає тих, хто не влазить */
   .cn .team--b .roster{flex-direction:row-reverse}
   .roster li{font-size:0;height:auto;gap:0}
   .roster .av{--size:32px}
@@ -417,14 +424,6 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .history{display:none}
   .cn-board{grid-template-rows:repeat(5,96px)}
   .marks .av{--size:20px}
-}
-/* ландшафт телефона бере розкладку від 768: рядки дошки за висотою екрана */
-@media (min-width:768px) and (max-height:500px){
-  .cn-board{grid-template-rows:repeat(5,clamp(60px,calc((100svh - 150px) / 5),84px))}
-  .tile{--mi:6px;--ms:8px;--pi:4px}
-  .marks .av{--size:14px}   /* нижче 60 px рядка фішки лягали б на слово */
-  .cn-bar{height:60px}
-  .table{grid-template-rows:auto 60px}
 }
 
 /* ---------- телефон (макет guesser-m): своє дерево .cn-m ---------- */
@@ -672,3 +671,45 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .is-vt .band__title{view-transition-name:band-t}   /* над полем, що летить (room.css) */
 .cn-board__vt{position:absolute;inset:0;pointer-events:none}
 .is-vt .cn-board__vt{view-transition-name:art}
+
+/* телефон боком (низький, ширина 568–1023, Game.tsx PHONE): команди рейками обабіч дошки, дошка й док на екран заввишки без прокрутки.
+   Стоїть у кінці файлу: правила телефона (max-width:767px) вище, а 740×360 підпадає і під них */
+@media (min-width:568px) and (max-width:1023px) and (max-height:500px){
+  .app:has(.cn){height:100dvh;min-height:0;padding-top:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));gap:8px}
+  .cn{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr);column-gap:12px;row-gap:0;align-content:stretch}
+  .cn .team{flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;min-height:0;height:auto;grid-row:1}
+  .cn .team--a{grid-column:1}
+  .cn .team--b{grid-column:3;flex-direction:column}
+  .table{grid-column:2;grid-row:1;grid-template-rows:minmax(0,1fr) 56px;row-gap:8px}
+  .cn .team__head,.history{display:none}
+  .score{margin:0}
+  .score__n{height:auto;font-size:26px;gap:4px;flex-direction:column;align-items:center}
+  .score__n small{font-size:12px}
+  .roster,.cn .team--b .roster{flex-direction:column;flex-wrap:wrap;align-content:center;gap:6px;margin:0;padding:2px;height:auto;min-height:0;max-height:100%}
+  .roster li{font-size:0;height:auto;gap:0}
+  .roster .av{--size:28px}
+  .roster .av-wrap{--bs:13px}
+  .cn-board{--tile-cap:15px;grid-template-rows:repeat(5,minmax(0,1fr));margin:0}
+  /* рядок ~42 px: слово зсунуте вниз на всій дошці (одна лінія), фішки й знак ключа над ним у кутах, не на слові */
+  .tile{--mi:4px;--ms:6px;--pi:2px;padding-top:10px}
+  .marks{gap:2px;top:2px;right:2px}
+  .marks .av{--size:11px}
+  .marks__more{font-size:9px}
+  .cn-bar{height:56px;padding:0 8px 0 12px;gap:8px}
+  .cn-bar .btn{--h:44px;padding:0 12px}
+  .clue{gap:8px}
+  .clue__from .av{--size:32px}
+  .clue:has(.clue__word) .clue__from{display:none}   /* хто підказує, видно оком у рейці; доку лишається слово, число й спроби */
+  .cn-bar .btn--primary,.cn-bar .btn--secondary{font-size:15px}
+  .clue__word{font-size:clamp(13px,calc((100cqi - 110px) / var(--len,4) / .9),28px)}
+  .clue:has(.cn-sim) .clue__word{font-size:clamp(13px,calc((100cqi - 280px) / var(--len,4) / .9),28px)}
+  /* капітан: цифри вужчі, «Надіслати» значком (назва кнопки лишається для читачів), полю підказки місце для слова */
+  .cmp__num{gap:3px}
+  .cmp__num button,.cmp__num button.is-on{width:30px;height:40px;border-radius:9px}
+  .cmp__gap{width:4px}
+  .cmp__word{height:44px;padding:0 10px;margin-left:0}
+  .cn-bar:has(.cmp__word) .btn--primary:has(.i-send){font-size:0;gap:0;width:48px;padding:0;justify-content:center}
+  .clue__n{width:32px;height:32px;font-size:17px}
+  .tries{margin-left:0;padding-left:8px}
+}
+@media (min-width:568px) and (max-width:1023px) and (max-height:500px){.turn{top:12px;height:36px}}   /* боком: пігулка ходу в рядку шапки, не на дошці */

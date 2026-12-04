@@ -405,8 +405,9 @@ function applyLayout() {
   const n = $$('.ps:not(.is-gone), .pm:not(.is-gone)', peopleBox).length;
   const b = document.body;
   if (b.dataset.m !== L.M) b.dataset.m = L.M;
+  b.classList.toggle('is-land', !!L.land);
   const s = document.documentElement.style;
-  for (const [k, v] of Object.entries({ pw: L.pw, pad: L.pad, gap: L.gap, pg: L.pg, top: L.top, H: L.H, GH: L.GH, ph: L.ph ?? 0 })) s.setProperty(`--${k}`, `${v}px`);
+  for (const [k, v] of Object.entries({ pw: L.pw, pad: L.pad, gap: L.gap, pg: L.pg, top: L.top, H: L.H, GH: L.GH, GB: L.GB, ph: L.ph ?? 0 })) s.setProperty(`--${k}`, `${v}px`);
   peopleBox.classList.toggle('is-2r', !!L.two);
   for (const el of $$('.ps, .pm', peopleBox)) {
     el.style.width = `${L.pw}px`;

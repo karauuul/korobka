@@ -5,6 +5,7 @@ import { isMuted, onMuted, setMuted } from '../shared/audio.ts';
 import type { Avatar } from '../shared/avatar.ts';
 import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
+import { nickParts } from '../shared/text.ts';
 import type { GameStatus } from './game-props.ts';
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
@@ -23,6 +24,12 @@ export function Av({ a, me, className, style, vt }: { a: Avatar; me?: boolean; c
 }
 
 /** Аватар з короною того, хто керує. */
+/** Нік з дедуп-хвостом « 2»: обрізається основа, номер лишається видно (як на головній, council: два «Максимілі…» не розрізнити). */
+export function Nick({ name }: { name: string }) {
+  const [a, b] = nickParts(name);
+  return b ? <span className="nk"><span>{a}</span><span>{b}</span></span> : <>{name}</>;
+}
+
 export function Who({ a, host, me, name }: { a: Avatar; host: boolean; me?: boolean; name: string }) {
   return (
     <span className="av-wrap">

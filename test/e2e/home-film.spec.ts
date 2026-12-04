@@ -74,3 +74,34 @@ for (const w of [1440, 390] as const) {
     }
   });
 }
+
+// Телефон боком (layout.ts land): ряд людей і ряд ігор кожен на екран заввишки; у плиті гри рядок місць і «Грати» лишаються на лиці
+for (const [width, height] of [[844, 390], [740, 360], [667, 375]] as const) {
+  test(`телефон боком ${width}x${height}: люди й ігри по екрану, «Грати» на плиті, без бічної прокрутки`, async ({ browser }) => {
+    const ppl = [await person('Іван', 1), await person('Оля', 2), await person('Марко', 3), await person('Катя', 4)];
+    const { id } = await (await fetch(`${base}/api/rooms`, { method: 'POST', headers: { origin: base, cookie: ppl[0].cookie } })).json() as { id: string };
+    const socks = await Promise.all(ppl.map((p) => sock(id, p.cookie)));
+    try {
+      const ctx = await browser.newContext({ baseURL: base, viewport: { width, height }, isMobile: true, hasTouch: true });
+      await ctx.addCookies([{ name: 'sid', value: ppl[0].cookie.split('=')[1], url: base }]);
+      await ctx.addInitScript(() => sessionStorage.setItem('kb-in', '1'));
+      const p = await ctx.newPage();
+      await p.goto('/');
+      await expect(p.locator('.ps')).toHaveCount(4);
+      await expect(p.locator('body')).toHaveAttribute('data-m', 'tab');
+      const people = (await p.locator('.people').boundingBox())!;
+      expect(people.y + people.height, 'ряд людей на першому екрані').toBeLessThanOrEqual(height);
+      for (const g of ['codenames', 'detective']) {
+        const slab = (await p.locator(`.gs[data-g="${g}"]`).boundingBox())!;
+        expect(slab.height, `${g}: плита на екран`).toBeLessThanOrEqual(height);
+      }
+      const face = (await p.locator('.gs[data-g="codenames"] .sl-f').boundingBox())!, go = (await p.locator('.gs[data-g="codenames"] .go').boundingBox())!;
+      expect(go.y + go.height, '«Грати» на лиці плити').toBeLessThanOrEqual(face.y + face.height + 0.5);
+      expect(go.height).toBeGreaterThanOrEqual(44);
+      expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await ctx.close();
+    } finally {
+      socks.forEach((s) => s.close());
+    }
+  });
+}
