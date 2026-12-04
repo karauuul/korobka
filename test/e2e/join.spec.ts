@@ -19,7 +19,7 @@ async function room(browser: Browser) {
   await host.goto('/');
   await host.fill('#nick', 'Іван');
   await host.getByRole('button', { name: 'Покликати друзів' }).click();
-  await host.waitForURL(/\/r\/\d{4}$/);
+  await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   return host;
 }
 
@@ -49,21 +49,21 @@ test('десктоп: каретка вже в «Нік», Enter саджає з
 });
 
 /** Гравець без браузера: профіль через POST, сокет з його cookie, відповідає на hb. */
-async function bot(baseURL: string, code: string, name: string) {
+async function bot(baseURL: string, room: string, name: string) {
   const r = await fetch(`${baseURL}/api/profile`, {
     method: 'POST', headers: { origin: baseURL, 'content-type': 'application/json' }, body: JSON.stringify({ name, avatar: { c: 2, s: 'ring', p: 'dots' } }),
   });
-  const ws = new WebSocket(`${baseURL.replace('http', 'ws')}/ws?room=${code}`, { headers: { cookie: r.headers.get('set-cookie')!.split(';')[0] }, origin: baseURL });
+  const ws = new WebSocket(`${baseURL.replace('http', 'ws')}/ws?room=${room}`, { headers: { cookie: r.headers.get('set-cookie')!.split(';')[0] }, origin: baseURL });
   ws.on('message', (d) => { if (JSON.parse(String(d)).t === 'hb') ws.send('{"t":"hb"}'); });
   return ws;
 }
 
 test('посеред партії: під кодом гра й хвилини', async ({ browser, baseURL }) => {
   const host = await room(browser);
-  const code = host.url().slice(-4);
+  const id = host.url().split('/r/')[1];
   const socks: WebSocket[] = [];
   try {
-    for (const name of ['Оля', 'Марко', 'Денис']) socks.push(await bot(baseURL!, code, name));
+    for (const name of ['Оля', 'Марко', 'Денис']) socks.push(await bot(baseURL!, id, name));
     await expect(host.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
     await expect(host.locator('main.launch')).toBeVisible();
     await host.getByRole('button', { name: 'Почати' }).click();   // «гра йде» лише від старту партії: підготовка є в кімнаті завжди
@@ -134,10 +134,10 @@ test('4001 посеред посадки: повторний Enter шле нов
   await expect(guest.locator('main.launch')).toContainText('Іван');
 
   // ---------- 4001 посеред партії ----------
-  const code = host.url().slice(-4);
+  const id = host.url().split('/r/')[1];
   const socks: WebSocket[] = [];
   try {
-    for (const name of ['Марко', 'Денис']) socks.push(await bot(baseURL!, code, name));
+    for (const name of ['Марко', 'Денис']) socks.push(await bot(baseURL!, id, name));
     await expect(host.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
     await expect(guest.locator('main.launch')).toBeVisible();
     expect(await locks()).toEqual([]);   // у підготовці екран гасне, як завжди: Wake Lock лише під час партії

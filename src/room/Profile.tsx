@@ -7,7 +7,7 @@ import { randomAvatar, store, stored } from '../shared/me.ts';
 import type { Profile, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
-import { cleanText } from '../shared/text.ts';
+import { cleanText, clipNick } from '../shared/text.ts';
 import { PLAYABLE, SOON } from './games.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
@@ -60,8 +60,8 @@ function Maker({ a, pick, children }: { a: Avatar; pick: (a: Avatar) => void; ch
 function NameBar({ id, name, setName, dice, onEnter }: { id: string; name: string; setName: (n: string) => void; dice: () => void; onEnter?: () => void }) {
   return (
     <div className="namebar">
-      <input id={id} className="field" value={name} placeholder={S.nick} maxLength={16} autoComplete="nickname" spellCheck={false}
-        enterKeyHint={onEnter ? 'go' : 'done'} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onEnter?.(); }} />
+      <input id={id} className="field" value={name} placeholder={S.nick} maxLength={64} autoComplete="nickname" spellCheck={false}
+        enterKeyHint={onEnter ? 'go' : 'done'} onChange={(e) => setName(clipNick(e.target.value))} onKeyDown={(e) => { if (e.key === 'Enter') onEnter?.(); }} />
       <button className="btn btn--secondary btn--icon" type="button" aria-label={S.dice} onClick={dice}><i className="i i-dice" /></button>
     </div>
   );

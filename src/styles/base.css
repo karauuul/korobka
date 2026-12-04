@@ -273,6 +273,9 @@ html{-webkit-tap-highlight-color:transparent}
 .capsule:not(:has(.capsule__sep)){justify-content:flex-end}
 .invite{height:40px;border-radius:10px;background:var(--s2);border:1px solid var(--line);display:inline-flex;align-items:stretch;flex:none;font:600 15px/1 var(--font-body);white-space:nowrap}
 .invite .btn{--h:38px;border:0;border-radius:9px 0 0 9px;background:none;padding:0 14px}
+/* відмова буфера: посилання виділеним полем під «Запросити», копіюють руками */
+.invite{position:relative}
+.invite__url{position:absolute;left:0;top:calc(100% + 8px);z-index:30;width:min(320px,calc(100vw - 32px));height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--s1);color:var(--t1);font:500 15px/1 var(--font-body);box-shadow:var(--sh-pop)}
 @media (hover:hover){.invite .btn:hover{background:var(--s3)}}
 .invite .code-inline{display:inline-flex;align-items:center;padding:0 14px;border-left:1px solid var(--line)}
 .me-chip{position:relative;height:40px;flex:none;border-radius:10px;background:var(--s2);border:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;

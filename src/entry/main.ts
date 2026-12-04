@@ -1,16 +1,16 @@
 // Головна (/): «Друзі на весь зріст» (home-final, порт прототипу home-pitch/zrist-v2). Зліва плити людей: моя з ніком і
 // кольором, далі друзі чинної кімнати, у кінці місце для друга з кодом кімнати й «Покликати друзів». Справа ігри з маніфесту:
-// плита на весь зріст, у Кодових іменах прев’ю-хід. Повна гра лише в кімнаті (/r/:code); головна сама кімнати не тримає й
+// плита на весь зріст, у Кодових іменах прев’ю-хід. Повна гра лише в кімнаті (/r/:id); головна сама кімнати не тримає й
 // сокета не відкриває: «Покликати друзів», «Грати» і код ведуть туди, а повернення того самого вечора бере кімнату з boot.
 import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
 import { canVibrate, isMuted, isStill, setMuted, setStill } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
-import { A, bump, EIN, EO, pop, shake, SOFT, SPR, still } from '../shared/motion.ts';
+import { A, bump, EIN, EO, pop, shake, still, T } from '../shared/motion.ts';
 import type { Friends, HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { watchHidden } from '../shared/hidden.ts';
 import { keyAction } from '../shared/keys.ts';
-import { cleanText, roomCode } from '../shared/text.ts';
+import { cleanText, clipNick, isCode, nickParts, roomCode, roomLink } from '../shared/text.ts';
 import { GAMES, GAME_IDS, type GameId, type GameMeta } from '../games/meta.ts';
 import { homeOf, type Preview } from '../games/home.ts';
 import { chip, googleMark, ic, plateGlyph } from './chips.ts';
@@ -38,26 +38,34 @@ const st = {
   /** Відкритий поповер рейтингу: гра. */
   pop: null as GameId | null,
   digits: '', err: '', copied: false,
+  /** Копіювання не вдалося: посилання стоїть виділеним полем, його копіюють руками. */
+  manual: '',
+  /** Перший тап «Вийти» питає вдруге. */
+  leaveAsk: false,
   ask: false, pending: null as null | (() => void),
   /** Живий код, що чекає ніка: помаранчева кнопка тоді «Зайти» в неї, а не нова кімната (council fable 11). */
-  join: '',
+  join: '', joinId: '',
   done: false,                   // прев’ю-хід зіграно: плита пропонує грати з друзями
 };
 let L: Layout;
 const phone = () => L?.M === 'phone';
 const inRoom = () => !!st.room;
 
-type Person = { key: string; name: string; avatar: Avatar; me: boolean; wins: number };
-/** Більше плит не влазить у ряд: решта числом на місці для друга. */
-const MAX_PLATES = 8;
-/** Я першим, далі ті, хто зараз у кімнаті (офлайн учасників не показуємо, spec 1.2). */
-function people(): { list: Person[]; more: number } {
-  const meP: Person = { key: 'me', name: me.name, avatar: me.avatar, me: true, wins: st.room?.members.find((m) => m.me)?.wins ?? 0 };
-  const others = (st.room?.members ?? []).filter((m) => !m.me && m.online)
-    .map((m: HomeMember, i): Person => ({ key: `p${i}:${m.name}`, name: m.name, avatar: m.avatar, me: false, wins: m.wins }));
-  const list = [meP, ...others];
-  return { list: list.slice(0, MAX_PLATES), more: Math.max(0, list.length - MAX_PLATES) };
+type Person = { key: string; id: string; name: string; avatar: Avatar; me: boolean; wins: number; online: boolean; host: boolean };
+/** Я першим, далі ті, хто на зв’язку, у кінці ті, хто відійшов (притьмарені). */
+function people(): Person[] {
+  const mine = st.room?.members.find((m) => m.me);
+  const meP: Person = { key: 'me', id: mine?.id ?? '', name: me.name, avatar: me.avatar, me: true, wins: mine?.wins ?? 0, online: true, host: !!mine?.host };
+  const others = (st.room?.members ?? []).filter((m) => !m.me)
+    .map((m: HomeMember): Person => ({ key: m.id, id: m.id, name: m.name, avatar: m.avatar, me: false, wins: m.wins, online: m.online, host: m.host }))
+    .sort((a, b) => Number(b.online) - Number(a.online));
+  return [meP, ...others];
 }
+/** Я керую кімнатою (меню гравця, вибір гри); власник ще й передає корону (ті самі правила, що й у сокета). */
+const iHost = () => !!st.room?.host;
+const iOwn = () => !!st.room?.owner;
+/** Скільки плит людей видно (з моєю); решта числом на плиті «+N». Рахує plan() з розкладкою. */
+let shown = 1;
 
 // ---------- профіль: localStorage зараз, POST /api/profile з debounce 400 мс (В17) ----------
 let synced = !!boot.me, saveTimer: ReturnType<typeof setTimeout> | undefined, saving: Promise<void> = Promise.resolve();
@@ -105,15 +113,24 @@ function plateEl(p: Person) {
   if (p.me) {
     el.innerHTML = `<div class="sl-f"><i class="pat"></i><button class="shuf" type="button" data-act="shuf" aria-label="${S.otherChip}">${ic('redo', 22, 2.2)}</button>` +
       `<i class="sp sp1"></i><button class="ps-g" type="button" data-act="glyph" aria-label="${S.otherSign}"><svg viewBox="0 0 100 100" aria-hidden="true"></svg></button>` +
-      `<input class="nick" id="nick" placeholder="${S.yourNick}" aria-label="${S.yourNick}" maxlength="16" autocomplete="nickname" spellcheck="false" enterkeyhint="go">` +
-      `<i class="sp sp2"></i><span class="cols" role="group" aria-label="${S.avColor}">${COLORS.map((c) => `<button class="sw" type="button" data-act="col" data-c="${c}" aria-label="${S.colorNames[c]}" aria-pressed="false"></button>`).join('')}</span>` +
-      `<span class="ps-w"><span class="bricks" aria-hidden="true"></span><b class="ps-n num"></b></span></div>`;
+      `<input class="nick" id="nick" placeholder="${S.yourNick}" aria-label="${S.yourNick}" maxlength="64" autocomplete="nickname" spellcheck="false" enterkeyhint="go">` +
+      `<i class="sp sp2"></i><span class="ps-w"><b class="ps-n num"></b></span>${CROWN}</div>`;
   } else {
-    el.innerHTML = `<div class="sl-f"><i class="pat"></i><i class="sp sp1"></i><span class="ps-g" role="img"><svg viewBox="0 0 100 100" aria-hidden="true"></svg></span>` +
-      `<b class="ps-name"></b><i class="sp sp2"></i><span class="ps-w"><span class="bricks" aria-hidden="true"></span><b class="ps-n num"></b></span></div>`;
+    el.innerHTML = `<div class="sl-f"><i class="pat"></i><i class="sp sp1"></i><span class="ps-g"><svg viewBox="0 0 100 100" aria-hidden="true"></svg></span>` +
+      `<b class="ps-name"></b><i class="sp sp2"></i><span class="ps-w"><b class="ps-n num"></b></span>${CROWN}` +
+      `<button class="ps-hit" type="button" data-act="all"></button></div>`;
   }
   return el;
 }
+const CROWN = '<i class="ps-k i i-crown" hidden></i>';
+/** Нік з дедуп-хвостом: основа обрізається трьома крапками, « 2» лишається видно. */
+function nameInto(el: HTMLElement, name: string) {
+  if (el.dataset.n === name) return;
+  el.dataset.n = name;
+  const [a, b] = nickParts(name), sp = (t: string) => Object.assign(document.createElement('span'), { textContent: t });
+  el.replaceChildren(sp(a), ...(b ? [sp(b)] : []));
+}
+const nameHtml = (name: string) => { const [a, b] = nickParts(name); return `<span class="nm"><span>${esc(a)}</span>${b ? `<span>${esc(b)}</span>` : ''}</span>`; };
 
 function paintPlate(el: HTMLElement, p: Person) {
   el.dataset.c = String(p.avatar.c);
@@ -124,24 +141,17 @@ function paintPlate(el: HTMLElement, p: Person) {
     const inp = $<HTMLInputElement>('.nick', el);
     if (document.activeElement !== inp && inp.value !== me.name) inp.value = me.name;
     el.classList.toggle('is-ask', st.ask);
-    for (const b of $$('.sw', el)) {
-      const on = b.dataset.c === String(me.avatar.c);
-      b.classList.toggle('is-on', on);
-      b.setAttribute('aria-pressed', String(on));
-    }
   } else {
-    $('.ps-name', el).textContent = p.name;
-    $('.ps-g', el).setAttribute('aria-label', p.name);
+    nameInto($('.ps-name', el), p.name);
+    const label = [p.name, p.host ? S.hostTitle(p.name) : '', p.online ? '' : S.away, p.wins ? S.winsAria(p.wins) : ''].filter(Boolean).join(', ');
+    $('.ps-hit', el).setAttribute('aria-label', label);
+    el.classList.toggle('is-off', !p.online);
   }
-  // перемоги вечора: цеглинки зі значком гри й число
-  const w = p.wins, br = $('.bricks', el), maxB = phone() ? 3 : 5;
-  for (let i = br.children.length; i < Math.min(w, maxB); i++) {
-    const b = document.createElement('i');
-    b.className = 'br';
-    b.innerHTML = ic('cn', 24);
-    br.appendChild(b);
-  }
-  while (br.children.length > Math.min(w, maxB)) br.lastChild!.remove();
+  const k = $('.ps-k', el);
+  k.hidden = !(inRoom() && p.host);
+  k.setAttribute('aria-hidden', 'true');
+  // перемоги вечора числом
+  const w = p.wins;
   el.classList.toggle('has-w', w > 0);
   const n = $('.ps-n', el);
   n.textContent = w ? String(w) : '';
@@ -154,14 +164,32 @@ function slotEl() {
   const el = document.createElement('div');
   el.className = 'slot';
   el.id = 'slot';
-  el.innerHTML = `<div class="slot-top"><span class="hole">${PLUS}</span><b class="more num" hidden></b></div>` +
-    `<label class="hcode"><span class="code-l" id="code-l"></span><span class="hkeys">${'<i class="hkey"><b></b></i>'.repeat(4)}` +
+  el.innerHTML = `<div class="slot-top"><span class="hole">${PLUS}</span></div>` +
+    `<label class="hcode"><span class="code-l" id="code-l" aria-live="polite"></span><span class="hkeys">${'<i class="hkey"><b></b></i>'.repeat(4)}` +
     `<input class="code-in" id="code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="go" aria-labelledby="code-l"></span></label>` +
     `<button class="call" type="button" data-act="call"><span></span></button>` +
-    `<span class="racts"><button class="copy" type="button" data-act="copy" aria-label="${S.copyLink}"><span class="cp-a">${ic('link', 20)}<em>${S.copyLink}</em></span>` +
+    `<span class="racts"><button class="copy" type="button" data-act="copy" aria-label="${S.copyLink}"><span class="cp-a">${ic('link', 20)}<em class="cp-l">${S.copyLink}</em><em class="cp-s">${S.linkShort}</em></span>` +
     `<span class="cp-b">${ic('check', 20, 2.6)}<em>${S.copied}</em></span></button>` +
-    `<button class="leave" type="button" data-act="leave" aria-label="${S.leave}" title="${S.leave}">${EXIT}</button></span>`;
+    `<input class="slot-url" readonly aria-label="${S.copyLink}" hidden>` +
+    `<button class="leave" type="button" data-act="leave" aria-label="${S.leave}">${EXIT}<em>${S.leaveShort}</em><em class="lv-s">${S.leaveSure}</em></button></span>`;
   return el;
+}
+/** Плита «+N»: ті, хто не вліз у ряд; відкриває список усіх у кімнаті. */
+function moreEl() {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'sl pm';
+  el.dataset.k = 'more';
+  el.dataset.act = 'all';
+  el.innerHTML = '<span class="sl-f"><span class="pm-c"></span><b class="num"></b></span>';
+  return el;
+}
+function paintMore(el: HTMLElement, rest: Person[]) {
+  $('b', el).textContent = `+${rest.length}`;
+  const sig = rest.slice(0, 3).map((p) => p.key).join();
+  const c = $('.pm-c', el);
+  if (c.dataset.sig !== sig) { c.dataset.sig = sig; c.innerHTML = rest.slice(0, 3).map((p) => chip(p.avatar, 26)).join(''); }
+  el.setAttribute('aria-label', S.moreAria(rest.length));
 }
 
 function paintSlot() {
@@ -186,40 +214,43 @@ function paintSlot() {
   $('span', call).textContent = label;
   call.setAttribute('aria-label', r ? S.backRoomAria(code) : label);
   $('.hcode', el).toggleAttribute('aria-busy', !!pendingCode);
+  el.classList.toggle('is-row', !!L?.row);
   $('.copy', el).classList.toggle('is-done', st.copied);
-  const more = $('.more', el), n = people().more;
-  more.hidden = !n;
-  more.textContent = n ? `+${n}` : '';
-  $('.hole', el).hidden = !!n;
+  el.classList.toggle('is-manual', !!st.manual);
+  el.classList.toggle('is-leave', st.leaveAsk);
+  const url = $<HTMLInputElement>('.slot-url', el);
+  url.hidden = !st.manual;
+  if (st.manual && url.value !== st.manual) { url.value = st.manual; url.focus(); url.select(); }
+  $('.leave', el).setAttribute('aria-label', st.leaveAsk ? S.leaveSure : S.leave);
 }
 
 function syncPeople(anim = false) {
-  const { list } = people();
+  const all = people(), list = all.slice(0, shown), rest = all.slice(shown);
   const keys = new Set(list.map((p) => p.key));
-  for (const el of $$('.ps', peopleBox)) if (!keys.has(el.dataset.k!)) {
+  if (rest.length) keys.add('more');
+  for (const el of $$('.ps, .pm', peopleBox)) if (!keys.has(el.dataset.k!)) {
     if (anim && !still()) {
       el.classList.add('is-gone');
-      A(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-40%)', opacity: 0 }], { duration: 300, easing: EIN, fill: 'forwards' })
+      A(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-24px)', opacity: 0 }], { duration: 240, easing: EIN, fill: 'forwards' })
         ?.finished.then(() => el.remove(), () => el.remove());
     } else el.remove();
   }
   const fresh: HTMLElement[] = [];
-  list.forEach((p, i) => {
-    let el = $$('.ps:not(.is-gone)', peopleBox).find((x) => x.dataset.k === p.key);
-    if (!el) { el = plateEl(p); fresh.push(el); }
+  const cells: [Person | null, string][] = [...list.map((p): [Person, string] => [p, p.key]), ...(rest.length ? [[null, 'more'] as [null, string]] : [])];
+  cells.forEach(([p, key], i) => {
+    let el = $$('.ps:not(.is-gone), .pm:not(.is-gone)', peopleBox).find((x) => x.dataset.k === key);
+    if (!el) { el = p ? plateEl(p) : moreEl(); fresh.push(el); }
     const at = $$(':scope > :not(.is-gone)', peopleBox)[i];
     if (at !== el) peopleBox.insertBefore(el, at ?? null);
-    paintPlate(el, p);
+    if (p) paintPlate(el, p); else paintMore(el, rest);
   });
   let slot = document.getElementById('slot');
   if (!slot) slot = slotEl();
   if (peopleBox.lastElementChild !== slot) peopleBox.appendChild(slot);
   paintSlot();
-  // друг заходить: плита падає згори й сідає з легким осіданням
-  if (anim) for (const el of fresh) {
-    A(el, [{ transform: 'translateY(-55%)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'none', opacity: 1 }], { duration: 760, easing: SOFT });
-    A($('.sl-f', el), [{ transform: 'none' }, { transform: 'none', offset: 0.62 }, { transform: 'translateY(5px)', offset: 0.74 }, { transform: 'none' }], { duration: 760, easing: 'ease-out' });
-  }
+  // друг заходить: плита опускається згори й сідає (460 мс), іде вгору за 240 мс
+  if (anim) for (const el of fresh) A(el, [{ transform: 'translateY(-32px)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: EO });
+  if (listOpen()) paintList();
 }
 
 // ---------- ігри: плита на весь зріст ----------
@@ -243,7 +274,8 @@ function slabEl(id: GameId) {
     `<button class="champ" type="button" data-act="rate" data-g="${id}" aria-haspopup="dialog" hidden><span class="cc"></span><b class="num"></b></button></div>` +
     `<div class="hfan" aria-hidden="true">${h?.cover() ?? ''}</div>` +
     (soon ? `<i class="tag" data-act="soon">${S.soonTag}</i></div>`
-      : `<div class="gs-b"><span class="seats"></span><button class="go" type="button" data-act="go" data-g="${id}"><span>${ic('play', 20)}${S.play}</span></button></div>` +
+      : `<div class="gs-b"><span class="seats"></span><button class="go" type="button" data-act="go" data-g="${id}"><span>${ic('play', 20)}${S.play}</span></button>` +
+        `<button class="by" type="button" data-act="back" hidden><i class="i i-crown" aria-hidden="true"></i><span>${S.startsBy}</span><b class="by-n"></b></button></div>` +
         `<div class="wcta" hidden><button class="call" type="button" data-act="play-friends" data-g="${id}"><span>${S.playWithFriends}</span></button></div></div>`);
   if (!soon && h?.preview) {
     const pv = h.preview({ phone, meChip: (size) => chip(me.avatar, size, { me: true }), done: (d) => previewDone(id, d) });
@@ -267,17 +299,18 @@ function previewDone(id: GameId, done: boolean) {
   cta.hidden = !show;
   gb.hidden = show;
   if (show && !was) {
-    A(cta, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 680, easing: SPR, delay: 80 });
-    A($('.call span', cta), [{ transform: 'translateY(6px)' }, { transform: 'translateY(-4px)', offset: 0.5 }, { transform: 'none' }], { duration: 640, easing: SOFT, delay: 700 });
+    A(cta, [{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: EO });
   }
-  if (!show && was) A(gb, [{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: SPR });
+  if (!show && was) A(gb, [{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO });
 }
 
 function paintSeats() {
-  const size = phone() ? 30 : 36, ppl = people().list;
+  const size = phone() ? 30 : 36, ppl = people().filter((p) => p.online);
+  const host = st.room?.members.find((m) => m.host), mine = !inRoom() || iHost();
   for (const el of $$('.gs:not(.is-low)', gamesBox)) {
     const id = el.dataset.g as GameId, box = $('.seats', el), cn = el === $('.gs', gamesBox);
-    const maxSeats = phone() ? (L.W < 360 ? 4 : 5) : ((cn ? L.cn : L.det) < 420 ? 5 : 6);
+    // поруч з пігулкою «Запускає <нік>» місць менше: пігулка не наїжджає на фішки
+    const maxSeats = (phone() ? (L.W < 360 ? 4 : 5) : ((cn ? L.cn : L.det) < 420 ? 5 : 6)) - (mine ? 0 : phone() ? 3 : 2);
     const k = Math.max(GAMES[id].min, ppl.length), shown = Math.min(k, maxSeats), rest = ppl.length > shown ? 1 : 0;
     const lim = shown - rest;
     let h = '';
@@ -287,7 +320,15 @@ function paintSeats() {
     const had = new Set($$('.av', box).map((a) => a.dataset.key));
     box.dataset.sig = h;
     box.innerHTML = h;
-    for (const a of $$('.av', box)) if (!had.has(a.dataset.key)) pop(a, 200);
+    for (const a of $$('.av', box)) if (!had.has(a.dataset.key)) pop(a);
+  }
+  for (const el of $$('.gs:not(.is-low)', gamesBox)) {
+    const id = el.dataset.g as GameId;
+    // у кімнаті гру запускає той, хто керує: решта бачить «Запускає <нік>», пігулка веде в кімнату
+    const by = $('.by', el);
+    by.hidden = mine;
+    $('.go', el).hidden = !mine;
+    if (!mine && host) { nameInto($('.by-n', by), host.name); by.setAttribute('aria-label', `${S.startsBy} ${host.name}`); }
     // «Грати»: поза кімною веде створити її; у кімнаті, коли людей мало, лише показує, скільки бракує
     const go = $('.go', el), need = GAMES[id].min - ppl.length, off = inRoom() && need > 0;
     const was = go.classList.contains('is-off');
@@ -300,19 +341,21 @@ function paintSeats() {
     } else {
       badge?.remove();
       go.removeAttribute('aria-label');
-      if (was) A($('span', go), [{ transform: 'translateY(6px)' }, { transform: 'translateY(-5px)', offset: 0.45 }, { transform: 'none' }], { duration: 700, easing: SOFT, delay: 250 });
+      if (was) bump($('span', go), 5);
     }
   }
 }
 
 // ---------- шапка ----------
+/** Вбудовані браузери месенджерів: Google там вхід блокує (disallowed_useragent), тож кнопку не показуємо. */
+const IN_APP = /FBAN|FBAV|Instagram|Line\/|Telegram|; wv\)|MicroMessenger/.test(navigator.userAgent);
 function paintTop() {
   const r = $('#topR'), name = cleanText(me.name);
   const sig = `${name}|${me.avatar.c}${me.avatar.s}${me.avatar.p}|${phone()}|${st.auth}`;
   if (r.dataset.sig === sig) return;
   r.dataset.sig = sig;
   // вхід Google лише гостю і лише коли його налаштовано; повертає туди ж, де людина була
-  r.innerHTML = (st.auth === 'guest' ? `<a class="bt" href="/auth/google?next=%2F">${googleMark()}${phone() ? S.google : S.signInGoogle}</a>` : '') + `<button class="meb${name && !phone() ? '' : ' is-bare'}" type="button" data-act="acct" aria-label="${S.profile}" aria-haspopup="dialog">` +
+  r.innerHTML = (st.auth === 'guest' && !IN_APP ? `<a class="bt" href="/auth/google?next=%2F">${googleMark()}${phone() ? S.google : S.signInGoogle}</a>` : '') + `<button class="meb${name && !phone() ? '' : ' is-bare'}" type="button" data-act="acct" aria-label="${S.profile}" aria-haspopup="dialog">` +
     `${name && !phone() ? `<span></span>` : ''}${chip(me.avatar, phone() ? 34 : 38)}</button>`;
   const span = r.querySelector('.meb > span');
   if (span) span.textContent = name;
@@ -320,8 +363,8 @@ function paintTop() {
 
 function repaintMe(spin = false) {
   const el = $$('.ps', peopleBox).find((x) => x.dataset.k === 'me');
-  if (el) paintPlate(el, people().list[0]);
-  if (el && spin) A($('.ps-g svg', el), [{ transform: 'scale(.55) rotate(-25deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 620, easing: SPR });
+  if (el) paintPlate(el, people()[0]);
+  if (el && spin) A($('.ps-g svg', el), [{ transform: 'scale(.7) rotate(-20deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO });
   paintTop();
   paintSeats();
   for (const pv of previews.values()) pv.repaintMe();
@@ -329,15 +372,21 @@ function repaintMe(spin = false) {
 }
 
 // ---------- розкладка ----------
+/** Розкладка й стеля плит: усі люди, якщо влазять не вужчими за мінімум, інакше стільки, скільки влазить, і плита «+N». */
+function plan() {
+  const n = people().length, k = $$('.gs', gamesBox).length || ORDER.length;
+  L = layout(n, inRoom(), k);
+  shown = n;
+  for (let v = n - 1; !L.fit && v >= 1; v--) { L = layout(v + 1, inRoom(), k); shown = v; }
+}
 function applyLayout() {
-  const n = people().list.length;
-  L = layout(n, inRoom());
+  const n = $$('.ps:not(.is-gone), .pm:not(.is-gone)', peopleBox).length;
   const b = document.body;
   if (b.dataset.m !== L.M) b.dataset.m = L.M;
   const s = document.documentElement.style;
   for (const [k, v] of Object.entries({ pw: L.pw, pad: L.pad, gap: L.gap, pg: L.pg, top: L.top, H: L.H, GH: L.GH, ph: L.ph ?? 0 })) s.setProperty(`--${k}`, `${v}px`);
   peopleBox.classList.toggle('is-2r', !!L.two);
-  for (const el of $$('.ps', peopleBox)) {
+  for (const el of $$('.ps, .pm', peopleBox)) {
     el.style.width = `${L.pw}px`;
     el.classList.toggle('is-flat', n > 1);
     el.classList.toggle('is-wide', n === 1 && L.M !== 'phone' && L.pw >= 240);
@@ -350,11 +399,14 @@ function applyLayout() {
     slot.classList.toggle('is-thin', L.slot < 170);
   }
   gamesBox.style.width = `${L.M === 'row' ? L.Aw - L.R - L.gap : L.Aw}px`;
-  const slabs = $$('.gs', gamesBox);
+  const slabs = $$('.gs', gamesBox), many = slabs.length > 2 && L.M !== 'phone';
+  // одна гра на всю ширину, дві поруч (перша ширша), три й більше сіткою рівних плит
+  $('.gbody', gamesBox).classList.toggle('is-many', many);
+  $('.gbody', gamesBox).classList.toggle('is-one', slabs.length === 1);
   slabs.forEach((el, i) => {
-    const w = i === 0 ? L.cn : L.det;
-    el.style.width = `${w}px`;
-    el.classList.toggle('is-narrow', w < 250);
+    const w = many ? 0 : slabs.length === 1 ? L.Aw : i === 0 ? L.cn : L.det;
+    el.style.width = many ? '' : `${w}px`;
+    el.classList.toggle('is-narrow', !many && w < 250);
   });
   fitFans();
   for (const pv of previews.values()) pv.fit();
@@ -363,15 +415,18 @@ function fitFans() {
   for (const f of $$('.hfan', gamesBox)) {
     f.style.scale = '';
     const w = f.clientWidth, h = f.clientHeight;
+    // обкладинці замало місця (прев’ю-хід у тісній плиті сітки): ховається, а не наїжджає на назву
+    f.style.visibility = h < 90 ? 'hidden' : '';
     if (w && h) f.style.scale = Math.min(1, w / 320, h / 250).toFixed(3);
   }
 }
 
 let mode = '';
 function paintAll(anim = false) {
+  plan();
   syncPeople(anim);
   applyLayout();
-  if (mode && mode !== L.M) { buildGames(); applyLayout(); }   // інша ширина: плити ігор інші
+  if (mode && (mode === 'phone') !== (L.M === 'phone')) { buildGames(); applyLayout(); }   // телефон і ширше: плити ігор інші
   mode = L.M;
   paintSeats();
   paintChamps();
@@ -425,7 +480,7 @@ async function openPop(id: GameId, from: HTMLElement) {
   const x = Math.max(12, Math.min(r.right - pw, innerWidth - 12 - pw));
   el.style.left = `${x + scrollX}px`;
   el.style.top = `${r.bottom + 10 + scrollY}px`;
-  A(el, [{ transform: 'translateY(-8px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: EO });
+  A(el, [{ transform: 'translateY(-8px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO });
 }
 function closePop() {
   st.pop = null;
@@ -463,7 +518,7 @@ async function createRoom(game?: GameId) {
     const r = await fetch('/api/rooms', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: game ? JSON.stringify({ game }) : '', signal: AbortSignal.timeout(8000),
     });
-    if (r.status === 201) return void go(`/r/${((await r.json()) as { code: string }).code}`);
+    if (r.status === 201) return void go(`/r/${((await r.json()) as { id: string }).id}`);
     if (r.status === 429) err = S.roomsTooMany;
     else if (r.status === 503) err = S.roomsFull;
   } catch { /* 8 с без відповіді або мережа */ }
@@ -476,19 +531,99 @@ async function createRoom(game?: GameId) {
 
 async function copyLink() {
   if (!st.room) return;
+  const url = `${location.origin}/r/${st.room.id}`;
+  // телефон: системне «Поділитися» (месенджер одразу); скасування теж відповідь, копіювати тоді не треба
+  if (phone() && typeof navigator.share === 'function' && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ url }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
+  }
+  // «Скопійовано» лише після успіху; інакше посилання виділеним полем, і код стоїть поруч
   try {
-    await navigator.clipboard.writeText(`${location.origin}/r/${st.room.code}`);
+    await navigator.clipboard.writeText(url);
     st.copied = true;
+    st.manual = '';
   } catch {
-    st.err = S.copyFailed;
+    st.manual = url;
   }
   paintSlot();
   clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => { st.copied = false; if (st.err === S.copyFailed) st.err = ''; paintSlot(); }, 2400);
+  if (st.copied) copyTimer = setTimeout(() => { st.copied = false; paintSlot(); }, 2400);
 }
 let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
-let leaving = false;
+/** «Грати» того, хто керує, у кімнаті: гра обирається на сервері (ті самі правила, що й room.pick), далі кімната.
+ *  Посеред партії вибір не проходить, і кімната просто відкривається на ній. */
+async function play(game: GameId) {
+  const room = st.room!;
+  try {
+    await fetch(`/api/rooms/${room.id}/pick`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game }), signal: AbortSignal.timeout(8000),
+    });
+  } catch { /* мережа: кімната однаково відкриється */ }
+  void go(`/r/${room.id}`);
+}
+
+// ---------- усі в кімнаті: список з «+N» чи плити; у того, хто керує, ще й корона й «Прибрати» ----------
+let list: HTMLDialogElement | null = null, kickAsk = '';
+const listOpen = () => !!list?.open;
+function openAll(focus?: string) {
+  if (!st.room) return;
+  list?.remove();
+  list = document.createElement('dialog');
+  list.className = 'plist';
+  list.setAttribute('aria-labelledby', 'pl-t');
+  document.body.append(list);
+  list.addEventListener('close', () => { list?.remove(); list = null; kickAsk = ''; });
+  list.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t === list) return list!.close();   // тап по тлу
+    const b = t.closest<HTMLButtonElement>('[data-pm]');
+    if (b) void manage(b.dataset.pm as 'crown' | 'kick', b.dataset.u!, b);
+    else if (t.closest('.x')) list!.close();
+  });
+  paintList();
+  list.showModal();
+  const row = focus && focus !== 'more' ? list.querySelector<HTMLElement>(`[data-u="${CSS.escape(focus)}"] button`) : null;
+  (row ?? list.querySelector<HTMLElement>('.x'))?.focus();
+  A(list, [{ transform: 'translateY(12px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO });
+}
+function paintList() {
+  if (!list || !st.room) return;
+  const all = people(), host = iHost(), own = iOwn();
+  const rows = all.map((p) => {
+    let acts = '';
+    if (host && !p.me) {
+      if (own && p.online) acts += `<button class="pl-b" type="button" data-pm="crown" data-u="${esc(p.id)}" aria-label="${esc(`${S.crown}: ${p.name}`)}"><i class="i i-crown" aria-hidden="true"></i></button>`;
+      acts += kickAsk === p.id
+        ? `<button class="pl-b is-sure" type="button" data-pm="kick" data-u="${esc(p.id)}">${S.kickSure}</button>`
+        : `<button class="pl-b" type="button" data-pm="kick" data-u="${esc(p.id)}" aria-label="${esc(`${S.kick}: ${p.name}`)}">${ic('x', 18, 2.4)}</button>`;
+    }
+    return `<div class="pl-r${p.online ? '' : ' is-off'}${p.me ? ' is-me' : ''}" data-u="${esc(p.id)}">${chip(p.avatar, 34)}${nameHtml(p.me ? cleanText(me.name) || S.you : p.name)}` +
+      `${inRoom() && p.host ? `<i class="i i-crown pl-k" role="img" aria-label="${esc(S.hostTitle(p.name))}"></i>` : ''}` +
+      `${p.online ? '' : `<small>${S.away}</small>`}${p.wins ? `<b class="num" aria-label="${S.winsAria(p.wins)}">${p.wins}</b>` : ''}${acts}</div>`;
+  }).join('');
+  const had = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement.closest<HTMLElement>('[data-u]')?.dataset.u : undefined;
+  list.innerHTML = `<div class="pl-h"><h3 id="pl-t">${S.inRoom(all.filter((p) => p.online).length)}</h3>` +
+    `<button class="x" type="button" aria-label="${S.close}">${ic('x', 20, 2.4)}</button></div><div class="pl-l">${rows}</div>`;
+  if (had) list.querySelector<HTMLElement>(`[data-u="${CSS.escape(had)}"] button`)?.focus();
+}
+async function manage(t: 'crown' | 'kick', user: string, b: HTMLElement) {
+  if (!st.room) return;
+  if (t === 'kick' && kickAsk !== user) { kickAsk = user; paintList(); list?.querySelector<HTMLElement>(`[data-u="${CSS.escape(user)}"] .is-sure`)?.focus(); return; }
+  kickAsk = '';
+  b.setAttribute('aria-busy', 'true');
+  let ok = false;
+  try {
+    ok = (await fetch(`/api/rooms/${st.room.id}/${t}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user }), signal: AbortSignal.timeout(8000),
+    })).ok;
+  } catch { /* мережа */ }
+  b.removeAttribute('aria-busy');
+  if (!ok) { shake(b); return; }
+  await refresh(true);
+  paintList();
+}
+
+let leaving = false, leaveTimer: ReturnType<typeof setTimeout> | undefined;
 async function leaveRoom() {
   const room = st.room;
   if (!room || leaving) return;
@@ -496,7 +631,7 @@ async function leaveRoom() {
   const btn = $('#slot .leave');
   btn.setAttribute('aria-busy', 'true');
   let status = 0;
-  try { status = (await fetch(`/api/rooms/${room.code}/leave`, { method: 'POST', signal: AbortSignal.timeout(8000) })).status; } catch { /* мережа */ }
+  try { status = (await fetch(`/api/rooms/${room.id}/leave`, { method: 'POST', signal: AbortSignal.timeout(8000) })).status; } catch { /* мережа */ }
   leaving = false;
   btn.removeAttribute('aria-busy');
   // 404: мене там уже немає (вийшов з іншої вкладки), це теж вихід. Інакше кімната лишається, і вихід можна повторити (рев’ю #34)
@@ -510,6 +645,8 @@ async function leaveRoom() {
   }
   st.room = null;
   st.copied = false;
+  st.manual = '';
+  st.leaveAsk = false;
   paintAll(true);
   if (st.done) for (const id of previews.keys()) previewDone(id, true);
 }
@@ -517,6 +654,8 @@ async function leaveRoom() {
 // ---------- код кімнати (spec v2 2.4): одне поле над 4 клавішами ----------
 let pendingCode = '', codeTimer: ReturnType<typeof setTimeout> | undefined;
 function onCode(input: HTMLInputElement) {
+  const link = roomLink(input.value);
+  if (link && !isCode(link)) { input.value = ''; return void openLink(link); }
   const v = roomCode(input.value);
   if (v !== input.value) input.value = v;
   const grew = v.length > st.digits.length;
@@ -528,32 +667,52 @@ function onCode(input: HTMLInputElement) {
   clearTimeout(codeTimer);
   if (v.length === 4) codeTimer = setTimeout(check, still() ? 0 : 260, v);   // 4-та цифра встигає з’явитися на клавіші
 }
+/** Вставлене посилання /r/<id>: код кімнати з boot стає на клавіші, далі як з набраним кодом. Мертве посилання: «Кімната закрита». */
+async function openLink(id: string) {
+  let b: { code?: string } | null = null, status = 0;
+  try { const r = await fetch(`/api/boot?room=${id}`, { signal: AbortSignal.timeout(8000) }); status = r.status; b = r.ok ? await r.json() : null; } catch { /* мережа */ }
+  if (b?.code) {
+    st.digits = b.code;
+    $<HTMLInputElement>('#code').value = b.code;
+    $<HTMLInputElement>('#code').blur();
+    return join(b.code, id);
+  }
+  st.digits = '';
+  st.err = status === 404 ? S.codeClosed : status === 429 ? S.codeTooMany : S.offline;
+  paintSlot();
+  shake($('#slot .hkeys'));
+}
 async function check(v: string) {
   if (pendingCode === v) return;
   pendingCode = v;
   paintSlot();
-  let status = 0;
-  try { status = (await fetch(`/api/rooms/${v}`, { signal: AbortSignal.timeout(8000) })).status; } catch { /* мережа */ }
+  let status = 0, found: { id: string; full: boolean } | null = null;
+  try {
+    const r = await fetch(`/api/rooms/${v}`, { signal: AbortSignal.timeout(8000) });
+    status = r.status;
+    if (r.ok) found = await r.json();
+  } catch { /* мережа */ }
   pendingCode = '';
   paintSlot();
   if (st.digits !== v) return;   // поки чекали, цифри змінилися
-  if (status === 200) {
+  if (found && !found.full) {
     $<HTMLInputElement>('#code').blur();
-    return join(v);
+    return join(v, found.id);
   }
-  st.err = status === 404 ? S.codeNone : status === 429 ? S.codeTooMany : S.offline;
+  st.err = found ? S.roomFull : status === 404 ? S.codeNone : status === 429 ? S.codeTooMany : S.offline;
   paintSlot();
   shake($('#slot .hkeys'), 1.1);
 }
-/** Мертве посилання: сервер шле /r/9999 на /?gone=9999, цифри стоять червоними з «Кімната закрита». */
-function join(v: string) {
+function join(v: string, id: string) {
   st.join = v;
+  st.joinId = id;
   paintSlot();
-  needNick(() => void go(`/r/${v}`));
+  needNick(() => void go(`/r/${id}`));
 }
+/** Мертве посилання: сервер шле /r/<id> на /?gone=; старе цифрове посилання показує свої цифри червоними, нове лише «Кімната закрита». */
 function gone() {
   const g = boot.gone ?? new URLSearchParams(location.search).get('gone');
-  if (!g || !/^\d{4}$/.test(g) || inRoom()) return;
+  if (g === null || g === undefined || (g && !isCode(g)) || inRoom()) return;
   st.digits = g;
   st.err = S.codeClosed;
   history.replaceState(null, '', '/');
@@ -565,9 +724,10 @@ document.addEventListener('click', (e) => {
   if (st.pop && !(e.target as Element).closest('#pop') && a?.dataset.act !== 'rate') closePop();
   if (!a || a.closest('.panel')) return;
   const act = a.dataset.act;
+  if (act !== 'leave' && st.leaveAsk) { st.leaveAsk = false; paintSlot(); }
   if (act === 'call') {
-    if (inRoom()) void go(`/r/${st.room!.code}`);
-    else if (st.join) join(st.join);
+    if (inRoom()) void go(`/r/${st.room!.id}`);
+    else if (st.join) join(st.join, st.joinId);
     else needNick(() => void createRoom());
   } else if (act === 'play-friends') needNick(() => void createRoom(a.dataset.g as GameId));
   else if (act === 'go') {
@@ -579,9 +739,18 @@ document.addEventListener('click', (e) => {
       bump(a.querySelector('.need'), 6);
       return;
     }
-    void go(`/r/${st.room!.code}`);
-  } else if (act === 'copy') void copyLink();
-  else if (act === 'leave') void leaveRoom();
+    void play(id);
+  } else if (act === 'back') void go(`/r/${st.room!.id}`);
+  else if (act === 'copy') void copyLink();
+  else if (act === 'leave') {
+    // перший тап питає «Так, вийти», другий виходить; сам питання знімається за 4 с
+    if (!st.leaveAsk) {
+      st.leaveAsk = true;
+      paintSlot();
+      clearTimeout(leaveTimer);
+      leaveTimer = setTimeout(() => { st.leaveAsk = false; paintSlot(); }, 4000);
+    } else { st.leaveAsk = false; clearTimeout(leaveTimer); void leaveRoom(); }
+  } else if (act === 'all') openAll(a.closest<HTMLElement>('.ps')?.dataset.k);
   else if (act === 'acct') openSheet(a);
   else if (act === 'rate') {
     const id = a.dataset.g as GameId;
@@ -603,7 +772,12 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
-  if (t.id === 'nick') { me.name = t.value; changed(); }
+  if (t.id === 'nick') {
+    const v = clipNick(t.value);
+    if (v !== t.value) t.value = v;
+    me.name = v;
+    changed();
+  }
   if (t.id === 'code') onCode(t);
 });
 document.addEventListener('beforeinput', (e) => {
@@ -628,6 +802,7 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Backspace' && st.err) { st.digits = ''; st.err = ''; (t as HTMLInputElement).value = ''; paintSlot(); }
     return;
   }
+  if (e.key === 'Escape' && t.classList.contains('slot-url')) { st.manual = ''; paintSlot(); return; }
   if (e.key === 'Escape' && sheetOpen()) return closeSheet();
   if (e.key === 'Escape' && st.pop) return closePop();
   // цифра поза полем веде в код (spec 4.9)
@@ -640,7 +815,9 @@ document.addEventListener('keydown', (e) => {
 });
 addEventListener('paste', (e) => {
   if (inRoom() || (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]'))) return;
-  const v = roomCode(e.clipboardData?.getData('text') ?? '');
+  const text = e.clipboardData?.getData('text') ?? '', link = roomLink(text);
+  if (link && !isCode(link)) { e.preventDefault(); return void openLink(link); }
+  const v = roomCode(text);
   if (!v) return;
   e.preventDefault();
   const code = $<HTMLInputElement>('#code');
@@ -656,6 +833,8 @@ document.addEventListener('focusin', (e) => {
 document.addEventListener('focusout', (e) => {
   const t = e.target as HTMLElement;
   if (t.id === 'code') setTimeout(paintSlot, 0);
+  // поле посилання після невдалого копіювання: пішли з нього, і воно ховається
+  if (t.classList.contains('slot-url')) setTimeout(() => { st.manual = ''; paintSlot(); }, 0);
   // нік так і не ввели й пішли з поля: прохання знімається
   if (t.id === 'nick') setTimeout(() => { if (st.ask && !cleanText(me.name) && document.activeElement !== t) nickDone(false); }, 160);
 });
@@ -664,8 +843,8 @@ let rz: ReturnType<typeof setTimeout> | undefined;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintAll(); if (sheetOpen()) paintSheet(); }, 60); });
 
 // ---------- компанія вечора: сайт рахує, хто зараз у кімнаті (boot кожні 10 с, поки вкладку видно) ----------
-async function refresh() {
-  if (document.hidden) return;
+async function refresh(force = false) {
+  if (document.hidden && !force) return;
   try {
     const b = (await (await fetch('/api/boot', { signal: AbortSignal.timeout(8000) })).json()) as IndexBoot;
     const sig = (x: Pick<IndexBoot, 'room' | 'auth' | 'champs'>) => JSON.stringify([x.room, x.auth, x.champs]);
@@ -685,6 +864,8 @@ addEventListener('pageshow', (e) => {
   for (const b of $$('[aria-busy]')) b.removeAttribute('aria-busy');
   st.digits = '';
   st.err = '';
+  st.leaveAsk = false;
+  st.manual = '';
   const code = document.getElementById('code') as HTMLInputElement | null;
   if (code) code.value = '';
   void refresh();
@@ -708,6 +889,10 @@ if (st.err) shake($('#slot .hkeys'), 1.1);
 else if (!inRoom() && matchMedia('(hover: hover) and (pointer: fine)').matches && cleanText(me.name)) {
   $<HTMLInputElement>('#code').focus({ preventScroll: true });   // десктоп з ніком: каретка вже в першій вільній клавіші
 }
-// вхід: плити піднімаються по черзі (лише перший показ, не з bfcache)
-const parts = [...$$(':scope > *', peopleBox), $('.gh', gamesBox), ...$$('.gbody > *', gamesBox)];
-parts.forEach((p, i) => A(p, [{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 800, easing: SPR, delay: 80 + i * 90 }));
+// вхід: плити піднімаються по черзі за 480 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
+let seen = false;
+try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
+if (!seen) {
+  const parts = [...$$(':scope > *', peopleBox), $('.gh', gamesBox), ...$$('.gbody > *', gamesBox)];
+  parts.forEach((p, i) => A(p, [{ transform: 'translateY(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: EO, delay: i * 40 }));
+}

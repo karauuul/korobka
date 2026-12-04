@@ -25,11 +25,11 @@ Object.assign(globalThis, {
 
 const me: Profile = { id: 'a', name: 'a', avatar: { c: 1, s: 'ring', p: 'solid' } } as Profile;
 const room = (phase?: string): RoomView => ({
-  code: '4821', rev: 1, now: 0, ready: 0, hostId: 'a', ownerId: 'a', pick: 'codenames', evening: [], members: [],
+  id: 'Ab3dE9xY2q', code: '4821', rev: 1, now: 0, ready: 0, hostId: 'a', ownerId: 'a', pick: 'codenames', evening: [], members: [],
   session: phase ? { id: 's1', game: 'codenames', view: { phase } } : null,
 } as unknown as RoomView);
 const tick = () => new Promise((r) => setTimeout(r, 0));
-const base: State = { code: '4821', me, present: [], game: null, landing: false, room: null, offline: false, restarting: false, back: false,
+const base: State = { id: 'Ab3dE9xY2q', code: '4821', me, present: [], game: null, landing: false, room: null, offline: false, restarting: false, back: false,
   full: false, limited: false, peek: null, arrived: [], skew: 0 };
 
 test('ключ екрана: кімната, лобі, гра, підсумки, підгляд; до кімнати null', () => {

@@ -17,7 +17,11 @@ body.is-lock{overflow:hidden}
 .meb>span{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}
 
 /* сцена */
+.top,.stage{max-width:1680px;margin-inline:auto}
 .stage{display:flex;gap:var(--gap);padding:0 var(--pad) 40px;align-items:flex-start}
+/* ряд на весь зріст: висота рахується від вікна, тож низ сцени не дає зайвих 12 px прокрутки */
+body[data-m="row"] .stage{padding-bottom:28px}
+body[data-m="phone"] .stage{padding-bottom:calc(40px + env(safe-area-inset-bottom));padding-inline:max(var(--pad),env(safe-area-inset-left))}
 .people{display:flex;gap:var(--pg,var(--gap));flex:none;height:var(--H);position:relative;z-index:2}
 .games{display:flex;flex-direction:column;flex:none;position:relative;z-index:1;min-width:0}
 .gh{height:var(--GH);flex:none;display:flex;align-items:flex-start;gap:12px;padding:2px 2px 0}
@@ -26,6 +30,9 @@ body.is-lock{overflow:hidden}
 .gbody{display:flex;gap:var(--gap);height:calc(var(--H) - var(--GH))}
 body[data-m="tab"] .stage,body[data-m="phone"] .stage{flex-direction:column;align-items:stretch}
 body[data-m="tab"] .gbody{height:600px}
+/* одна гра на всю ширину; три й більше сіткою рівних плит, рядами фіксованої висоти */
+.gbody.is-many{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));grid-auto-rows:460px;height:auto}
+.gbody.is-many>.gs{width:auto}
 body[data-m="phone"] .gbody{height:auto;flex-direction:column}
 
 /* плита: лице над гранню */
@@ -65,20 +72,31 @@ button.ps-g{cursor:pointer}
 .ps.is-flat .ps-g{--gw:min(calc(var(--pw) - 2*clamp(8px,calc(var(--pw)*.14),26px)),calc(var(--H)*.42));flex:none;width:var(--gw);height:var(--gw);padding:0}
 .ps.is-flat .sp1{flex-grow:.8}
 .ps.is-flat.has-w .ps-g{--gw:min(calc(var(--pw) - 2*clamp(8px,calc(var(--pw)*.14),26px)),calc(var(--H)*.3))}
-.cols{position:relative;order:5;display:flex;justify-content:center;gap:clamp(4px,2.4cqi,8px);margin:0 0 14px;flex:none}
-.ps:not(.is-wide) .cols{display:none}
-.sw{position:relative;width:24px;height:27px;border-radius:8px}
-.sw::before{content:"";position:absolute;inset:3px 0 0;border-radius:8px;background:color-mix(in oklab,var(--av) 45%,#000)}
-.sw::after{content:"";position:absolute;inset:0 0 3px;border-radius:8px;background:var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 0 0 1.5px rgb(16 17 20/.55);transition:transform .2s var(--ease-out)}
-.sw.is-on::after{transform:translateY(3px);box-shadow:0 0 0 2.5px rgb(16 17 20)}
 .ps-w{position:relative;order:7;flex:none;display:flex;flex-direction:column;align-items:center;gap:clamp(6px,5cqi,14px);width:100%;padding:0 clamp(6px,9cqi,26px) clamp(10px,8cqi,22px)}
 .ps:not(.has-w) .ps-w{display:none}
-.bricks{display:flex;flex-direction:column-reverse;gap:clamp(4px,3cqi,7px);width:100%}
-.br{--bh:min(clamp(16px,30cqi,48px),calc(var(--H)*.065));position:relative;display:block;height:var(--bh)}
-.br svg{position:absolute;z-index:1;left:50%;top:calc(50% - 2px);translate:-50% -50%;width:calc(var(--bh)*.5);height:calc(var(--bh)*.5);color:#0a1238}
-.br::before{content:"";position:absolute;inset:4px 0 0;border-radius:7px;background:#23379c;box-shadow:0 1px 0 rgb(0 0 0/.3)}
-.br::after{content:"";position:absolute;inset:0 0 4px;border-radius:7px;background:#5b82ff;box-shadow:inset 0 1px 0 rgb(255 255 255/.35)}
+.ps.is-off{opacity:.42}
+/* корона того, хто керує: під ніком, у потоці плити */
+.ps-k{position:relative;order:-1;flex:none;margin-top:clamp(4px,4cqi,10px);--s:clamp(16px,16cqi,26px);color:var(--ink)}
+.ps:not(.is-flat) .ps-k{margin-top:clamp(12px,8cqi,22px)}
+.ps-k[hidden]{display:none}
+.ps-hit{position:absolute;inset:0;z-index:3;border-radius:var(--r);cursor:pointer}
+.ps-hit:focus-visible{outline:3px solid var(--ink);outline-offset:-6px}
+/* нік з дедуп-хвостом: основа обрізається, « 2» лишається */
+.ps-name{display:flex;justify-content:center}
+.ps-name>span,.nm>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ps-name>span+span,.nm>span+span{flex:none;white-space:pre;overflow:visible}
+.nm{display:flex;min-width:0}
 .ps-n{display:block;font:600 min(clamp(26px,46cqi,92px),calc(var(--H)*.17))/.86 var(--fd);letter-spacing:-.05em}
+
+/* «+N»: ті, хто не вліз у ряд */
+.pm{--f:var(--s2);--g:#050507;display:block;color:var(--t1);text-align:center}
+.pm .sl-f{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,6cqi,14px);container-type:inline-size;box-shadow:inset 0 1px 0 rgb(255 255 255/.08),inset 0 0 0 1px var(--line-2)}
+.pm b{font:600 clamp(18px,24cqi,40px)/1 var(--fd);letter-spacing:-.03em}
+.pm-c{display:flex;justify-content:center}
+.pm-c .av+.av{margin-left:-8px}
+@container (max-width:72px){.pm-c{display:none}}
+.pm:active .sl-f{transform:translateY(4px)}
+.pm:focus-visible{outline:3px solid var(--t1);outline-offset:3px}
 
 /* місце для друга: код і «Покликати друзів» поруч зі мною */
 .slot{position:relative;flex:none;margin-top:var(--e);height:calc(100% - var(--e));border-radius:var(--r);background:#060608;box-shadow:inset 0 3px 0 #000,inset 0 0 0 1.5px rgb(255 255 255/.09);display:flex;flex-direction:column;gap:14px;padding:18px;container-type:inline-size;overflow:hidden}
@@ -105,7 +123,7 @@ button.ps-g{cursor:pointer}
 .slot.k-mini .hkeys{gap:0;height:40px;border-radius:12px;background:var(--t1);border-bottom:4px solid #9d968a;box-shadow:inset 0 1px 0 #fff,0 1px 3px rgb(0 0 0/.3);padding:0 4px;margin-bottom:4px}
 .slot.k-mini .hkey{height:36px;background:none;box-shadow:none;border-radius:0;perspective:300px}
 .slot.k-mini .hkey::after{display:none}
-.slot.k-mini .hkey b{inset:0;background:none;border:0;box-shadow:none;font-size:clamp(13px,17cqi,19px);letter-spacing:-.02em;opacity:1}
+.slot.k-mini .hkey b{inset:0;background:none;border:0;box-shadow:none;font-size:20px;letter-spacing:-.02em;opacity:1}
 .slot.k-mini:not(.is-room) .hkeys{background:var(--s2);border-bottom-color:#000}
 .slot.k-mini:not(.is-room) .hkey b{color:var(--t1)}
 .code-in{position:absolute;inset:0;opacity:0;width:100%;height:100%;caret-color:transparent;cursor:text;border:0;font-size:16px}
@@ -126,11 +144,23 @@ button.ps-g{cursor:pointer}
 .copy.is-done .cp-a{transform:translateY(-100%);opacity:0}
 .copy.is-done .cp-b{transform:none;opacity:1}
 .copy em{font-style:normal}
-.leave{flex:none;width:58px;height:58px;border-radius:16px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line-2);display:grid;place-items:center;color:var(--t2)}
+.copy .cp-s{display:none}
+@container (min-width:251px) and (max-width:340px){.copy .cp-l{display:none}.copy .cp-s{display:inline}}
+.leave{flex:none;min-width:58px;height:58px;padding:0 14px;border-radius:16px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line-2);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--t2);font:600 15px/1 var(--fb);white-space:nowrap}
+.leave em{font-style:normal}
+.leave .lv-s,.slot.is-leave .leave em:not(.lv-s),.slot.is-leave .leave .ic{display:none}
+.slot.is-leave .leave .lv-s{display:inline}
+.slot.is-leave .leave{flex:1;background:var(--err);color:var(--ink);box-shadow:none}
+.slot.is-leave .copy,.slot.is-manual .copy{display:none}
+/* копіювання не вдалося: посилання виділеним полем на місці кнопки */
+.slot-url{flex:1;min-width:0;height:58px;border:0;outline:0;border-radius:16px;background:var(--bg);color:var(--t1);box-shadow:inset 0 2px 0 rgb(0 0 0/.5),inset 0 0 0 2px rgb(243 241 236);padding:0 12px;font:500 14px/1 var(--fb)}
+.slot-url[hidden]{display:none}
 @media (hover:hover){.leave:hover{background:var(--s3);color:var(--t1)}}
 @container (max-width:250px){.copy em{display:none}}
 .slot.k-mini .racts{flex-direction:column;gap:6px}
-.slot.k-mini .copy,.slot.k-mini .leave{flex:none;width:100%;height:42px;border-radius:12px}
+.slot.k-mini .copy,.slot.k-mini .leave,.slot.k-mini .slot-url{flex:none;width:100%;min-width:0;height:44px;border-radius:12px;padding:0 6px}
+.slot.k-mini .leave .ic{display:none}
+.slot.k-mini .leave{font-size:14px}
 .slot.k-mini .call{height:56px;border-radius:16px}
 .slot.k-mini .call::before{inset:6px 0 0;border-radius:16px}
 .slot.k-mini .call span{inset:0 0 6px;border-radius:16px;font:700 14px/1 var(--fb);letter-spacing:0}
@@ -188,18 +218,27 @@ button.ps-g{cursor:pointer}
 .wcta{flex:none;display:flex;margin-top:18px}
 .wcta .call{flex:1;min-width:0;height:60px;border-radius:17px}
 .wcta .call::before{inset:6px 0 0;border-radius:17px}
-.wcta .call span{inset:0 0 6px;border-radius:17px;font-size:16px}
+.wcta .call span{inset:0 0 6px;border-radius:17px;font-size:16px;background:var(--t1);color:var(--ink);box-shadow:inset 0 1px 0 #fff}
+.wcta .call::before{background:#9d968a}
+@media (hover:hover){.wcta .call:hover span{background:#fff}}
 .gs-b{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding-top:18px}
 .seats{display:flex;gap:7px;min-width:0}
 .seats>i{width:36px;height:39px;border-radius:11px;background:rgb(4 8 40/.5);box-shadow:inset 0 3px 0 rgb(0 0 0/.35),inset 0 0 0 1.5px rgb(255 255 255/.16);display:block;flex:none}
 .seats>em{align-self:center;font:600 15px/1 var(--fd);font-style:normal;color:#c6cffa;padding-left:4px}
 .go{position:relative;flex:none;height:60px;border-radius:17px}
-.go::before{content:"";position:absolute;inset:6px 0 0;border-radius:17px;background:var(--acc-edge);box-shadow:var(--sh-vol)}
-.go>span{position:relative;display:flex;align-items:center;gap:9px;height:54px;padding:0 26px 0 20px;border-radius:17px;background:var(--acc);color:var(--on-acc);font:700 17px/1 var(--fb);white-space:nowrap;box-shadow:inset 0 1px 0 rgb(255 255 255/.36);transition:transform 90ms var(--ease-out)}
+/* одна помаранчева на екрані (головна дія місця для друга): «Грати» на плитах світла */
+.go::before{content:"";position:absolute;inset:6px 0 0;border-radius:17px;background:#9d968a;box-shadow:var(--sh-vol)}
+.go>span{position:relative;display:flex;align-items:center;gap:9px;height:54px;padding:0 26px 0 20px;border-radius:17px;background:var(--t1);color:var(--ink);font:700 17px/1 var(--fb);white-space:nowrap;box-shadow:inset 0 1px 0 #fff;transition:transform 160ms var(--ease-out)}
+.go[hidden],.by[hidden]{display:none}
+.by{flex:none;min-width:0;max-width:62%;height:48px;padding:0 16px 0 12px;border-radius:15px;background:rgb(4 8 40/.5);box-shadow:inset 0 0 0 1.5px rgb(255 255 255/.16);color:var(--t1);display:flex;align-items:center;gap:7px;font:600 15px/1 var(--fb);white-space:nowrap}
+.by .i{--s:18px;color:#ffd36b}
+.by>span{flex:none;color:rgb(255 255 255/.66)}
+.by-n{display:flex;min-width:0;font-weight:700}
+@media (hover:hover){.by:hover{background:rgb(4 8 40/.7)}}
 .go:active>span{transform:translateY(5px)}
 .go.is-off::before{display:none}
 .go.is-off>span{transform:translateY(6px);background:rgb(4 8 40/.5);color:rgb(255 255 255/.6);box-shadow:inset 0 3px 0 rgb(0 0 0/.35),inset 0 0 0 1.5px rgb(255 255 255/.16)}
-.need{height:22px;padding:0 7px;border-radius:7px;background:var(--acc);color:var(--on-acc);font:700 13px/22px var(--fb);font-style:normal}
+.need{height:22px;padding:0 7px;border-radius:7px;background:var(--t1);color:var(--ink);font:700 13px/22px var(--fb);font-style:normal}
 .wcta[hidden]+*,.gs-b[hidden]{display:none}
 
 /* перехід між сторінками: плита першої гри перелітає в стіл кімнати (vt-hush.ts, base.css) */
@@ -281,11 +320,6 @@ body[data-m="phone"] .ps-g{height:min(84px,calc(100cqi - 28px));padding:0 10px}
 body[data-m="phone"] .ps.is-flat .ps-g,body[data-m="phone"] .ps.is-flat.has-w .ps-g{--gw:min(calc(var(--pw) - 18px),calc(var(--ph)*.36))}
 body[data-m="phone"] .ps.is-flat .ps-name,body[data-m="phone"] .ps.is-flat .nick{margin-top:8px}
 body[data-m="phone"] .ps-n{font-size:clamp(18px,34cqi,30px)}
-body[data-m="phone"] .br{height:8px}
-body[data-m="phone"] .br svg{display:none}
-body[data-m="phone"] .br::before{inset:3px 0 0;border-radius:4px}
-body[data-m="phone"] .br::after{inset:0 0 3px;border-radius:4px}
-body[data-m="phone"] .bricks{gap:3px}
 body[data-m="phone"] .ps-w{gap:4px;padding:0 7px 8px}
 body[data-m="phone"] .gs{height:auto}
 body[data-m="phone"] .gs .sl-f{position:relative;inset:auto;margin-bottom:var(--e);padding:18px}
@@ -313,12 +347,27 @@ body[data-m="phone"] .hfan{flex:none;height:200px}
 body[data-m="phone"] .gs.is-low .hfan{height:220px}
 body[data-m="phone"] .gh{height:auto;padding:22px 2px 12px}
 body[data-m="phone"] .gh h2{font-size:18px}
+/* телефон з друзями: місце для друга рядком на всю ширину; цифри від 20 px, кнопки від 48 px */
+body[data-m="phone"] .people>.slot.is-row{height:auto;margin-top:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-areas:"code call" "acts acts";gap:10px;padding:12px;border-radius:20px}
+body[data-m="phone"] .slot.is-row .hcode{grid-area:code;gap:6px}
+body[data-m="phone"] .slot.is-row .code-l{display:block;text-align:left;font-size:12px}
+body[data-m="phone"] .slot.is-row .hkeys,body[data-m="phone"] .slot.is-row .hkey{height:48px}
+body[data-m="phone"] .slot.is-row .hkeys{margin:0}
+body[data-m="phone"] .slot.is-row .hkey b{font-size:22px}
+body[data-m="phone"] .slot.is-row .call{grid-area:call;align-self:end;height:54px;margin:0}
+body[data-m="phone"] .slot.is-row .call::before{inset:6px 0 0}
+body[data-m="phone"] .slot.is-row .call span{inset:0 0 6px;font:700 15px/1 var(--fb)}
+body[data-m="phone"] .slot.is-row .racts{grid-area:acts;flex-direction:row;gap:8px}
+body[data-m="phone"] .slot.is-row .copy,body[data-m="phone"] .slot.is-row .leave,body[data-m="phone"] .slot.is-row .slot-url{display:flex;flex:1;width:auto;height:48px;border-radius:14px;font-size:15px}
+body[data-m="phone"] .slot.is-row .copy{display:grid}
+body[data-m="phone"] .slot.is-row .leave{flex:none;padding:0 16px}
+body[data-m="phone"] .slot.is-row .leave .ic{display:block}
+body[data-m="phone"] .slot.is-leave.is-row .leave{flex:1}
+body[data-m="phone"] .slot.is-leave.is-row .leave .ic{display:none}
+body[data-m="phone"] .slot.is-row.is-leave .copy,body[data-m="phone"] .slot.is-row.is-manual .copy{display:none}
+
 /* телефон, двоє рядів людей: менше деталей, усе цілком */
-body[data-m="phone"] .people.is-2r .bricks{display:none}
-body[data-m="phone"] .people.is-2r .code-l{display:none}
 body[data-m="phone"] .people.is-2r .ps-w{padding-bottom:10px}
-body[data-m="phone"] .people.is-2r .slot.k-mini .copy{display:grid;flex:1;width:auto}
-body[data-m="phone"] .people.is-2r .slot.k-mini .leave{width:32px}
 
 /* ---------- Google, чемпіони, друзі й рейтинг (home-final PR 2) ---------- */
 .bt{height:44px;padding:0 16px;border-radius:12px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line-2);font:600 15px/1 var(--fb);color:var(--t1);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex:none;text-decoration:none}
@@ -364,3 +413,25 @@ body[data-m="phone"] .pop{width:calc(100vw - 24px);max-width:340px}
 .seg{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
 .seg button{flex:none;height:36px;padding:0 12px;border-radius:11px;background:var(--s2);font:600 13.5px/1 var(--fb);color:var(--t2);display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .seg button.is-on{background:var(--t1);color:var(--ink)}
+
+/* ---------- усі в кімнаті: список з «+N» і плит; меню того, хто керує ---------- */
+.plist{margin:auto;width:min(420px,calc(100vw - 24px));max-height:min(640px,calc(100dvh - 48px));padding:14px;border:0;border-radius:24px;background:var(--s1);color:var(--t1);box-shadow:var(--sh-vol),inset 0 0 0 1px var(--line-2);overflow:auto;overscroll-behavior:contain}
+.plist::backdrop{background:rgb(4 4 6/.62)}
+body[data-m="phone"] .plist{margin:auto 0 0;width:100vw;max-width:none;border-radius:26px 26px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.pl-h{display:flex;align-items:center;gap:12px;padding:2px 2px 10px 8px}
+.pl-h h3{flex:1;font:600 18px/1.2 var(--fd);letter-spacing:-.03em}
+.pl-l{display:flex;flex-direction:column;gap:2px}
+.pl-r{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 6px 0 10px;border-radius:16px;font:600 15px/1.35 var(--fb);white-space:nowrap}
+.pl-r.is-me{background:var(--s2)}
+.pl-r.is-off>.av,.pl-r.is-off>.nm{opacity:.45}
+.pl-r .nm{flex:0 1 auto}
+.pl-k{--s:18px;color:#ffd36b}
+.pl-r small{font:500 13px/1 var(--fb);color:var(--t3)}
+.pl-r b{margin-left:auto;font:600 18px/1 var(--fd)}
+.pl-r b~.pl-b,.pl-r .pl-b:first-of-type{margin-left:auto}
+.pl-r b~.pl-b{margin-left:0}
+.pl-b{flex:none;min-width:44px;height:44px;padding:0 10px;border-radius:13px;display:grid;place-items:center;background:var(--s2);color:var(--t2);font:600 14px/1 var(--fb)}
+.pl-b .i{--s:20px}
+.pl-b.is-sure{background:var(--err);color:var(--ink)}
+@media (hover:hover){.pl-b:hover{background:var(--s3);color:var(--t1)}.pl-b.is-sure:hover{background:var(--err);color:var(--ink)}}
+.pl-b[aria-busy]{opacity:.6}

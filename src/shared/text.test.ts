@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanText, normalizeWord, nb, roomCode } from './text.ts';
+import { cleanText, isCode, isRoomId, normalizeWord, nb, roomCode, roomLink } from './text.ts';
 import { wordEm } from './fit.ts';
 
 const S = '\u{A0}';
@@ -36,12 +36,18 @@ test('wordEm', () => {
   assert.ok(wordEm('\u{2605}') >= wordEm('щ')); // невідомий символ рахується найширшим
 });
 
-test('roomCode', () => {
-  assert.equal(roomCode('https://korobka.katr.net/r/4821'), '4821');
-  assert.equal(roomCode('глянь korobka.katr.net/r/0193?x=1 го'), '0193');
+test('roomCode і roomLink: цифри коду окремо від посилання на id', () => {
   assert.equal(roomCode(' 48-21 '), '4821');
   assert.equal(roomCode('482199'), '4821');
   assert.equal(roomCode('аб'), '');
+  assert.equal(roomLink('https://korobka.katr.net/r/Ab3dE9xY2q'), 'Ab3dE9xY2q');
+  assert.equal(roomLink('глянь korobka.katr.net/r/0193?x=1 го'), '0193');   // старе цифрове посилання це id кімнати до міграції
+  assert.equal(roomLink('http://localhost:3000/r/4821'), '4821');            // порт не плутається з кодом
+  assert.equal(roomLink('4821'), null);
+  assert.equal(isCode('4821'), true);
+  assert.equal(isCode('48a1'), false);
+  assert.equal(isRoomId('Ab3dE9xY2q'), true);
+  assert.equal(isRoomId('../x'), false);
 });
 
 test('backAria: кількість гравців за PluralRules', async () => {

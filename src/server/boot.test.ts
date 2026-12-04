@@ -8,7 +8,7 @@ const AV: Avatar = { c: 1, s: 'leaf', p: 'solid' };
 const HTML = '<head><title>коробка</title><!--og--></head><body><!--boot--></body>';
 const NOW = 1_800_000_000_000;
 const room = (names: string[], game: RoomBoot['game'] = null, min = 0): RoomBoot =>
-  ({ me: null, code: '4821', game, startedAt: game ? NOW - min * 60_000 : null, now: NOW, present: names.map((name) => ({ name, avatar: AV })) });
+  ({ me: null, id: 'Ab3dE9xY2q', code: '4821', game, startedAt: game ? NOW - min * 60_000 : null, now: NOW, present: names.map((name) => ({ name, avatar: AV })) });
 const meta = (html: string, prop: string) => html.match(new RegExp(`<meta property="${prop}" content="([^"]*)">`))?.[1];
 
 test('OG кімнати: назва з грою, онлайн і ніки, хвилини гри', () => {

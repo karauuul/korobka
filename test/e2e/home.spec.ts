@@ -51,7 +51,7 @@ for (const w of [1440, 390] as const) {
     await expect(p).toHaveURL(/\/$/);
     await p.locator('#nick').fill('Іван');
     await cta.click();
-    await p.waitForURL(/\/r\/\d{4}$/);
+    await p.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     await expect(p.locator('main.launch')).toBeVisible();
   });
 
@@ -59,8 +59,9 @@ for (const w of [1440, 390] as const) {
     const host = await open(browser, w);
     await host.locator('#nick').fill('Іван');
     await host.getByRole('button', { name: 'Покликати друзів' }).click();
-    await host.waitForURL(/\/r\/\d{4}$/);
-    const code = host.url().slice(-4), missing = code === '1000' ? '1001' : '1000';
+    await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
+    const id = host.url().split('/r/')[1];
+    const code: string = (await (await host.request.get(`/api/boot?room=${id}`)).json()).code, missing = code === '1000' ? '1001' : '1000';
 
     const p = await open(browser, w);
     const keys = p.locator('.hkey');
@@ -81,7 +82,7 @@ for (const w of [1440, 390] as const) {
     await expect(dead.locator('.hkey b')).toHaveText(missing.split(''));
 
     // посилання, вставлене в поле, дає код; без ніка спершу нік, а помаранчева кнопка заходить у набрану кімнату, не створює нову
-    await p.locator('#code').fill(`http://localhost/r/${code}`);
+    await p.locator('#code').fill(`http://localhost/r/${id}`);
     await expect(p.locator('#slot .hkey b')).toHaveText(code.split(''));
     await expect(p.locator('.ps.is-ask')).toHaveCount(1);
     await p.locator('#nick').press('Escape');
@@ -89,17 +90,18 @@ for (const w of [1440, 390] as const) {
     await expect(call).toHaveText('Зайти');
     await p.locator('#nick').fill('Оля');
     await call.click();
-    await p.waitForURL(new RegExp(`/r/${code}$`));
+    await p.waitForURL(new RegExp(`/r/${id}$`));
   });
 
   test(`${w}: «Повернутися» в кімнату цього вечора, люди з сервера, вихід з головної`, async ({ browser }) => {
     const host = await open(browser, w);
     await host.locator('#nick').fill('Іван');
     await host.getByRole('button', { name: 'Покликати друзів' }).click();
-    await host.waitForURL(/\/r\/\d{4}$/);
-    const code = host.url().slice(-4);
+    await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
+    const id = host.url().split('/r/')[1];
+    const code: string = (await (await host.request.get(`/api/boot?room=${id}`)).json()).code;
     const guest = await (await browser.newContext()).newPage();
-    await guest.goto(`/r/${code}`);
+    await guest.goto(`/r/${id}`);
     await guest.locator('#nick').fill('Оля');
     await guest.locator('#nick').press('Enter');
     await expect(guest.locator('main.launch')).toBeVisible();
@@ -116,14 +118,19 @@ for (const w of [1440, 390] as const) {
     await expect(host.locator('.gs[data-g="codenames"] .go .need')).toHaveText('+2');
 
     await slot.getByRole('button', { name: 'Повернутися' }).click();
-    await host.waitForURL(new RegExp(`/r/${code}$`));
+    await host.waitForURL(new RegExp(`/r/${id}$`));
     await host.goto('/');
     // вихід без зв’язку: кімната лишається, вихід можна повторити (рев’ю #34)
+    // «Вийти» питає вдруге: перший тап лише показує «Так, вийти»
     await host.route('**/api/rooms/*/leave', (r) => r.abort());
+    await slot.locator('.leave').click();
+    await expect(slot).toHaveClass(/is-leave/);
+    await expect(slot.locator('.leave')).toHaveText(/Так, вийти/);
     await slot.locator('.leave').click();
     await expect(slot.locator('#code-l')).toHaveText('Немає зв’язку');
     await expect(slot).toHaveClass(/is-room/);
     await host.unroute('**/api/rooms/*/leave');
+    await slot.locator('.leave').click();
     await slot.locator('.leave').click();
     await expect(slot).not.toHaveClass(/is-room/);
     await expect(slot.getByRole('button', { name: 'Покликати друзів' })).toBeVisible();

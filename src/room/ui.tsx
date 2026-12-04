@@ -178,29 +178,35 @@ async function share(url: string): Promise<boolean> {
   return true;
 }
 
-/** Копіювання посилання на кімнату з фідбеком: іконка на 1.2 с стає галочкою, «Скопійовано» чує лише скрінрідер. */
-export function useShare(code: string) {
-  const [msg, setMsg] = useState('');
-  const click = () => share(`${location.origin}/r/${code}`).then(
+/** Копіювання посилання на кімнату (/r/<id>) з фідбеком: іконка на 1.2 с стає галочкою лише після вдалого запису, «Скопійовано» чує
+ *  скрінрідер. Відмова буфера: посилання з’являється виділеним полем під кнопкою, його копіюють руками (council A N F). */
+export function useShare(id: string) {
+  const [msg, setMsg] = useState(''), [url, setUrl] = useState('');
+  const link = `${location.origin}/r/${id}`;
+  const click = () => share(link).then(
     (copied) => {
+      setUrl('');
       if (!copied) return;
       setMsg(S.copied);
       setTimeout(() => setMsg(''), 1200);
     },
-    () => setMsg(S.copyFailed),
+    () => { setMsg(S.copyFailed); setUrl(link); },
   );
-  return { msg, click, icon: <i className={cls('i', msg === S.copied ? 'i-check' : 'i-link')} />, status: <span className="sr-only" role="status">{msg}</span> };
+  const field = url ? <input className="invite__url" readOnly value={url} aria-label={S.linkAria} autoFocus onFocus={(e) => e.currentTarget.select()}
+    onBlur={() => { setUrl(''); setMsg(''); }} onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur(); }} /> : null;
+  return { msg, click, field, icon: <i className={cls('i', msg === S.copied ? 'i-check' : 'i-link')} />, status: <span className="sr-only" role="status">{msg}</span> };
 }
 
-/** «Запросити» (капсула) і іконка посилання (шапка телефону). */
-export function Invite({ code, icon }: { code: string; icon?: boolean }) {
-  const sh = useShare(code);
+/** «Запросити» (капсула) і іконка посилання (шапка телефону): посилання на id, код поруч показує капсула. */
+export function Invite({ id, icon }: { id: string; icon?: boolean }) {
+  const sh = useShare(id);
   return (
     <>
       <button className={cls('btn btn--secondary btn--sm', icon && 'btn--icon')} type="button" onClick={sh.click} aria-label={icon ? S.linkAria : undefined}>
         {sh.icon}{!icon && S.invite}
       </button>
       {sh.status}
+      {sh.field}
     </>
   );
 }

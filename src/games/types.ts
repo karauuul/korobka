@@ -7,11 +7,14 @@ export class GameError extends Error {}            // message = код для UI
 /** Підсумок партії для matches і історії вечора: лише те, що публічне після over. team, reason і рахунок мають командні ігри. */
 export type Outcome = {
   players: PlayerId[]; winners: PlayerId[];
+  /** Гра з місцями (майбутні жанри, council fable 5.2): місця від першого, нічия ділить місце. Без поля місця дає winners. */
+  placements?: PlayerId[][];
   team?: 'a' | 'b' | null; reason?: string; found?: Record<'a' | 'b', number>; total?: Record<'a' | 'b', number>;
 };
 // пам’ять кімнати; captained: хто вже підказував за вечір (записи до його появи без поля).
 // usedWords і captained скидає новий вечір, words (слова компанії для Кодових імен) живуть, доки є кімната
-export type Memory = { usedWords: string[]; seenCards: string[]; captained?: PlayerId[]; words?: string[] };
+// kicked: прибрані до нового вечора (рушій кімнати, не гра): рестарт не пускає їх назад
+export type Memory = { usedWords: string[]; seenCards: string[]; captained?: PlayerId[]; words?: string[]; kicked?: PlayerId[] };
 export type Ctx = {
   now: number; rng: () => number; hostId: PlayerId;
   members: { id: PlayerId; name: string; online: boolean; wins: number }[];   // wins: перемоги в кімнаті

@@ -51,7 +51,7 @@ async function enter(browser: Browser, o: BrowserContextOptions = {}) {
   expect(await names(host)).toEqual([]);
   await painted(host);
   await host.getByRole('button', { name: 'Покликати друзів' }).click();
-  await host.waitForURL(/\/r\/\d{4}$/);
+  await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   if (!o.reducedMotion) await happened(host);
   await expect(host.locator('.bar .code-inline')).toHaveText(/^\d{4}$/);
   return host;
@@ -110,7 +110,7 @@ for (const w of [1440, 390] as const) {
     await painted(host);
     await slow(host);
     await host.evaluate((u) => location.assign(u), url);
-    await host.waitForURL(/\/r\/\d{4}$/, { waitUntil: 'commit' });
+    await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/, { waitUntil: 'commit' });
     // привид при 20× сповільненні жив би 8 с: протягом 2 с стежимо, щоб старе коло без нового не гасло з ненульовою тривалістю
     const ghosts: number[] = [];
     for (const until = Date.now() + 2000; Date.now() < until;) {
@@ -133,7 +133,7 @@ for (const w of [1440, 390] as const) {
     await painted(guest);
     await slow(guest);
     await guest.evaluate((u) => location.assign(u), host.url());
-    await guest.waitForURL(/\/r\/\d{4}$/);
+    await guest.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     // крок профілю зазвичай уже на першому кадрі (flushSync), тож стіл є на обох знімках і група летить. Перший кадр без
     // блоку рендеру може випередити модуль: тоді старе коло без пари зникає одразу (0 с), перехід усе одно доходить до кінця
     await expect.poll(async () => (await flying(guest)).includes('::view-transition-group(table)') || await revealed(guest) === 'done',

@@ -6,6 +6,7 @@ import { A, EIN, EO, SPR, still } from '../shared/motion.ts';
 import type { Friends, IndexBoot, Person, ProfileUpdate } from '../shared/protocol.ts';
 import { GAMES, type GameId } from '../games/meta.ts';
 import { S } from '../shared/strings/index.ts';
+import { clipNick } from '../shared/text.ts';
 import { chip, googleMark, ic } from './chips.ts';
 
 type Toggle = { get(): boolean; set(v: boolean): void };
@@ -27,7 +28,7 @@ const toggle = (k: string, label: string, icon: 'sound' | 'vib', on: boolean) =>
 function html() {
   const { me } = api, vib = api.vibration();
   return `<i class="grab" aria-hidden="true"></i>` +
-    `<div class="ac-h">${chip(me.avatar, 56)}<input class="ac-nick" id="acNick" maxlength="16" placeholder="${S.yourNick}" aria-label="${S.yourNick}" value="${esc(me.name)}" autocomplete="nickname" spellcheck="false" enterkeyhint="done">` +
+    `<div class="ac-h">${chip(me.avatar, 56)}<input class="ac-nick" id="acNick" maxlength="64" placeholder="${S.yourNick}" aria-label="${S.yourNick}" value="${esc(me.name)}" autocomplete="nickname" spellcheck="false" enterkeyhint="done">` +
     `<button class="x" type="button" data-x aria-label="${S.close}">${ic('x', 20, 2.2)}</button></div>` +
     `<div class="pk" role="group" aria-label="${S.avShape}">${SHAPES.map((s) => `<button type="button" data-k="s" data-v="${s}" class="${me.avatar.s === s ? 'is-on' : ''}" aria-pressed="${me.avatar.s === s}" aria-label="${S.shapeNames[s]}"><svg viewBox="0 0 100 100" aria-hidden="true">${GLYPH[s]}</svg></button>`).join('')}</div>` +
     `<div class="pk pk--c" role="group" aria-label="${S.avColor}">${COLORS.map((c) => `<button type="button" data-k="c" data-v="${c}" data-c="${c}" class="${me.avatar.c === c ? 'is-on' : ''}" aria-pressed="${me.avatar.c === c}" aria-label="${S.colorNames[c]}"></button>`).join('')}</div>` +
@@ -47,7 +48,7 @@ function friendsHtml(f: Friends) {
   if (!rateG || !games.includes(rateG)) rateG = games[0] ?? null;
   const list = [
     ...f.incoming.map((p) => who(p, `<button class="bt" type="button" data-fa="${p.id}">${S.accept}</button>`)),
-    ...f.friends.map((p) => who(p, '')),
+    ...f.friends.map((p) => who(p, p.room ? `<small>${S.friendHere}</small>` : '')),
     ...f.outgoing.map((p) => who(p, `<small>${S.asked}</small>`)),
   ].join('');
   const played = f.played.map((p) => who(p, `<button class="add" type="button" data-fq="${p.id}" aria-label="${esc(S.addFriend(p.name))}">${ic('plus', 18, 2.4)}</button>`)).join('');
@@ -89,7 +90,9 @@ export function openSheet(from: HTMLElement) {
   panel.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
     if (t.id !== 'acNick') return;
-    api.me.name = t.value;
+    const v = clipNick(t.value);
+    if (v !== t.value) t.value = v;
+    api.me.name = v;
     api.changed();
   });
   panel.addEventListener('keydown', (e) => {

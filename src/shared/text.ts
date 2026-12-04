@@ -20,9 +20,39 @@ export function nb(s: string): string {
   return s.replace(/(?<=^|[\s(«])([ійвузаоя№]) /giu, '$1' + NBSP).replace(/(\d) (?=\p{L})/gu, '$1' + NBSP);
 }
 
-/** Код кімнати з поля квитка: з вставленого посилання беремо /r/NNNN, інакше лише цифри, максимум 4 (spec 2.6). */
+/** Довжина коду кімнати: одна стала для генератора, перевірок і клавіш (council fable 5.1). Посилання живуть на id, тож довший
+ *  код колись не зламає жодного. */
+export const CODE_LEN = 4;
+export const isCode = (s: string) => s.length === CODE_LEN && /^\d+$/.test(s);
+/** Незмінний id кімнати в посиланні /r/<id>: 10 знаків base62, а кімнати до міграції мають id = свій код. */
+export const isRoomId = (s: string) => /^[A-Za-z0-9]{4,24}$/.test(s);
+
+/** Код кімнати з поля квитка: лише цифри, максимум CODE_LEN (spec 2.6). Посилання розпізнає roomLink. */
 export function roomCode(s: string): string {
-  return (s.match(/\/r\/(\d{4})/)?.[1] ?? s.replace(/\D/g, '')).slice(0, 4);
+  return s.replace(/\D/g, '').slice(0, CODE_LEN);
+}
+/** id кімнати зі вставленого посилання …/r/<id> або null. */
+export function roomLink(s: string): string | null {
+  const id = s.match(/\/r\/([A-Za-z0-9]{4,24})(?![A-Za-z0-9])/)?.[1];
+  return id ?? null;
+}
+
+/** Нік: до NICK_MAX графем після cleanText (одна межа для полів і сервера; maxlength рахує UTF-16, тож емодзі різались раніше). */
+export const NICK_MAX = 16;
+const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('uk', { granularity: 'grapheme' }) : null;
+export const nickLen = (s: string) => (graphemes ? [...graphemes.segment(s)].length : [...s].length);
+/** Поле ніка: зайві графеми відрізаються, пробіли й решта лишаються як набрані. */
+export function clipNick(s: string): string {
+  if (nickLen(cleanText(s)) <= NICK_MAX) return s;
+  const parts = graphemes ? [...graphemes.segment(s)].map((x) => x.segment) : [...s];
+  let out = '';
+  for (const p of parts) { if (nickLen(cleanText(out + p)) > NICK_MAX) break; out += p; }
+  return out;
+}
+/** Нік з дедуп-хвостом « 2»: обрізається основа, номер лишається видно (council: два «Максимілі…» не розрізнити). */
+export function nickParts(s: string): [string, string] {
+  const m = s.match(/^(.*\S)( \d{1,2})$/u);
+  return m ? [m[1], m[2]] : [s, ''];
 }
 
 /** Категорія множини для українських чисел: one, few, many, other. */
