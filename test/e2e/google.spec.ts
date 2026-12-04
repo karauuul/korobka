@@ -1,0 +1,113 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { start } from '../../src/server/main.ts';
+import { openDb } from '../../src/server/db.ts';
+import { fakeGoogle, type FakeGoogle } from '../fake-google.ts';
+
+// Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+
+// Вхід через Google з підставним провайдером (test/fake-google.ts): гість входить, лишається собою, друзі після спільної партії,
+// чемпіон на плитці, вихід. Справжній сервер на окремому порту з тимчасовою БД.
+let srv: Awaited<ReturnType<typeof start>>, fg: FakeGoogle, dataDir = '', base = '';
+test.beforeEach(async () => {
+  dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-google-'));
+  fg = await fakeGoogle();
+  srv = await start({ port: 0, dataDir, google: fg.conf });
+  base = `http://127.0.0.1:${srv.port}`;
+});
+test.afterEach(async () => {
+  await srv.close();
+  await fg.close();
+  rmSync(dataDir, { recursive: true, force: true });
+});
+
+const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 } } as const;
+async function guest(browser: Browser, w: 1440 | 390, nick: string) {
+  const p = await (await browser.newContext({ baseURL: base, viewport: VP[w], isMobile: w === 390, hasTouch: w === 390 })).newPage();
+  await p.goto('/');
+  await p.locator('#nick').fill(nick);
+  await expect.poll(async () => (await p.request.get('/api/me')).status()).toBe(200);
+  return p;
+}
+async function signIn(p: Page, sub: string) {
+  fg.state.sub = sub;
+  await p.locator('.top a[href^="/auth/google"]').click();
+  await p.waitForURL(`${base}/`);
+  await expect(p.locator('.top a[href^="/auth/google"]')).toHaveCount(0);
+}
+const meId = async (p: Page) => (await (await p.request.get('/api/me')).json()).id as string;
+
+for (const w of [1440, 390] as const) {
+  test(`${w}: гість входить через Google і лишається собою, у профілі «Вийти», після виходу знову гість`, async ({ browser }) => {
+    const p = await guest(browser, w, 'Іван');
+    const id = await meId(p);
+    await expect(p.locator('.top a[href^="/auth/google"]')).toHaveText(w === 390 ? 'Google' : 'Увійти через Google');
+    await signIn(p, 'sub-ivan');
+    expect(await meId(p)).toBe(id);
+    await expect(p.locator('#nick')).toHaveValue('Іван');
+    await p.locator('.meb').click();
+    const sheet = p.getByRole('dialog');
+    await expect(sheet.locator('a.gbtn')).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Вийти' }).click();
+    await expect(p.locator('.top a[href^="/auth/google"]')).toBeVisible();
+    expect((await p.request.get('/api/me')).status()).toBe(401);
+  });
+}
+
+test('друзі після спільної партії: «+» у профілі, «Прийняти» в друга, чемпіон на плитці з рейтингом', async ({ browser }) => {
+  const a = await guest(browser, 1440, 'Аня'), b = await guest(browser, 390, 'Богдан');
+  await signIn(a, 'sub-a');
+  await signIn(b, 'sub-b');
+  const [ia, ib] = [await meId(a), await meId(b)];
+  const db = openDb(dataDir);
+  const match = (won: string[]) => db.addMatch(null as unknown as string, 'codenames', JSON.stringify([ia, ib].map((id) => ({ id, won: won.includes(id) ? 1 : 0 }))), JSON.stringify({ players: [ia, ib], winners: won }), 1, Date.now());
+  match([ib]);
+  match([ib]);
+  match([ia]);
+  db.close();
+
+  await a.reload();
+  await a.locator('.meb').click();
+  const sa = a.getByRole('dialog');
+  await sa.getByRole('button', { name: 'Додати в друзі: Богдан' }).click();
+  await expect(sa.locator('.fr-r', { hasText: 'Богдан' })).toContainText('Запит');
+  await b.reload();
+  await b.locator('.meb').click();
+  const sb = b.getByRole('dialog');
+  await sb.getByRole('button', { name: 'Прийняти' }).click();
+  await expect(sb.locator('.ac-t', { hasText: 'Друзі' })).toContainText('1');
+  await expect(sb.locator('.rr')).toHaveCount(2);
+  await expect(sb.locator('.rr').first()).toContainText('Богдан');
+
+  // плитка Кодових імен: чемпіон серед друзів замість значка гри, поповер з рейтингом і спільними партіями
+  await a.keyboard.press('Escape');
+  await a.reload();
+  const champ = a.locator('.gs[data-g="codenames"] .champ');
+  await expect(champ).toBeVisible();
+  await expect(champ.locator('b')).toHaveText('2');
+  await champ.click();
+  const pop = a.locator('#pop');
+  await expect(pop.locator('.rr')).toHaveCount(2);
+  await expect(pop.locator('.rr').nth(0)).toContainText('Богдан');
+  await expect(pop.locator('.rr').nth(0)).toContainText('з 3');
+  await expect(pop.locator('.rr.is-me')).toContainText('Аня');
+});
+
+test('без налаштованого Google кнопки входу немає', async ({ browser }) => {
+  const offDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-google-off-'));
+  const off = await start({ port: 0, dataDir: offDir, google: null });
+  try {
+    const p = await (await browser.newContext()).newPage();
+    await p.goto(`http://127.0.0.1:${off.port}/`);
+    await expect(p.locator('.gs')).toHaveCount(2);
+    await expect(p.locator('a[href^="/auth/google"]')).toHaveCount(0);
+    await p.locator('.meb').click();
+    await expect(p.getByRole('dialog').locator('a.gbtn')).toHaveCount(0);
+  } finally {
+    await off.close();
+    rmSync(offDir, { recursive: true, force: true });
+  }
+});

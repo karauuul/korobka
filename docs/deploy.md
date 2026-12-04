@@ -54,6 +54,27 @@ OnBootSec=2min
 OnUnitActiveSec=2min
 ```
 
+## Вхід через Google
+
+Без `GOOGLE_CLIENT_ID` і `GOOGLE_CLIENT_SECRET` кнопки «Увійти через Google» немає, маршрути `/auth/google*` віддають 404, гра працює як раніше. Щоб увімкнути:
+
+1. [Google Cloud Console](https://console.cloud.google.com/): створити проєкт (або взяти наявний).
+2. **APIs & Services → OAuth consent screen**: тип *External*, назва «коробка», домен `korobka.katr.net`, scope лише `openid` (пошта й профіль не потрібні). Опублікувати (*In production*), інакше ввійти зможуть лише тестові користувачі.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**: тип *Web application*.
+   - *Authorized JavaScript origins*: `https://korobka.katr.net`
+   - *Authorized redirect URIs*: `https://korobka.katr.net/auth/google/callback` (точно так, з `PUBLIC_URL`; сервер будує адресу лише з нього)
+4. Client ID і Client secret дописати в `.env` на VPS (секрет у чат і git не класти):
+
+   ```sh
+   printf 'GOOGLE_CLIENT_ID=%s\nGOOGLE_CLIENT_SECRET=%s\n' '<client id>' '<client secret>' \
+     | ssh -F none -o BatchMode=yes root@100.80.115.57 'cd /root/korobka && umask 077 && cat >> .env'
+   ```
+
+5. Перезапуск, щоб контейнер прочитав `.env`: `ssh ... 'cd /root/korobka && docker compose up -d'` (або наступний деплой).
+6. Перевірка: на головній гостя видно «Увійти через Google»; `curl -sI https://korobka.katr.net/auth/google` дає 302 на `accounts.google.com` з `code_challenge_method=S256`. У логах `google_linked` / `google_merged` / `google_failed` (причина без даних людини).
+
+Вимкнути вхід: прибрати обидві змінні з `.env` і перезапустити. Акаунти, друзі й результати лишаються в БД.
+
 ## Перевірка
 
 ```sh

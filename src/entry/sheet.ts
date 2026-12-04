@@ -3,12 +3,16 @@
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { GLYPH } from '../shared/glyph.ts';
 import { A, EIN, EO, SPR, still } from '../shared/motion.ts';
-import type { ProfileUpdate } from '../shared/protocol.ts';
+import type { Friends, IndexBoot, Person, ProfileUpdate } from '../shared/protocol.ts';
+import { GAMES, type GameId } from '../games/meta.ts';
 import { S } from '../shared/strings/index.ts';
-import { chip, ic } from './chips.ts';
+import { chip, googleMark, ic } from './chips.ts';
 
 type Toggle = { get(): boolean; set(v: boolean): void };
-type Api = { phone(): boolean; me: ProfileUpdate; changed(spin?: boolean): void; sound: Toggle; vibration(): Toggle | null };
+type Api = {
+  phone(): boolean; me: ProfileUpdate; changed(spin?: boolean): void; sound: Toggle; vibration(): Toggle | null;
+  auth(): IndexBoot['auth']; signOut(): Promise<void>;
+};
 let api: Api;
 export const setupSheet = (a: Api) => { api = a; };
 
@@ -28,7 +32,46 @@ function html() {
     `<div class="pk" role="group" aria-label="${S.avShape}">${SHAPES.map((s) => `<button type="button" data-k="s" data-v="${s}" class="${me.avatar.s === s ? 'is-on' : ''}" aria-pressed="${me.avatar.s === s}" aria-label="${S.shapeNames[s]}"><svg viewBox="0 0 100 100" aria-hidden="true">${GLYPH[s]}</svg></button>`).join('')}</div>` +
     `<div class="pk pk--c" role="group" aria-label="${S.avColor}">${COLORS.map((c) => `<button type="button" data-k="c" data-v="${c}" data-c="${c}" class="${me.avatar.c === c ? 'is-on' : ''}" aria-pressed="${me.avatar.c === c}" aria-label="${S.colorNames[c]}"></button>`).join('')}</div>` +
     `<div class="pk pk--p" role="group" aria-label="${S.avPattern}" data-c="${me.avatar.c}">${PATTERNS.map((p) => `<button type="button" data-k="p" data-v="${p}" class="${me.avatar.p === p ? 'is-on' : ''}" aria-pressed="${me.avatar.p === p}" aria-label="${S.patternNames[p]}"><span${p === 'solid' ? '' : ` data-pat="${p}"`}></span></button>`).join('')}</div>` +
-    `<div class="ac-s">${toggle('sound', S.sound, 'sound', api.sound.get())}${vib ? toggle('vib', S.vibration, 'vib', vib.get()) : ''}</div>`;
+    (api.auth() === 'guest' ? `<div class="ac-s"><a class="gbtn" href="/auth/google?next=%2F">${googleMark()}${S.signInGoogle}</a></div>` : '') +
+    (api.auth() === 'account' ? '<div class="ac-s ac-in" id="acFriends" aria-busy="true"></div>' : '') +
+    `<div class="ac-s">${toggle('sound', S.sound, 'sound', api.sound.get())}${vib ? toggle('vib', S.vibration, 'vib', vib.get()) : ''}</div>` +
+    (api.auth() === 'account' ? `<div class="ac-s ac-in"><div class="ac-g">${googleMark()}${S.google}<button class="bt" type="button" data-out>${S.signOut}</button></div></div>` : '');
+}
+
+// ---------- друзі й рейтинг акаунта (product-v3 розділ 2): з GET /api/friends, дії POST /api/friends/{ask,accept} ----------
+let friends: Friends | null = null, rateG: GameId | null = null;
+const who = (p: Person, tail: string, act = '') =>
+  `<div class="fr-r"${act}>${chip(p.avatar, 34)}<span>${esc(p.name)}</span>${tail}</div>`;
+function friendsHtml(f: Friends) {
+  const games = (Object.keys(f.rating) as GameId[]).filter((g) => f.rating[g]?.length);
+  if (!rateG || !games.includes(rateG)) rateG = games[0] ?? null;
+  const list = [
+    ...f.incoming.map((p) => who(p, `<button class="bt" type="button" data-fa="${p.id}">${S.accept}</button>`)),
+    ...f.friends.map((p) => who(p, '')),
+    ...f.outgoing.map((p) => who(p, `<small>${S.asked}</small>`)),
+  ].join('');
+  const played = f.played.map((p) => who(p, `<button class="add" type="button" data-fq="${p.id}" aria-label="${esc(S.addFriend(p.name))}">${ic('plus', 18, 2.4)}</button>`)).join('');
+  const rows = rateG ? (f.rating[rateG] ?? []).slice(0, 5).map((r) =>
+    `<div class="rr${r.me ? ' is-me' : ''}"><span class="k num">${r.place}</span>${chip(r.avatar, 32)}<span>${esc(r.name)}</span><b class="num">${r.wins}</b><small class="num">${S.ofPlays(r.plays)}</small></div>`).join('') : '';
+  return (list ? `<div class="ac-t">${S.friends}<i class="num">${f.friends.length}</i></div><div class="fl">${list}</div>` : '') +
+    (played ? `<div class="ac-t">${S.playedWith}</div><div class="fl">${played}</div>` : '') +
+    (rows ? `<div class="ac-t">${S.rating}</div>` +
+      (games.length > 1 ? `<div class="seg" role="group" aria-label="${S.rating}">${games.map((g) => `<button type="button" data-rg="${g}" class="${g === rateG ? 'is-on' : ''}" aria-pressed="${g === rateG}">${GAMES[g].title}</button>`).join('')}</div>` : '') +
+      `<div class="rt">${rows}</div>` : '');
+}
+function paintFriends() {
+  const box = root.querySelector<HTMLElement>('#acFriends');
+  if (!box || !friends) return;
+  box.removeAttribute('aria-busy');
+  box.innerHTML = friendsHtml(friends);
+  box.hidden = !box.innerHTML;
+}
+async function loadFriends(path = '/api/friends', body?: object) {
+  try {
+    const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) } : { signal: AbortSignal.timeout(8000) });
+    if (r.ok) friends = await r.json() as Friends;
+  } catch { /* мережа: лишаємо, що було */ }
+  paintFriends();
 }
 
 export function openSheet(from: HTMLElement) {
@@ -42,6 +85,7 @@ export function openSheet(from: HTMLElement) {
     { duration: api.phone() ? 520 : 360, easing: api.phone() ? SPR : EO });
   scrim.addEventListener('click', closeSheet);
   panel.addEventListener('click', onClick);
+  if (api.auth() === 'account') { paintFriends(); void loadFriends(); }
   panel.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
     if (t.id !== 'acNick') return;
@@ -57,7 +101,7 @@ export function openSheet(from: HTMLElement) {
 
 /** Фокус лишається в аркуші, доки він відкритий (aria-modal). */
 function trap(e: KeyboardEvent, panel: HTMLElement) {
-  const f = [...panel.querySelectorAll<HTMLElement>('button, input')].filter((x) => !x.hidden);
+  const f = [...panel.querySelectorAll<HTMLElement>('a[href], button, input')].filter((x) => !x.hidden);
   const first = f[0], last = f.at(-1);
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
@@ -67,6 +111,15 @@ function onClick(e: MouseEvent) {
   const b = (e.target as Element).closest<HTMLElement>('button');
   if (!b) return;
   if (b.hasAttribute('data-x')) return closeSheet();
+  if (b.hasAttribute('data-out')) { b.setAttribute('aria-busy', 'true'); return void api.signOut(); }
+  if (b.dataset.fa) return void loadFriends('/api/friends/accept', { id: b.dataset.fa });
+  if (b.dataset.fq) { b.setAttribute('aria-busy', 'true'); return void loadFriends('/api/friends/ask', { id: b.dataset.fq }); }
+  if (b.dataset.rg) {
+    rateG = b.dataset.rg as GameId;
+    paintFriends();
+    A(root.querySelector('.rt'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
+    return;
+  }
   if (b.dataset.tg) {
     const t = b.dataset.tg === 'sound' ? api.sound : api.vibration();
     if (!t) return;

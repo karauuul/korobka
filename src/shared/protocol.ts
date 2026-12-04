@@ -37,7 +37,18 @@ export type IndexBoot = {
   me: Profile | null;
   room: { code: string; game: GameId | null; members: HomeMember[] } | null;
   gone?: string;
+  /** off: Google не налаштовано, кнопки немає; pending: акаунт є, але злиття з гостем чекає кінця партії (product-v3 розділ 2). */
+  auth: 'off' | 'guest' | 'account' | 'pending';
+  /** Чемпіон гри на плитці: в акаунта перше місце серед мене й друзів, у гостя переможці цього вечора в цій грі. */
+  champs: Partial<Record<GameId, Champ[]>>;
 };
+export type Champ = { name: string; avatar: Avatar; wins: number; me: boolean };
+/** Людина в профілі: друг, запит, той, з ким грали. */
+export type Person = { id: UserId; name: string; avatar: Avatar };
+/** Рядок рейтингу серед мене й друзів за грою: рівні перемоги дають спільне місце. */
+export type RateRow = Person & { wins: number; plays: number; place: number; me: boolean };
+/** GET /api/friends (лише акаунт). played: акаунти, з якими була спільна завершена партія, ще не друзі й без запиту. */
+export type Friends = { friends: Person[]; incoming: Person[]; outgoing: Person[]; played: Person[]; rating: Partial<Record<GameId, RateRow[]>> };
 /** startedAt: початок сесії, що йде (хвилини гри на кроці профілю); now: годинник сервера, від нього рахує клієнт. */
 export type RoomBoot = {
   me: Profile | null; code: string; game: GameId | null; startedAt: number | null; now: number;

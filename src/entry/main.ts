@@ -5,15 +5,15 @@
 import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
 import { canVibrate, isMuted, isStill, setMuted, setStill } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
-import { A, bump, EIN, pop, shake, SOFT, SPR, still } from '../shared/motion.ts';
-import type { HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
+import { A, bump, EIN, EO, pop, shake, SOFT, SPR, still } from '../shared/motion.ts';
+import type { Friends, HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { watchHidden } from '../shared/hidden.ts';
 import { keyAction } from '../shared/keys.ts';
 import { cleanText, roomCode } from '../shared/text.ts';
 import { GAMES, GAME_IDS, type GameId, type GameMeta } from '../games/meta.ts';
 import { homeOf, type Preview } from '../games/home.ts';
-import { chip, ic, plateGlyph } from './chips.ts';
+import { chip, googleMark, ic, plateGlyph } from './chips.ts';
 import { layout, type Layout } from './layout.ts';
 import { closeSheet, openSheet, paintSheet, setupSheet, sheetOpen } from './sheet.ts';
 
@@ -26,13 +26,17 @@ const later = (fn: () => void, ms: number) => setTimeout(fn, still() ? 0 : ms);
 
 // У dev HTML віддає Vite без boot, тож той самий JSON беремо з GET /api/boot
 const bootTag = document.getElementById('boot');
-const boot: IndexBoot = { me: null, room: null, ...(bootTag ? JSON.parse(bootTag.textContent ?? '{}')
+const boot: IndexBoot = { me: null, room: null, auth: 'off', champs: {}, ...(bootTag ? JSON.parse(bootTag.textContent ?? '{}')
   : await fetch(`/api/boot${location.search}`).then((r) => r.json()).catch(() => ({}))) };
 
 // ---------- стан ----------
 const me: ProfileUpdate = boot.me ? { name: boot.me.name, avatar: boot.me.avatar } : stored() ?? { name: '', avatar: randomAvatar() };
 const st = {
   room: boot.room,
+  /** Google: чи є вхід і хто я (product-v3 розділ 2); champs: чемпіони на плитках ігор. Оновлюються разом з boot. */
+  auth: boot.auth, champs: boot.champs,
+  /** Відкритий поповер рейтингу: гра. */
+  pop: null as GameId | null,
   digits: '', err: '', copied: false,
   ask: false, pending: null as null | (() => void),
   /** Живий код, що чекає ніка: помаранчева кнопка тоді «Зайти» в неї, а не нова кімната (council fable 11). */
@@ -235,7 +239,8 @@ function slabEl(id: GameId) {
   el.style.cssText = `--f:${g.paint.face};--g:${g.paint.edge};--ga:${g.paint.accent}`;
   const words = g.title.split(' '), title = words.length > 1 ? `${words.slice(0, -1).join(' ')}<br> ${words.at(-1)}` : g.title;
   el.innerHTML = `<div class="sl-f"><div class="gs-h"><div><h3 class="gs-n" id="g-${id}">${title}</h3>${meta(id)}</div>` +
-    `<i class="ik" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${h?.icon ?? ''}</svg></i></div>` +
+    `<i class="ik" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${h?.icon ?? ''}</svg></i>` +
+    `<button class="champ" type="button" data-act="rate" data-g="${id}" aria-haspopup="dialog" hidden><span class="cc"></span><b class="num"></b></button></div>` +
     `<div class="hfan" aria-hidden="true">${h?.cover() ?? ''}</div>` +
     (soon ? `<i class="tag" data-act="soon">${S.soonTag}</i></div>`
       : `<div class="gs-b"><span class="seats"></span><button class="go" type="button" data-act="go" data-g="${id}"><span>${ic('play', 20)}${S.play}</span></button></div>` +
@@ -303,10 +308,11 @@ function paintSeats() {
 // ---------- шапка ----------
 function paintTop() {
   const r = $('#topR'), name = cleanText(me.name);
-  const sig = `${name}|${me.avatar.c}${me.avatar.s}${me.avatar.p}|${phone()}`;
+  const sig = `${name}|${me.avatar.c}${me.avatar.s}${me.avatar.p}|${phone()}|${st.auth}`;
   if (r.dataset.sig === sig) return;
   r.dataset.sig = sig;
-  r.innerHTML = `<button class="meb${name && !phone() ? '' : ' is-bare'}" type="button" data-act="acct" aria-label="${S.profile}" aria-haspopup="dialog">` +
+  // вхід Google лише гостю і лише коли його налаштовано; повертає туди ж, де людина була
+  r.innerHTML = (st.auth === 'guest' ? `<a class="bt" href="/auth/google?next=%2F">${googleMark()}${phone() ? S.google : S.signInGoogle}</a>` : '') + `<button class="meb${name && !phone() ? '' : ' is-bare'}" type="button" data-act="acct" aria-label="${S.profile}" aria-haspopup="dialog">` +
     `${name && !phone() ? `<span></span>` : ''}${chip(me.avatar, phone() ? 34 : 38)}</button>`;
   const span = r.querySelector('.meb > span');
   if (span) span.textContent = name;
@@ -368,7 +374,62 @@ function paintAll(anim = false) {
   if (mode && mode !== L.M) { buildGames(); applyLayout(); }   // інша ширина: плити ігор інші
   mode = L.M;
   paintSeats();
+  paintChamps();
   paintTop();
+}
+
+// ---------- чемпіони на плитках і рейтинг (home-final PR 2) ----------
+/** Фішка чемпіона замість значка гри: в акаунта лідер серед мене й друзів, у гостя переможці вечора. Понад дві числом. */
+function paintChamps() {
+  for (const el of $$('.gs', gamesBox)) {
+    const id = el.dataset.g as GameId, c = st.champs[id], b = el.querySelector<HTMLElement>('.champ');
+    if (!b) continue;
+    const ik = el.querySelector<HTMLElement>('.ik')!;
+    b.hidden = !c?.length;
+    ik.hidden = !b.hidden;
+    if (!c?.length) continue;
+    const size = phone() ? 30 : 36, sig = JSON.stringify([c, size]);
+    if (b.dataset.sig === sig) continue;
+    const fresh = !b.dataset.sig;
+    b.dataset.sig = sig;
+    $('.cc', b).innerHTML = c.slice(0, 2).map((x) => chip(x.avatar, size, { me: x.me })).join('') + (c.length > 2 ? `<em class="num">+${c.length - 2}</em>` : '');
+    $('b', b).textContent = String(c[0].wins);
+    b.setAttribute('aria-label', S.champAria(GAMES[id].title, c[0].wins));
+    if (fresh) pop(b);
+  }
+}
+const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+function rateRow(r: { name: string; avatar: Avatar; wins: number; place: number; me: boolean; plays?: number }) {
+  return `<div class="rr${r.me ? ' is-me' : ''}"><span class="k num">${r.place}</span>${chip(r.avatar, 32)}<span>${esc(r.name)}</span>` +
+    `<b class="num">${r.wins}</b>${r.plays !== undefined ? `<small class="num">${S.ofPlays(r.plays)}</small>` : ''}</div>`;
+}
+/** Поповер рейтингу з фішки чемпіона: в акаунта таблиця серед мене й друзів (GET /api/friends), у гостя переможці вечора. */
+async function openPop(id: GameId, from: HTMLElement) {
+  closePop();
+  st.pop = id;
+  let rows: string;
+  if (st.auth === 'account') {
+    const f = await fetch('/api/friends', { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() as Promise<Friends> : null)).catch(() => null);
+    if (st.pop !== id) return;
+    rows = (f?.rating[id] ?? []).slice(0, 6).map(rateRow).join('');
+  } else rows = (st.champs[id] ?? []).map((c) => rateRow({ ...c, place: 1 })).join('');
+  if (!rows) return closePop();
+  const el = document.createElement('div');
+  el.className = 'pop';
+  el.id = 'pop';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', GAMES[id].title);
+  el.innerHTML = `<h3>${GAMES[id].title}<span>${st.auth === 'account' ? S.friends : S.evening}</span></h3>${rows}`;
+  document.body.append(el);
+  const r = from.getBoundingClientRect(), pw = el.offsetWidth;
+  const x = Math.max(12, Math.min(r.right - pw, innerWidth - 12 - pw));
+  el.style.left = `${x + scrollX}px`;
+  el.style.top = `${r.bottom + 10 + scrollY}px`;
+  A(el, [{ transform: 'translateY(-8px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: EO });
+}
+function closePop() {
+  st.pop = null;
+  document.getElementById('pop')?.remove();
 }
 
 // ---------- дії ----------
@@ -501,6 +562,7 @@ function gone() {
 // ---------- події ----------
 document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest<HTMLElement>('[data-act]');
+  if (st.pop && !(e.target as Element).closest('#pop') && a?.dataset.act !== 'rate') closePop();
   if (!a || a.closest('.panel')) return;
   const act = a.dataset.act;
   if (act === 'call') {
@@ -521,6 +583,10 @@ document.addEventListener('click', (e) => {
   } else if (act === 'copy') void copyLink();
   else if (act === 'leave') void leaveRoom();
   else if (act === 'acct') openSheet(a);
+  else if (act === 'rate') {
+    const id = a.dataset.g as GameId;
+    if (st.pop === id) closePop(); else void openPop(id, a);
+  }
   else if (act === 'soon') bump(a, 8);
   else if (act === 'shuf') {
     // інша фішка: наступний колір, знак і візерунок, як кубик, але без повтору щойно бачених
@@ -563,6 +629,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Escape' && sheetOpen()) return closeSheet();
+  if (e.key === 'Escape' && st.pop) return closePop();
   // цифра поза полем веде в код (spec 4.9)
   if (keyAction(e) !== 'digit' || sheetOpen() || inRoom() || t.closest('input, textarea, [contenteditable]')) return;
   e.preventDefault();
@@ -601,9 +668,11 @@ async function refresh() {
   if (document.hidden) return;
   try {
     const b = (await (await fetch('/api/boot', { signal: AbortSignal.timeout(8000) })).json()) as IndexBoot;
-    const sig = (r: IndexBoot['room']) => JSON.stringify(r);
-    if (sig(b.room) === sig(st.room)) return;
+    const sig = (x: Pick<IndexBoot, 'room' | 'auth' | 'champs'>) => JSON.stringify([x.room, x.auth, x.champs]);
+    if (sig(b) === sig(st)) return;
     st.room = b.room;
+    st.auth = b.auth ?? 'off';
+    st.champs = b.champs ?? {};
     paintAll(true);
   } catch { /* мережа: лишаємо, що було */ }
 }
@@ -626,6 +695,11 @@ setupSheet({
   phone, me, changed,
   sound: { get: () => !isMuted(), set: (v: boolean) => setMuted(!v) },
   vibration: () => (phone() && canVibrate() ? { get: () => !isStill(), set: (v: boolean) => setStill(!v) } : null),
+  auth: () => st.auth,
+  async signOut() {
+    try { await fetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) }); } catch { /* мережа: перезавантаження покаже, що вийшло */ }
+    location.reload();
+  },
 });
 gone();
 buildGames();
