@@ -67,11 +67,11 @@ html{-webkit-tap-highlight-color:transparent}
 /* ---------- знак ---------- */
 .spark{--s:28px;width:var(--s);height:var(--s);flex:none;display:inline-block;color:var(--acc);background:currentColor;
   mask:var(--spark) center/contain no-repeat;transform-origin:46.7% 48.1%} /* центр отвору, не центр коробки */
-.logo{--size:20px;display:inline-flex;align-items:center;gap:8px;
-  font:600 var(--size)/1 var(--font-display);letter-spacing:-.04em;color:var(--t1);white-space:nowrap}
-.logo .spark{--s:26px}
-.logo--mark{font-size:0;gap:0}   /* лише знак: шапка гри й телефон */
-.logo--mark .spark{--s:28px}
+/* лого «Вирубка» (scripts/logo.py): фішка з краєм по контуру знака й рівним тілом під слово; слово в контурах, тож шрифту не чекає.
+   --lh: висота з гранню й тінню (лице це 71 % висоти). Ліворуч у ассеті 3u поля: знак стоїть на лінії сітки */
+.logo{--lh:52px;display:block;flex:none;height:var(--lh);aspect-ratio:823.41/236.33;background:url(../assets/logo.svg) 0 50%/contain no-repeat}
+.logo--mark{aspect-ratio:217.94/236.33;background-image:url(../assets/logo-mark.svg)}   /* лише голова зі знаком: шапка гри й телефон */
+@media (max-width:767px){.logo{--lh:40px}}
 /* завантаження: храповик на 7 пелюсток, кожен крок 1/7 оберту з дотягуванням */
 .spark--load{animation:spark-tick 3.5s infinite}
 @keyframes spark-tick{
@@ -122,32 +122,32 @@ html{-webkit-tap-highlight-color:transparent}
 .glass{background:var(--s2);border:1px solid var(--line-2);box-shadow:var(--sh-pop)}
 
 /* ---------- кнопки ---------- */
-/* другорядна: пласка, межа й тон */
+/* другорядна: легка випукла кнопка (світліший верх обідка й грань 2 px смугою знизу), розмір коробки той самий */
 .btn{--h:48px;height:var(--h);min-width:var(--h);padding:0 18px;border-radius:12px;display:inline-flex;align-items:center;
   justify-content:center;gap:8px;font:600 15px/1 var(--font-body);white-space:nowrap;
   transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
-.btn--secondary{background:var(--s2);color:var(--t1);border:1px solid var(--line)}
+.btn--secondary{background:var(--up-img),var(--s2);color:var(--t1);border:1px solid var(--line);border-top-color:var(--line-2);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3)}
 .btn--secondary .i{color:var(--t2)}
-@media (hover:hover){.btn--secondary:not(:disabled,.is-off):hover{background:var(--s3)}}
+@media (hover:hover){.btn--secondary:not(:disabled,.is-off):hover{background-color:var(--s3)}}
 .btn--secondary:active{transform:translateY(1px)}
 .btn--icon{padding:0;width:var(--h)}
 .btn--sm{--h:40px;padding:0 14px;border-radius:10px}
-.btn--ghost{background:none;border-color:transparent;color:var(--t2)}
+.btn--ghost{background:none;border-color:transparent;color:var(--t2);box-shadow:none}
 /* головна дія: лице над гранню кольору дії. Обидва шари псевдоелементами під вмістом, тож розмітка кнопки не міняється;
    грань звисає на --eh нижче коробки кнопки, сусідні кнопки рівняються по лицях */
-.btn--primary{--eh:4px;position:relative;isolation:isolate;padding:0 24px;gap:10px;color:var(--on-action);font:700 20px/1 var(--font-body);letter-spacing:-.01em}
+.btn--primary{--eh:3px;position:relative;isolation:isolate;padding:0 24px;gap:10px;color:var(--on-action);font:700 20px/1 var(--font-body);letter-spacing:-.01em}
 .btn--primary::before{content:"";position:absolute;z-index:-2;inset:var(--eh) 0 calc(-1*var(--eh));border-radius:inherit;
   background:linear-gradient(90deg,rgb(0 0 0/.26),transparent 6%,transparent 94%,rgb(0 0 0/.26)),var(--action-edge);box-shadow:var(--sh-vol)}
-.btn--primary::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--action);box-shadow:inset 0 1px 0 rgb(255 255 255/.32);
+.btn--primary::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--up-img),var(--action);box-shadow:inset 0 1px 0 rgb(255 255 255/.32),inset 0 -1px 0 rgb(0 0 0/.18);
   transition:background-color var(--d-fast) var(--ease-out)}
-@media (hover:hover){.btn--primary:not(:disabled,.is-off):hover::after{background:color-mix(in oklab,var(--action),#fff 8%)}}
-.btn--primary:not(:disabled,.is-off):active{transform:translateY(2px)}
-.btn--primary:not(:disabled,.is-off):active::before{inset:calc(var(--eh) - 2px) 0 calc(2px - var(--eh))}
+@media (hover:hover){.btn--primary:not(:disabled,.is-off):hover::after{background-color:color-mix(in oklab,var(--action),#fff 8%)}}
+.btn--primary:not(:disabled,.is-off):active{transform:translateY(1px)}
+.btn--primary:not(:disabled,.is-off):active::before{inset:calc(var(--eh) - 1px) 0 calc(1px - var(--eh))}
 .btn--primary .i{--s:20px}
 .btn--primary.btn--lg{--h:var(--btn-lg);padding:0 28px;border-radius:16px}
 /* вимкнена лягла: без грані й тіні */
 .btn:disabled,.btn.is-off{color:var(--t3);cursor:default}
-.btn--secondary:disabled,.btn--secondary.is-off{background:var(--s1)}
+.btn--secondary:disabled,.btn--secondary.is-off{background:var(--s1);border-top-color:var(--line);box-shadow:none}
 .btn--secondary:disabled .i,.btn--secondary.is-off .i{color:var(--t3)}
 .btn--primary:disabled::before,.btn--primary.is-off::before{display:none}
 .btn--primary:disabled::after,.btn--primary.is-off::after{background:var(--s2);box-shadow:inset 0 0 0 1px var(--line)}
@@ -172,7 +172,7 @@ html{-webkit-tap-highlight-color:transparent}
 
 /* ---------- код кімнати ---------- */
 .code{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-2)}
-.key{height:48px;border-radius:12px;display:grid;place-items:center;position:relative;background:var(--bg);border:1px solid var(--line-2);
+.key{height:48px;border-radius:12px;display:grid;place-items:center;position:relative;background:var(--lo-img),var(--bg);border:1px solid var(--line-2);box-shadow:inset 0 2px 0 rgb(0 0 0/.5),inset 0 -1px 0 rgb(255 255 255/.1);
   font:600 20px/1 var(--font-body);font-variant-numeric:tabular-nums;color:var(--t1)}
 .key.is-focus{border-color:var(--t1)}
 .key.is-focus::after{content:"";position:absolute;width:2px;height:22px;border-radius:1px;background:var(--t1);animation:caret 1s steps(1) infinite}
@@ -180,19 +180,19 @@ html{-webkit-tap-highlight-color:transparent}
 .code-inline{font:600 15px/1 var(--font-body);letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--t2)}
 
 /* ---------- поле ---------- */
-.field{height:48px;width:100%;padding:0 16px;border-radius:12px;background:var(--bg);border:1px solid var(--line-2);
+.field{height:48px;width:100%;padding:0 16px;border-radius:12px;background:var(--lo-img),var(--bg);border:1px solid var(--line-2);box-shadow:inset 0 2px 0 rgb(0 0 0/.5),inset 0 -1px 0 rgb(255 255 255/.1);
   font:600 17px/1 var(--font-body);color:var(--t1);outline:none}
 .field::placeholder{color:var(--t3);font-weight:500}
 .field:focus{border-color:var(--t1)}
 
 /* ---------- фішка: колір x форма x візерунок; лице над гранню й коротка нейтральна тінь ---------- */
-/* --size: лице; грань --eh росте з розміром (2…7). Коробка фішки містить і грань, тож кільце «я» обходить усю фішку */
-.av{--av:var(--av-1);--size:44px;--eh:clamp(2px,round(nearest,calc(var(--size)*.1),1px),7px);
+/* --size: лице; грань --eh росте з розміром (2…4, легка тактильність). Коробка фішки містить і грань, тож кільце «я» обходить усю фішку */
+.av{--av:var(--av-1);--size:44px;--eh:clamp(2px,round(nearest,calc(var(--size)*.07),1px),4px);
   width:var(--size);height:calc(var(--size) + var(--eh));flex:none;display:inline-block;position:relative;border-radius:calc(var(--size)*.3)}
 .av::before{content:"";position:absolute;inset:var(--eh) 0 0;border-radius:inherit;
   background:linear-gradient(90deg,rgb(0 0 0/.26),transparent 12%,transparent 88%,rgb(0 0 0/.26)),color-mix(in oklab,var(--av) 54%,#000);box-shadow:var(--sh-vol)}
 .av::after{content:"";position:absolute;inset:0 0 var(--eh);border-radius:inherit;
-  background:var(--shape,none) center/58% 58% no-repeat,var(--pat,none) 0 0/var(--pat-size,auto),var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.5)}
+  background:var(--shape,none) center/58% 58% no-repeat,var(--pat,none) 0 0/var(--pat-size,auto),var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),inset 0 -1px 0 rgb(0 0 0/.2)}
 .av.is-me{outline:2px solid var(--t1);outline-offset:3px}
 /* не на зв’язку: фішка лягла (без грані й тіні) і вицвіла */
 .av.is-away::before,.av.is-off::before{display:none}
@@ -271,14 +271,14 @@ html{-webkit-tap-highlight-color:transparent}
 .capsule__sep{order:-1;flex:1;min-width:0}                /* розпірка: дії ліворуч біля знака, склад і код праворуч */
 .capsule__sep~.capsule__sep{display:none}
 .capsule:not(:has(.capsule__sep)){justify-content:flex-end}
-.invite{height:40px;border-radius:10px;background:var(--s2);border:1px solid var(--line);display:inline-flex;align-items:stretch;flex:none;font:600 15px/1 var(--font-body);white-space:nowrap}
-.invite .btn{--h:38px;border:0;border-radius:9px 0 0 9px;background:none;padding:0 14px}
+.invite{height:40px;border-radius:10px;background:var(--up-img),var(--s2);border:1px solid var(--line);border-top-color:var(--line-2);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3);display:inline-flex;align-items:stretch;flex:none;font:600 15px/1 var(--font-body);white-space:nowrap}
+.invite .btn{--h:38px;border:0;border-radius:9px 0 0 9px;background:none;box-shadow:none;padding:0 14px}
 /* відмова буфера: посилання виділеним полем під «Запросити», копіюють руками */
 .invite{position:relative}
 .invite__url{position:absolute;left:0;top:calc(100% + 8px);z-index:30;width:min(320px,calc(100vw - 32px));height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--s1);color:var(--t1);font:500 15px/1 var(--font-body);box-shadow:var(--sh-pop)}
 @media (hover:hover){.invite .btn:hover{background:var(--s3)}}
 .invite .code-inline{display:inline-flex;align-items:center;padding:0 14px;border-left:1px solid var(--line)}
-.me-chip{position:relative;height:40px;flex:none;border-radius:10px;background:var(--s2);border:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;
+.me-chip{position:relative;height:40px;flex:none;border-radius:10px;background:var(--up-img),var(--s2);border:1px solid var(--line);border-top-color:var(--line-2);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3);display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;
   font:600 15px/1 var(--font-body);white-space:nowrap;max-width:260px}
 .me-chip .av{--size:28px}
 .me-chip__t{display:flex;align-items:center;gap:6px;min-width:0}
@@ -286,12 +286,11 @@ html{-webkit-tap-highlight-color:transparent}
 .me-chip__t .sep{color:var(--t3)}
 .me-chip__t span:not([class]){color:var(--t2);font-weight:500}
 /* уся фішка профілю це кнопка: вона лежить прозорою поверх */
-.me-chip .btn{position:absolute;inset:-1px;width:auto;min-width:0;height:auto;border-radius:inherit;background:none;border:0}
+.me-chip .btn{position:absolute;inset:-1px;width:auto;min-width:0;height:auto;border-radius:inherit;background:none;border:0;box-shadow:none}
 .me-chip .btn .i{display:none}
-@media (hover:hover){.me-chip:hover{background:var(--s3)}}
+@media (hover:hover){.me-chip:hover{background-color:var(--s3)}}
 /* у грі шапка компактна: знак, «← Кімната», корона, звук і фішка профілю з роллю; склад стоїть у рейках команд, меню гравця в короні */
-.app--game .bar>.logo{font-size:0;gap:0;margin-right:0}
-.app--game .bar>.logo .spark{--s:28px;margin-right:8px}
+.app--game .bar>.logo{margin-right:8px;aspect-ratio:217.94/236.33;background-image:url(../assets/logo-mark.svg)}
 .app--game .invite{display:none}
 .app--game:has(.launch) .invite{display:inline-flex}   /* у лобі ще кличуть людей */
 @media (min-width:768px) and (max-width:1023px){

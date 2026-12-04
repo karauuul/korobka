@@ -9,7 +9,8 @@ export function chip(a: Avatar, size: number, o: { me?: boolean; label?: string;
   return `<span class="av${o.me ? ' is-me' : ''}" data-c="${a.c}" data-shape="${a.s}"${a.p === 'solid' ? '' : ` data-pat="${a.p}"`}` +
     `${o.key ? ` data-key="${esc(o.key)}"` : ''} style="--size:${size}px"${o.label ? ` role="img" aria-label="${esc(o.label)}"` : ' aria-hidden="true"'}></span>`;
 }
-export const plateGlyph = (s: AvatarShape) => GLYPH[s];
+/** Знак на плиті людини вдавлений: під чорнилом світла кромка нижнього краю (світло згори, як у всіх вдавлених місць). */
+export const plateGlyph = (s: AvatarShape) => `<g class="lip" transform="translate(0 .9)">${GLYPH[s]}</g>${GLYPH[s]}`;
 
 const ICONS = {
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>',

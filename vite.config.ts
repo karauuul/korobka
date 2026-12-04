@@ -63,6 +63,8 @@ export default defineConfig({
     proxy: { '/api': { target: API }, '/auth': { target: API }, '/healthz': { target: API }, '/cards': { target: API }, '/ws': { target: API, ws: true } },
   },
   build: {
+    // лого йде в CSS data-URI: шапка малюється з першим кадром, без окремого запиту й миготіння
+    assetsInlineLimit: (file) => (/src\/assets\/logo(-mark)?\.svg$/.test(file) ? true : undefined),
     rolldownOptions: {
       input: ['index.html', 'room.html', 'rules/codenames.html', 'rules/detective.html'],
     },

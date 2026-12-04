@@ -1,5 +1,5 @@
 // Lint стилів (agent/design/v6/brief.md «Жорсткі заборони»): жодного світіння, радіальних плям, text-shadow, розмиття й кольорових тіней.
-// Тінь лише нейтральна (чорний чи білий з альфою або токен --sh-vol, --sh-pop, --hi), зовнішнє розмиття до 8 px, без spread з розмиттям.
+// Тінь лише нейтральна (чорний чи білий з альфою або токен --sh-vol, --sh-pop, --hi, --up, --lo), зовнішнє розмиття до 8 px, без spread з розмиттям.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 
@@ -18,7 +18,7 @@ const BANNED: [RegExp, string][] = [
   [/backdrop-filter/, 'backdrop-filter'],
   [/feTurbulence/, 'зерно'],
 ];
-const TOKENS = /^var\(--(sh-vol|sh-pop|hi)\)$/;
+const TOKENS = /^var\(--(sh-vol|sh-pop|hi|up|lo)\)$/;
 const errors: string[] = [];
 
 /** Шар тіні: нейтральний колір, без ореола. */

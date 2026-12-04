@@ -53,7 +53,7 @@ function sub(room: RoomView, me: Profile, inGame: boolean) {
 export function Bar({ room, me, inGame, offline, restarting, regained, back, openProfile, crown, live, ret }: Props) {
   return (
     <header className="bar">
-      <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>
+      <span className="logo" role="img" aria-label="коробка" />
       <div className="capsule" role="group" aria-label={S.roomAria(room.code)}>
         {inGame && <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>}
         {live && <Live status={live} onClick={ret} />}
@@ -80,7 +80,7 @@ export function MBar({ room, me, inGame, offline, restarting, regained, back, op
       {crown && <Crown open={crown} />}
       {/* знак · «Запросити» з кодом: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
       <span className="mbar__id">
-        <span className="logo logo--mark" role="img" aria-label="коробка"><i className="spark" aria-hidden="true" /></span>
+        <span className="logo logo--mark" role="img" aria-label="коробка" />
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
       </span>

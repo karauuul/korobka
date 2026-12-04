@@ -32,7 +32,7 @@ export const GAMES = {
   },
   detective: {
     title: 'Детектив клуб', min: 4, max: 8, minutes: 45, status: 'soon', format: 'table', result: 'winners', device: 'any', spectators: true,
-    paint: { face: '#2a0d18', edge: '#12060a', accent: '#ffb547' },
+    paint: { face: '#5a1a2f', edge: '#2d0c17', accent: '#ffb547' },
   },
 } as const satisfies Record<string, GameMeta>;
 

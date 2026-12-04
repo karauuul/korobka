@@ -1,7 +1,7 @@
 // Кодові імена на головній: обкладинка (ключ капітана між двома картками слів) і прев’ю-хід. Прев’ю це шматочок, а не гра:
 // одна підказка, два видимі ряди по три слова й зріз третього; один хід відкриває до двох слів, далі плита пропонує грати з друзями.
 // Повна партія лише в кімнаті (Game.tsx). Порт з прототипу home-pitch/zrist-v2 (cnEl, fitWell, tapWord, redo, wave).
-import type { HomeGame, Preview, PreviewCtx } from '../home.ts';
+import { wellSize, type HomeGame, type Preview, type PreviewCtx } from '../home.ts';
 import { A, EO, drop, shake, SOFT, SPR } from '../../shared/motion.ts';
 import { S } from '../../shared/strings/index.ts';
 
@@ -126,9 +126,7 @@ function preview(ctx: PreviewCtx): Preview {
 
   /** Два цілі ряди й зріз третього (0.45 ряду): видно, що дошка більша за віконце. */
   function fit() {
-    const cs = getComputedStyle(el), gap = parseFloat(getComputedStyle(bd).rowGap) || 8;
-    const r = ctx.phone() ? (innerWidth < 360 ? 42 : 46) : 52;
-    const h = parseFloat(cs.paddingTop) + (el.querySelector<HTMLElement>('.clue')!.offsetHeight) + (parseFloat(cs.rowGap) || 10) + ROWS * (r + gap) + 0.45 * r;
+    const { r, h } = wellSize(el, el.querySelector<HTMLElement>('.clue')!, ctx.phone(), parseFloat(getComputedStyle(bd).rowGap) || 8);
     el.style.height = `${h}px`;
     bd.style.setProperty('--rowh', `${r}px`);
   }

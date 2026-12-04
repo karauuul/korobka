@@ -174,7 +174,7 @@ function paintPlate(el: HTMLElement, p: Person) {
   n.setAttribute('aria-label', S.winsAria(w));
 }
 
-const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>';
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
 const EXIT = '<svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4.5H7.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14M10.5 12h10M17 8.5l3.5 3.5-3.5 3.5"/></svg>';
 function slotEl() {
   const el = document.createElement('div');
@@ -282,7 +282,7 @@ const meta = (id: GameId, rules: boolean) => {
 function slabEl(id: GameId) {
   const g = GAMES[id], h = homeOf(id), soon = g.status === 'soon';
   const el = document.createElement('section');
-  el.className = `sl gs${soon ? ' is-low' : ''}`;
+  el.className = `sl gs${soon ? ' is-soon' : ''}`;
   el.dataset.g = id;
   el.setAttribute('aria-labelledby', `g-${id}`);
   el.style.cssText = `--f:${g.paint.face};--g:${g.paint.edge};--ga:${g.paint.accent}`;
@@ -291,13 +291,14 @@ function slabEl(id: GameId) {
     `<i class="ik" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${h?.icon ?? ''}</svg></i>` +
     `<button class="champ" type="button" data-act="rate" data-g="${id}" aria-haspopup="dialog" hidden><span class="cc"></span><i class="i i-cup" aria-hidden="true"></i><b class="num"></b></button></div>` +
     `<div class="hfan" aria-hidden="true">${h?.cover() ?? ''}</div>` +
-    (soon ? `<i class="tag" data-act="soon">${S.soonTag}</i></div>`
+    // гра «скоро»: ті самі місця й той самий низ, але на місці «Грати» вдавлена «Скоро»
+    (soon ? `<div class="gs-b"><span class="seats"></span><i class="tag" data-act="soon">${S.soonTag}</i></div></div>`
       : `<div class="gs-b"><span class="seats"></span><button class="go" type="button" data-act="go" data-g="${id}"><span>${ic('play', 20)}${S.play}</span></button>` +
         `<button class="by" type="button" data-act="back" hidden><i class="i i-crown" aria-hidden="true"></i><span>${S.startsBy}</span><b class="by-n"></b></button></div>` +
         `<div class="wcta" hidden><button class="call" type="button" data-act="play-friends" data-g="${id}"><span>${S.playWithFriends}</span></button></div></div>` +
         `<span class="wins" aria-hidden="true"></span>`);
-  if (!soon && h?.preview) {
-    const pv = h.preview({ phone, meChip: (size) => chip(me.avatar, size, { me: true }), done: (d) => previewDone(id, d) });
+  if (h?.preview) {
+    const pv = h.preview({ phone, meChip: (size) => chip(me.avatar, size, { me: true }), done: (d) => { if (!soon) previewDone(id, d); } });
     previews.set(id, pv);
     $('.sl-f', el).insertBefore(pv.el, $('.gs-b', el));
   }
@@ -308,6 +309,15 @@ function buildGames() {
   gamesBox.innerHTML = `<div class="gh"><h2 id="games-t">${S.games}</h2><i class="num" aria-label="${S.gamesN(ORDER.length)}">${ORDER.length}</i></div><div class="gbody"></div>`;
   const body = $('.gbody', gamesBox);
   for (const id of ORDER) body.appendChild(slabEl(id));
+}
+/** Вдавлений слот під майбутню гру (layout.ts hole): обрис плити гри без жодного слова, зі знаком у гнізді обкладинки.
+ *  Не .gs: розкладка й лічильник «Ігри» рахують лише справжні ігри. */
+function holeEl() {
+  const el = document.createElement('div');
+  el.className = 'gph';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<i class="gph-h"><i></i><i></i></i><i class="gph-c"><i class="gph-k"><i class="spark"></i></i></i><i class="gph-b"></i>';
+  return el;
 }
 
 /** Після ходу: віконце пропонує грати з друзями замість низу плити (лише поза кімнатою). */
@@ -326,11 +336,13 @@ function previewDone(id: GameId, done: boolean) {
 function paintSeats() {
   const size = phone() ? 30 : 36, ppl = people().filter((p) => p.online);
   const host = st.room?.members.find((m) => m.host), mine = !inRoom() || iHost();
-  for (const el of $$('.gs:not(.is-low)', gamesBox)) {
+  for (const el of $$('.gs', gamesBox)) {
     const id = el.dataset.g as GameId, box = $('.seats', el), cn = el === $('.gs', gamesBox);
     // поруч з пігулкою «Запускає <нік>» місць менше: пігулка не наїжджає на фішки
     const maxSeats = (phone() ? (L.W < 360 ? 4 : 5) : ((cn ? L.cn : L.det) < 420 ? 5 : 6)) - (mine ? 0 : phone() ? 3 : 2);
-    const k = Math.max(GAMES[id].min, ppl.length), shown = Math.min(k, maxSeats), rest = ppl.length > shown ? 1 : 0;
+    // гра «скоро»: місць стільки, скільки влазить поруч зі «Скоро», без «+N» (сідати ще нікуди)
+    const soon = el.classList.contains('is-soon'), fitN = Math.floor(((cn ? L.cn : L.det) - 2 * (phone() ? 18 : 24) - (phone() ? 96 : 112) + 7) / (size + 7));
+    const k = Math.max(GAMES[id].min, ppl.length), shown = Math.max(0, Math.min(k, soon ? Math.min(maxSeats, fitN) : maxSeats)), rest = !soon && ppl.length > shown ? 1 : 0;
     const lim = shown - rest;
     let h = '';
     for (let i = 0; i < lim; i++) h += i < ppl.length ? chip(ppl[i].avatar, size, { label: ppl[i].me ? me.name || S.you : ppl[i].name, key: ppl[i].key }) : '<i></i>';
@@ -344,7 +356,7 @@ function paintSeats() {
     box.innerHTML = h;
     for (const a of $$('.av', box)) if (!had.has(a.dataset.key)) pop(a);
   }
-  for (const el of $$('.gs:not(.is-low)', gamesBox)) {
+  for (const el of $$('.gs:not(.is-soon)', gamesBox)) {
     const id = el.dataset.g as GameId;
     // у кімнаті гру запускає той, хто керує: решта бачить «Запускає <нік>», пігулка веде в кімнату
     const by = $('.by', el);
@@ -378,7 +390,7 @@ function paintTop() {
   r.dataset.sig = sig;
   // вхід Google лише гостю і лише коли його налаштовано; повертає туди ж, де людина була
   r.innerHTML = (st.auth === 'guest' && !IN_APP ? `<a class="bt" href="/auth/google?next=%2F">${googleMark()}${phone() ? S.google : S.signInGoogle}</a>` : '') + `<button class="meb${name && !phone() ? '' : ' is-bare'}" type="button" data-act="acct" aria-label="${S.profile}" aria-haspopup="dialog">` +
-    `${name && !phone() ? `<span></span>` : ''}${chip(me.avatar, phone() ? 34 : 38)}</button>`;
+    `${name && !phone() ? `<span></span>` : ''}${chip(me.avatar, phone() ? 34 : name ? 30 : 38)}</button>`;
   const span = r.querySelector('.meb > span');
   if (span) span.textContent = name;
 }
@@ -431,9 +443,17 @@ function applyLayout() {
     el.style.width = many ? '' : `${w}px`;
     el.classList.toggle('is-narrow', !many && w < 250);
   });
+  // слот під майбутню гру: лише в ряду й лише коли місця більше, ніж людей і ігор
+  const body = $('.gbody', gamesBox), old = body.querySelector<HTMLElement>('.gph');
+  if (L.hole && !many) {
+    const h = old ?? body.appendChild(holeEl());
+    h.style.width = `${L.hole}px`;
+    h.classList.toggle('is-narrow', L.hole < 220);
+  } else if (old) body.removeChild(old);
   paintFilm(many);
-  fitFans();
+  // спершу віконця прев’ю беруть свою висоту, потім обкладинка підганяється під те, що лишилось
   for (const pv of previews.values()) pv.fit();
+  fitFans();
 }
 /** Плівка вечора під плитою гри (прототип zrist-v2, stripesHtml): рядок кольорів переможців на кожну партію вечора, в акаунта зверху
  *  смуга рейтингу серед друзів. Плівка стає гранню плити й росте до стелі; лице над нею коротшає, прев’ю потім підганяється (fit).
@@ -448,7 +468,7 @@ function paintFilm(many: boolean) {
       ...(f?.band ? [f.band.map((x) => `<b data-c="${x.c}" style="flex-grow:${x.n}"></b>`).join('')] : [])];
     const shown = rows.slice(-(ph ? CAP.phone : CAP.wide)), sig = shown.join('|');
     el.classList.toggle('has-wins', shown.length > 0);
-    el.style.setProperty('--e', shown.length ? `${Math.max(12, shown.length * (ph ? ROW.phone : ROW.wide))}px` : '');
+    el.style.setProperty('--e', shown.length ? `${Math.max(ph ? 3 : 4, shown.length * (ph ? ROW.phone : ROW.wide))}px` : '');
     if (box.dataset.sig === sig) continue;
     const had = box.childElementCount;
     box.dataset.sig = sig;

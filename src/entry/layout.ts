@@ -1,6 +1,8 @@
 // Розкладка головної (порт computeLayout з прототипу home-pitch/zrist-v2): ширини плит людей і ігор рахуються від ширини
 // вікна й кількості людей, CSS бере їх змінними. Три режими: row (усе в один ряд на весь зріст), tab (люди над іграми), phone.
-// n рахує клітинки плит (з плитою «+N»); fit каже, чи всі вони влазять не вужчими за мінімум. Ширше 1680 сторінка стоїть по центру.
+// n рахує клітинки плит (з плитою «+N»); fit каже, чи всі вони влазять не вужчими за мінімум. Ширше 1920 сторінка стоїть по центру.
+// row: усі колонки (люди, місце для друга, ігри) починаються й закінчуються на одній лінії, заголовок ігор стоїть у смузі шапки (GH = 0).
+// Коли місця більше, ніж людей і ігор, решту бере вдавлений слот під майбутню гру (hole).
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export type Layout = {
@@ -8,8 +10,8 @@ export type Layout = {
   pad: number; gap: number; pg: number; top: number; H: number; GH: number;
   /** Ширина плити людини й місця для друга; R: уся смуга людей (row). */
   pw: number; slot: number; R: number;
-  /** Ширини плит ігор: перша (з прев’ю) і друга. */
-  cn: number; det: number;
+  /** Ширини плит ігор: перша (з прев’ю) і друга; hole: вдавлений слот під майбутню гру (0: місця немає). */
+  cn: number; det: number; hole: number;
   /** tab: висота ряду плит ігор (телефон боком: на екран). */
   GB: number;
   /** Телефон боком: tab, стиснутий по висоті. */
@@ -21,7 +23,9 @@ export type Layout = {
   /** Телефон: місце для друга окремим рядком на всю ширину під плитами. */
   row?: boolean;
 };
-export const MAX_W = 1680;
+export const MAX_W = 1920;
+/** Найширші плита людини й місце для друга в ряду; найвужчий слот під майбутню гру. */
+const PW_MAX = 300, ME_MAX = 360, SLOT_MAX = 300, HOLE_MIN = 140;
 
 /** Відступ під виріз телефона боком (viewport-fit=cover): env() читається лише з CSS, тож пробою. */
 let probe: HTMLElement | null = null;
@@ -51,9 +55,9 @@ export function layout(n: number, room: boolean, games = 2): Layout {
   const gap = land ? 10 : M === 'row' ? (W >= 1360 ? 16 : 12) : M === 'tab' ? 12 : 8;
   const top = land ? 60 : M === 'phone' ? 64 : M === 'tab' ? 76 : 84;
   const Aw = W - 2 * pad;
-  const o: Layout = { M, W, Aw, pad, gap, pg: crowd && M !== 'phone' ? 8 : gap, top, H: 0, GH: M === 'phone' ? 0 : 52, pw: 0, slot: 0, R: Aw, cn: Aw, det: Aw, GB: 600, fit: true };
+  const o: Layout = { M, W, Aw, pad, gap, pg: crowd && M !== 'phone' ? 8 : gap, top, H: 0, GH: M === 'tab' ? 52 : 0, pw: 0, slot: 0, R: Aw, cn: Aw, det: Aw, hole: 0, GB: 680, fit: true };
   // планшет у кімнаті: місце для друга тримає ще й «Повернутися» з посиланням і «+N», тож ряд людей вищий
-  o.H = M === 'row' ? clamp(Hv - top - 28, 600, 880) : land ? clamp(Hv - top - 12, 260, room ? 360 : 300) : M === 'tab' ? (room ? 360 : 300) : 0;
+  o.H = M === 'row' ? clamp(Hv - top - 28, 600, 960) : land ? clamp(Hv - top - 12, 260, room ? 360 : 300) : M === 'tab' ? (room ? 360 : 300) : 0;
   if (land) { o.land = true; o.GH = 44; o.GB = clamp(Hv - o.GH - 16, 300, 600); }
   if (M === 'phone') {
     o.pg = gap;
@@ -73,6 +77,14 @@ export function layout(n: number, room: boolean, games = 2): Layout {
     o.cn = Math.round(clamp(Aw * 0.31, 380, 440));
     o.det = Math.round(clamp(Aw * 0.24 - (n - 1) * 22, 190, 330));
     R = Aw - o.cn - o.det - 2 * gap;
+    // люди не ширші за стелю: що лишилось, стає слотом під майбутню гру, а коли його вистачає, ділить ширину з другою грою порівну
+    const cap = n === 1 ? ME_MAX + gap + SLOT_MAX : n * (PW_MAX + o.pg) + SLOT_MAX, spare = R - cap - gap;
+    if (spare >= HOLE_MIN) {
+      R = cap;
+      o.hole = spare;
+      const both = o.det + spare, half = Math.floor(both / 2);
+      if (half >= 280) { o.det = half; o.hole = both - half; }
+    }
   }
   let slot: number, pw: number;
   if (n === 1) {
@@ -82,7 +94,7 @@ export function layout(n: number, room: boolean, games = 2): Layout {
   } else {
     // вузьке місце тримає 4 цифри від 20 px і «Вийти» текстом
     slot = M === 'tab' ? (crowd ? 112 : 120) : (crowd ? 108 : 112);
-    const capW = M === 'row' ? 300 : 230, minW = M === 'tab' ? 64 : 68;
+    const capW = M === 'row' ? PW_MAX : 230, minW = M === 'tab' ? 64 : 68;
     pw = Math.floor((R - slot - n * o.pg) / n);
     if (pw > capW) { pw = capW; slot = R - n * (pw + o.pg); }
     if (pw < minW) { pw = minW; o.fit = false; }

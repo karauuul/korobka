@@ -28,5 +28,12 @@ export type HomeGame = {
   preview?: (ctx: PreviewCtx) => Preview;
 };
 
+/** Висота віконця прев’ю: планка зверху, два ряди й зріз третього (0.45 ряду). Одна формула на всі ігри, тож віконця сусідніх плит
+ *  стоять на одних лініях. r: висота ряду, gap: проміжок між рядами. */
+export function wellSize(el: HTMLElement, head: HTMLElement, phone: boolean, gap: number) {
+  const cs = getComputedStyle(el), r = phone ? (innerWidth < 360 ? 42 : 46) : 52;
+  return { r, h: parseFloat(cs.paddingTop) + head.offsetHeight + (parseFloat(cs.rowGap) || 10) + 2 * (r + gap) + 0.45 * r };
+}
+
 const MODS = import.meta.glob<HomeGame>('./*/home.ts', { eager: true, import: 'home' });
 export const homeOf = (id: GameId): HomeGame | null => MODS[`./${id}/home.ts`] ?? null;

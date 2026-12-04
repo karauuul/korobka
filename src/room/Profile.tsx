@@ -132,7 +132,7 @@ export function ProfileStep() {
   const [l1, l2] = S.here(present.length, present[0]?.name ?? '');
   return (
     <div className="app app--invite">
-      <header className="bar"><span className="logo"><i className="spark" aria-hidden="true" />коробка</span></header>
+      <header className="bar"><span className="logo" role="img" aria-label="коробка" /></header>
       <main className="entry entry--invite">
         <section className={cls('door door--room', landing && 'is-landing')} aria-labelledby="door-t" data-c={p.avatar.c}>
           <Ring me={p.avatar} others={[]} name={name} />

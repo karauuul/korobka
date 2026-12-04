@@ -89,7 +89,7 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   render() { return this.state.failed ? <Retry /> : this.props.children; }
 }
 
-const Logo = () => <span className="logo"><i className="spark" aria-hidden="true" />коробка</span>;
+const Logo = () => <span className="logo" role="img" aria-label="коробка" />;
 
 export function App() {
   const s = useStore(), phone = useMedia(PHONE);
@@ -150,7 +150,7 @@ export function App() {
   if (s.full) {
     return (
       <div className="app">
-        <header className="bar"><a className="logo" href="/" aria-label={S.homeAria}><i className="spark" aria-hidden="true" />коробка</a></header>
+        <header className="bar"><a className="logo" href="/" aria-label={S.homeAria} /></header>
         <main className="full"><h1 className="t-h2">{S.roomFull}</h1></main>
       </div>
     );
