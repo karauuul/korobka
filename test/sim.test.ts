@@ -335,8 +335,9 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
       assert.deepEqual(r.members.map((m) => m.id), [A, B, C, D].map((b) => b.me));
       const boot = (await A.http('GET', '/api/boot')).body;
       assert.equal(boot.me.id, A.me);
-      assert.deepEqual(boot.rooms.map((x: { code: string }) => x.code), [code]);
-      assert.equal((await F.http('GET', '/api/boot')).body.rooms.length, 0);
+      assert.equal(boot.room.code, code);
+      assert.deepEqual(boot.room.members.filter((m: { me: boolean }) => m.me).map((m: { name: string }) => m.name), ['Іван']);
+      assert.equal((await F.http('GET', '/api/boot')).body.room, null);
       const roomBoot = (await A.http('GET', `/api/boot?room=${code}`)).body;
       assert.deepEqual(roomBoot.present.map((p: { name: string }) => p.name), ['Іван', 'Оля', 'Іван 2', 'Макс']);
       assert.equal((await A.http('GET', '/api/me')).body.name, 'Іван');
@@ -630,6 +631,9 @@ test('історія вечора: партії, +N, серії, рестарт,
     assert.ok(r.evening.every((p) => p.game === 'codenames' && p.players.length === 4 && p.finishedAt >= p.startedAt));
     assert.deepEqual([gains(r.evening)[B.me], gains(r.evening)[C.me], gains(r.evening)[D.me]], [2, 1, undefined]);
     assert.deepEqual([streaks(r.evening)[B.me], streaks(r.evening)[C.me]], [undefined, 1], 'програш рве серію');
+    // плити головної: перемоги цього вечора в кожного, без id і без секретів гри
+    const homeWins = async (b: Bot) => Object.fromEntries((await b.http('GET', '/api/boot')).body.room.members.map((m: { name: string; wins: number }) => [m.name, m.wins]));
+    assert.deepEqual(await homeWins(D), { Аня: 0, Богдан: 2, Віра: 1, Гліб: 0 });
     for (const b of bots) assert.ok(!JSON.stringify(A.room!.evening).includes(b.view().mine!), 'секрет в історії');
     ok(await A.send({ t: 'game.end' }));
     await A.until((x) => ((x.session?.view as { phase?: string } | undefined)?.phase === 'setup'));
@@ -642,6 +646,7 @@ test('історія вечора: партії, +N, серії, рестарт,
     await srv.close();
     for (const b of bots) await b.closeCode();
     srv = await start({ port, dataDir, games: { codenames: fake } });
+    assert.deepEqual(await homeWins(B), { Аня: 0, Богдан: 2, Віра: 1, Гліб: 0 });   // кімната ще не в пам’яті
     await A.connect();
     assert.deepEqual(A.room!.evening.map((p) => p.winners), [[B.me], [B.me], [C.me]]);
 
@@ -653,6 +658,7 @@ test('історія вечора: партії, +N, серії, рестарт,
     db.touchRoom(Date.now() - 7 * 3600_000, code);
     db.close();
     srv = await start({ port, dataDir, games: { codenames: fake } });
+    assert.deepEqual(await homeWins(B), { Аня: 0, Богдан: 0, Віра: 0, Гліб: 0 });   // новий вечір: на головній з нуля
     await A.connect();
     assert.equal(A.room!.evening.length, 0);
     assert.deepEqual([A.member(B).wins, A.member(C).wins], [2, 1]);
@@ -1201,6 +1207,46 @@ test('close() не чекає на з’єднання без жодного з�
   } finally {
     clearTimeout(guard);
     sock.destroy();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('головна: створення з грою з маніфесту, «Повернутися» лише своєї кімнати, вихід з головної', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake } });
+  port = srv.port;
+  const [A, B, X] = ['Іван', 'Оля', 'Чужий'].map((n) => new Bot(n));
+  try {
+    for (const b of [A, B, X]) await b.profile();
+    // гра «скоро» чи невідома не створює кімнату з собою: перша готова
+    for (const game of ['detective', 'nope', 42]) {
+      code = (await X.http('POST', '/api/rooms', { game })).body.code;
+      assert.equal((await X.connect()).pick, 'codenames');
+      X.ws!.close();
+    }
+    const raw = await fetch(base() + '/api/rooms', { method: 'POST', headers: { origin: base(), cookie: A.cookie }, body: '{' });
+    assert.equal(raw.status, 400);
+    code = (await A.http('POST', '/api/rooms', { game: 'codenames' })).body.code;
+    // створена, але ще не зайдена кімната не стає «Повернутися»
+    assert.equal((await A.http('GET', '/api/boot')).body.room, null);
+    await A.connect();
+    await B.connect();
+    const boot = (await A.http('GET', '/api/boot')).body;
+    assert.equal(boot.room.code, code);
+    assert.deepEqual(boot.room.members.map((m: { name: string; me: boolean; online: boolean; wins: number }) => [m.name, m.me, m.online, m.wins]),
+      [['Іван', true, true, 0], ['Оля', false, true, 0]]);
+    assert.ok(boot.room.members.every((m: object) => !('id' in m)));   // id людей головній не потрібні
+    // вихід: чужий Origin, не учасник, учасник
+    assert.equal((await A.http('POST', `/api/rooms/${code}/leave`, undefined, 'http://evil.test')).status, 403);
+    assert.equal((await X.http('POST', `/api/rooms/${code}/leave`)).status, 404);
+    assert.equal((await A.http('POST', `/api/rooms/${code}/leave`)).status, 204);
+    assert.equal(await A.closeCode(), 4003);
+    assert.deepEqual((await B.until((x) => x.members.length === 1)).members.map((m) => m.id), [B.me]);
+    assert.equal((await A.http('GET', '/api/boot')).body.room, null);
+    assert.equal((await A.http('POST', `/api/rooms/${code}/leave`)).status, 404);
+  } finally {
+    [A, B, X].forEach((b) => b.ws?.close());
+    await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }
 });

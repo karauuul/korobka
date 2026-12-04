@@ -1,0 +1,152 @@
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+
+// Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+
+// Головна «Друзі на весь зріст» (home-final): ігри з маніфесту, хід у шматочку Кодових імен, код кімнати, «Повернутися».
+const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 } } as const;
+const open = async (browser: Browser, w: 1440 | 390, path = '/') => {
+  const p = await (await browser.newContext({ viewport: VP[w], isMobile: w === 390, hasTouch: w === 390 })).newPage();
+  await p.goto(path);
+  await expect(p.locator('.gs')).toHaveCount(2);
+  return p;
+};
+const box = async (l: Locator) => (await l.boundingBox())!;
+/** a цілком усередині b (з півпікселя на округлення). */
+const inside = async (a: Locator, b: Locator) => {
+  const [x, y] = [await box(a), await box(b)];
+  return x.x >= y.x - 0.5 && x.y >= y.y - 0.5 && x.x + x.width <= y.x + y.width + 0.5 && x.y + x.height <= y.y + y.height + 0.5;
+};
+const noSideScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+for (const w of [1440, 390] as const) {
+  test(`${w}: дві гри з маніфесту, хід у шматочку дошки, «Грати з друзями» просить нік і відкриває кімнату`, async ({ browser }) => {
+    const p = await open(browser, w);
+    await expect(p.locator('#games-t + i')).toHaveText('2');
+    await expect(p.locator('.gs[data-g="codenames"] .gs-n')).toHaveText('Кодові імена');
+    const det = p.locator('.gs[data-g="detective"]');
+    await expect(det.locator('.tag')).toHaveText('Скоро');
+    await expect(det.locator('.go, .well')).toHaveCount(0);
+    expect(await noSideScroll(p)).toBe(true);
+
+    // хід: дві правильні картки під «Море», фішка на кожній і цілком у віконці; далі заклик грати з друзями
+    const cn = p.locator('.gs[data-g="codenames"]'), well = cn.locator('.well');
+    await expect(cn.locator('.wcta')).toBeHidden();
+    // своє синє слово з іншої підказки не промах: хід триває
+    await cn.locator('.w', { hasText: /Лев/i }).click();
+    await expect(cn.locator('.clue-s .is-bad')).toHaveCount(0);
+    await expect(cn.locator('.wcta')).toBeHidden();
+    for (const word of ['Хвиля', 'Якір']) await cn.locator('.w', { hasText: new RegExp(word, 'i') }).click();
+    const chips = cn.locator('.w .av');
+    await expect(chips).toHaveCount(3);
+    await expect(cn.locator('.clue-s .is-on')).toHaveCount(2);
+    for (const c of await chips.all()) expect(await inside(c, well)).toBe(true);
+    const cta = cn.getByRole('button', { name: 'Грати з друзями' });
+    await expect(cta).toBeVisible();
+    await expect(cn.locator('.go')).toBeHidden();
+
+    // без ніка: поле ніку питає, кімнати немає
+    await cta.click();
+    await expect(p.locator('.ps.is-ask')).toHaveCount(1);
+    await expect(p).toHaveURL(/\/$/);
+    await p.locator('#nick').fill('Іван');
+    await cta.click();
+    await p.waitForURL(/\/r\/\d{4}$/);
+    await expect(p.locator('main.launch')).toBeVisible();
+  });
+
+  test(`${w}: код кімнати в один рядок, помилки «немає» і «закрита», живий код веде в кімнату`, async ({ browser }) => {
+    const host = await open(browser, w);
+    await host.locator('#nick').fill('Іван');
+    await host.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.waitForURL(/\/r\/\d{4}$/);
+    const code = host.url().slice(-4), missing = code === '1000' ? '1001' : '1000';
+
+    const p = await open(browser, w);
+    const keys = p.locator('.hkey');
+    await expect(keys).toHaveCount(4);
+    const ys = await Promise.all((await keys.all()).map(async (k) => Math.round((await box(k)).y)));
+    expect(new Set(ys).size).toBe(1);
+    expect(await inside(p.locator('.hkeys'), p.locator('#slot'))).toBe(true);
+
+    await p.locator('#code').fill(missing);
+    await expect(p.locator('#code-l')).toHaveText('Такої кімнати немає');
+    await expect(p.locator('#slot')).toHaveClass(/is-err/);
+    await expect(p).toHaveURL(/\/$/);
+
+    const dead = await open(browser, w, `/r/${missing}`);
+    await expect(dead).toHaveURL(/\/$/);   // ?gone= прибрано з адреси, щоб оновлення не повторювало помилку
+    await expect(dead.locator('#code-l')).toHaveText('Кімната закрита');
+    await expect(dead.locator('.hkey b')).toHaveText(missing.split(''));
+
+    // посилання, вставлене в поле, дає код; без ніка спершу нік, а помаранчева кнопка заходить у набрану кімнату, не створює нову
+    await p.locator('#code').fill(`http://localhost/r/${code}`);
+    await expect(p.locator('#slot .hkey b')).toHaveText(code.split(''));
+    await expect(p.locator('.ps.is-ask')).toHaveCount(1);
+    await p.locator('#nick').press('Escape');
+    const call = p.locator('#slot .call');
+    await expect(call).toHaveText('Зайти');
+    await p.locator('#nick').fill('Оля');
+    await call.click();
+    await p.waitForURL(new RegExp(`/r/${code}$`));
+  });
+
+  test(`${w}: «Повернутися» в кімнату цього вечора, люди з сервера, вихід з головної`, async ({ browser }) => {
+    const host = await open(browser, w);
+    await host.locator('#nick').fill('Іван');
+    await host.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.waitForURL(/\/r\/\d{4}$/);
+    const code = host.url().slice(-4);
+    const guest = await (await browser.newContext()).newPage();
+    await guest.goto(`/r/${code}`);
+    await guest.locator('#nick').fill('Оля');
+    await guest.locator('#nick').press('Enter');
+    await expect(guest.locator('main.launch')).toBeVisible();
+
+    await host.goto('/');
+    const slot = host.locator('#slot');
+    await expect(slot).toHaveClass(/is-room/);
+    await expect(slot.locator('.hkey b')).toHaveText(code.split(''));
+    await expect(host.locator('.ps')).toHaveCount(2);
+    await expect(host.locator('.ps').nth(1)).toContainText('Оля');
+    expect(await noSideScroll(host)).toBe(true);
+    for (const plate of await host.locator('.ps').all()) expect(await inside(plate.locator('.ps-g'), plate)).toBe(true);
+    // у кімнаті «Грати» чекає чотирьох: на кнопці скільки бракує
+    await expect(host.locator('.gs[data-g="codenames"] .go .need')).toHaveText('+2');
+
+    await slot.getByRole('button', { name: 'Повернутися' }).click();
+    await host.waitForURL(new RegExp(`/r/${code}$`));
+    await host.goto('/');
+    await slot.locator('.leave').click();
+    await expect(slot).not.toHaveClass(/is-room/);
+    await expect(slot.getByRole('button', { name: 'Покликати друзів' })).toBeVisible();
+    await expect(host.locator('.ps')).toHaveCount(1);
+    expect(await (await host.request.get('/api/boot')).json().then((b) => b.room)).toBeNull();
+  });
+
+  test(`${w}: профіль гостя: знак, колір і звук одразу, Escape закриває; вібрація лише на телефоні`, async ({ browser }) => {
+    const p = await open(browser, w);
+    await p.locator('#nick').fill('Іван');
+    const me = p.locator('.ps').first();
+    await p.locator('.meb').click();
+    const sheet = p.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    await sheet.locator('[data-k="c"][data-v="3"]').click();
+    await expect(me).toHaveAttribute('data-c', '3');
+    await sheet.locator('[data-k="s"][data-v="ring"]').click();
+    await expect(sheet.locator('[data-k="s"][data-v="ring"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(sheet.locator('#acNick')).toHaveValue('Іван');
+    const sound = sheet.getByRole('switch', { name: 'Звук' });
+    const was = await sound.getAttribute('aria-checked');
+    await sound.click();
+    await expect(sound).not.toHaveAttribute('aria-checked', was!);
+    await expect(sheet.getByRole('switch', { name: 'Вібрація' })).toHaveCount(w === 390 ? 1 : 0);
+    await p.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    // профіль збережено на сервері: після перезавантаження той самий
+    await expect.poll(async () => (await p.request.get('/api/me')).json().then((m) => m.avatar?.c)).toBe(3);
+    await p.reload();
+    await expect(p.locator('.ps').first()).toHaveAttribute('data-c', '3');
+    await expect(p.locator('#nick')).toHaveValue('Іван');
+  });
+}

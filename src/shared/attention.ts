@@ -2,7 +2,7 @@
 // Стежить оболонка кімнати за знімком сесії, а не екран гри: «← Кімната» посеред партії гру демонтує, а хід іде далі.
 // Гра дає лише чисту функцію з view (реєстр у room/games.ts); заголовок і favicon пише один ефект Room.tsx (useTab).
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { play } from './audio.ts';
+import { buzz, play } from './audio.ts';
 
 /** Що оболонці треба знати про знімок гри: номер ходу (росте в межах сесії), чи чекають на мене, чи партія скінчилась. */
 export type Turn = { turn: number; mine: boolean; over: boolean };
@@ -116,7 +116,7 @@ export function useTurnSignal(sid: string | null, t: Turn | null) {
     owed = s.owed;
     if (s.buzz) {
       play('knock');
-      navigator.vibrate?.(30);
+      buzz(30);
       if (document.hidden) setFlag('turn');
     }
     if (s.glow) {

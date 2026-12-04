@@ -487,6 +487,10 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     // гра без playing() (не розрізняє підготовку й партію) рахується від запуску, як раніше
     try { started = !!cdef && (!cdef.playing || cdef.playing(cur!.state) || !!cdef.result?.(cur!.state)); } catch { /* код гри */ }
     const was = r ? null : resumedOf(code);
+    // перемоги цього вечора (головна: цеглинки на плитах людей); вечір, що минув (В18), уже не рахується
+    const ev = r ? r.evening : now - row!.updated_at < EVENING ? db.played(code, row!.evening_at).map(played) : [];
+    const wins = new Map<UserId, number>();
+    for (const m of ev) for (const w of m.winners) wins.set(w, (wins.get(w) ?? 0) + 1);
     // невантажена кімната в межах запасу після рестарту: корона там, де її бачитиме перший, хто зайде (hostOf, kept)
     const kept = row?.host ?? row?.owner;
     const crown = r ? hostOf(r, now) : now - bootAt < hostGrace && kept && ids.includes(kept) ? kept : row!.owner;
@@ -498,9 +502,19 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       // відомого старту партії лишає початок сесії
       startedAt: started ? (cur!.startUnknown ? cur!.startedAt : cur!.matchStartedAt ?? cur!.startedAt) : null,
       members: [...names(ids).entries()].map(([id, p]) => ({
-        name: p.name, avatar: p.avatar, online: r ? shown(r, id, now) : was!.has(id), host: crown === id,
+        id, name: p.name, avatar: p.avatar, online: r ? shown(r, id, now) : was!.has(id), host: crown === id, wins: wins.get(id) ?? 0,
       })),
     };
+  }
+
+  /** Вихід з головної (POST /api/rooms/:code/leave): те саме, що room.leave із сокета, інші вкладки цієї людини закриваються. */
+  function leave(code: string, u: UserId) {
+    const r = load(code);
+    if (!r || !r.members.has(u)) return false;
+    remove(r, u);
+    closeUser(r, u, CLOSE.KICKED);
+    broadcast(r);
+    return true;
   }
 
   /** Кімната на один вечір (decisions-log 2026-12-03): без жодного сокета й 2 год без руху updated_at (його рухають вхід, дія
@@ -561,5 +575,5 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
   }
 
-  return { connect, profile, profileChanged, peek, stop, sweep, live };
+  return { connect, profile, profileChanged, peek, leave, stop, sweep, live };
 }

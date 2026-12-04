@@ -30,10 +30,12 @@ export type RoomView = {
   evening: Played[];                                // партії вечора від найдавнішої: «Вечір», «Остання гра», +N і серії
 };
 
-/** Boot JSON сторінок (4.3). */
+/** Людина чинної кімнати на головній: me лише в мене, wins перемоги цього вечора. */
+export type HomeMember = { name: string; avatar: Avatar; online: boolean; me: boolean; wins: number };
+/** Boot JSON сторінок (4.3). room: остання ще чинна кімната, куди можна повернутися того самого вечора (product-v3, розділ 3). */
 export type IndexBoot = {
   me: Profile | null;
-  rooms: { code: string; game: GameId | null; members: { name: string; avatar: Avatar; online: boolean }[] }[];
+  room: { code: string; game: GameId | null; members: HomeMember[] } | null;
   gone?: string;
 };
 /** startedAt: початок сесії, що йде (хвилини гри на кроці профілю); now: годинник сервера, від нього рахує клієнт. */

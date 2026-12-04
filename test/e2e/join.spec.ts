@@ -18,7 +18,7 @@ async function room(browser: Browser) {
   const host = await (await browser.newContext()).newPage();
   await host.goto('/');
   await host.fill('#nick', 'Іван');
-  await host.getByRole('button', { name: 'Створити' }).click();
+  await host.getByRole('button', { name: 'Покликати друзів' }).click();
   await host.waitForURL(/\/r\/\d{4}$/);
   return host;
 }

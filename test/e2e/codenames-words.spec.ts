@@ -36,7 +36,7 @@ test('Кодові імена: слова компанії в лобі, рест
     all.push(host);
     await host.page.goto(base + '/');
     await host.page.fill('#nick', 'Іван');
-    await host.page.getByRole('button', { name: 'Створити' }).click();
+    await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
     await host.page.waitForURL(/\/r\/\d{4}$/);
     const url = host.page.url();
     for (const [name, phone] of [['Оля', true], ['Марко', false], ['Денис', true]] as const) {

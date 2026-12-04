@@ -15,7 +15,7 @@ test('кімната на двох: посилання, живий профіл�
   const host = await (await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })).newPage();
   await host.goto('/');
   await host.fill('#nick', 'Іван');
-  await host.getByRole('button', { name: 'Створити' }).click();
+  await host.getByRole('button', { name: 'Покликати друзів' }).click();
   await host.waitForURL(/\/r\/\d{4}$/);
   const url = host.url();
   await expect(host.locator('main.launch li[data-me]')).toContainText('Іван');
@@ -81,9 +81,9 @@ test('кімната на двох: посилання, живий профіл�
 });
 
 
-// Головна: збереження профілю з debounce вже в дорозі, коли тиснуть «Створити»; перехід чекає його, а не обриває,
+// Головна: збереження профілю з debounce вже в дорозі, коли тиснуть «Покликати друзів»; перехід чекає його, а не обриває,
 // тож той, хто створив кімнату, одразу за столом, без кроку профілю.
-test('«Створити», поки профіль ще зберігається: одразу в кімнаті', async ({ browser }) => {
+test('«Покликати друзів», поки профіль ще зберігається: одразу в кімнаті', async ({ browser }) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-save-'));
   const srv = await start({ port: 0, dataDir });
   const base = `http://127.0.0.1:${srv.port}`;
@@ -93,7 +93,7 @@ test('«Створити», поки профіль ще зберігаєтьс�
     await host.goto(base + '/');
     await host.fill('#nick', 'Іван');
     await host.waitForTimeout(500);   // debounce 400 мс минув: збереження вже в дорозі
-    await host.getByRole('button', { name: 'Створити' }).click();
+    await host.getByRole('button', { name: 'Покликати друзів' }).click();
     await host.waitForURL(/\/r\/\d{4}$/);
     await expect(host.locator('main.launch')).toBeVisible();
     await expect(host.locator('#nick')).toHaveCount(0);
@@ -114,7 +114,7 @@ test('вхід після вичерпаного ліміту кодів: «За
     const host = await (await browser.newContext()).newPage();
     await host.goto(base + '/');
     await host.fill('#nick', 'Іван');
-    await host.getByRole('button', { name: 'Створити' }).click();
+    await host.getByRole('button', { name: 'Покликати друзів' }).click();
     await host.waitForURL(/\/r\/\d{4}$/);
     const code = host.url().slice(-4), missing = code === '1000' ? '1001' : '1000';
     const guest = await (await browser.newContext()).newPage();
@@ -147,7 +147,7 @@ async function hostRoom(browser: Browser, opts: BrowserContextOptions, clock = f
   const page = await (await browser.newContext(opts)).newPage();
   await page.goto('/');
   await page.fill('#nick', 'Іван');
-  await page.getByRole('button', { name: 'Створити' }).first().click();
+  await page.getByRole('button', { name: 'Покликати друзів' }).first().click();
   await page.waitForURL(/\/r\/\d{4}$/);
   // годинник після входу: вхід чекає профіль не довше 2 с (wait(2000)), а годинник у реальному режимі після завислого рендерера
   // перескакує весь розрив одразу, тож таймер спрацьовував миттєво, і кімната відкривалась кроком профілю.
@@ -664,7 +664,7 @@ test('чанк гри не вантажиться: знак з повтором,
     const page = await ctx.newPage();
     await page.goto('/');
     await page.fill('#nick', 'Іван');
-    await page.getByRole('button', { name: 'Створити' }).click();
+    await page.getByRole('button', { name: 'Покликати друзів' }).click();
     await page.waitForURL(/\/r\/\d{4}$/);
     const retry = page.getByRole('button', { name: S.retry });
     await expect(retry).toBeVisible({ timeout: 15_000 });

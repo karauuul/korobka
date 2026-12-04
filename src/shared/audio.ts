@@ -17,6 +17,17 @@ export function onMuted(f: () => void) {
   return () => { mutedSubs.delete(f); };
 }
 
+// Вібрація «твій хід» (р. 27): перемикач у профілі на телефоні, той самий localStorage між головною й кімнатою
+const VIB = 'kb_vibrate';
+let still = (() => { try { return localStorage.getItem(VIB) === 'off'; } catch { return false; } })();
+export const canVibrate = () => typeof navigator !== 'undefined' && 'vibrate' in navigator;
+export const isStill = () => still;
+export function setStill(v: boolean) {
+  still = v;
+  try { localStorage.setItem(VIB, v ? 'off' : 'on'); } catch { /* без сховища лише до перезавантаження */ }
+}
+export function buzz(ms: number) { if (!still) navigator.vibrate?.(ms); }
+
 /** AudioContext уже грає: жести більше не потрібні. */
 export const unlocked = () => ctx?.state === 'running';
 
