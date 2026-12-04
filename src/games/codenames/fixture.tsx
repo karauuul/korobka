@@ -28,6 +28,8 @@ const MORE = [
   M('mr', 'Мирослава', 2, 'leaf', 'split', 6), M('vo', 'Володимир', 5, 'rhomb', 'solid', 3), M('ya', 'Ярослав 2', 8, 'arch', 'stripes', 1),
 ];
 const ALL = [...FIVE, ...MORE];
+// двійники: сервер дописує другому « 2» (дедуп ніків у кімнаті), ніки на межі NICK_MAX
+const TWINS = [M('t1', 'Максиміліан-Ґудз', 3, 'drop', 'solid', 2), M('t2', 'Максиміліан-Ґудз 2', 7, 'arch', 'dots', 1)];
 
 // `live` іде за `online`: фікстури позначають відсутніх лише `online: false`
 const room = (all: MemberView[], hostId = 'ivan', evening: Played[] = [], members = all.map((m) => ({ ...m, live: m.online }))): RoomView =>
@@ -162,6 +164,9 @@ const FIXTURES: Record<string, () => Fixture> = {
   'clue-away': () => ({ me: 'ivan', room: room(FIVE.map((m) => (m.id === 'olia' ? { ...m, online: false } : m))), view: play('ivan', SEATS5, { phase: 'clue', clues: 6, reveals: 9 }) }),
   'clue-left': () => ({ me: 'ivan', room: room(FIVE.filter((m) => m.id !== 'olia')), view: play('ivan', NO_OLIA, { phase: 'clue', clues: 6, reveals: 9 }) }),
   guess: () => ({ me: 'ivan', room: room(FIVE), view: play('ivan', SEATS5, GUESS) }),
+  // повна кімната посеред партії: 12 за столом, склад команд по 6 (рейки на 1280+, рядок над полем на 768–1279)
+  'guess-full': () => ({ me: 'ivan', room: room(ALL), view: play('ivan', SEATS12, GUESS) }),
+  'guess-twins': () => ({ me: 'ivan', room: room([...FIVE, ...TWINS]), view: play('ivan', { ...SEATS5, t1: seat('a'), t2: seat('a') }, GUESS) }),
   'guess-captain': () => ({ me: 'olia', room: room(FIVE), view: play('olia', SEATS5, { ...GUESS, keys: true }) }),
   // хід синіх, а дивиться той, хто підказує в помаранчевих: після промаху синіх (window.reveal) композер його
   'guess-rival': () => ({ me: 'marko', room: room(FIVE), view: play('marko', SEATS5, { ...GUESS, keys: true }) }),

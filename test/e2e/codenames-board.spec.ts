@@ -18,7 +18,7 @@ test.afterAll(async () => {
   await server?.close();
 });
 
-const SIZES: [number, number][] = [[320, 640], [360, 780], [375, 553], [390, 844], [768, 1024], [1440, 900]];
+const SIZES: [number, number][] = [[320, 640], [360, 780], [375, 553], [390, 844], [667, 375], [740, 360], [844, 390], [768, 1024], [1024, 768], [1280, 800], [1440, 900]];
 for (const f of ['wide', 'own-wide', 'guess', 'guess-captain', 'guess-tight', 'guess-all', 'clue-captain']) {
   for (const [width, height] of SIZES) {
     test(`${f} ${width}x${height}`, async ({ browser }) => {
@@ -68,6 +68,70 @@ for (const f of ['wide', 'own-wide', 'guess', 'guess-captain', 'guess-tight', 'g
       await ctx.close();
     });
   }
+}
+
+// Повна кімната посеред партії (#29): на 768–1279 склад команд над полем переноситься, а не ховає тих, хто не влазить;
+// на 1280 рейки вужчі, і в доці «ще 2» не налазить на «Завершити хід»
+for (const [width, height] of [[768, 1024], [1024, 768], [1280, 800], [1440, 900]] as const) {
+  test(`guess-full ${width}x${height}: видно всіх 12, док без накладань`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=guess-full`);
+    await page.waitForSelector('.tile');
+    await page.evaluate(() => document.fonts.ready);
+    const r = await page.evaluate(() => {
+      const shown = [...document.querySelectorAll<HTMLElement>('.cn .roster li')].filter((li) => {
+        const x = li.getBoundingClientRect();
+        const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+        return x.width > 0 && !!hit && li.contains(hit);
+      }).length;
+      const box = (el: Element | null) => el?.getBoundingClientRect();
+      const tries = box(document.querySelector('.cn-bar .tries'))!, word = box(document.querySelector('.cn-bar .clue__word'))!;
+      const btn = Math.min(...[...document.querySelectorAll('.cn-bar .btn')].map((b) => b.getBoundingClientRect().left));
+      return { shown, gap: btn - tries.right, word: word.right <= tries.left + 0.5, size: parseFloat(getComputedStyle(document.querySelector('.clue__word')!).fontSize) };
+    });
+    expect(r.shown, 'видно всіх за столом').toBe(12);
+    expect(r.gap, '«ще 2» не налазить на кнопки дока').toBeGreaterThanOrEqual(12);
+    expect(r.word, 'слово підказки не налазить на «ще 2»').toBe(true);
+    expect(r.size, 'слово підказки читається').toBeGreaterThanOrEqual(16);
+    await ctx.close();
+  });
+}
+
+// Двійники в рейці: основа ніку ріжеться трьома крапками, хвіст « 2» видно цілим (ui.tsx Nick)
+for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
+  test(`guess-twins ${width}x${height}: хвіст « 2» видно`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=guess-twins`);
+    await page.evaluate(() => document.fonts.ready);
+    // на 1280 рейка вужча за звичайну: ім’я точно не влазить
+    if (width === 1280) await page.addStyleTag({ content: '.cn{--rail:150px}' });
+    const n = page.locator('.roster__n', { hasText: 'Максиміліан-Ґудз 2' });
+    await expect(n.locator('.nk > span').nth(1)).toHaveText(' 2');
+    const r = await n.evaluate((el) => {
+      const [a, b] = [...el.querySelectorAll<HTMLElement>('.nk > span')], box = el.getBoundingClientRect(), t = b.getBoundingClientRect();
+      return { inside: t.left >= box.left - 0.5 && t.right <= box.right + 0.5, cut: a.scrollWidth > a.clientWidth, tail: t.width };
+    });
+    expect(r.inside, 'хвіст у межах імені').toBe(true);
+    expect(r.tail).toBeGreaterThan(8);
+    if (width === 1280) expect(r.cut, 'основа ріжеться').toBe(true);
+    await ctx.close();
+  });
+}
+
+// Лобі боком лишається телефонним (рев’ю #38): дерево широкого екрана бере лише партія, тож у сітці лобі немає зайвих елементів
+for (const [width, height] of [[667, 375], [740, 360]] as const) {
+  test(`lobby-host ${width}x${height}: лобі телефонне, без бічної прокрутки`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=lobby-host`);
+    await page.locator('.launch').waitFor();
+    await expect(page.locator('.band__games')).toHaveCount(0);
+    expect(await page.locator('.launch').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length), 'дві колонки телефонного лобі').toBe(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await ctx.close();
+  });
 }
 
 // Клавіатура на дошці (рев’ю #10): з модифікаторами дошка не відкриває й не ходить (Alt+← це «Назад» браузера),

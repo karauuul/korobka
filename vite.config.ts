@@ -17,7 +17,7 @@ const devPages = (): Plugin => ({
   configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
       const path = req.url?.split('?')[0] ?? '';
-      if (/^\/r\/\d{4}$/.test(path)) req.url = '/room.html';
+      if (/^\/r\/[A-Za-z0-9]{4,24}$/.test(path)) req.url = '/room.html';   // код (4 цифри) або id кімнати (isRoomId), як на сервері
       else if (/^\/rules\/\w+$/.test(path)) req.url = `${path}.html`;
       if (req.method !== 'GET' || (path !== '/' && path !== '/index.html')) return next();
       try {

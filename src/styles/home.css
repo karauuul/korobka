@@ -29,7 +29,7 @@ body[data-m="phone"] .stage{padding-bottom:calc(40px + env(safe-area-inset-botto
 .gh i{height:32px;min-width:44px;padding:0 11px;border-radius:11px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line-2);font:600 15px/32px var(--fd);font-style:normal;text-align:center;color:var(--t1)}
 .gbody{display:flex;gap:var(--gap);height:calc(var(--H) - var(--GH))}
 body[data-m="tab"] .stage,body[data-m="phone"] .stage{flex-direction:column;align-items:stretch}
-body[data-m="tab"] .gbody{height:600px}
+body[data-m="tab"] .gbody{height:var(--GB,600px)}   /* телефон боком: ряд ігор на екран заввишки (layout.ts GB) */
 /* одна гра на всю ширину; три й більше сіткою рівних плит, рядами фіксованої висоти */
 .gbody.is-many{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));grid-auto-rows:460px;height:auto}
 .gbody.is-many>.gs{width:auto}
@@ -481,3 +481,17 @@ body[data-m="phone"] .champ .i-cup{--s:17px}
 .hi-r b{margin-left:auto;font:500 14px/1 var(--fb);color:var(--t2)}
 .hi-r.is-won b{color:var(--ok);font-weight:600}
 @media (prefers-reduced-motion:reduce){.inv span{transition:opacity 120ms}}
+
+/* телефон боком (layout.ts land): плита гри на екран заввишки; віконце дошки стискається, рядок місць і «Грати» лишаються */
+.gs .well{flex-shrink:1}
+body.is-land{--r:24px}
+body.is-land .gs .sl-f{padding:16px 18px}
+body.is-land .gs-h{min-height:52px}
+body.is-land .ik{width:50px;height:54px;border-radius:15px}
+body.is-land .ik::after{border-radius:15px}
+body.is-land .ik svg{left:11px;top:10px;width:28px;height:28px}
+body.is-land .hmeta{margin-top:8px}
+body.is-land .well{margin-top:12px}
+body.is-land .gh h2{line-height:28px}
+body.is-land .gs-n{font-size:26px;white-space:normal}
+body.is-land .gs-n br{display:none}

@@ -11,7 +11,7 @@ import { useSure } from '../shared/sure.ts';
 import { hostActionsOf } from './games.ts';
 import type { GameStatus, HostAction, PlayerAction } from './game-props.ts';
 import { send } from './net.ts';
-import { Av, Invite, Live, Sound, Who, anchorOf, cls, lightDismiss, menuable, useMedia, useMenu, type Anchor } from './ui.tsx';
+import { Av, Invite, Live, Nick, Sound, Who, anchorOf, cls, lightDismiss, menuable, useMedia, useMenu, type Anchor } from './ui.tsx';
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. crown: лише в того, хто керує, поки йде сесія.
  *  live: стан сесії, поверх якої людина дивиться на кімнату (пігулка замість «←», ret повертає в гру). */
@@ -106,7 +106,7 @@ export function PlayerMenu({ m, room, me, acts, crown, at, onClose }: { m: Membe
     <dialog className="pm glass" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="pm-t">
       <header className="pm__who">
         <Av a={m.avatar} />
-        <b className="pm__n" id="pm-t">{m.name}</b>
+        <b className="pm__n" id="pm-t"><Nick name={m.name} /></b>
         <span className="pm__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
       </header>
       {acts.map((h) => <button key={h.key} className="pm__act" type="button" onClick={() => act(h.msg)}><i className={`i ${h.icon}`} />{h.label}</button>)}

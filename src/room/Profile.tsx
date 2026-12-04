@@ -11,7 +11,7 @@ import { cleanText, clipNick } from '../shared/text.ts';
 import { PLAYABLE, SOON } from './games.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
-import { Art, Av, PHONE, Ring, SoonTile, Who, cls, lightDismiss, useMedia, useMinutes } from './ui.tsx';
+import { Art, Av, Nick, PHONE, Ring, SoonTile, Who, cls, lightDismiss, useMedia, useMinutes } from './ui.tsx';
 
 /** POST /api/profile (В17): один шлях для створення і зміни. */
 async function save(p: ProfileUpdate): Promise<Profile> {
@@ -149,7 +149,7 @@ export function ProfileStep() {
           </div>
           <div className="door__party" role="group" aria-label={S.inRoom(present.length)}>
             {present.map((m, i) => (
-              <div className="player" key={i}><Who a={m.avatar} host={!!m.host} name={m.name} /><span className="player__n">{m.name}</span></div>
+              <div className="player" key={i}><Who a={m.avatar} host={!!m.host} name={m.name} /><span className="player__n"><Nick name={m.name} /></span></div>
             ))}
             {landing && <div className="player player--me"><Who a={p.avatar} host={false} name={name} /><span className="player__n">{name}</span></div>}
           </div>

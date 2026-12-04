@@ -9,7 +9,7 @@ import { busy } from '../../shared/vt.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
-import { Live, SoonTile, anchorOf, lightDismiss, menuable, vtAv, type Anchor } from '../../room/ui.tsx';
+import { Live, Nick, SoonTile, anchorOf, lightDismiss, menuable, vtAv, type Anchor } from '../../room/ui.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
@@ -24,12 +24,17 @@ import {
 } from './ui.ts';
 import './codenames.css';
 
-const PHONE = typeof matchMedia === 'function' ? matchMedia('(max-width: 767px)') : null;
-const onPhone = (f: () => void) => {
-  PHONE?.addEventListener('change', f);
-  return () => PHONE?.removeEventListener('change', f);
+const media = (q: string) => (typeof matchMedia === 'function' ? matchMedia(q) : null);
+const subscribe = (m: MediaQueryList | null) => (f: () => void) => {
+  m?.addEventListener('change', f);
+  return () => m?.removeEventListener('change', f);
 };
-const usePhone = () => useSyncExternalStore(onPhone, () => PHONE?.matches ?? false);
+// лобі й підсумки: телефон за шириною, як у CSS (max-width:767px)
+const NARROW = media('(max-width: 767px)'), onNarrow = subscribe(NARROW);
+// партія: телефон боком (низький і ширший за 567) грає деревом широкого екрана, команди рейками обабіч дошки (codenames.css «боком»)
+const PHONE = media('(max-width: 767px) and (min-height: 501px), (max-width: 567px)'), onPhone = subscribe(PHONE);
+const usePhone = () => useSyncExternalStore(onNarrow, () => NARROW?.matches ?? false);
+const usePlayPhone = () => useSyncExternalStore(onPhone, () => PHONE?.matches ?? false);
 // дотиковий екран ширший за 767 (ландшафт телефона, планшет): клавіатура закриває рядок під дошкою
 const COARSE = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : null;
 const onCoarse = (f: () => void) => {
@@ -55,11 +60,11 @@ const num = (n: Num) => (n === 'inf' ? '∞' : String(n));
 const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn-sim" role="img" aria-label={`${S.cnSimilar} ${w}`}>≈ {upper(w)}</span> : null;
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
-type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined;
+type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; play: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined;
   peek?: GameProps<View, Action>['peek']; pick?: (id: UserId, at: Anchor) => void; skew: number };
 
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
-  const phone = usePhone();
+  const phone = usePhone(), play = usePlayPhone();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (!err) return;
@@ -75,7 +80,7 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   };
   const who = (id: UserId | undefined) => room.members.find((m) => m.id === id);
   // notice: відмова дії, яку послала оболонка (завершити партію з меню корони), тим самим рядком, що й відмова своєї дії
-  const ctx: Ctx = { v, room, me, act, phone, err, notice, sealed, who, peek, pick, skew };
+  const ctx: Ctx = { v, room, me, act, phone, play, err, notice, sealed, who, peek, pick, skew };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
   // підготовка це кімната; «← Кімната» посеред партії показує її ж, лише для читання (peek)
   return v.phase === 'setup' || peek ? <Lobby {...ctx} /> : <Play {...ctx} endSession={endSession} glow={glow} />;
@@ -317,8 +322,8 @@ function Lobby(c: Ctx) {
           <ul className="watch__l">
             {watchers.map((m) => (
               <li key={m.id}>{pick && (!ro || menuable(room, me, m.id))
-                ? <button className="who" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(m.id, anchorOf(e.currentTarget))}><Av m={m} me={m.id === me} vt /><span>{m.name}</span></button>
-                : <span className="who"><Av m={m} me={m.id === me} vt /><span>{m.name}</span></span>}
+                ? <button className="who" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(m.id, anchorOf(e.currentTarget))}><Av m={m} me={m.id === me} vt /><span><Nick name={m.name} /></span></button>
+                : <span className="who"><Av m={m} me={m.id === me} vt /><span><Nick name={m.name} /></span></span>}
               </li>
             ))}
           </ul>
@@ -446,7 +451,7 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
           const capt = v.seats[p]?.role === 'captain';
           const body = <>
             <Badged m={m} me={p === me} host={p === room.hostId} capt={capt} vt />
-            <span className="place__h"><span className="place__n">{m.name}</span>{p === me && <span className="pill-me">{S.you}</span>}{canPick(p) && <i className="i i-more place__more" aria-hidden="true" />}</span>
+            <span className="place__h"><span className="place__n"><Nick name={m.name} /></span>{p === me && <span className="pill-me">{S.you}</span>}{canPick(p) && <i className="i i-more place__more" aria-hidden="true" />}</span>
             <span className="place__s">
               {!m.online ? <span>{S.away}</span> : <>
                 {capt && <span className="place__r">{S.cnGives.toLocaleLowerCase('uk')}</span>}
@@ -486,7 +491,7 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
 /* ---------- 06 гра і 08 підсумки ---------- */
 
 function Play(c: Ctx & { endSession: () => void; glow: number }) {
-  const { v, room, me, act, phone, err, who } = c;
+  const { v, room, me, act, play: phone, err, who } = c;   // партія боком: дерево широкого екрана
   const coarse = useCoarse();
   const isHost = room.hostId === me;
   const over = v.phase === 'over';
@@ -610,7 +615,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     <span className="cands">
       {ms.map((m) => (
         <button key={m.id} className="capt-btn" type="button" aria-label={label(m.name)} onClick={() => run({ type: 'setRole', player: m.id, team, role })}>
-          <i className={`i ${icon}`} /><Av m={m} /><span className="cands__n">{m.name}</span>
+          <i className={`i ${icon}`} /><Av m={m} /><span className="cands__n"><Nick name={m.name} /></span>
         </button>
       ))}
     </span>
@@ -884,7 +889,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   const text = over ? null : c.notice ?? (composing && !phone && !coarse ? cmpMsg : err ?? hostMsg ?? null);
   const line: ReactNode = <>
     {text === null && last !== null && (
-      <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b>{last !== flip && <span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span>} · {lastBy && <><Av m={lastBy} /><span className="log__n">{lastBy.name}</span></>}</span>
+      <span className="log">{S.cnRevealed} <b>{upper(v.board[last].word)}</b>{last !== flip && <span className="sr-only">, {S.cnKey[v.board[last].key ?? 'n']}</span>} · {lastBy && <><Av m={lastBy} /><span className="log__n"><Nick name={lastBy.name} /></span></>}</span>
     )}
     <span className="log__live" role="status">{text}</span>
   </>;
@@ -934,7 +939,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   const triesEl = (() => {
     const tr = tries(d);
     return tr
-      ? <span className="tries" role="img" aria-label={S.cnTriesAria(tr.left, tr.total)}>{S.cnLeft} <b>{tr.left}</b> {S.cnTryWord(tr.left)}</span>
+      ? <span className="tries" role="img" aria-label={S.cnTriesAria(tr.left, tr.total)}>{S.cnLeft} <b>{tr.left}</b> <span className="tries__w">{S.cnTryWord(tr.left)}</span></span>
       : <span className="tries" role="img" aria-label={S.cnNoLimit}><b>∞</b></span>;
   })();
   // хто підказує: фішка з оком; нікого: чого бракує (В14); не на зв’язку: так і кажемо, бо хід стоїть
@@ -1050,7 +1055,7 @@ function Panel({ t, v, me, room, who, score, pick, spot, onSpot }: Ctx & { t: Te
       <ul className="roster" aria-label={S.cnRoster}>
         {ids.map((p) => {
           const m = who(p);
-          const inner = <><Badged m={m!} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={v.phase !== 'over'} /><span className="roster__n">{m?.name}</span></>;
+          const inner = <><Badged m={m!} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={v.phase !== 'over'} /><span className="roster__n">{m && <Nick name={m.name} />}</span></>;
           // той, хто керує: меню гравця (передати керування, прибрати) від його місця в рейці
           return m && <li key={p}>{pick && menuable(room, me, p)
             ? <button className="roster__b" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>{inner}</button>
@@ -1139,7 +1144,7 @@ function Results({ v, room, me, act, who, sealed, err, notice, endSession, live,
                   <li key={p} style={{ '--i': i } as CSSProperties}>
                     {(streak[p] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[p])}><i className="i i-flame" />{streak[p]}</span>}
                     <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt />
-                    <span className="res__n">{m.name}</span>
+                    <span className="res__n"><Nick name={m.name} /></span>
                     <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" /><span className="res__cn">{m.wins}</span></span></span>
                   </li>
                 );
@@ -1150,7 +1155,7 @@ function Results({ v, room, me, act, who, sealed, err, notice, endSession, live,
             <div className="res__rest">
               {rest.map((p) => {
                 const m = whom(p);
-                return m && <span key={p} className="who"><Av m={m} me={p === me} vt /><span className="who__n">{m.name}</span><span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></span>;
+                return m && <span key={p} className="who"><Av m={m} me={p === me} vt /><span className="who__n"><Nick name={m.name} /></span><span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></span>;
               })}
             </div>
           )}
@@ -1191,7 +1196,7 @@ function Decisive({ move, v, whom }: { move: NonNullable<ReturnType<typeof decis
           <span className={`res__face res__key is-${key}`}>{upper(tile.word)}</span>
         </span>
       </span>
-      {by && <span className="res__by"><Av m={by} /><span className="res__byn">{by.name}</span></span>}
+      {by && <span className="res__by"><Av m={by} /><span className="res__byn"><Nick name={by.name} /></span></span>}
     </div>
   );
 }

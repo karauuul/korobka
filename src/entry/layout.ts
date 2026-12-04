@@ -10,6 +10,10 @@ export type Layout = {
   pw: number; slot: number; R: number;
   /** Ширини плит ігор: перша (з прев’ю) і друга. */
   cn: number; det: number;
+  /** tab: висота ряду плит ігор (телефон боком: на екран). */
+  GB: number;
+  /** Телефон боком: tab, стиснутий по висоті. */
+  land?: boolean;
   /** Телефон: висота ряду людей і чи вони у два ряди. */
   ph?: number; two?: boolean;
   /** Плити не вужчі за мінімум; інакше сторінка покаже менше плит і «+N». */
@@ -19,9 +23,23 @@ export type Layout = {
 };
 export const MAX_W = 1680;
 
+/** Відступ під виріз телефона боком (viewport-fit=cover): env() читається лише з CSS, тож пробою. */
+let probe: HTMLElement | null = null;
+function safeX() {
+  if (!probe) {
+    probe = Object.assign(document.createElement('div'), { ariaHidden: 'true' });
+    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)';
+    document.body.append(probe);
+  }
+  const cs = getComputedStyle(probe);
+  return Math.max(parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0);
+}
+
 export function layout(n: number, room: boolean, games = 2): Layout {
   const W = Math.min(MAX_W, document.documentElement.clientWidth), Hv = innerHeight, crowd = n >= 6;
-  let M: Layout['M'] = W >= 1180 ? 'row' : W >= 768 ? 'tab' : 'phone';
+  // телефон боком (низький і широкий): планшетна розкладка, ряд людей і ряд ігор кожен на екран заввишки
+  const land = W < 1024 && W >= 568 && Hv <= 500 && W > Hv * 1.3;
+  let M: Layout['M'] = W >= 1180 ? 'row' : W >= 768 || land ? 'tab' : 'phone';
   if (M === 'row' && games > 2) M = 'tab';   // три й більше ігор: люди над іграми, ігри сіткою на всю ширину
   if (M === 'row' && crowd) {
     // натовп не влазить у ряд поруч з двома іграми: люди переходять над ігри
@@ -29,13 +47,14 @@ export function layout(n: number, room: boolean, games = 2): Layout {
     const r = aw - Math.round(clamp(aw * 0.31, 380, 440)) - Math.round(clamp(aw * 0.24 - (n - 1) * 22, 190, 330)) - 2 * g;
     if ((r - 108 - n * 8) / n < 68) M = 'tab';
   }
-  const pad = M === 'row' ? (W >= 1360 ? 40 : 28) : M === 'tab' ? 24 : 12;
-  const gap = M === 'row' ? (W >= 1360 ? 16 : 12) : M === 'tab' ? 12 : 8;
-  const top = M === 'phone' ? 64 : M === 'tab' ? 76 : 84;
+  const pad = Math.max(land ? 16 : M === 'row' ? (W >= 1360 ? 40 : 28) : M === 'tab' ? 24 : 12, Math.ceil(safeX()));
+  const gap = land ? 10 : M === 'row' ? (W >= 1360 ? 16 : 12) : M === 'tab' ? 12 : 8;
+  const top = land ? 60 : M === 'phone' ? 64 : M === 'tab' ? 76 : 84;
   const Aw = W - 2 * pad;
-  const o: Layout = { M, W, Aw, pad, gap, pg: crowd && M !== 'phone' ? 8 : gap, top, H: 0, GH: M === 'phone' ? 0 : 52, pw: 0, slot: 0, R: Aw, cn: Aw, det: Aw, fit: true };
+  const o: Layout = { M, W, Aw, pad, gap, pg: crowd && M !== 'phone' ? 8 : gap, top, H: 0, GH: M === 'phone' ? 0 : 52, pw: 0, slot: 0, R: Aw, cn: Aw, det: Aw, GB: 600, fit: true };
   // планшет у кімнаті: місце для друга тримає ще й «Повернутися» з посиланням і «+N», тож ряд людей вищий
-  o.H = M === 'row' ? clamp(Hv - top - 28, 600, 880) : M === 'tab' ? (room ? 360 : 300) : 0;
+  o.H = M === 'row' ? clamp(Hv - top - 28, 600, 880) : land ? clamp(Hv - top - 12, 260, room ? 360 : 300) : M === 'tab' ? (room ? 360 : 300) : 0;
+  if (land) { o.land = true; o.GH = 44; o.GB = clamp(Hv - o.GH - 16, 300, 600); }
   if (M === 'phone') {
     o.pg = gap;
     // сам: місце для друга поруч зі мною; у кімнаті тримає ще й «Повернутися» з посиланням, тож смуга вища
