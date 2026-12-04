@@ -91,6 +91,30 @@ node --input-type=module -e "import W from 'ws'; const w = new W('wss://korobka.
 
 Без правильного `origin` сервер рве upgrade (`origin_rejected` у логах), і nginx віддає 502.
 
+## Бекап поза сервером і відновлення
+
+Уся пам’ять сайту в одному файлі SQLite `data/app.db` (WAL). Копію знімає сам Node в контейнері (онлайн, без зупинки), потім вона їде на ПК власника:
+
+```sh
+ssh -F none -o BatchMode=yes root@100.80.115.57 \
+  "docker exec korobka node -e \"require('node:sqlite').backup(new (require('node:sqlite').DatabaseSync)('/data/app.db'), '/data/backup.db').then(() => console.log('ok'))\""
+scp -F none root@100.80.115.57:/root/korobka/data/backup.db ./korobka-$(date +%F).db
+```
+
+Раз на тиждень достатньо (кімнати живуть вечір, у копії важливі акаунти, друзі й партії). Відновлення:
+
+```sh
+scp -F none ./korobka-2026-12-04.db root@100.80.115.57:/root/korobka/data/restore.db
+ssh -F none -o BatchMode=yes root@100.80.115.57 'cd /root/korobka && docker compose stop \
+  && mv data/restore.db data/app.db && rm -f data/app.db-wal data/app.db-shm && chown 1000:1000 data/app.db && docker compose up -d'
+```
+
+Міграції БД ідуть уперед на старті (`user_version`), тож копію зі старшої збірки нова збірка відкриє й доведе до свого рівня; навпаки не працює.
+
+## Змінні середовища
+
+Окрім `PUBLIC_URL`, `SESSION_SECRET` і Google (вище): `TRUST_PROXY` (регулярка адреси проксі, чий `X-Real-IP` беремо; за замовчуванням loopback і docker bridge 172.16/12) і `MAX_ROOMS` (живих кімнат на процес, 300). CSP `connect-src` бере `wss://` з `PUBLIC_URL`.
+
 ## Зупинка й відкат
 
 - Відкат: `git checkout <коміт>` і `sh deploy.sh`, бо збирається HEAD.
