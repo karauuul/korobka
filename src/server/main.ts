@@ -9,9 +9,11 @@ import { createGzip, gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { GAMES, READY, isGame } from '../games/meta.ts';
 import { codenames } from '../games/codenames/rules.ts';
-import { CLOSE, type IndexBoot, type ProfileUpdate, type RoomBoot, type UserId } from '../shared/protocol.ts';
+import { CLOSE, type Champ, type Friends, type IndexBoot, type Person, type ProfileUpdate, type RateRow, type RoomBoot, type UserId } from '../shared/protocol.ts';
+import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { S } from '../shared/strings/index.ts';
-import { ProfileBody, newUserId, readSid, sidCookie } from './auth.ts';
+import { ProfileBody, SESSION_KEY, newUserId, readSid, sidClear, sidCookie } from './auth.ts';
+import { createGoogle, googleFromEnv, safeNext, type GoogleConf } from './google.ts';
 import { injectBoot, renderRoom } from './boot.ts';
 import { openDb } from './db.ts';
 import { VT_HUSH_CSP } from './vt-hush.ts';
@@ -87,14 +89,6 @@ function absolute(req: IncomingMessage, path: string) {
   return (ORIGIN ?? (/^[\w.:-]+$/.test(host) ? `http://${host}` : '')) + path;
 }
 
-/** sid з cookie або новий (v1 р. 8): рядок users з’являється лише з першим POST /api/profile. */
-function identify(req: IncomingMessage, res: ServerResponse): UserId {
-  const id = readSid(req.headers.cookie);
-  if (id) return id;
-  const fresh = newUserId();
-  res.setHeader('Set-Cookie', sidCookie(fresh));
-  return fresh;
-}
 
 /** empty: порожнє тіло дає null, а не помилку. */
 async function readJson(req: IncomingMessage, limit = 1024, empty = false): Promise<unknown> {
@@ -126,9 +120,99 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string
 
 /** Сервер на port (0 = будь-який вільний) з БД у dataDir. close() шле bye і 1012 сокетам і закриває БД (SIGTERM, тести).
  *  clock: час кімнат (тести рухають його явно), hub: кімнати для перевірок у тестах. */
-export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS, hostGrace = undefined as number | undefined, resume = undefined as number | undefined, touchEvery = undefined as number | undefined, clock = undefined as Clock | undefined } = {}) {
+export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS, hostGrace = undefined as number | undefined, resume = undefined as number | undefined, touchEvery = undefined as number | undefined, clock = undefined as Clock | undefined,
+  /** Вхід Google: з env (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PUBLIC_URL) або null без входу. Тести дають підставного провайдера;
+   *  без publicUrl адреса повернення http://127.0.0.1:<порт> цього ж сервера. */
+  google = googleFromEnv() as (Omit<GoogleConf, 'publicUrl'> & { publicUrl?: string }) | null } = {}) {
   const db = openDb(dataDir);
   const hub = createHub(db, games, log, BUILD, { hostGrace, resume, touchEvery, clock });
+  let oidc: ReturnType<typeof createGoogle> | null = null;   // після listen: тестовий сервер знає свій порт лише тоді
+
+  /** sid з cookie або новий (v1 р. 8): рядок users з’являється лише з першим POST /api/profile. Гість, чиє злиття з акаунтом
+   *  чекало кінця партії: тут воно повторюється, і вдале дає браузеру sid акаунта (сокети hub уже переписав). */
+  function identify(req: IncomingMessage, res: ServerResponse): UserId {
+    const id = readSid(req.headers.cookie);
+    if (id) {
+      const acc = db.pendingOf(id);
+      if (acc && hub.merge(id, acc) === 'done') {
+        res.setHeader('Set-Cookie', sidCookie(acc));
+        log('google_merged', { late: true });
+        return acc;
+      }
+      return id;
+    }
+    const fresh = newUserId();
+    res.setHeader('Set-Cookie', sidCookie(fresh));
+    return fresh;
+  }
+  const randomAvatar = (): Avatar => ({ c: COLORS[randomInt(COLORS.length)], s: SHAPES[randomInt(SHAPES.length)], p: PATTERNS[randomInt(PATTERNS.length)] });
+  /** Успішний вхід Google (product-v3 розділ 2): перший вхід робить поточного гостя акаунтом з тим самим userId; наявний акаунт
+   *  забирає гостя (злиття, або відкладене до кінця партії, тоді браузер лишається гостем). Інший акаунт у цьому браузері просто
+   *  змінюється на цей: два акаунти не зливаємо. Новий Google у браузері, де вже інший акаунт, це новий userId: акаунт не
+   *  віддає свою історію чужому Google (рев’ю #35). Гість, що чекав злиття з іншим акаунтом, обрав цей: чекання знято. */
+  function signIn(sub: string, cur: UserId | null): UserId {
+    const acc = db.byGoogle(sub), now = Date.now();
+    const guest = cur && db.getUser(cur);
+    if (!acc) {
+      const own = guest && !db.isAccount(cur!) ? cur! : null;
+      const id = own ?? newUserId();
+      if (own) db.dropPending(own);
+      else db.putUser({ id, name: '', avatar: randomAvatar() }, now);
+      db.setGoogle(sub, id);
+      log('google_linked', { fresh: !own });
+      return id;
+    }
+    if (!guest || cur === acc || db.isAccount(cur!)) return acc;
+    if (hub.merge(cur!, acc) === 'done') { log('google_merged', {}); return acc; }
+    db.setPending(cur!, acc, now);
+    log('google_pending', {});
+    return cur!;
+  }
+  const authOf = (id: UserId | null): IndexBoot['auth'] =>
+    !oidc ? 'off' : !id ? 'guest' : db.isAccount(id) ? 'account' : db.pendingOf(id) ? 'pending' : 'guest';
+  const person = (id: UserId): Person | null => { const p = hub.profile(id); return p && { id, name: p.name, avatar: p.avatar }; };
+  /** Рейтинг серед мене й друзів за кожною грою (model розділ 2): перемоги, партії, рівні перемоги дають спільне місце. */
+  function rating(me: UserId, friends: UserId[]): Friends['rating'] {
+    const out: Friends['rating'] = {};
+    const rows = db.rating([me, ...friends]);
+    for (const game of Object.keys(GAMES) as (keyof typeof GAMES)[]) {
+      const list = rows.filter((r) => r.game === game).flatMap((r) => { const p = person(r.id); return p ? [{ ...p, wins: r.wins, plays: r.plays, me: r.id === me }] : []; });
+      if (!list.length) continue;
+      list.sort((a, b) => b.wins - a.wins || b.plays - a.plays || a.name.localeCompare(b.name, 'uk'));
+      out[game] = list.map((r) => ({ ...r, place: 1 + list.filter((x) => x.wins > r.wins).length })) satisfies RateRow[];
+    }
+    return out;
+  }
+  function friendsOf(me: UserId): Friends {
+    const rows = db.friendsOf(me), known = new Set(rows.map((r) => r.id));
+    const pick = (f: (r: (typeof rows)[number]) => boolean) => rows.filter(f).flatMap((r) => person(r.id) ?? []);
+    const friends = pick((r) => !!r.ok);
+    const played = db.coPlayers(me).filter((x) => !known.has(x.id) && db.isAccount(x.id)).flatMap((x) => person(x.id) ?? []);
+    return { friends, incoming: pick((r) => !r.ok && r.asker !== me), outgoing: pick((r) => !r.ok && r.asker === me), played, rating: rating(me, friends.map((f) => f.id)) };
+  }
+  /** Чемпіони на плитках ігор: акаунт бачить перше місце серед себе й друзів, гість переможців цього вечора. */
+  function champs(me: UserId | null, room: ReturnType<typeof hub.peek>): IndexBoot['champs'] {
+    const out: IndexBoot['champs'] = {};
+    if (me && db.isAccount(me)) {
+      const rate = rating(me, db.friendsOf(me).filter((r) => r.ok).map((r) => r.id));
+      for (const [game, rows] of Object.entries(rate) as [keyof typeof GAMES, RateRow[]][]) {
+        const top = rows.filter((r) => r.place === 1 && r.wins > 0).slice(0, 3);
+        if (top.length) out[game] = top.map(({ name, avatar, wins, me: mine }) => ({ name, avatar, wins, me: mine }));
+      }
+      return out;
+    }
+    if (!room) return out;
+    const names = new Map(room.members.map((m) => [m.id, m]));
+    for (const game of Object.keys(GAMES) as (keyof typeof GAMES)[]) {
+      const wins = new Map<UserId, number>();
+      for (const m of room.evening) if (m.game === game) for (const w of m.winners) wins.set(w, (wins.get(w) ?? 0) + 1);
+      const best = Math.max(0, ...wins.values());
+      const top: Champ[] = [...wins].filter(([id, n]) => n === best && best > 0 && names.has(id)).slice(0, 3)
+        .map(([id, n]) => ({ name: names.get(id)!.name, avatar: names.get(id)!.avatar, wins: n, me: id === me }));
+      if (top.length) out[game] = top;
+    }
+    return out;
+  }
 
   // Ліміти: фіксоване вікно в хвилину на IP і маршрут (spec 3.10). Живуть у процесі сервера, тож рестарт їх скидає
   const hits = new Map<string, { n: number; reset: number }>();
@@ -147,18 +231,23 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   const CODES = 30;
 
   // Повернення того самого вечора (product-v3, розділ 3): лише остання чинна кімната, без списку старих
-  const backRoom = (me: NonNullable<ReturnType<typeof hub.profile>>): IndexBoot['room'] => {
+  const backRoom = (me: NonNullable<ReturnType<typeof hub.profile>>) => {
     for (const { code } of db.userRooms(me.id)) {
       const r = hub.peek(code);
-      if (r) return { code, game: r.game, members: r.members.map(({ id, name, avatar, online, wins }) => ({ name, avatar, online, wins, me: id === me.id })) };
+      if (r) return r;
     }
     return null;
   };
-  const indexBoot = (me: ReturnType<typeof hub.profile>, gone?: string): IndexBoot => ({
-    me,
-    room: me ? backRoom(me) : null,
-    ...(gone && /^\d{4}$/.test(gone) ? { gone } : {}),
-  });
+  const indexBoot = (id: UserId | null, gone?: string): IndexBoot => {
+    const me = hub.profile(id), r = me ? backRoom(me) : null;
+    return {
+      me,
+      room: r && { code: r.code, game: r.game, members: r.members.map(({ id: m, name, avatar, online, wins }) => ({ name, avatar, online, wins, me: m === me!.id })) },
+      ...(gone && /^\d{4}$/.test(gone) ? { gone } : {}),
+      auth: authOf(id),
+      champs: champs(id, r),
+    };
+  };
   const roomBoot = (me: ReturnType<typeof hub.profile>, code: string): RoomBoot | null => {
     const r = hub.peek(code);
     return r && { me, code, game: r.game, startedAt: r.startedAt, now: Date.now(), present: r.members.filter((m) => m.online).map(({ name, avatar, host }) => ({ name, avatar, host })) };
@@ -209,13 +298,13 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     }
     if (get && (p === '/' || p === '/index.html')) {
       const page = read('index.html');
-      const boot = indexBoot(hub.profile(identify(req, res)), u.searchParams.get('gone') ?? undefined);
+      const boot = indexBoot(identify(req, res), u.searchParams.get('gone') ?? undefined);
       return html(req, res, page && injectBoot(page.replace(/(property="og:image" content=")\//, (_, a) => a + absolute(req, '/')), boot));
     }
     // Fallback boot для dev (HTML віддає Vite) і bfcache: той самий JSON, що й у сторінці; ?room=CODE дає boot кімнати
     if (get && p === '/api/boot') {
-      const me = hub.profile(identify(req, res)), code = u.searchParams.get('room');
-      if (code === null) return json(res, 200, indexBoot(me, u.searchParams.get('gone') ?? undefined));
+      const id = identify(req, res), me = hub.profile(id), code = u.searchParams.get('room');
+      if (code === null) return json(res, 200, indexBoot(id, u.searchParams.get('gone') ?? undefined));
       if (over(req, 'room', CODES)) return json(res, 429, { error: 'rate' });
       const boot = /^\d{4}$/.test(code) ? roomBoot(me, code) : null;
       if (!boot) charge(req, 'room');
@@ -226,6 +315,51 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       return me ? json(res, 200, me) : json(res, 401, { error: 'no_profile' });
     }
     if (req.method === 'POST' && p === '/api/profile') return postProfile(req, res);
+    // ---------- Google (home-final PR 2): без налаштування маршрутів немає ----------
+    if (get && p === '/auth/google') {
+      if (!oidc) return notFound(res);
+      if (limited(req, 'auth', 20)) return send(res, 429, '');
+      const { location, cookie } = oidc.start(u.searchParams.get('next'), Date.now());
+      return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: location, 'Set-Cookie': cookie });
+    }
+    if (get && p === '/auth/google/callback') {
+      if (!oidc) return notFound(res);
+      if (limited(req, 'auth', 20)) return send(res, 429, '');
+      const r = await oidc.finish(u.searchParams, req.headers.cookie, Date.now());
+      const cookies = [oidc.clear];
+      if ('sub' in r) {
+        const cur = readSid(req.headers.cookie);
+        const id = signIn(r.sub, cur);
+        cookies.push(sidCookie(id));   // sid наново після входу, навіть той самий id
+      } else log('google_failed', { reason: r.error });
+      res.setHeader('Set-Cookie', cookies);
+      return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: safeNext(r.next) });
+    }
+    if (req.method === 'POST' && p === '/auth/logout') {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
+      return send(res, 204, '', TYPES['.txt'], 'no-store', { 'Set-Cookie': sidClear });
+    }
+    if (p === '/api/friends' || p.startsWith('/api/friends/')) {
+      const me = readSid(req.headers.cookie);
+      if (!oidc || !me || !db.isAccount(me)) return json(res, 401, { error: 'no_account' });
+      if (get && p === '/api/friends') return json(res, 200, friendsOf(me));
+      if (req.method !== 'POST') return json(res, 404, { error: 'not_found' });
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
+      if (limited(req, 'friends', 60)) return json(res, 429, { error: 'rate' });
+      let other: unknown;
+      try { other = (await readJson(req, 256) as { id?: unknown }).id; } catch { return json(res, 400, { error: 'bad_request' }); }
+      if (typeof other !== 'string' || other === me || !db.isAccount(other)) return json(res, 400, { error: 'bad_request' });
+      const now = Date.now(), row = db.friend(me, other);
+      let ok = false;
+      if (p === '/api/friends/ask') {
+        // запит лише після спільної завершеної партії; зустрічний запит означає згоду
+        if (row && !row.ok && row.asker === other) ok = !!db.acceptFriend(me, other, now);
+        else ok = !row && db.sharedMatch(me, other) && !!db.askFriend(me, other, now);
+      } else if (p === '/api/friends/accept') ok = !!db.acceptFriend(me, other, now);
+      else if (p === '/api/friends/drop') ok = !!db.dropFriend(me, other);
+      else return json(res, 404, { error: 'not_found' });
+      return ok ? json(res, 200, friendsOf(me)) : json(res, 409, { error: 'conflict' });
+    }
     if (req.method === 'POST' && p === '/api/rooms') return createRoom(req, res);
     // Вийти з кімнати з головної: як room.leave, лише для того, хто там учасник
     if (req.method === 'POST' && (m = p.match(/^\/api\/rooms\/(\d{4})\/leave$/))) {
@@ -297,6 +431,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
 
   await new Promise<void>((ok) => server.listen(port, ok));
   const actual = (server.address() as AddressInfo).port;
+  if (google) oidc = createGoogle({ ...google, publicUrl: google.publicUrl || `http://127.0.0.1:${actual}` }, SESSION_KEY);
   log('start', { port: actual, build: BUILD });
   return {
     port: actual,

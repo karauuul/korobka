@@ -7,7 +7,7 @@ const TEXT = new Set(['.ts', '.tsx', '.js', '.css', '.html', '.svg', '.json', '.
 const EM_DASH = '\u{2014}';
 const INVISIBLE = /[\u{AD}\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2066}-\u{2069}\u{FEFF}]/u; // trojan source і невидимі символи
 const BAD_APOS = /[а-яіїєґ]['`\u{2BC}\u{2018}][а-яіїєґ]/iu;
-const LATIN_OK = new Set(['Discord']);
+const LATIN_OK = new Set(['Discord', 'Google']);
 
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];

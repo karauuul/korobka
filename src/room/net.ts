@@ -26,7 +26,7 @@ const FINAL: number[] = [CLOSE.NO_PROFILE, CLOSE.KICKED, CLOSE.NO_ROOM, CLOSE.BA
 let ws: WebSocket | null = null;
 let tries = 0, seq = 0, heard = 0, stopped = true, stale = false, first = true;
 const clock = skewClock();   // зсув годинника від серверного, найменший зразок сокета (clock.ts)
-let fresh = false;   // welcome нового сокета: його перший знімок «твій хід» не сигналить
+let fresh = false;   // welcome (новий сокет або злиття гостя з акаунтом, тоді й новий me): перший знімок після нього «твій хід» не сигналить
 let retry: ReturnType<typeof setTimeout> | undefined, dog: ReturnType<typeof setTimeout> | undefined, dark: ReturnType<typeof setTimeout> | undefined;
 let calm: ReturnType<typeof setTimeout> | undefined, mint: ReturnType<typeof setTimeout> | undefined;
 const pending = new Map<string, { done: (a: Ack) => void; timer: ReturnType<typeof setTimeout> }>();

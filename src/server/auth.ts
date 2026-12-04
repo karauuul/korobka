@@ -10,6 +10,8 @@ const SECRET = process.env.SESSION_SECRET || 'dev-secret-not-for-production';
 if (process.env.NODE_ENV === 'production' && SECRET.length < 32) throw new Error('SESSION_SECRET (32+ символи) обов’язковий у проді');
 const SECURE = process.env.PUBLIC_URL?.startsWith('https:') ? '; Secure' : '';
 
+/** Ключ для інших підписаних cookie (google.ts додає свою мітку). */
+export const SESSION_KEY = SECRET;
 const sign = (id: string) => createHmac('sha256', SECRET).update(id).digest('base64url');
 
 /** userId з cookie sid = base64url(userId).base64url(HMAC), або null, якщо підпис не той. */
@@ -22,6 +24,8 @@ export function readSid(cookie = ''): UserId | null {
 }
 
 export const newUserId = (): UserId => randomBytes(16).toString('base64url');
+/** Вихід з акаунта: sid геть, наступний запит дасть нового гостя. */
+export const sidClear = `sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${SECURE}`;
 export const sidCookie = (id: UserId) =>
   `sid=${Buffer.from(id).toString('base64url')}.${sign(id)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=34560000${SECURE}`;
 

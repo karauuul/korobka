@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { GAMES, type GameId } from '../games/meta.ts';
 import { GameError, type Ctx, type GameDef, type Memory, type Outcome } from '../games/types.ts';
 import { CLOSE, type ClientMsg, type MemberView, type Played, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
-import type { Db, RoomRow } from './db.ts';
+import { dedupeOutcome, swapDeep, swapId, type Db, type RoomRow } from './db.ts';
 
 export type Defs = Partial<Record<GameId, GameDef<unknown, unknown, unknown>>>;
 type Log = (ev: string, data?: object) => void;
@@ -504,6 +504,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       members: [...names(ids).entries()].map(([id, p]) => ({
         id, name: p.name, avatar: p.avatar, online: r ? shown(r, id, now) : was!.has(id), host: crown === id, wins: wins.get(id) ?? 0,
       })),
+      /** Партії цього вечора: лише для серверних підсумків (чемпіон гри на головній), у мережу не йде. */
+      evening: ev,
     };
   }
 
@@ -515,6 +517,62 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     closeUser(r, u, CLOSE.KICKED);
     broadcast(r);
     return true;
+  }
+
+  /** Злиття гостя from з акаунтом to (product-v3 розділ 2, home-final PR 2): одна людина, тож у кожній живій кімнаті from стає to
+   *  у стані сесії, пам’яті, вечорі, членстві, короні й сокетах (сокети from далі отримують проєкцію того самого місця, вже як to).
+   *  Обоє за столом у партії, що йде: дві ролі не злити й не розкрити, тож 'defer', і гість грає далі. Поза партією (підготовка,
+   *  підсумки) місце гостя звільняє def.leave, як вихід. Решту (партії між вечорами, невантажені кімнати) переписує db.mergeUser. */
+  function merge(from: UserId, to: UserId): 'done' | 'defer' {
+    const qf = JSON.stringify(from), qt = JSON.stringify(to);
+    // невантажена кімната, де в збереженому стані є й акаунт: у пам’ять, щоб правило нижче бачило її так само, як живу
+    for (const { code } of db.userRooms(from)) if (!live.has(code) && (db.room(code)?.session ?? '').includes(qt)) load(code);
+    const rooms = [...live.values()].filter((r) => r.members.has(from) || (r.session && JSON.stringify(r.session.state).includes(qf)));
+    for (const r of rooms) {
+      const s = r.session, def = s && defs[s.game];
+      if (!s || !def) continue;
+      const st = JSON.stringify(s.state);
+      if (!st.includes(qf) || !st.includes(qt)) continue;
+      let playing = true;
+      try { playing = !!def.playing?.(s.state) && !def.result?.(s.state); } catch { /* код гри: як партія, що йде */ }
+      if (playing) return 'defer';
+    }
+    for (const r of rooms) {
+      const s = r.session, def = s && defs[s.game];
+      if (s && def?.leave && JSON.stringify(s.state).includes(qt) && JSON.stringify(s.state).includes(qf)) {
+        run(r, { by: from, leave: true, merge: true }, (d, x, cx) => d.leave!(x, from, cx));
+      }
+    }
+    db.mergeUser(from, to);
+    profiles.delete(from);
+    profiles.delete(to);   // нік і знак гостя могли перейти до акаунта без профілю
+    for (const r of rooms) {
+      if (r.session) r.session.state = swapDeep(r.session.state, from, to);
+      r.memory = swapDeep(r.memory, from, to) as Memory;
+      r.evening = r.evening.map((m) => dedupeOutcome(JSON.parse(swapId(JSON.stringify(m), from, to)) as Played));
+      if (r.ownerId === from) r.ownerId = to;
+      if (r.host === from) r.host = to;
+      const joined = r.members.get(from);
+      if (joined !== undefined) {
+        r.members.delete(from);
+        r.members.set(to, Math.min(joined, r.members.get(to) ?? Infinity));
+      }
+      for (const set of [r.resumed, r.kicked]) if (set.delete(from)) set.add(to);
+      const away = r.away.get(from);
+      r.away.delete(from);
+      if (away !== undefined && !r.away.has(to) && !hasSocket(r, to)) r.away.set(to, away);
+      // сокет гостя тепер акаунт: welcome з новим me, інакше клієнт кімнати лишився б зі старим id (корона, своє місце в грі)
+      const me = profile(to);
+      for (const c of r.clients) if (c.user === from) {
+        c.user = to; c.sent = '';
+        if (me) send(c.ws, { t: 'welcome', me, build, now: clock.now() });
+      }
+      r.stats = new Map(db.stats(r.code).map((x) => [x.user, { wins: x.wins, plays: x.plays }]));
+      commit(r);
+      broadcast(r);
+    }
+    log('merged', { rooms: rooms.length });
+    return 'done';
   }
 
   /** Кімната на один вечір (decisions-log 2026-12-03): без жодного сокета й 2 год без руху updated_at (його рухають вхід, дія
@@ -575,5 +633,5 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
   }
 
-  return { connect, profile, profileChanged, peek, leave, stop, sweep, live };
+  return { connect, profile, profileChanged, peek, leave, merge, stop, sweep, live };
 }

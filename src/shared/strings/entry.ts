@@ -34,6 +34,21 @@ export const entry = {
   needAria: (n: number) => `Бракує: ${players(n)}`,
   winsAria: (n: number) => `Перемог: ${n}`,
 
+  // Google, друзі, рейтинг (home-final PR 2)
+  signInGoogle: 'Увійти через Google',
+  google: 'Google',
+  signOut: 'Вийти',
+  friends: 'Друзі',
+  rating: 'Рейтинг',
+  evening: 'Вечір',
+  playedWith: 'Грали разом',
+  addFriend: (name: string) => `Додати в друзі: ${name}`,
+  accept: 'Прийняти',
+  asked: 'Запит',
+  /** «з 7»: зіграні партії поруч із перемогами. */
+  ofPlays: (n: number) => `з ${n}`,
+  champAria: (game: string, n: number) => `${game}: перемог у лідера ${n}`,
+
   // код кімнати (spec v2 2.4)
   codeLabel: 'Код кімнати',
   codeNone: 'Такої кімнати немає',

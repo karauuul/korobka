@@ -319,3 +319,48 @@ body[data-m="phone"] .people.is-2r .code-l{display:none}
 body[data-m="phone"] .people.is-2r .ps-w{padding-bottom:10px}
 body[data-m="phone"] .people.is-2r .slot.k-mini .copy{display:grid;flex:1;width:auto}
 body[data-m="phone"] .people.is-2r .slot.k-mini .leave{width:32px}
+
+/* ---------- Google, чемпіони, друзі й рейтинг (home-final PR 2) ---------- */
+.bt{height:44px;padding:0 16px;border-radius:12px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line-2);font:600 15px/1 var(--fb);color:var(--t1);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex:none;text-decoration:none}
+@media (hover:hover){.bt:hover{background:var(--s3)}}
+.bt[aria-busy]{opacity:.6}
+.gl{flex:none;display:block}
+body[data-m="phone"] .top .bt{height:40px;padding:0 12px;border-radius:11px;font-size:13.5px}
+.champ{flex:none;display:flex;align-items:center;gap:8px;height:60px;padding:0 16px 0 10px;border-radius:18px;background:rgb(6 10 48/.42);box-shadow:inset 0 3px 0 rgb(0 0 0/.28),inset 0 0 0 1.5px rgb(255 255 255/.1);color:var(--t1)}
+.champ[hidden],.ik[hidden]{display:none}
+.cc{display:flex;gap:4px;align-items:center}
+.cc em{font:600 13px/1 var(--fb);font-style:normal;color:var(--t2);padding:0 2px}
+.champ b{font:600 26px/1 var(--fd);letter-spacing:-.03em;margin-left:4px}
+body[data-m="phone"] .champ{height:50px;padding:0 12px 0 8px;border-radius:15px}
+body[data-m="phone"] .champ b{font-size:21px}
+.gs.is-narrow .champ{padding:0 10px 0 8px}
+.pop{position:absolute;z-index:40;width:320px;padding:14px;border-radius:22px;background:var(--s1);box-shadow:var(--sh-vol),inset 0 0 0 1px var(--line-2);color:var(--t1)}
+body[data-m="phone"] .pop{width:calc(100vw - 24px);max-width:340px}
+.pop h3{display:flex;align-items:center;gap:10px;font:600 17px/1 var(--fd);letter-spacing:-.03em;padding:6px 6px 14px}
+.pop h3 span{margin-left:auto;font:500 13px/1 var(--fb);color:var(--t2)}
+.rr{display:flex;align-items:center;gap:12px;height:54px;padding:0 10px;border-radius:14px;font:600 15px/1 var(--fb);white-space:nowrap}
+.rr.is-me{background:var(--s2)}
+.rr .k{width:16px;flex:none;color:var(--t3);font:600 13px/1 var(--fd)}
+.rr>span:not(.k):not(.av){min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.rr b{margin-left:auto;font:600 20px/1 var(--fd)}
+.rr small{width:44px;flex:none;text-align:right;font:500 13px/1 var(--fb);color:var(--t3)}
+.ac-in{display:flex;flex-direction:column}
+.ac-in[hidden]{display:none}
+.ac-in[aria-busy]:empty{min-height:56px}
+.ac-t{display:flex;align-items:center;gap:10px;font:600 13px/1 var(--fb);color:var(--t2);padding:0 2px 12px}
+.ac-t:not(:first-child){padding-top:14px}
+.ac-t i{margin-left:auto;font:600 13px/1 var(--fb);font-style:normal;color:var(--t3)}
+.gbtn{width:100%;height:56px;border-radius:16px;background:var(--t1);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:10px;font:700 16px/1 var(--fb);border-bottom:4px solid #9d968a;box-shadow:inset 0 1px 0 #fff,0 1px 3px rgb(0 0 0/.3);white-space:nowrap;text-decoration:none}
+.gbtn:active{border-bottom-width:1px;transform:translateY(3px)}
+.ac-g{display:flex;align-items:center;gap:12px;height:56px;padding:0 6px 0 12px;border-radius:16px;background:var(--s2);font:600 15px/1 var(--fb);white-space:nowrap}
+.ac-g .bt{margin-left:auto;height:44px;background:var(--s3)}
+.fl{display:flex;flex-direction:column;gap:2px}
+.fr-r{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 6px 0 10px;border-radius:16px;font:600 15px/1 var(--fb);color:var(--t1);white-space:nowrap}
+.fr-r>span:not(.av){min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.fr-r small{margin-left:auto;font:500 13px/1 var(--fb);color:var(--t3)}
+.fr-r .bt{margin-left:auto;height:40px}
+.fr-r .add{margin-left:auto;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:var(--t2);background:var(--s2)}
+@media (hover:hover){.fr-r .add:hover{background:var(--s3);color:var(--t1)}}
+.seg{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
+.seg button{flex:none;height:36px;padding:0 12px;border-radius:11px;background:var(--s2);font:600 13.5px/1 var(--fb);color:var(--t2);display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.seg button.is-on{background:var(--t1);color:var(--ink)}
