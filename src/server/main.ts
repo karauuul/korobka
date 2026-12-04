@@ -148,15 +148,18 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   const randomAvatar = (): Avatar => ({ c: COLORS[randomInt(COLORS.length)], s: SHAPES[randomInt(SHAPES.length)], p: PATTERNS[randomInt(PATTERNS.length)] });
   /** Успішний вхід Google (product-v3 розділ 2): перший вхід робить поточного гостя акаунтом з тим самим userId; наявний акаунт
    *  забирає гостя (злиття, або відкладене до кінця партії, тоді браузер лишається гостем). Інший акаунт у цьому браузері просто
-   *  змінюється на цей: два акаунти не зливаємо. */
+   *  змінюється на цей: два акаунти не зливаємо. Новий Google у браузері, де вже інший акаунт, це новий userId: акаунт не
+   *  віддає свою історію чужому Google (рев’ю #35). Гість, що чекав злиття з іншим акаунтом, обрав цей: чекання знято. */
   function signIn(sub: string, cur: UserId | null): UserId {
     const acc = db.byGoogle(sub), now = Date.now();
     const guest = cur && db.getUser(cur);
     if (!acc) {
-      const id = cur ?? newUserId();
-      if (!guest) db.putUser({ id, name: '', avatar: randomAvatar() }, now);
+      const own = guest && !db.isAccount(cur!) ? cur! : null;
+      const id = own ?? newUserId();
+      if (own) db.dropPending(own);
+      else db.putUser({ id, name: '', avatar: randomAvatar() }, now);
       db.setGoogle(sub, id);
-      log('google_linked', { fresh: !guest });
+      log('google_linked', { fresh: !own });
       return id;
     }
     if (!guest || cur === acc || db.isAccount(cur!)) return acc;

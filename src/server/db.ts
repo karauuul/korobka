@@ -199,6 +199,7 @@ export function openDb(dir: string) {
     setGoogle: run('UPDATE users SET google = ? WHERE id = ?'),
     isAccount: (id: UserId) => !!one<{ g: string }>('SELECT google AS g FROM users WHERE id = ? AND google IS NOT NULL')(id),
     pendingOf: (guest: UserId) => one<{ account: string }>('SELECT account FROM pending WHERE guest = ?')(guest)?.account ?? null,
+    dropPending: run('DELETE FROM pending WHERE guest = ?'),
     setPending: run('INSERT INTO pending(guest, account, at) VALUES (?, ?, ?) ON CONFLICT(guest) DO UPDATE SET account = excluded.account, at = excluded.at'),
     /** Гість from стає акаунтом to (поточна sid і успішний вхід Google доводять, що це та сама людина). Партії: участь і перемога
      *  один раз на партію; кімнати, членство, корона й стан сесій у БД (живі кімнати переписує hub). Рядок гостя геть. */
@@ -222,6 +223,10 @@ export function openDb(dir: string) {
             .run(r.session && swapJson(r.session, from, to), swapJson(r.memory, from, to), r.online && swapJson(r.online, from, to), r.code);
         }
         db.prepare('DELETE FROM friends WHERE a = ?1 OR b = ?1').run(from);   // гість друзів не має; на всяк випадок без сиріт
+        db.prepare('DELETE FROM pending WHERE guest = ?').run(from);
+        // акаунт без ніка (вхід без профілю) бере нік і знак гостя: інакше людина в кімнаті лишилась би без профілю
+        db.prepare(`UPDATE users SET name = f.name, avatar = f.avatar FROM (SELECT name, avatar FROM users WHERE id = ?1) f
+          WHERE users.id = ?2 AND users.name = ''`).run(from, to);
         db.prepare('DELETE FROM users WHERE id = ?').run(from);
       });
     },

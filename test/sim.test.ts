@@ -1355,6 +1355,36 @@ test('Google: перший вхід лишає того самого гостя,
   }
 });
 
+test('новий Google у браузері, де вже акаунт: новий userId, старий акаунт лишає свій Google (рев’ю #35)', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const fg = await fakeGoogle();
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, google: fg.conf });
+  port = srv.port;
+  try {
+    const A = new Bot('Іван');
+    await A.profile();
+    const id = await meId(A);
+    await login(A, fg, 'sub-a');
+    const B = new Bot('Оля');
+    B.cookie = A.cookie;
+    await login(B, fg, 'sub-b');
+    assert.notEqual(B.cookie, A.cookie);
+    const bb = await bootOf(B);
+    assert.deepEqual([bb.me, bb.auth], [null, 'account']);
+    await B.profile();
+    assert.notEqual(await meId(B), id);
+    assert.equal(await meId(A), id);
+    const A2 = new Bot('Іван');
+    await bootOf(A2);   // свіжий браузер: sid гостя без профілю
+    await login(A2, fg, 'sub-a');
+    assert.equal(await meId(A2), id, 'вхід старим Google відкриває старий акаунт з профілем');
+  } finally {
+    await srv.close();
+    await fg.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('злиття гостя з акаунтом: посеред партії відкладено, ролі не змішуються, партія з обома рахується раз', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
   const fg = await fakeGoogle();
@@ -1397,6 +1427,8 @@ test('злиття гостя з акаунтом: посеред партії �
     assert.deepEqual(v.members.map((m) => m.id), [U.me, X.me]);
     assert.deepEqual((v.session!.view as unknown as View).seats.filter((s) => s === U.me).length, 1);
     assert.ok(!JSON.stringify(v).includes(gid), 'старий id гостя ніде в кімнаті');
+    // сокет гостя отримав новий welcome: клієнт кімнати знає себе як акаунт без перепідключення (рев’ю #35)
+    assert.equal(G.me, U.me);
     // старий sid гостя більше нікого не відкриває
     assert.equal((await fetch(`${base()}/api/me`, { headers: { cookie: gCookie } })).status, 401);
     // рейтинг акаунта: дві партії (перша з обома рахується раз), дві перемоги (гостя й акаунта)
@@ -1407,6 +1439,36 @@ test('злиття гостя з акаунтом: посеред партії �
     assert.deepEqual((await bootOf(U)).room!.members.filter((m) => m.me).map((m) => m.wins), [2]);
   } finally {
     [U, G, X].forEach((b) => b.ws?.close());
+    await srv.close();
+    await fg.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('злиття в акаунт без ніка: нік і знак гостя переходять, сокет гостя отримує welcome акаунта (рев’ю #35)', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const fg = await fakeGoogle();
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, google: fg.conf });
+  port = srv.port;
+  const [A, G, X] = ['Без', 'Гість', 'Друг'].map((n) => new Bot(n));
+  try {
+    await login(A, fg, 'sub-a');   // пристрій 1: вхід без ніка
+    assert.equal((await bootOf(A)).me, null);
+    for (const b of [G, X]) await b.profile();
+    code = (await G.http('POST', '/api/rooms')).body.code;
+    for (const b of [G, X]) await b.connect();
+    const gid = G.me;
+    await login(G, fg, 'sub-a');   // пристрій 2: гість у кімнаті входить тим самим Google, партії немає
+    const acc = await meId(G);
+    assert.ok(acc && acc !== gid);
+    assert.equal(await meId(A), acc);
+    const v = await G.until((x) => x.members.some((m) => m.id === acc));
+    assert.equal(G.me, acc);
+    assert.equal(v.members.find((m) => m.id === acc)?.name, 'Гість');
+    assert.equal(v.hostId, acc);
+    assert.equal((await bootOf(A)).me?.name, 'Гість');
+  } finally {
+    [A, G, X].forEach((b) => b.ws?.close());
     await srv.close();
     await fg.close();
     rmSync(dataDir, { recursive: true, force: true });

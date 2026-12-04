@@ -545,6 +545,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
     db.mergeUser(from, to);
     profiles.delete(from);
+    profiles.delete(to);   // нік і знак гостя могли перейти до акаунта без профілю
     for (const r of rooms) {
       if (r.session) r.session.state = swapDeep(r.session.state, from, to);
       r.memory = swapDeep(r.memory, from, to) as Memory;
@@ -560,7 +561,12 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       const away = r.away.get(from);
       r.away.delete(from);
       if (away !== undefined && !r.away.has(to) && !hasSocket(r, to)) r.away.set(to, away);
-      for (const c of r.clients) if (c.user === from) { c.user = to; c.sent = ''; }
+      // сокет гостя тепер акаунт: welcome з новим me, інакше клієнт кімнати лишився б зі старим id (корона, своє місце в грі)
+      const me = profile(to);
+      for (const c of r.clients) if (c.user === from) {
+        c.user = to; c.sent = '';
+        if (me) send(c.ws, { t: 'welcome', me, build, now: clock.now() });
+      }
       r.stats = new Map(db.stats(r.code).map((x) => [x.user, { wins: x.wins, plays: x.plays }]));
       commit(r);
       broadcast(r);
