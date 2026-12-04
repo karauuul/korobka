@@ -5,6 +5,7 @@ import type { Profile, RoomBoot, RoomView, UserId } from '../shared/protocol.ts'
 import { transition } from '../shared/vt.ts';
 
 export type State = {
+  id: string;                       // незмінний id кімнати: посилання й сокет
   code: string;
   me: Profile | null;               // null: крок профілю (немає профілю або сервер закрив 4001)
   present: RoomBoot['present'];     // хто всередині, з boot: для кроку профілю

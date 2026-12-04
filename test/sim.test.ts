@@ -55,7 +55,7 @@ const fake: GameDef<St, Act, View> = {
   result: (s) => (s.phase === 'over' ? { players: [...s.seats], winners: s.seats.filter((p) => (s.score[p] ?? 0) >= 3) } : null),
 };
 
-let port = 0, code = '', started = 0;   // started: startedAt сесії з boot, до і після рестарту
+let port = 0, code = '', room = '', started = 0;   // code: 4 цифри для вводу, room: незмінний id (посилання й сокет); started: startedAt сесії з boot, до і після рестарту
 const base = () => `http://127.0.0.1:${port}`;
 const AV: Avatar = { c: 1, s: 'leaf', p: 'solid' };
 type Ack = Extract<ServerMsg, { t: 'ack' }>;
@@ -82,11 +82,11 @@ class Bot {
   profile(avatar: Avatar = AV, name = this.name) { return this.http('POST', '/api/profile', { name, avatar }); }
 
   /** Відкриває сокет; повертає сам бот, без очікування. */
-  open(room = code, origin = base()) {
+  open(id = room, origin = base()) {
     this.room = null;
     this.closed = null;
     this.bye = false;
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?room=${room}`, { headers: { cookie: this.cookie }, origin });
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?room=${id}`, { headers: { cookie: this.cookie }, origin });
     this.ws = ws;
     ws.on('message', (d) => {
       const m = JSON.parse(String(d)) as ServerMsg;
@@ -162,7 +162,7 @@ test('керований годинник: вкладений advance не по�
 });
 type Srv = Awaited<ReturnType<typeof start>>;
 /** Сокети бота на сервері: close-подія прибирає сокет звідси, і лише тоді йде відлік grace. */
-const sockets = (srv: Srv, b: Bot) => [...srv.hub.live.get(code)!.clients].filter((c) => c.user === b.me).map((c) => c.ws);
+const sockets = (srv: Srv, b: Bot) => [...srv.hub.live.get(room)!.clients].filter((c) => c.user === b.me).map((c) => c.ws);
 /** Чекає на стан сервера, якого клієнт не бачить: перевірка кожні 5 мс, до 5 с. */
 async function poll(check: () => boolean, what: string) {
   for (const t0 = Date.now(); !check();) {
@@ -196,9 +196,10 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
       assert.equal((await A.http('POST', '/api/profile', { name: 'Іван', avatar: AV }, 'http://evil.test')).status, 403);
       const made = await A.http('POST', '/api/rooms');
       assert.equal(made.status, 201);
-      code = made.body.code;
+      ({ id: room, code } = made.body);
       assert.match(code, /^\d{4}$/);
-      assert.deepEqual((await A.http('GET', `/api/rooms/${code}`)).body, { count: 0 });
+      assert.match(room, /^[A-Za-z0-9]{10}$/);
+      assert.deepEqual((await A.http('GET', `/api/rooms/${code}`)).body, { id: room, count: 0, full: false });
       assert.equal((await A.http('GET', `/api/rooms/${code === '1000' ? '1001' : '1000'}`)).status, 404);
     });
 
@@ -223,7 +224,7 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
     });
 
     await t.test('запуск, проєкції без чужих секретів, дії', async () => {
-      const boot = async () => (await new Bot('гість').http('GET', `/api/boot?room=${code}`)).body;
+      const boot = async () => (await new Bot('гість').http('GET', `/api/boot?room=${room}`)).body;
       assert.deepEqual(await boot().then((b) => [b.game, b.startedAt]), [null, null]);
       const t0 = Date.now();
       const launched = ok(await A.send({ t: 'game.launch' }));
@@ -235,7 +236,7 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
       const mid = await boot();
       assert.equal(mid.game, 'codenames');
       assert.ok(mid.startedAt >= t0 && mid.startedAt <= mid.now, `startedAt ${mid.startedAt}`);
-      assert.deepEqual(Object.keys(mid).sort(), ['code', 'game', 'me', 'now', 'present', 'startedAt']);
+      assert.deepEqual(Object.keys(mid).sort(), ['code', 'game', 'id', 'me', 'now', 'present', 'startedAt']);
       for (const b of [A, B, C, D, E]) assert.ok(!JSON.stringify(mid).includes(b.view().mine!));
       started = mid.startedAt;
       assert.deepEqual(A.view().seats, [A, B, C, D, E].map((b) => b.me));
@@ -283,7 +284,7 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
         assert.equal(await b.closeCode(), 1012);
         assert.equal(b.bye, true);
       }
-      assert.equal((await A.http('GET', `/api/boot?room=${code}`)).body.startedAt, started);   // з SQLite, кімната ще не в пам’яті
+      assert.equal((await A.http('GET', `/api/boot?room=${room}`)).body.startedAt, started);   // з SQLite, кімната ще не в пам’яті
       // власник ще не повернувся, але після рестарту має той самий запас 30 с: корона не стрибає до першого, хто прийшов
       await B.connect();
       assert.equal(B.room!.hostId, A.me);
@@ -340,7 +341,7 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
       assert.equal(boot.room.code, code);
       assert.deepEqual(boot.room.members.filter((m: { me: boolean }) => m.me).map((m: { name: string }) => m.name), ['Іван']);
       assert.equal((await F.http('GET', '/api/boot')).body.room, null);
-      const roomBoot = (await A.http('GET', `/api/boot?room=${code}`)).body;
+      const roomBoot = (await A.http('GET', `/api/boot?room=${room}`)).body;
       assert.deepEqual(roomBoot.present.map((p: { name: string }) => p.name), ['Іван', 'Оля', 'Іван 2', 'Макс']);
       assert.equal((await A.http('GET', '/api/me')).body.name, 'Іван');
       assert.equal((await new Bot('гість').http('GET', '/api/me')).status, 401);
@@ -349,12 +350,12 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
     await t.test('межі: Origin, без профілю, немає кімнати, кривий JSON, флуд, 16 KB, повна кімната', async () => {
       const x = new Bot('x');
       await x.profile();
-      x.open(code, 'http://evil.test');
+      x.open(room, 'http://evil.test');
       assert.equal(await x.closeCode(), 1006);
       const guest = new Bot('гість');
       await guest.http('GET', '/api/boot');
       assert.equal(await guest.open().closeCode(), 4001);
-      assert.equal(await x.open(code === '1000' ? '1001' : '1000').closeCode(), 4004);
+      assert.equal(await x.open('Zz9Zz9Zz9Z').closeCode(), 4004);
       await x.connect();
       x.ws!.send('{');
       assert.equal(await x.closeCode(), 4400);
@@ -390,7 +391,7 @@ test('справжні Кодові імена через рушій: запус
   const caps: Bot[] = [];
   try {
     for (const b of bots) assert.equal((await b.profile()).status, 200);
-    code = (await bots[0].http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await bots[0].http('POST', '/api/rooms')).body);
     for (const b of bots) await b.connect();
     await bots[0].until((x) => x.members.filter((m) => m.online).length === 4);
     ok(await bots[0].send({ t: 'game.launch' }));
@@ -405,7 +406,7 @@ test('справжні Кодові імена через рушій: запус
     assert.equal(ses().matchStartedAt, launched + 5_000, 'старт партії, а не запуск сесії');
     assert.deepEqual([ses().match, ses().matchEndedAt], [0, null], 'старт з лобі не нова партія');
     // хвилини гри на вході й у розгортці посилання теж від старту партії: очікування в кімнаті в них не входить
-    assert.equal((await bots[0].http('GET', `/api/boot?room=${code}`)).body.startedAt, launched + 5_000);
+    assert.equal((await bots[0].http('GET', `/api/boot?room=${room}`)).body.startedAt, launched + 5_000);
     const team = cn(bots[0]).team;
     const seat = (b: Bot) => cn(b).me;
     const cap = bots.find((b) => seat(b)?.team === team && seat(b)?.role === 'captain')!;
@@ -451,7 +452,7 @@ test('справжні Кодові імена через рушій: запус
   }
   try {
     const db = openDb(dataDir);
-    const captained = JSON.parse(db.room(code)!.memory).captained;
+    const captained = JSON.parse(db.room(room)!.memory).captained;
     db.close();
     assert.deepEqual(captained, [caps[1].me]);
   } finally {
@@ -467,7 +468,7 @@ test('стара сесія Кодових імен в over без captained: «
   let caps: string[] = [];
   try {
     for (const b of bots) assert.equal((await b.profile()).status, 200);
-    code = (await bots[0].http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await bots[0].http('POST', '/api/rooms')).body);
     for (const b of bots) await b.connect();
     await bots[0].until((x) => x.members.filter((m) => m.online).length === 4);
     ok(await bots[0].send({ t: 'game.launch' }));
@@ -479,10 +480,10 @@ test('стара сесія Кодових імен в over без captained: «
     await srv.close();
     // так виглядає кімната, збережена до появи Memory.captained
     const db = openDb(dataDir);
-    const row = db.room(code)!;
+    const row = db.room(room)!;
     caps = (JSON.parse(row.session!).state as { exCaptains: string[] }).exCaptains;
     assert.equal(caps.length, 2);
-    db.saveRoom(row.owner, row.pick, row.session, JSON.stringify({ usedWords: [], seenCards: [] }), row.rev, row.updated_at, code);
+    db.saveRoom(row.owner, row.pick, row.session, JSON.stringify({ usedWords: [], seenCards: [] }), row.rev, row.updated_at, room);
     db.close();
     srv = await start({ port, dataDir });
     await bots[0].connect();
@@ -494,7 +495,7 @@ test('стара сесія Кодових імен в over без captained: «
   }
   try {
     const db = openDb(dataDir);
-    const row = db.room(code)!;
+    const row = db.room(room)!;
     db.close();
     assert.deepEqual(JSON.parse(row.memory).captained, caps);
   } finally {
@@ -516,11 +517,11 @@ test('стара сесія без match і matchEndedAt: посеред пар�
    *  з ним немає). */
   const legacy = (started?: number) => {
     const db = openDb(dataDir);
-    const row = db.room(code)!;
+    const row = db.room(room)!;
     const { match: _m, matchEndedAt: _e, startUnknown: _u, ...old } = JSON.parse(row.session!) as Record<string, unknown>;
     if (started !== undefined) old.matchStartedAt = started;
-    const finished = db.played(code, 0).at(-1)?.finished_at, updated = (finished ?? row.updated_at) + 60_000;
-    db.saveRoom(row.owner, row.pick, JSON.stringify(old), row.memory, row.rev, updated, code);
+    const finished = db.played(room, 0).at(-1)?.finished_at, updated = (finished ?? row.updated_at) + 60_000;
+    db.saveRoom(row.owner, row.pick, JSON.stringify(old), row.memory, row.rev, updated, room);
     db.close();
     return { finished, updated, rev: row.rev };
   };
@@ -537,7 +538,7 @@ test('стара сесія без match і matchEndedAt: посеред пар�
   };
   const saved = () => {
     const db = openDb(dataDir);
-    const row = db.room(code)!;
+    const row = db.room(room)!;
     db.close();
     const s = JSON.parse(row.session!) as { match?: unknown; matchEndedAt?: unknown; startUnknown?: unknown };
     return { match: s.match, end: s.matchEndedAt, unknown: s.startUnknown ?? false, rev: row.rev };
@@ -546,7 +547,7 @@ test('стара сесія без match і matchEndedAt: посеред пар�
   const phase = () => (ses().view as unknown as CnView).phase;
   try {
     for (const b of bots) assert.equal((await b.profile()).status, 200);
-    code = (await bots[0].http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await bots[0].http('POST', '/api/rooms')).body);
     for (const b of bots) await b.connect();
     await bots[0].until((x) => x.members.filter((m) => m.online).length === 4);
     ok(await bots[0].send({ t: 'game.launch' }));
@@ -618,7 +619,7 @@ test('історія вечора: партії, +N, серії, рестарт,
   };
   try {
     for (const b of bots) await b.profile();
-    code = (await A.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await A.http('POST', '/api/rooms')).body);
     for (const b of bots) await b.connect();
     await A.until((x) => x.members.filter((m) => m.online).length === 4);
     assert.equal(A.room!.evening.length, 0);
@@ -643,7 +644,7 @@ test('історія вечора: партії, +N, серії, рестарт,
     // рестарт: вечір з matches від evening_at. Регресія рев’ю (Codex P2): люди на зв’язку, але 7 год без дій, тож updated_at
     // давній; close-обробник після stop() нічого не пише, і без запису в stop() рестарт почав би новий вечір
     const stale = openDb(dataDir);
-    stale.touchRoom(Date.now() - 7 * 3600_000, code);
+    stale.touchRoom(Date.now() - 7 * 3600_000, room);
     stale.close();
     await srv.close();
     for (const b of bots) await b.closeCode();
@@ -657,7 +658,7 @@ test('історія вечора: партії, +N, серії, рестарт,
     await A.closeCode();
     await srv.close();
     const db = openDb(dataDir);
-    db.touchRoom(Date.now() - 7 * 3600_000, code);
+    db.touchRoom(Date.now() - 7 * 3600_000, room);
     db.close();
     srv = await start({ port, dataDir, games: { codenames: fake } });
     assert.deepEqual(await homeWins(B), { Аня: 0, Богдан: 0, Віра: 0, Гліб: 0 });   // новий вечір: на головній з нуля
@@ -688,10 +689,10 @@ test('простій з людьми на зв’язку: updated_at рухає
   port = srv.port;
   const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
   const [A, B] = bots;
-  const updated = () => { const db = openDb(dataDir); try { return db.room(code)!.updated_at; } finally { db.close(); } };
+  const updated = () => { const db = openDb(dataDir); try { return db.room(room)!.updated_at; } finally { db.close(); } };
   try {
     for (const b of bots) await b.profile();
-    code = (await A.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await A.http('POST', '/api/rooms')).body);
     for (const b of bots) await b.connect();
     await A.until((x) => x.members.filter((m) => m.online).length === 4);
     ok(await A.send({ t: 'game.launch' }));
@@ -701,7 +702,7 @@ test('простій з людьми на зв’язку: updated_at рухає
     await A.until((x) => x.rev >= win.rev && x.evening.length === 1);
     // ніхто нічого не робить, лише heartbeat; у БД останній запис 7 год тому
     const db = openDb(dataDir);
-    db.touchRoom(Date.now() - 7 * 3600_000, code);
+    db.touchRoom(Date.now() - 7 * 3600_000, room);
     db.close();
     const t0 = Date.now();
     for (let i = 0; updated() < t0 - 1000; i++) {
@@ -737,17 +738,17 @@ test('stop() зберігає і online, і updated_at кімнати з люд�
   let closed = false;
   try {
     for (const b of bots) await b.profile();
-    code = (await bots[0].http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await bots[0].http('POST', '/api/rooms')).body);
     for (const b of bots) await b.connect();
     await bots[0].until((x) => x.members.filter((m) => m.online).length === 2);
     const db = openDb(dataDir);
-    db.touchRoom(Date.now() - 7 * 3600_000, code);
+    db.touchRoom(Date.now() - 7 * 3600_000, room);
     db.close();
     const t0 = Date.now();
     await srv.close();
     closed = true;
     const raw = new DatabaseSync(join(dataDir, 'app.db'));
-    const row = raw.prepare('SELECT online, updated_at FROM rooms WHERE code = ?').get(code) as { online: string; updated_at: number };
+    const row = raw.prepare('SELECT online, updated_at FROM rooms WHERE id = ?').get(room) as { online: string; updated_at: number };
     raw.close();
     assert.ok(row.updated_at >= t0, 'updated_at записано в stop()');
     assert.deepEqual((JSON.parse(row.online) as { ids: string[] }).ids, bots.map((b) => b.me));
@@ -765,7 +766,7 @@ test('ws: перебір кодів упирається в ліміт, учас
   const [H, K, P] = ['Хост', 'Кік', 'Перебір'].map((n) => new Bot(n));
   try {
     for (const b of [H, K, P]) await b.profile();
-    code = (await H.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await H.http('POST', '/api/rooms')).body);
     await H.connect();
     await K.connect();
     ok(await H.send({ t: 'room.kick', user: K.me }));
@@ -781,9 +782,9 @@ test('ws: перебір кодів упирається в ліміт, учас
     assert.deepEqual(H.room!.members.map((m) => m.id), [H.me]);
     // HTTP той самий кошик: 16 людей за одним NAT входять (по два запити на людину) вільно; 30 промахів, далі 429 і на влучання
     const get = (path: string) => fetch(base() + path, { headers: { 'x-real-ip': '10.9.0.1' }, redirect: 'manual' }).then((r) => r.status);
-    for (let i = 0; i < 16; i++) assert.deepEqual([await get(`/api/rooms/${code}`), await get(`/r/${code}`)], [200, 200]);
+    for (let i = 0; i < 16; i++) assert.deepEqual([await get(`/api/rooms/${code}`), await get(`/r/${room}`)], [200, 200]);
     for (let i = 0; i < 30; i++) assert.equal(await get(`/api/rooms/${missing}`), 404);
-    assert.deepEqual([await get(`/api/rooms/${code}`), await get(`/r/${code}`), await get(`/api/boot?room=${code}`)], [429, 429, 429]);
+    assert.deepEqual([await get(`/api/rooms/${code}`), await get(`/r/${room}`), await get(`/api/boot?room=${room}`)], [429, 429, 429]);
     // учасник перепідключається вільно
     H.ws!.terminate();
     await H.connect();
@@ -804,20 +805,20 @@ test('розгортка /r/:code: назва з грою, онлайн і ні�
   const meta = (html: string, prop: string) => html.match(new RegExp(`<meta property="${prop}" content="([^"]*)">`))?.[1];
   try {
     for (const b of [A, B, C, D]) assert.equal((await b.profile()).status, 200);
-    code = (await A.http('POST', '/api/rooms')).body.code;
-    let html = await page(`/r/${code}`);
+    ({ id: room, code } = (await A.http('POST', '/api/rooms')).body);
+    let html = await page(`/r/${room}`);
     assert.equal(meta(html, 'og:title'), `Кімната ${code}`);
     assert.equal(meta(html, 'og:description'), undefined);
     assert.equal(meta(html, 'og:image'), `${base()}/og.v3.jpg`);
     await A.connect();
     await B.connect();
-    html = await page(`/r/${code}`);
+    html = await page(`/r/${room}`);
     assert.equal(meta(html, 'og:description'), '2 онлайн · &#34;&#62;&#60;b&#62;Оля&#60;/b&#62;, Ів&#38;ан');
     assert.ok(!html.includes('<b>Оля'));
     for (const b of [C, D]) await b.connect();
     ok(await A.send({ t: 'game.launch' }));
     ok(await A.act('start'));   // розгортка каже «Грають» лише від старту партії, підготовка є в кімнаті завжди
-    html = await page(`/r/${code}`);
+    html = await page(`/r/${room}`);
     assert.equal(meta(html, 'og:title'), `Кімната ${code} · Кодові імена`);
     assert.match(meta(html, 'og:description')!, /^Грають · 1 хв · 4 онлайн · .*, Ів&#38;ан, В, Г$/);
     const home = await page('/');
@@ -840,7 +841,7 @@ test('корона: після рестарту в того, хто керува
   const [O, S, G] = ['Власник', 'Заступник', 'Гість'].map((n) => new Bot(n));
   try {
     for (const b of [O, S, G]) await b.profile();
-    code = (await O.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await O.http('POST', '/api/rooms')).body);
     for (const b of [O, S, G]) await b.connect();
     await G.until((x) => x.members.filter((m) => m.online).length === 3 && x.hostId === O.me);
     // власника немає довше за запас: керує наступний за joinedAt
@@ -858,7 +859,7 @@ test('корона: після рестарту в того, хто керува
     await srv.close();
     srv = await start({ ...opts, port });
     // boot кімнати, ще не завантаженої в пам’ять (крок профілю): та сама корона, що побачить перший, хто зайде
-    const pre = (await G.http('GET', `/api/boot?room=${code}`)).body as { present: { name: string; host: boolean }[] };
+    const pre = (await G.http('GET', `/api/boot?room=${room}`)).body as { present: { name: string; host: boolean }[] };
     assert.deepEqual(pre.present.filter((m) => m.host).map((m) => m.name), ['Заступник']);
     await G.connect();
     assert.equal(G.room!.hostId, S.me);
@@ -884,7 +885,7 @@ test('тихий рестарт: перший перепідключений б�
   const [O, S, G, X] = ['Власник', 'Сестра', 'Гість', 'Четвертий'].map((n) => new Bot(n));
   try {
     for (const b of [O, S, G, X]) await b.profile();
-    code = (await O.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await O.http('POST', '/api/rooms')).body);
     for (const b of [O, S, G, X]) await b.connect();
     await G.until((x) => x.members.filter((m) => m.online).length === 4);
     ok(await O.send({ t: 'game.launch' }));
@@ -892,7 +893,7 @@ test('тихий рестарт: перший перепідключений б�
     for (const b of [O, S, G, X]) assert.equal(await b.closeCode(), 1012);
     srv = await start({ ...opts, port });
     // головна сторінка і boot бачать їх онлайн ще до того, як кімната повернулась у пам’ять
-    assert.deepEqual((await G.http('GET', `/api/rooms/${code}`)).body, { count: 4 });
+    assert.deepEqual((await G.http('GET', `/api/rooms/${code}`)).body, { id: room, count: 4, full: false });
     await G.connect();
     const on = (r: RoomView) => r.members.filter((m) => m.online).map((m) => m.id).sort();
     assert.deepEqual(on(G.room!), [O.me, S.me, G.me, X.me].sort());
@@ -901,7 +902,7 @@ test('тихий рестарт: перший перепідключений б�
     await X.connect();
     // O так і не повернувся: за мить до кінця запасу ще онлайн, після нього зникає без жодної нової події, корона в наступного за joinedAt
     clock.advance(799);
-    assert.deepEqual((await G.http('GET', `/api/rooms/${code}`)).body, { count: 4 });
+    assert.deepEqual((await G.http('GET', `/api/rooms/${code}`)).body, { id: room, count: 4, full: false });
     clock.advance(51);
     const r = await G.until((x) => !x.members.find((m) => m.id === O.me)!.online, 'O офлайн після запасу');
     assert.deepEqual(on(r), [S.me, G.me, X.me].sort());
@@ -924,7 +925,7 @@ test('тихий рестарт: ті, хто не повернувся, не с
   const on = (b: Bot) => b.room!.members.filter((m) => m.online).map((m) => m.id).sort();
   try {
     for (const b of [O, S, G, X]) await b.profile();
-    code = (await O.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await O.http('POST', '/api/rooms')).body);
     for (const b of [O, S, G, X]) await b.connect();
     await O.until((x) => x.members.filter((m) => m.online).length === 4);
     await srv.close();
@@ -940,7 +941,7 @@ test('тихий рестарт: ті, хто не повернувся, не с
     G.ws!.close();
     await poll(() => !sockets(srv, G).length, 'close-подія G');
     clock.advance(4999);
-    assert.deepEqual((await O.http('GET', `/api/rooms/${code}`)).body, { count: 4 });
+    assert.deepEqual((await O.http('GET', `/api/rooms/${code}`)).body, { id: room, count: 4, full: false });
     clock.advance(51);
     await O.waitFor(() => (O.room && !O.member(G).online ? true : undefined), 'G офлайн після grace');
     // бут, що зупинився, не завантаживши кімнату, не передає старий список: наступний бачить лише тих, хто має сокет
@@ -957,7 +958,7 @@ test('тихий рестарт: ті, хто не повернувся, не с
   }
 });
 
-test('корона не йде тому, хто від’єднується чи щойно від’єднався; новий власник без сокета передає керування заступнику за запасом', async () => {
+test('корона не йде тому, хто від’єднується чи щойно від’єднався; власник, що вийшов, лишає кімнату найдавнішому присутньому, а порожню першому, хто повернеться', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
   // Запас власника справжній, а годинник кімнат керований: межі не залежать від пауз планувальника
   const clock = fakeClock(), grace = 30_000, pause = 10_000;
@@ -966,7 +967,7 @@ test('корона не йде тому, хто від’єднується чи
   const [O, S, G] = ['Власник', 'Наступник', 'Гість'].map((n) => new Bot(n));
   try {
     for (const b of [O, S, G]) await b.profile();
-    code = (await O.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await O.http('POST', '/api/rooms')).body);
     for (const b of [O, S, G]) await b.connect();
     await G.until((x) => x.members.filter((m) => m.online).length === 3);
     // запас буту минув: далі корона лише за присутністю
@@ -982,17 +983,22 @@ test('корона не йде тому, хто від’єднується чи
     const awayAt = clock.now();
     // у межах grace S ще «онлайн», але без живого сокета корону не бере
     fail(await O.send({ t: 'room.crown', user: S.me }), 'BAD_ACTION');
-    // власник вийшов посеред запасу S: власником стає найдавніший, тобто S без сокета
+    // власник вийшов, S давніший, але не на зв’язку: кімната назавжди переходить найдавнішому присутньому, G (product-v3 розділ 1)
     clock.advance(pause);
+    assert.ok(clock.now() - awayAt > 5_000);
     ok(await O.send({ t: 'room.leave' }));
-    const r = await G.until((x) => x.ownerId === S.me);
-    assert.equal(r.hostId, S.me);
-    // за мить до кінця запасу від від’єднання S корона ще в нього (відмова розсилки не шле)
-    clock.advance(awayAt + grace - 1 - clock.now());
-    fail(await G.send({ t: 'room.pick', game: 'codenames' }), 'NOT_HOST');
-    // запас від від’єднання S минув: корону бере G без жодної нової події. Від зміни власника він минув би лише через pause
-    clock.advance(51);
-    await G.until((x) => x.hostId === G.me, 'корона в заступника');
+    const r = await G.until((x) => x.ownerId === G.me);
+    assert.equal(r.hostId, G.me);
+    ok(await G.send({ t: 'room.pick', game: 'codenames' }));
+    // S повертається: учасник, але не власник
+    await S.connect();
+    assert.equal((await G.until((x) => x.members.filter((m) => m.online).length === 2)).ownerId, G.me);
+    // G теж виходить, S один: власник S. S виходить, кімната порожня: власника немає, ним стає перший, хто повернеться
+    ok(await G.send({ t: 'room.leave' }));
+    assert.equal((await S.until((x) => x.ownerId === S.me)).hostId, S.me);
+    ok(await S.send({ t: 'room.leave' }));
+    await O.connect();
+    assert.deepEqual([(await O.until(() => true)).ownerId, O.room!.hostId], [O.me, O.me]);
   } finally {
     [O, S, G].forEach((b) => b.ws?.close());
     await srv.close();
@@ -1002,15 +1008,15 @@ test('корона не йде тому, хто від’єднується чи
 
 // Кімната на один вечір (decisions-log 2026-12-03): 2 год після того, як пішов останній, кімната геть з пам’яті й БД, код
 // вільний, партії лишаються, а новий власник того самого коду їх не бачить. Годинник кімнат керований, sweep викликається явно
-test('кімната на один вечір: геть рівно через 2 год після останнього, з людьми лишається, код наново без старих перемог', async () => {
+test('кімната на один вечір: закрита рівно через 2 год після останнього й без sweep, з людьми лишається; той самий код наново це нова кімната, старе посилання її не відкриває', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
   const clock = fakeClock(), H2 = 2 * 3600_000;
-  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, clock });
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, clock, codes: () => '4821' });
   port = srv.port;
   const [A, B] = ['Аня', 'Богдан'].map((n) => new Bot(n));
   try {
     for (const b of [A, B]) await b.profile();
-    code = (await A.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await A.http('POST', '/api/rooms')).body);
     for (const b of [A, B]) await b.connect();
     ok(await A.send({ t: 'game.launch' }));
     ok(await A.act('start'));
@@ -1019,7 +1025,7 @@ test('кімната на один вечір: геть рівно через 2 
     await A.until((x) => x.rev >= win.rev && x.evening.length === 1);
     // хтось на зв’язку: кімната лишається, хоч updated_at у БД давній
     const db = openDb(dataDir);
-    db.touchRoom(clock.now() - 3 * H2, code);
+    db.touchRoom(clock.now() - 3 * H2, room);
     db.close();
     clock.advance(3 * H2);
     assert.deepEqual(srv.hub.sweep(), []);
@@ -1027,23 +1033,33 @@ test('кімната на один вечір: геть рівно через 2 
     ok(await B.send({ t: 'room.leave' }));
     clock.advance(60_000);
     A.ws!.close();
-    await poll(() => srv.hub.live.get(code)!.clients.size === 0, 'кімната без сокетів');
+    await poll(() => srv.hub.live.get(room)!.clients.size === 0, 'кімната без сокетів');
+    // 1:59:59 кімната чинна: перевірка коду й boot строку не подовжують
     clock.advance(H2 - 1);
-    assert.deepEqual(srv.hub.sweep(), []);
     assert.equal((await A.http('GET', `/api/rooms/${code}`)).status, 200);
+    assert.equal((await A.http('GET', `/api/boot?room=${room}`)).status, 200);
+    // 2:00:00 закрита одразу, ще до хвилинного sweep: код, посилання й сокет однаково
     clock.advance(1);
-    assert.deepEqual(srv.hub.sweep(), [code]);
-    assert.equal(srv.hub.live.has(code), false);
     assert.equal((await A.http('GET', `/api/rooms/${code}`)).status, 404);
+    const link = await fetch(`${base()}/r/${room}`, { redirect: 'manual' });
+    assert.deepEqual([link.status, link.headers.get('location')], [302, '/?gone=']);
+    assert.equal(srv.hub.live.has(room), false);
+    assert.deepEqual(srv.hub.sweep(), []);   // уже прибрана
     A.open();
     assert.equal(await A.closeCode(), CLOSE.NO_ROOM);
-    // партія лишилась без кімнати; той самий код наново: нова компанія без старих перемог і вечора
+    // партія лишилась без кімнати; той самий код наново: нова кімната з новим id, без старих перемог і вечора
     const raw = new DatabaseSync(join(dataDir, 'app.db'));
     assert.deepEqual((raw.prepare('SELECT room FROM matches').all() as { room: string | null }[]).map((m) => m.room), [null]);
     raw.close();
-    const again = openDb(dataDir);
-    again.createRoom(code, null, 'codenames', clock.now(), clock.now());
-    again.close();
+    const old = room;
+    ({ id: room, code } = (await A.http('POST', '/api/rooms')).body);
+    assert.equal(code, '4821');
+    assert.notEqual(room, old);
+    assert.equal((await A.http('GET', `/api/rooms/${code}`)).body.id, room);
+    // старе посилання не веде в нову кімнату з тим самим кодом: ні сторінка, ні сокет
+    assert.equal((await fetch(`${base()}/r/${old}`, { redirect: 'manual' })).headers.get('location'), '/?gone=');
+    A.open(old);
+    assert.equal(await A.closeCode(), CLOSE.NO_ROOM);
     for (const b of [A, B]) await b.connect();
     const r = await A.until((x) => x.members.length === 2);
     assert.deepEqual([r.evening.length, ...r.members.map((m) => [m.wins, m.plays])], [0, [0, 0], [0, 0]]);
@@ -1063,8 +1079,8 @@ test('кімната на один вечір через рестарт: хто 
   const [A, B] = ['Аня', 'Богдан'].map((n) => new Bot(n));
   try {
     for (const b of [A, B]) await b.profile();
-    const one = (await A.http('POST', '/api/rooms')).body.code as string;
-    const two = (await B.http('POST', '/api/rooms')).body.code as string;
+    const made = [(await A.http('POST', '/api/rooms')).body, (await B.http('POST', '/api/rooms')).body] as { id: string; code: string }[];
+    const [one, two] = made.map((m) => m.id);
     A.open(one);
     B.open(two);
     await A.until(() => true);
@@ -1079,7 +1095,7 @@ test('кімната на один вечір через рестарт: хто 
     assert.deepEqual(srv.hub.sweep(), []);
     clock.advance(1);
     assert.deepEqual(srv.hub.sweep(), [two]);
-    assert.deepEqual([(await A.http('GET', `/api/rooms/${one}`)).status, (await A.http('GET', `/api/rooms/${two}`)).status], [200, 404]);
+    assert.deepEqual([(await A.http('GET', `/api/rooms/${made[0].code}`)).status, (await A.http('GET', `/api/rooms/${made[1].code}`)).status], [200, 404]);
     // A пішов, процес зупинився й піднявся через 3 год: у запасі тихого рестарту кімнату не чіпаємо, A встигає повернутись
     A.ws!.close();
     await poll(() => srv.hub.live.get(one)!.clients.size === 0, 'кімната без сокетів');
@@ -1103,7 +1119,7 @@ test('порядок учасників з однаковим joined_at той �
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
   let db = openDb(dataDir);
   try {
-    db.createRoom('1111', null, 'codenames', 0, 0);
+    db.createRoom('1111', '1111', null, 'codenames', 0, 0);
     for (const [u, at] of [['z', 1000], ['m', 1001], ['a', 1001], ['b', 1002]] as const) db.addMember('1111', u, at);
     db.close();
     db = openDb(dataDir);
@@ -1176,11 +1192,11 @@ test('міграція 5: старі кімнати геть, партії ли�
     assert.deepEqual(raw(), { matches: [0, 1, 2].map(() => ({ room: null, players })), members: 0, fk: 0 });
     db = openDb(dataDir);
     // той самий код наново: ні перемог, ні партій вечора від попередньої компанії
-    db.createRoom('1111', 'u3', 'codenames', 10, 10);
+    db.createRoom('1111', '1111', 'u3', 'codenames', 10, 10);
     assert.deepEqual([db.stats('1111'), db.played('1111', 0)], [[], []]);
     // нова схема: видалення кімнати лишає її партію з room = NULL, а не стирає каскадом
     db.addMember('1111', 'u3', 10);
-    db.addMatch('1111', 'codenames', players, '{"players":[],"winners":[]}', 11, 12);
+    db.addMatch('1111', 'codenames', (JSON.parse(players) as { id: string; won: number }[]).map((p) => ({ ...p, place: null })), '{"players":[],"winners":[]}', 11, 12);
     assert.equal(db.stats('1111').length, 2);
     assert.deepEqual(db.expire(9, []), [], 'межа: updated_at пізніше за before');
     assert.deepEqual(db.expire(10, ['1111']), [], 'keep');
@@ -1222,13 +1238,13 @@ test('головна: створення з грою з маніфесту, «П
     for (const b of [A, B, X]) await b.profile();
     // гра «скоро» чи невідома не створює кімнату з собою: перша готова
     for (const game of ['detective', 'nope', 42]) {
-      code = (await X.http('POST', '/api/rooms', { game })).body.code;
+      ({ id: room, code } = (await X.http('POST', '/api/rooms', { game })).body);
       assert.equal((await X.connect()).pick, 'codenames');
       X.ws!.close();
     }
     const raw = await fetch(base() + '/api/rooms', { method: 'POST', headers: { origin: base(), cookie: A.cookie }, body: '{' });
     assert.equal(raw.status, 400);
-    code = (await A.http('POST', '/api/rooms', { game: 'codenames' })).body.code;
+    ({ id: room, code } = (await A.http('POST', '/api/rooms', { game: 'codenames' })).body);
     // створена, але ще не зайдена кімната не стає «Повернутися»
     assert.equal((await A.http('GET', '/api/boot')).body.room, null);
     await A.connect();
@@ -1237,15 +1253,17 @@ test('головна: створення з грою з маніфесту, «П
     assert.equal(boot.room.code, code);
     assert.deepEqual(boot.room.members.map((m: { name: string; me: boolean; online: boolean; wins: number }) => [m.name, m.me, m.online, m.wins]),
       [['Іван', true, true, 0], ['Оля', false, true, 0]]);
-    assert.ok(boot.room.members.every((m: object) => !('id' in m)));   // id людей головній не потрібні
+    // id людей і корона: меню гравця з головної в того, хто керує (ті самі id, що всі учасники бачать у RoomView)
+    assert.deepEqual(boot.room.members.map((m: { id: string; host: boolean }) => [m.id, m.host]), [[A.me, true], [B.me, false]]);
+    assert.deepEqual([boot.room.id, boot.room.host, boot.room.owner], [room, true, true]);
     // вихід: чужий Origin, не учасник, учасник
-    assert.equal((await A.http('POST', `/api/rooms/${code}/leave`, undefined, 'http://evil.test')).status, 403);
-    assert.equal((await X.http('POST', `/api/rooms/${code}/leave`)).status, 404);
-    assert.equal((await A.http('POST', `/api/rooms/${code}/leave`)).status, 204);
+    assert.equal((await A.http('POST', `/api/rooms/${room}/leave`, undefined, 'http://evil.test')).status, 403);
+    assert.equal((await X.http('POST', `/api/rooms/${room}/leave`)).status, 404);
+    assert.equal((await A.http('POST', `/api/rooms/${room}/leave`)).status, 204);
     assert.equal(await A.closeCode(), 4003);
     assert.deepEqual((await B.until((x) => x.members.length === 1)).members.map((m) => m.id), [B.me]);
     assert.equal((await A.http('GET', '/api/boot')).body.room, null);
-    assert.equal((await A.http('POST', `/api/rooms/${code}/leave`)).status, 404);
+    assert.equal((await A.http('POST', `/api/rooms/${room}/leave`)).status, 404);
   } finally {
     [A, B, X].forEach((b) => b.ws?.close());
     await srv.close();
@@ -1394,7 +1412,7 @@ test('злиття гостя з акаунтом: посеред партії �
   try {
     for (const b of [U, G, X]) await b.profile();
     await login(U, fg, 'sub-u');
-    code = (await U.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await U.http('POST', '/api/rooms')).body);
     for (const b of [U, G, X]) await b.connect();
     await U.until((x) => x.members.length === 3 && (x.session?.view as unknown as View | undefined)?.seats.length === 3);
     // партія 1: за столом і акаунт, і гість (одна людина з двох пристроїв), виграє гість
@@ -1455,7 +1473,7 @@ test('злиття в акаунт без ніка: нік і знак гост�
     await login(A, fg, 'sub-a');   // пристрій 1: вхід без ніка
     assert.equal((await bootOf(A)).me, null);
     for (const b of [G, X]) await b.profile();
-    code = (await G.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await G.http('POST', '/api/rooms')).body);
     for (const b of [G, X]) await b.connect();
     const gid = G.me;
     await login(G, fg, 'sub-a');   // пристрій 2: гість у кімнаті входить тим самим Google, партії немає
@@ -1484,11 +1502,11 @@ test('злиття поза кімнатою: невантажені кімна�
   try {
     for (const b of [U, G]) await b.profile();
     await login(U, fg, 'sub-u2');
-    code = (await G.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await G.http('POST', '/api/rooms')).body);
     await G.connect();
     G.ws!.close();
     await G.closeCode();
-    srv.hub.live.delete(code);   // кімната лише в БД
+    srv.hub.live.delete(room);   // кімната лише в БД
     await login(G, fg, 'sub-u2');
     assert.equal(await meId(G), await meId(U));
     const b = await bootOf(U);
@@ -1516,7 +1534,7 @@ test('друзі: запит лише після спільної партії �
     const ids = await Promise.all([A, B, C, D].map(meId));
     const ask = (from: Bot, to: string, what = 'ask') => from.http('POST', `/api/friends/${what}`, { id: to });
     assert.equal((await ask(A, ids[1]!)).status, 409, 'без спільної партії');
-    code = (await A.http('POST', '/api/rooms')).body.code;
+    ({ id: room, code } = (await A.http('POST', '/api/rooms')).body);
     for (const b of [A, B, C, D]) await b.connect();
     await A.until((x) => (x.session?.view as unknown as View | undefined)?.seats.length === 4);
     ok(await A.act('start'));
@@ -1571,6 +1589,110 @@ test('міграція 6: старі користувачі й партії ли
     assert.throws(() => db.setGoogle('g1', 'u2'), 'один Google на одного');
   } finally {
     db.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// ---------- home-final PR 3: незмінний id кімнати, подвійні дії, керування з головної ----------
+
+test('подвійні дії: два переможні ходи, два «Ще раз» і два «До кімнати» разом пишуть одну партію й одну перемогу', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake } });
+  port = srv.port;
+  const [A, B] = ['Аня', 'Богдан'].map((n) => new Bot(n));
+  try {
+    for (const b of [A, B]) await b.profile();
+    ({ id: room, code } = (await A.http('POST', '/api/rooms')).body);
+    for (const b of [A, B]) await b.connect();
+    ok(await A.act('start'));
+    for (let i = 0; i < 2; i++) ok(await B.act('point'));
+    // подвійний тап по переможному ходу: друга дія вже в over і відмовляє, партія записана раз
+    const [w1, w2] = await Promise.all([B.act('point'), B.act('point')]);
+    assert.deepEqual([w1.ok, w2.ok ? 'ok' : w2.code], [true, 'PHASE']);
+    // подвійний «Ще раз» і подвійне завершення: друга дія нічого не пише
+    const [r1, r2] = await Promise.all([A.act('rematch'), A.act('rematch')]);
+    assert.deepEqual([r1.ok, r2.ok ? 'ok' : r2.code], [true, 'PHASE']);
+    const [e1, e2] = await Promise.all([A.send({ t: 'game.end' }), A.send({ t: 'game.end' })]);
+    assert.deepEqual([e1.ok, e2.ok], [true, true]);   // друге завершення закриває вже нову підготовку: партій не додає
+    const raw = new DatabaseSync(join(dataDir, 'app.db'));
+    try {
+      assert.equal((raw.prepare('SELECT COUNT(*) AS n FROM matches').get() as { n: number }).n, 1);
+      assert.deepEqual(raw.prepare('SELECT user, won, place FROM match_players ORDER BY won').all().map((r) => ({ ...r })),
+        [{ user: A.me, won: 0, place: 2 }, { user: B.me, won: 1, place: 1 }]);
+    } finally { raw.close(); }
+    const r = await B.until((x) => x.session !== null && (x.session.view as unknown as View).phase === 'setup');
+    assert.deepEqual([A.member(B).wins, r.evening.length], [1, 1]);
+    assert.deepEqual((await bootOf(B)).room!.members.filter((m) => m.me).map((m) => m.wins), [1]);
+  } finally {
+    [A, B].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('міграції 7 і 8: стара кімната з цифровим посиланням живе далі на id = код; партії в match_players', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const old = new DatabaseSync(join(dataDir, 'app.db'));
+  for (const m of MIGRATIONS.slice(0, 6)) if (typeof m === 'string') old.exec(m); else m(old);
+  old.exec('PRAGMA user_version = 6');
+  const now = Date.now();
+  old.prepare(`INSERT INTO rooms(code, owner, pick, session, memory, rev, created_at, updated_at, evening_at) VALUES ('4821', NULL, 'codenames', NULL, '{"usedWords":[],"seenCards":[]}', 0, ?, ?, ?)`).run(now, now, now);
+  old.prepare(`INSERT INTO matches(room, game, players, result, started_at, finished_at) VALUES ('4821', 'codenames', '[{"id":"u1","won":1},{"id":"u2","won":0}]', '{"players":["u1","u2"],"winners":["u1"]}', ?, ?)`).run(now - 10, now - 5);
+  old.close();
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, codes: () => '4821' });
+  port = srv.port;
+  const A = new Bot('Аня');
+  try {
+    await A.profile();
+    // відкрита вкладка зі старою адресою перепідключається тим самим ?room=4821, посилання /r/4821 і код теж ведуть сюди
+    room = '4821';
+    const r = await A.connect();
+    assert.deepEqual([r.id, r.code], ['4821', '4821']);
+    assert.equal((await fetch(`${base()}/r/4821`, { redirect: 'manual' })).status, 200);
+    assert.deepEqual((await A.http('GET', '/api/rooms/4821')).body, { id: '4821', count: 1, full: false });
+    // код зайнятий: нова кімната не отримає 4821, генератор вичерпується
+    assert.equal((await A.http('POST', '/api/rooms')).status, 503);
+    const raw = new DatabaseSync(join(dataDir, 'app.db'));
+    try {
+      assert.deepEqual(raw.prepare('SELECT match, user, won, place FROM match_players ORDER BY user').all().map((x) => ({ ...x })),
+        [{ match: 1, user: 'u1', won: 1, place: 1 }, { match: 1, user: 'u2', won: 0, place: 2 }]);
+      assert.equal(raw.prepare('PRAGMA foreign_key_check').all().length, 0);
+    } finally { raw.close(); }
+  } finally {
+    A.ws?.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('керування з головної: передати й прибрати HTTP-запитом за правилами сокета; прибраний не повертається й після рестарту', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  let srv = await start({ port: 0, dataDir, games: { codenames: fake } });
+  port = srv.port;
+  const [O, B, C] = ['Власник', 'Богдан', 'Катя'].map((n) => new Bot(n));
+  try {
+    for (const b of [O, B, C]) await b.profile();
+    ({ id: room, code } = (await O.http('POST', '/api/rooms')).body);
+    for (const b of [O, B, C]) await b.connect();
+    await O.until((x) => x.members.filter((m) => m.online).length === 3);
+    const post = (b: Bot, what: string, user: string, origin?: string) => b.http('POST', `/api/rooms/${room}/${what}`, { user }, origin).then((r) => r.status);
+    assert.equal(await post(O, 'kick', C.me, 'http://evil.test'), 403);
+    assert.equal(await post(B, 'kick', C.me), 409);              // не керує
+    assert.equal(await post(new Bot('чужий'), 'kick', C.me), 400); // без профілю й sid
+    assert.equal(await post(O, 'kick', O.me), 409);              // себе не прибирають
+    assert.equal(await post(O, 'kick', C.me), 204);
+    assert.equal(await C.closeCode(), CLOSE.KICKED);
+    await O.until((x) => !x.members.some((m) => m.id === C.me));
+    assert.equal(await post(O, 'crown', B.me), 204);
+    assert.equal((await B.until((x) => x.ownerId === B.me)).hostId, B.me);
+    // рестарт: прибрана людина досі не заходить (kicked у пам’яті кімнати в SQLite)
+    await srv.close();
+    srv = await start({ port, dataDir, games: { codenames: fake } });
+    C.open();
+    assert.equal(await C.closeCode(), CLOSE.KICKED);
+  } finally {
+    [O, B, C].forEach((b) => b.ws?.close());
+    await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }
 });

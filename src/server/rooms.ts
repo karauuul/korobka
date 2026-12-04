@@ -1,11 +1,12 @@
 // Кімнати (spec v2 1, 4.1, 4.2, 4.5; v1 3.3–3.6): учасники, присутність, хто керує, рушій сесії, проєкції, розсилка.
 // Node однопотоковий, а act синхронний, тож дії кімнати серіалізовані без локів.
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
 import { GAMES, type GameId } from '../games/meta.ts';
 import { GameError, type Ctx, type GameDef, type Memory, type Outcome } from '../games/types.ts';
 import { CLOSE, type ClientMsg, type MemberView, type Played, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
+import { CODE_LEN } from '../shared/text.ts';
 import { dedupeOutcome, swapDeep, swapId, type Db, type RoomRow } from './db.ts';
 
 export type Defs = Partial<Record<GameId, GameDef<unknown, unknown, unknown>>>;
@@ -28,7 +29,7 @@ const TOUCH = 10 * 60_000;        // кімната з людьми без ді�
 type Session = { id: string; game: GameId; state: unknown; startedAt: number; matchStartedAt: number; match: number; matchEndedAt: number | null; startUnknown?: true };
 type Client = { ws: WebSocket; user: UserId; seen: number; burst: number; burstAt: number; sent: string };
 type Room = {
-  code: string; ownerId: UserId | null; pick: GameId; session: Session | null; memory: Memory; rev: number; updatedAt: number;
+  id: string; code: string; ownerId: UserId | null; pick: GameId; session: Session | null; memory: Memory; rev: number; updatedAt: number;
   host: UserId | null;                                       // hostId останнього знімка, у SQLite: корона після рестарту
   members: Map<UserId, number>;                              // joinedAt
   stats: Map<UserId, { wins: number; plays: number }>;
@@ -36,7 +37,7 @@ type Room = {
   clients: Set<Client>;
   away: Map<UserId, number>;                                 // коли закрився останній сокет
   resumed: Set<UserId>;                                      // були онлайн у мить зупинки попереднього процесу: онлайн до bootAt + resume
-  kicked: Set<UserId>;                                       // прибрані до нового вечора; ponytail: лише в пам’яті, рестарт забуває
+  kicked: Set<UserId>;                                       // прибрані до нового вечора; у SQLite у memory.kicked, рестарт пам’ятає
   ring: object[];                                            // останні 100 дій, дамп при неочікуваній помилці
 };
 
@@ -64,10 +65,16 @@ const rng = () => randomInt(2 ** 47) / 2 ** 47;
 export type Clock = { now: () => number; after: (ms: number, fn: () => void) => void };
 const REAL: Clock = { now: () => Date.now(), after: (ms, fn) => { setTimeout(fn, ms).unref(); } };
 
+const B62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+/** Незмінний id кімнати для посилання й сокета: 10 знаків base62 (≈ 59 біт), не вгадується перебором, як 4 цифри коду. */
+export const newRoomId = () => [...randomBytes(10)].map((b) => B62[b % 62]).join('');
+/** Код кімнати: CODE_LEN цифр без нуля попереду. Тести підставляють свій генератор, щоб перевидати той самий код. */
+export const randomCode = () => String(randomInt(10 ** (CODE_LEN - 1), 10 ** CODE_LEN));
+
 /** hostGrace: запас власника (v1 р. 17), resume: запас тихого рестарту, touchEvery: запис updated_at кімнати з людьми без дій;
  *  тести дають коротші, щоб не чекати. */
 export function createHub(db: Db, defs: Defs, log: Log, build: string,
-  { hostGrace = HOST_GRACE, resume = RESUME, touchEvery = TOUCH, clock = REAL }: { hostGrace?: number; resume?: number; touchEvery?: number; clock?: Clock } = {}) {
+  { hostGrace = HOST_GRACE, resume = RESUME, touchEvery = TOUCH, clock = REAL, codes = randomCode }: { hostGrace?: number; resume?: number; touchEvery?: number; clock?: Clock; codes?: () => string } = {}) {
   const live = new Map<string, Room>();
   const profiles = new Map<UserId, Profile>();
   let stopped = false;
@@ -95,9 +102,9 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   const atBoot = new Map<string, UserId[]>();
   for (const row of db.takeOnline()) {
     const was = JSON.parse(row.online) as { at: number; ids: UserId[] };
-    if (bootAt - was.at < resume) atBoot.set(row.code, was.ids);
+    if (bootAt - was.at < resume) atBoot.set(row.id, was.ids);
   }
-  const resumedOf = (code: string) => new Set(clock.now() < bootAt + resume ? atBoot.get(code) : []);
+  const resumedOf = (id: string) => new Set(clock.now() < bootAt + resume ? atBoot.get(id) : []);
   /** v1 3.5: власник, якщо онлайн із запасом 30 с, інакше найдавніший за joinedAt серед онлайн.
    *  Після рестарту away порожній (онлайн лише resumed, до bootAt + resume): перші 30 с корона в того, хто керував у останньому знімку (стовпець host), якщо він ще учасник,
    *  а не у власника, що давно пішов, і не в першого, хто перепідключився. */
@@ -130,9 +137,10 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     r.memory.captained = [];
     r.session = null;
     r.kicked.clear();
+    delete r.memory.kicked;
     r.eveningAt = now;
     r.evening = [];
-    db.setEvening(now, r.code);
+    db.setEvening(now, r.id);
   }
 
   /** Рядок matches у партію вечора: старі рядки без команди й рахунку дають лише гравців і переможців. */
@@ -143,7 +151,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
 
   function touch(r: Room, now: number) {
     r.updatedAt = now;
-    db.touchRoom(now, r.code);
+    db.touchRoom(now, r.id);
   }
 
   /** Сесія, записана до match і matchEndedAt (стара збірка). У підсумках кінець з рядка matches тієї самої партії (started_at =
@@ -156,29 +164,44 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     let over = false, playing = false;
     try { over = !!def.result?.(s.state); playing = !!def.playing?.(s.state); } catch { /* код гри: без кінця, як і було */ }
     s.match ??= 0;
-    s.matchEndedAt = over ? db.played(r.code, 0).findLast((m) => m.started_at === s.matchStartedAt)?.finished_at ?? row.updated_at : null;
+    s.matchEndedAt = over ? db.played(r.id, 0).findLast((m) => m.started_at === s.matchStartedAt)?.finished_at ?? row.updated_at : null;
     if (over || playing) s.startUnknown = true;
-    db.saveRoom(r.ownerId, r.pick, JSON.stringify(s), row.memory, row.rev, row.updated_at, r.code);
+    db.saveRoom(r.ownerId, r.pick, JSON.stringify(s), row.memory, row.rev, row.updated_at, r.id);
   }
 
-  function load(code: string): Room | null {
-    const hit = live.get(code);
+  /** Строк кімнати вечора (product-v3 розділ 1): без жодного сокета й 2 год без руху updated_at кімната закрита одразу, а не з
+   *  наступним sweep. Один предикат для boot, коду, посилання й сокета; перегляд строку не подовжує. Під час запасу тихого рестарту
+   *  нічого не закривається: люди саме перепідключаються. Закриту кімнату прибирає з пам’яті й БД, як sweep. */
+  function expired(id: string, now = clock.now()) {
+    if (now < bootAt + resume) return false;
+    const r = live.get(id), at = r ? (r.clients.size ? Infinity : r.updatedAt) : db.room(id)?.updated_at;
+    if (at === undefined || now - at < EXPIRE) return false;
+    live.delete(id);
+    db.dropRoom(id);
+    log('rooms_expired', { rooms: [id] });
+    return true;
+  }
+
+  function load(id: string): Room | null {
+    if (expired(id)) return null;
+    const hit = live.get(id);
     if (hit) return hit;
-    const row = db.room(code);
+    const row = db.room(id);
     if (!row) return null;
     const session: Session | null = row.session && JSON.parse(row.session);
+    const memory = JSON.parse(row.memory) as Memory;
     const r: Room = {
-      code, ownerId: row.owner, host: row.host, pick: defs[row.pick as GameId] ? row.pick as GameId : 'codenames', memory: JSON.parse(row.memory), rev: row.rev, updatedAt: row.updated_at,
+      id, code: row.code, ownerId: row.owner, host: row.host, pick: defs[row.pick as GameId] ? row.pick as GameId : 'codenames', memory, rev: row.rev, updatedAt: row.updated_at,
       session: session && defs[session.game] ? session : null,     // гру прибрали з реєстру: сесія не відкривається
-      members: new Map(db.members(code).map((m) => [m.user, m.joined_at])),
-      stats: new Map(db.stats(code).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
-      eveningAt: row.evening_at, evening: db.played(code, row.evening_at).map(played),
-      clients: new Set(), away: new Map(), resumed: resumedOf(code), kicked: new Set(), ring: [],
+      members: new Map(db.members(id).map((m) => [m.user, m.joined_at])),
+      stats: new Map(db.stats(id).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
+      eveningAt: row.evening_at, evening: db.played(id, row.evening_at).map(played),
+      clients: new Set(), away: new Map(), resumed: resumedOf(id), kicked: new Set(memory.kicked), ring: [],
     };
     legacyEnd(r, row);
     evening(r, clock.now());
     if (r.session) defs[r.session.game]?.restore?.(r.session.state, r.memory);
-    live.set(code, r);
+    live.set(id, r);
     return r;
   }
 
@@ -188,16 +211,22 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   }
 
   type Match = Outcome & { game: GameId; startedAt: number; log: unknown };
+  /** Рядки match_players: перемога з winners; місце з placements, інакше переможці 1, решта 2; без переможців місць немає. */
+  function seats(m: Outcome) {
+    return [...new Set(m.players)].map((id) => {
+      const at = m.placements?.findIndex((g) => g.includes(id)) ?? -1;
+      return { id, won: m.winners.includes(id) ? 1 : 0, place: at >= 0 ? at + 1 : m.placements ? null : m.winners.length ? (m.winners.includes(id) ? 1 : 2) : null };
+    });
+  }
   function commit(r: Room, match?: Match) {
     const now = clock.now();
     r.rev++;
     r.updatedAt = now;
     db.tx(() => {
-      db.saveRoom(r.ownerId, r.pick, r.session && JSON.stringify(r.session), JSON.stringify(r.memory), r.rev, now, r.code);
+      db.saveRoom(r.ownerId, r.pick, r.session && JSON.stringify(r.session), JSON.stringify(r.memory), r.rev, now, r.id);
       if (match) {
         const { game, startedAt, ...result } = match;
-        const players = match.players.map((id) => ({ id, won: match.winners.includes(id) ? 1 : 0 }));
-        db.addMatch(r.code, game, JSON.stringify(players), JSON.stringify(result), startedAt, now);
+        db.addMatch(r.id, game, seats(match), JSON.stringify(result), startedAt, now);
       }
     });
     if (match) {
@@ -216,7 +245,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   function attempt(r: Room, fn: () => void): string | null {
     try { fn(); return null; } catch (e) {
       if (e instanceof GameError) return e.message;
-      log('game_error', { room: r.code, msg: (e as Error).message, stack: (e as Error).stack, ring: r.ring });
+      log('game_error', { room: r.id, msg: (e as Error).message, stack: (e as Error).stack, ring: r.ring });
       return 'INTERNAL';
     }
   }
@@ -266,18 +295,18 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (stopped) return;
     const now = clock.now(), ids = byJoined(r), nm = names(ids), hostId = hostOf(r, now);
     // корона пишеться лише коли змінилась: перехід через 30 с без власника не має commit, а рестарт мусить його пам’ятати
-    if (hostId !== (r.host ?? '')) db.setHost((r.host = hostId || null), r.code);
+    if (hostId !== (r.host ?? '')) db.setHost((r.host = hostId || null), r.id);
     const members: MemberView[] = ids.flatMap((id) => {
       const p = nm.get(id), st = r.stats.get(id);
       return p ? [{ ...p, online: shown(r, id, now), live: online(r, id, now), wins: st?.wins ?? 0, plays: st?.plays ?? 0 }] : [];
     });
     const ready = ids.filter((u) => online(r, u, now)).length;
-    const base = { code: r.code, rev: r.rev, now: 0, hostId, ownerId: r.ownerId, pick: r.pick, members, ready, evening: r.evening };
+    const base = { id: r.id, code: r.code, rev: r.rev, now: 0, hostId, ownerId: r.ownerId, pick: r.pick, members, ready, evening: r.evening };
     const s = r.session, def = s && defs[s.game];
     for (const c of r.clients) {
       let session: RoomView['session'] = null;
       if (s && def) try { session = { id: s.id, game: s.game, match: s.match, matchStartedAt: s.startUnknown ? null : s.matchStartedAt, matchEndedAt: s.matchEndedAt, view: project(def, s.state, c.user) }; } catch (e) {
-        log('game_error', { room: r.code, msg: (e as Error).message, stack: (e as Error).stack, ring: r.ring });
+        log('game_error', { room: r.id, msg: (e as Error).message, stack: (e as Error).stack, ring: r.ring });
         continue;
       }
       const room: RoomView = { ...base, session };
@@ -291,7 +320,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
 
   const closeUser = (r: Room, u: UserId, code: number) => { for (const c of r.clients) if (c.user === u) c.ws.close(code); };
 
-  /** room.leave і room.kick (v2 2.10): def.leave у сесії, рядок members геть, власник переходить наступному за joinedAt. */
+  /** room.leave і room.kick (v2 2.10): def.leave у сесії, рядок members геть. Власник переходить найдавнішому, хто на зв’язку
+   *  (product-v3 розділ 1), а коли нікого немає, першому, хто зайде (connect: ownerId ??=). */
   function remove(r: Room, u: UserId) {
     if (r.session && defs[r.session.game]?.leave) run(r, { by: u, leave: true }, (def, s, cx) => def.leave!(s, u, cx));
     r.members.delete(u);
@@ -299,9 +329,10 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     r.resumed.delete(u);
     // пішов насовсім: з історії капітанів вечора геть, інакше вона росте з кожним гостем (офлайн лишаються)
     if (r.memory.captained) r.memory.captained = r.memory.captained.filter((p) => p !== u);
-    db.removeMember(r.code, u);
+    db.removeMember(r.id, u);
     if (r.ownerId === u) {
-      r.ownerId = byJoined(r)[0] ?? null;
+      const now = clock.now();
+      r.ownerId = byJoined(r).find((x) => online(r, x, now)) ?? null;
       ownerMoved(r);
     }
     commit(r);
@@ -385,6 +416,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       case 'room.kick':
         if (!r.members.has(m.user) || m.user === by || m.user === r.ownerId) return 'BAD_ACTION';
         r.kicked.add(m.user);
+        r.memory.kicked = [...r.kicked];   // commit у remove пише його в SQLite: рестарт не пускає прибраного назад
         remove(r, m.user);
         return null;
     }
@@ -411,15 +443,15 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     broadcast(r);
   }
 
-  /** room.join (v2 4.2): відкриття сокета /ws?room=CODE. Reconnect це те саме.
+  /** room.join (v2 4.2): відкриття сокета /ws?room=<id>. Reconnect це те саме.
    *  limit: ліміт кодів (v2 4.7) для тих, хто ще не учасник. Перевірка до load, щоб перебір не вантажив кімнати в пам’ять;
    *  рахується лише промах, тож вхід в існуючу кімнату нічого не коштує, а вичерпаний ліміт однаковий для влучань і промахів. */
-  function connect(ws: WebSocket, userId: UserId | null, code: string, limit = { over: () => false, miss: () => {} }) {
+  function connect(ws: WebSocket, userId: UserId | null, id: string, limit = { over: () => false, miss: () => {} }) {
     const me = profile(userId);
     if (!me) return ws.close(CLOSE.NO_PROFILE);
-    const member = live.get(code)?.members.has(me.id) ?? db.members(code).some((m) => m.user === me.id);
+    const member = live.get(id)?.members.has(me.id) ?? db.members(id).some((m) => m.user === me.id);
     if (!member && limit.over()) return ws.close(CLOSE.LIMIT);
-    const r = load(code);
+    const r = load(id);
     if (!r) {
       limit.miss();
       return ws.close(CLOSE.NO_ROOM);
@@ -434,11 +466,11 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (mine.length >= MAX_SOCKETS) mine[0].ws.close(1008);
     if (isNew) {
       r.members.set(me.id, now);
-      db.addMember(code, me.id, now);
+      db.addMember(id, me.id, now);
     }
     r.ownerId ??= me.id;   // кімната без власника: власником стає перший, хто зайде (v2 1.3)
     r.updatedAt = now;
-    db.saveRoom(r.ownerId, r.pick, r.session && JSON.stringify(r.session), JSON.stringify(r.memory), r.rev, now, code);
+    db.saveRoom(r.ownerId, r.pick, r.session && JSON.stringify(r.session), JSON.stringify(r.memory), r.rev, now, id);
     db.seen(now, me.id);
 
     const c: Client = { ws, user: me.id, seen: now, burst: 0, burstAt: now, sent: '' };
@@ -447,7 +479,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     r.resumed.delete(me.id);   // повернувся: далі звичайні правила, і новий обрив дає 5 с grace, а не решту запасу рестарту
     ws.on('message', (data) => {
       // Остання сітка: виняток у слухачі ws інакше валив би весь процес
-      try { onMessage(r, c, String(data)); } catch (e) { log('error', { room: r.code, msg: (e as Error).message, stack: (e as Error).stack }); }
+      try { onMessage(r, c, String(data)); } catch (e) { log('error', { room: r.id, msg: (e as Error).message, stack: (e as Error).stack }); }
     });
     ws.on('close', () => {
       r.clients.delete(c);
@@ -475,34 +507,36 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
 
   /** Кімната для boot і GET /api/rooms/:code без завантаження в пам’ять: з пам’яті, якщо жива, інакше з БД, усі офлайн.
    *  Від сесії лише гра й startedAt (хвилини на кроці профілю), стан гри звідси не йде. */
-  function peek(code: string) {
-    const r = live.get(code), now = clock.now();
-    const row = r ? null : db.room(code);
+  function peek(id: string) {
+    if (expired(id)) return null;
+    const r = live.get(id), now = clock.now();
+    const row = r ? null : db.room(id);
     if (!r && !row) return null;
-    const ids = r ? byJoined(r) : db.members(code).map((m) => m.user);
+    const ids = r ? byJoined(r) : db.members(id).map((m) => m.user);
     const session: Session | null = r ? r.session : row!.session && JSON.parse(row!.session);
     const cur = r || now - row!.updated_at < EVENING ? session : null;
     const cdef = cur && defs[cur.game];
     let started = false;
     // гра без playing() (не розрізняє підготовку й партію) рахується від запуску, як раніше
     try { started = !!cdef && (!cdef.playing || cdef.playing(cur!.state) || !!cdef.result?.(cur!.state)); } catch { /* код гри */ }
-    const was = r ? null : resumedOf(code);
+    const was = r ? null : resumedOf(id);
     // перемоги цього вечора (головна: цеглинки на плитах людей); вечір, що минув (В18), уже не рахується
-    const ev = r ? r.evening : now - row!.updated_at < EVENING ? db.played(code, row!.evening_at).map(played) : [];
+    const ev = r ? r.evening : now - row!.updated_at < EVENING ? db.played(id, row!.evening_at).map(played) : [];
     const wins = new Map<UserId, number>();
     for (const m of ev) for (const w of m.winners) wins.set(w, (wins.get(w) ?? 0) + 1);
     // невантажена кімната в межах запасу після рестарту: корона там, де її бачитиме перший, хто зайде (hostOf, kept)
     const kept = row?.host ?? row?.owner;
     const crown = r ? hostOf(r, now) : now - bootAt < hostGrace && kept && ids.includes(kept) ? kept : row!.owner;
     return {
-      code,
+      id, code: r ? r.code : row!.code, owner: r ? r.ownerId : row!.owner,
+      full: ids.length >= MAX_MEMBERS,
       // гра «йде» лише від старту партії: підготовка є в кімнаті завжди й на вході та в розгортці посилання не рахується
       game: started ? cur!.game : null,
       // від старту партії (matchStartedAt), а не сесії: підготовка в кімнаті може стояти годинами. Сесія старої збірки без
       // відомого старту партії лишає початок сесії
       startedAt: started ? (cur!.startUnknown ? cur!.startedAt : cur!.matchStartedAt ?? cur!.startedAt) : null,
-      members: [...names(ids).entries()].map(([id, p]) => ({
-        id, name: p.name, avatar: p.avatar, online: r ? shown(r, id, now) : was!.has(id), host: crown === id, wins: wins.get(id) ?? 0,
+      members: [...names(ids).entries()].map(([u, p]) => ({
+        id: u, name: p.name, avatar: p.avatar, online: r ? shown(r, u, now) : was!.has(u), host: crown === u, wins: wins.get(u) ?? 0,
       })),
       /** Партії цього вечора: лише для серверних підсумків (чемпіон гри на головній), у мережу не йде. */
       evening: ev,
@@ -510,13 +544,47 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   }
 
   /** Вихід з головної (POST /api/rooms/:code/leave): те саме, що room.leave із сокета, інші вкладки цієї людини закриваються. */
-  function leave(code: string, u: UserId) {
-    const r = load(code);
+  function leave(id: string, u: UserId) {
+    const r = load(id);
     if (!r || !r.members.has(u)) return false;
     remove(r, u);
     closeUser(r, u, CLOSE.KICKED);
     broadcast(r);
     return true;
+  }
+
+  /** Керування з головної (POST /api/rooms/:id/{crown,kick}): ті самі правила handle(), що й із сокета, лише без сокета того,
+   *  хто керує. Відмова кодом handle(); після вдалого прибирання сокети прибраного закриваються, як із кімнати. */
+  function manage(id: string, by: UserId, t: 'room.crown' | 'room.kick', user: UserId): string | null {
+    const r = load(id);
+    if (!r || !r.members.has(by)) return 'NO_ROOM';
+    const code = handle(r, by, { t, id: 'http', user });
+    if (code) return code;
+    if (t === 'room.kick') closeUser(r, user, CLOSE.KICKED);
+    broadcast(r);
+    return null;
+  }
+
+  /** Створення кімнати (POST /api/rooms) годинником кімнат: новий id і вільний код; null, якщо 50 кодів поспіль зайняті. */
+  function create(owner: UserId, pick: GameId): { id: string; code: string } | null {
+    const now = clock.now();
+    for (let i = 0; i < 50; i++) {
+      const code = codes(), held = db.roomByCode(code);
+      if (held && !expired(held, now)) continue;   // прострочена кімната з цим кодом закривається тут, код знову вільний
+      const id = newRoomId();
+      if (db.createRoom(id, code, owner, pick, now, now)) return { id, code };
+    }
+    return null;
+  }
+  /** Чинна кімната за кодом (ввід 4 цифр): id або null, якщо такої немає чи її строк минув. */
+  const find = (code: string) => { const id = db.roomByCode(code); return id && !expired(id) ? id : null; };
+
+  /** Присутність (council fable 5.1): хто з ids зараз має живий сокет у будь-якій кімнаті. Єдине місце, де головна й профіль
+   *  питають «хто на зв’язку»; колись другий процес замінить лише цю функцію. */
+  function present(ids: UserId[]) {
+    const want = new Set(ids), out = new Set<UserId>();
+    for (const r of live.values()) for (const c of r.clients) if (want.has(c.user)) out.add(c.user);
+    return out;
   }
 
   /** Злиття гостя from з акаунтом to (product-v3 розділ 2, home-final PR 2): одна людина, тож у кожній живій кімнаті from стає to
@@ -526,7 +594,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   function merge(from: UserId, to: UserId): 'done' | 'defer' {
     const qf = JSON.stringify(from), qt = JSON.stringify(to);
     // невантажена кімната, де в збереженому стані є й акаунт: у пам’ять, щоб правило нижче бачило її так само, як живу
-    for (const { code } of db.userRooms(from)) if (!live.has(code) && (db.room(code)?.session ?? '').includes(qt)) load(code);
+    for (const { id } of db.userRooms(from)) if (!live.has(id) && (db.room(id)?.session ?? '').includes(qt)) load(id);
     const rooms = [...live.values()].filter((r) => r.members.has(from) || (r.session && JSON.stringify(r.session.state).includes(qf)));
     for (const r of rooms) {
       const s = r.session, def = s && defs[s.game];
@@ -567,7 +635,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
         c.user = to; c.sent = '';
         if (me) send(c.ws, { t: 'welcome', me, build, now: clock.now() });
       }
-      r.stats = new Map(db.stats(r.code).map((x) => [x.user, { wins: x.wins, plays: x.plays }]));
+      r.stats = new Map(db.stats(r.id).map((x) => [x.user, { wins: x.wins, plays: x.plays }]));
       commit(r);
       broadcast(r);
     }
@@ -581,9 +649,9 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   function sweep() {
     const now = clock.now();
     if (stopped || now < bootAt + resume) return [];
-    const busy = [...live].filter(([, r]) => r.clients.size).map(([code]) => code);
+    const busy = [...live].filter(([, r]) => r.clients.size).map(([id]) => id);
     const gone = db.expire(now - EXPIRE, busy);
-    for (const code of gone) live.delete(code);
+    for (const id of gone) live.delete(id);
     if (gone.length) log('rooms_expired', { rooms: gone });
     return gone;
   }
@@ -621,7 +689,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     // не пише, а кімната, де були люди, мусить пережити рестарт тим самим вечором (В18)
     db.tx(() => {
       for (const r of live.values()) {
-        db.setOnline(JSON.stringify({ at: now, ids: byJoined(r).filter((u) => shown(r, u, now)) }), r.code);
+        db.setOnline(JSON.stringify({ at: now, ids: byJoined(r).filter((u) => shown(r, u, now)) }), r.id);
         if (r.clients.size) touch(r, now);
       }
     });
@@ -633,5 +701,5 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
   }
 
-  return { connect, profile, profileChanged, peek, leave, merge, stop, sweep, live };
+  return { connect, profile, profileChanged, peek, leave, manage, create, find, present, merge, stop, sweep, live };
 }

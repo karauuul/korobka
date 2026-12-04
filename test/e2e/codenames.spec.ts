@@ -165,7 +165,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await host.page.goto(base + '/');
     await host.page.fill('#nick', 'Іван');
     await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
-    await host.page.waitForURL(/\/r\/\d{4}$/);
+    await host.page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     const url = host.page.url();
     await host.page.getByRole('button', { name: 'Профіль', exact: true }).click();
     await host.page.getByRole('button', { name: 'Сонце' }).click();
@@ -424,7 +424,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect(host.page.locator('dialog.res[open]')).toBeVisible();   // гість лише дивиться: підсумки в решти лишаються
     await host.page.getByRole('button', { name: S.cnChange }).click();   // «Змінити склад»: усі назад у кімнаті на своїх місцях
     // сесію закрито: мітка «Кінець» схованої вкладки йде разом із нею
-    await expect(den.page).toHaveTitle(`коробка ${url.slice(-4)}`);
+    await expect(den.page).toHaveTitle(`коробка ${(await (await den.page.request.get(`/api/boot?room=${url.split('/r/')[1]}`)).json()).code}`);
     await hide(den, false);
     for (const p of all) {
       await expect(p.page.locator('main.launch')).toBeVisible();
@@ -501,7 +501,7 @@ test('Кодові імена: той, хто підказує, і ті, хто 
     await host.page.goto(base + '/');
     await host.page.fill('#nick', 'Іван');
     await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
-    await host.page.waitForURL(/\/r\/\d{4}$/);
+    await host.page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     for (const [name, phone] of [['Оля', true], ['Марко', false], ['Денис', false], ['Катя', false], ['Тарас', false]] as const) {
       const g = await player(browser, name, phone);
       all.push(g);

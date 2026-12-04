@@ -85,6 +85,27 @@ CREATE TABLE pending(
   guest TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   account TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   at INTEGER NOT NULL);
+`,
+// незмінний id кімнати (product-v3 розділ 1, home-final PR 3): посилання й сокет на /r/<id>, а 4 цифри лише шукають чинну кімнату.
+// Перейменування стовпця, а не перебудова таблиці: зовнішні ключі members і matches ідуть за ним самі, і каскад не стирає учасників.
+// Наявні кімнати отримують id = код, тож старі цифрові посилання ведуть лише у свій вечір і після його кінця дають «Кімната закрита»
+`
+ALTER TABLE rooms RENAME COLUMN code TO id;
+ALTER TABLE rooms ADD COLUMN code TEXT;
+UPDATE rooms SET code = id;
+CREATE UNIQUE INDEX rooms_code ON rooms(code);
+`,
+// учасники партій окремими рядками (council A N F): рейтинг, спільні партії й злиття без json_each по всіх партіях. place: місце,
+// у командної гри переможці 1, решта 2; для гри без переможця NULL. Наповнюється з matches.players
+`
+CREATE TABLE match_players(
+  match INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  user TEXT NOT NULL, game TEXT NOT NULL, won INTEGER NOT NULL, place INTEGER, finished_at INTEGER NOT NULL,
+  PRIMARY KEY(match, user));
+CREATE INDEX match_players_user ON match_players(user, game);
+INSERT OR IGNORE INTO match_players(match, user, game, won, place, finished_at)
+  SELECT m.id, p.value->>'id', m.game, p.value->>'won', CASE WHEN EXISTS(SELECT 1 FROM json_each(m.players) w WHERE w.value->>'won' = 1)
+    THEN 2 - (p.value->>'won') END, m.finished_at FROM matches m, json_each(m.players) p;
 `];
 
 /** Заміна userId у JSON: id випадкові base64url, тож у лапках вони трапляються лише як значення чи ключі цієї людини. */
@@ -114,7 +135,7 @@ export function dedupeOutcome<T extends { players: string[]; winners: string[] }
   return { ...o, players: [...new Set(o.players)], winners: [...new Set(o.winners)] };
 }
 
-export type RoomRow = { code: string; owner: string | null; host: string | null; pick: string; session: string | null; memory: string; rev: number; updated_at: number; evening_at: number };
+export type RoomRow = { id: string; code: string; owner: string | null; host: string | null; pick: string; session: string | null; memory: string; rev: number; updated_at: number; evening_at: number };
 export type Db = ReturnType<typeof openDb>;
 
 export function openDb(dir: string) {
@@ -153,35 +174,44 @@ export function openDb(dir: string) {
     },
     putUser: (p: Profile, now: number) => putUser(p.id, p.name, JSON.stringify(p.avatar), now, now),
     seen: run('UPDATE users SET last_seen_at = ? WHERE id = ?'),
-    /** INSERT OR IGNORE: 1, якщо код вільний і кімнату створено. */
-    createRoom: run(`INSERT OR IGNORE INTO rooms(code, owner, pick, session, memory, rev, created_at, updated_at, evening_at)
-      VALUES (?1, ?2, ?3, NULL, '{"usedWords":[],"seenCards":[],"captained":[]}', 0, ?4, ?5, ?4)`),
-    room: one<RoomRow>('SELECT code, owner, host, pick, session, memory, rev, updated_at, evening_at FROM rooms WHERE code = ?'),
-    saveRoom: run('UPDATE rooms SET owner = ?, pick = ?, session = ?, memory = ?, rev = ?, updated_at = ? WHERE code = ?'),
-    touchRoom: run('UPDATE rooms SET updated_at = ? WHERE code = ?'),
-    setHost: run('UPDATE rooms SET host = ? WHERE code = ?'),
-    setOnline: run('UPDATE rooms SET online = ? WHERE code = ?'),
+    /** INSERT OR IGNORE (id, код, власник, гра, створено, updated_at): 1, якщо код вільний і кімнату створено. */
+    createRoom: run(`INSERT OR IGNORE INTO rooms(id, code, owner, pick, session, memory, rev, created_at, updated_at, evening_at)
+      VALUES (?1, ?2, ?3, ?4, NULL, '{"usedWords":[],"seenCards":[],"captained":[]}', 0, ?5, ?6, ?5)`),
+    room: one<RoomRow>('SELECT id, code, owner, host, pick, session, memory, rev, updated_at, evening_at FROM rooms WHERE id = ?'),
+    /** id чинної кімнати за 4 цифрами (код лише шукає, посилання й сокет живуть на id). */
+    roomByCode: (code: string) => one<{ id: string }>('SELECT id FROM rooms WHERE code = ?')(code)?.id ?? null,
+    dropRoom: run('DELETE FROM rooms WHERE id = ?'),
+    saveRoom: run('UPDATE rooms SET owner = ?, pick = ?, session = ?, memory = ?, rev = ?, updated_at = ? WHERE id = ?'),
+    touchRoom: run('UPDATE rooms SET updated_at = ? WHERE id = ?'),
+    setHost: run('UPDATE rooms SET host = ? WHERE id = ?'),
+    setOnline: run('UPDATE rooms SET online = ? WHERE id = ?'),
     /** Списки присутності, які записав stop() попереднього процесу; читаються й стираються разом, тож другий бут їх не побачить. */
     takeOnline() {
-      let rows: { code: string; online: string }[] = [];
+      let rows: { id: string; online: string }[] = [];
       tx(() => {
-        rows = db.prepare('SELECT code, online FROM rooms WHERE online IS NOT NULL').all() as typeof rows;
+        rows = db.prepare('SELECT id, online FROM rooms WHERE online IS NOT NULL').all() as typeof rows;
         db.exec('UPDATE rooms SET online = NULL WHERE online IS NOT NULL');
       });
       return rows;
     },
-    setEvening: run('UPDATE rooms SET evening_at = ? WHERE code = ?'),
+    setEvening: run('UPDATE rooms SET evening_at = ? WHERE id = ?'),
     members: all<{ user: string; joined_at: number }>('SELECT user, joined_at FROM members WHERE room = ? ORDER BY joined_at, rowid'),
     addMember: run('INSERT OR IGNORE INTO members(room, user, joined_at) VALUES (?, ?, ?)'),
     removeMember: run('DELETE FROM members WHERE room = ? AND user = ?'),
-    userRooms: all<{ code: string }>('SELECT r.code FROM members m JOIN rooms r ON r.code = m.room WHERE m.user = ? ORDER BY r.updated_at DESC'),
-    addMatch: run('INSERT INTO matches(room, game, players, result, started_at, finished_at) VALUES (?, ?, ?, ?, ?, ?)'),
+    userRooms: all<{ id: string }>('SELECT r.id FROM members m JOIN rooms r ON r.id = m.room WHERE m.user = ? ORDER BY r.updated_at DESC'),
+    /** Партія: рядок matches і по рядку match_players на кожного за столом (place: місце, NULL без нього). */
+    addMatch(room: string, game: string, players: { id: UserId; won: number; place: number | null }[], result: string, startedAt: number, finishedAt: number) {
+      const id = db.prepare('INSERT INTO matches(room, game, players, result, started_at, finished_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(room, game, JSON.stringify(players.map(({ id: p, won }) => ({ id: p, won }))), result, startedAt, finishedAt).lastInsertRowid;
+      const put = db.prepare('INSERT OR IGNORE INTO match_players(match, user, game, won, place, finished_at) VALUES (?, ?, ?, ?, ?, ?)');
+      for (const p of players) put.run(id, p.id, game, p.won, p.place, finishedAt);
+    },
     /** Партії вечора: завершені від since, від найдавнішої. */
     played: all<{ game: string; result: string; started_at: number; finished_at: number }>(
       'SELECT game, result, started_at, finished_at FROM matches WHERE room = ? AND finished_at >= ? ORDER BY finished_at, id'),
     /** Перемоги кімнати одним запитом (v2 В7). */
-    stats: all<{ user: string; wins: number; plays: number }>(`SELECT p.value->>'id' AS user, SUM(p.value->>'won') AS wins, COUNT(*) AS plays
-      FROM matches, json_each(matches.players) p WHERE matches.room = ? GROUP BY 1`),
+    stats: all<{ user: string; wins: number; plays: number }>(`SELECT p.user AS user, SUM(p.won) AS wins, COUNT(*) AS plays
+      FROM matches m JOIN match_players p ON p.match = m.id WHERE m.room = ? GROUP BY 1`),
 
     /** Щоденне завдання: VACUUM INTO backup/app-YYYY-MM-DD.db, 7 файлів. */
     daily(now: number) {
@@ -191,8 +221,8 @@ export function openDb(dir: string) {
       for (const old of readdirSync(backups).filter((n) => /^app-[\d-]+\.db$/.test(n)).sort().slice(0, -7)) rmSync(join(backups, old));
     },
     /** Кімнати без руху з before і не з keep (живі з людьми): геть разом з members, партії лишаються з room = NULL. Повертає коди. */
-    expire: (before: number, keep: string[]) => (db.prepare(`DELETE FROM rooms WHERE updated_at <= ? AND code NOT IN (SELECT value FROM json_each(?)) RETURNING code`)
-      .all(before, JSON.stringify(keep)) as { code: string }[]).map((r) => r.code),
+    expire: (before: number, keep: string[]) => (db.prepare(`DELETE FROM rooms WHERE updated_at <= ? AND id NOT IN (SELECT value FROM json_each(?)) RETURNING id`)
+      .all(before, JSON.stringify(keep)) as { id: string }[]).map((r) => r.id),
 
     // ---------- Google, злиття, друзі, рейтинг (home-final PR 2) ----------
     byGoogle: (sub: string) => one<{ id: string }>('SELECT id FROM users WHERE google = ?')(sub)?.id ?? null,
@@ -213,14 +243,19 @@ export function openDb(dir: string) {
           const result = dedupeOutcome(JSON.parse(swapId(m.result, from, to)) as { players: string[]; winners: string[] });
           put.run(JSON.stringify([...seen].map(([id, won]) => ({ id, won }))), JSON.stringify(result), m.id);
         }
+        // рядки учасників: партія, де були обоє, лишає один рядок акаунта з кращим результатом (перемога гостя не губиться)
+        db.prepare(`UPDATE match_players SET won = MAX(won, g.gw), place = MIN(IFNULL(place, g.gp), IFNULL(g.gp, place))
+          FROM (SELECT match AS gm, won AS gw, place AS gp FROM match_players WHERE user = ?1) g WHERE user = ?2 AND match = g.gm`).run(from, to);
+        db.prepare('UPDATE OR IGNORE match_players SET user = ? WHERE user = ?').run(to, from);
+        db.prepare('DELETE FROM match_players WHERE user = ?').run(from);
         db.prepare('UPDATE OR IGNORE members SET user = ? WHERE user = ?').run(to, from);
         db.prepare('DELETE FROM members WHERE user = ?').run(from);
         db.prepare('UPDATE rooms SET owner = ? WHERE owner = ?').run(to, from);
         db.prepare('UPDATE rooms SET host = ? WHERE host = ?').run(to, from);
         const q = JSON.stringify(from);
-        for (const r of db.prepare('SELECT code, session, memory, online FROM rooms WHERE instr(session, ?) > 0 OR instr(memory, ?) > 0 OR instr(online, ?) > 0').all(q, q, q) as { code: string; session: string | null; memory: string; online: string | null }[]) {
-          db.prepare('UPDATE rooms SET session = ?, memory = ?, online = ? WHERE code = ?')
-            .run(r.session && swapJson(r.session, from, to), swapJson(r.memory, from, to), r.online && swapJson(r.online, from, to), r.code);
+        for (const r of db.prepare('SELECT id, session, memory, online FROM rooms WHERE instr(session, ?) > 0 OR instr(memory, ?) > 0 OR instr(online, ?) > 0').all(q, q, q) as { id: string; session: string | null; memory: string; online: string | null }[]) {
+          db.prepare('UPDATE rooms SET session = ?, memory = ?, online = ? WHERE id = ?')
+            .run(r.session && swapJson(r.session, from, to), swapJson(r.memory, from, to), r.online && swapJson(r.online, from, to), r.id);
         }
         db.prepare('DELETE FROM friends WHERE a = ?1 OR b = ?1').run(from);   // гість друзів не має; на всяк випадок без сиріт
         db.prepare('DELETE FROM pending WHERE guest = ?').run(from);
@@ -231,18 +266,18 @@ export function openDb(dir: string) {
       });
     },
     /** Партії, де обоє були за столом і партія завершилась: лише вони дають право на запит дружби. */
-    sharedMatch: (x: UserId, y: UserId) => !!one<{ n: number }>(`SELECT 1 AS n FROM matches WHERE instr(players, ?) > 0 AND instr(players, ?) > 0 LIMIT 1`)(JSON.stringify(x), JSON.stringify(y)),
+    sharedMatch: (x: UserId, y: UserId) => !!one<{ n: number }>(`SELECT 1 AS n FROM match_players a JOIN match_players b ON b.match = a.match WHERE a.user = ? AND b.user = ? LIMIT 1`)(x, y),
     /** Акаунти, з якими я грав у завершених партіях (кандидати в друзі), від останньої спільної партії. */
-    coPlayers: (me: UserId) => db.prepare(`SELECT p.value->>'id' AS id, MAX(m.finished_at) AS at FROM matches m, json_each(m.players) p
-      WHERE instr(m.players, ?) > 0 AND p.value->>'id' <> ? GROUP BY 1 ORDER BY at DESC LIMIT 50`).all(JSON.stringify(me), me) as { id: string; at: number }[],
+    coPlayers: (me: UserId) => db.prepare(`SELECT b.user AS id, MAX(b.finished_at) AS at FROM match_players a JOIN match_players b ON b.match = a.match
+      WHERE a.user = ?1 AND b.user <> ?1 GROUP BY 1 ORDER BY at DESC LIMIT 50`).all(me) as { id: string; at: number }[],
     friend: (x: UserId, y: UserId) => friendRow(...pair(x, y)) ?? null,
     askFriend: (by: UserId, to: UserId, now: number) => { const [a, b] = pair(by, to); return db.prepare('INSERT OR IGNORE INTO friends(a, b, asker, ok, at) VALUES (?, ?, ?, 0, ?)').run(a, b, by, now).changes; },
     acceptFriend: (by: UserId, from: UserId, now: number) => { const [a, b] = pair(by, from); return db.prepare('UPDATE friends SET ok = 1, at = ? WHERE a = ? AND b = ? AND asker = ? AND ok = 0').run(now, a, b, from).changes; },
     dropFriend: (x: UserId, y: UserId) => db.prepare('DELETE FROM friends WHERE a = ? AND b = ?').run(...pair(x, y)).changes,
     friendsOf: (me: UserId) => db.prepare(`SELECT CASE WHEN a = ?1 THEN b ELSE a END AS id, asker, ok FROM friends WHERE a = ?1 OR b = ?1 ORDER BY at DESC`).all(me) as { id: string; asker: string; ok: number }[],
     /** Перемоги й партії кожної людини з ids за грою, з усіх завершених партій (між вечорами). */
-    rating: (ids: UserId[]) => db.prepare(`SELECT m.game AS game, p.value->>'id' AS id, SUM(p.value->>'won') AS wins, COUNT(*) AS plays
-      FROM matches m, json_each(m.players) p WHERE p.value->>'id' IN (SELECT value FROM json_each(?)) GROUP BY 1, 2`).all(JSON.stringify(ids)) as { game: string; id: string; wins: number; plays: number }[],
+    rating: (ids: UserId[]) => db.prepare(`SELECT game, user AS id, SUM(won) AS wins, COUNT(*) AS plays
+      FROM match_players WHERE user IN (SELECT value FROM json_each(?)) GROUP BY 1, 2`).all(JSON.stringify(ids)) as { game: string; id: string; wins: number; plays: number }[],
     close: () => db.close(),
   };
 }

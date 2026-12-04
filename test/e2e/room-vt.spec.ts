@@ -55,12 +55,12 @@ const SPY = () => {
 };
 
 /** Гість без сторінки: профіль через API, далі лише сокет кімнати (відповідає на hb). */
-async function bot(base: string, code: string, name: string) {
+async function bot(base: string, room: string, name: string) {
   const r = await fetch(`${base}/api/profile`, {
     method: 'POST', headers: { origin: base, 'content-type': 'application/json' }, body: JSON.stringify({ name, avatar: { c: 4, s: 'ring', p: 'solid' } }),
   });
   const cookie = r.headers.get('set-cookie')!.split(';')[0];
-  const ws = new WebSocket(`${base.replace('http', 'ws')}/ws?room=${code}`, { headers: { cookie }, origin: base });
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/ws?room=${room}`, { headers: { cookie }, origin: base });
   ws.on('message', (d) => { if (JSON.parse(String(d)).t === 'hb') ws.send('{"t":"hb"}'); });
   return ws;
 }
@@ -81,11 +81,11 @@ async function table(browser: Browser, opts: BrowserContextOptions, hold?: Promi
   await page.goto(base + '/');
   await page.fill('#nick', 'Іван');
   await page.getByRole('button', { name: 'Покликати друзів' }).first().click();
-  await page.waitForURL(/\/r\/\d{4}$/);
+  await page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   // перехід між сторінками з головної (стіл з ім’ям під html.is-nav-vt) уже скінчився; self.kbVt пише src/server/vt-hush.ts
   await page.waitForFunction(() => ['done', 'none', 'aborted'].includes((self as unknown as { kbVt?: string }).kbVt ?? ''));
-  const code = page.url().slice(-4);
-  const socks = [await bot(base, code, 'Оля'), await bot(base, code, 'Марко'), await bot(base, code, 'Денис')];
+  const id = page.url().split('/r/')[1];
+  const socks = [await bot(base, id, 'Оля'), await bot(base, id, 'Марко'), await bot(base, id, 'Денис')];
   // кімната це підготовка гри: четверо вже на місцях (чанк гри в дорозі: екрана ще немає)
   if (!hold) await expect(page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
   return {

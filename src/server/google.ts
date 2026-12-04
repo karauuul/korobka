@@ -30,7 +30,7 @@ const COOKIE = 'g_oauth';
 const TTL = 10 * 60_000;
 
 /** Куди повертатись після входу: лише головна чи кімната, ніяких чужих адрес. */
-export const safeNext = (next: unknown) => (typeof next === 'string' && /^\/(?:r\/\d{4})?$/.test(next) ? next : '/');
+export const safeNext = (next: unknown) => (typeof next === 'string' && /^\/(?:r\/[A-Za-z0-9]{4,24})?$/.test(next) ? next : '/');
 
 export function createGoogle(conf: GoogleConf, secret: string) {
   const redirectUri = `${conf.publicUrl}/auth/google/callback`;

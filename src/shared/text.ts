@@ -20,9 +20,21 @@ export function nb(s: string): string {
   return s.replace(/(?<=^|[\s(«])([ійвузаоя№]) /giu, '$1' + NBSP).replace(/(\d) (?=\p{L})/gu, '$1' + NBSP);
 }
 
-/** Код кімнати з поля квитка: з вставленого посилання беремо /r/NNNN, інакше лише цифри, максимум 4 (spec 2.6). */
+/** Довжина коду кімнати: одна стала для генератора, перевірок і клавіш (council fable 5.1). Посилання живуть на id, тож довший
+ *  код колись не зламає жодного. */
+export const CODE_LEN = 4;
+export const isCode = (s: string) => s.length === CODE_LEN && /^\d+$/.test(s);
+/** Незмінний id кімнати в посиланні /r/<id>: 10 знаків base62, а кімнати до міграції мають id = свій код. */
+export const isRoomId = (s: string) => /^[A-Za-z0-9]{4,24}$/.test(s);
+
+/** Код кімнати з поля квитка: лише цифри, максимум CODE_LEN (spec 2.6). Посилання розпізнає roomLink. */
 export function roomCode(s: string): string {
-  return (s.match(/\/r\/(\d{4})/)?.[1] ?? s.replace(/\D/g, '')).slice(0, 4);
+  return s.replace(/\D/g, '').slice(0, CODE_LEN);
+}
+/** id кімнати зі вставленого посилання …/r/<id> або null. */
+export function roomLink(s: string): string | null {
+  const id = s.match(/\/r\/([A-Za-z0-9]{4,24})(?![A-Za-z0-9])/)?.[1];
+  return id ?? null;
 }
 
 /** Категорія множини для українських чисел: one, few, many, other. */

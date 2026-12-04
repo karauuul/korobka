@@ -1,6 +1,7 @@
 // Сокет кімнати (spec v2 2.9, 4.2; v1 3.4, 3.5): /ws?room=CODE, welcome, room.state, ack, hb, bye,
 // send() з id і обіцянкою ack, перепідключення з backoff, watchdog, visibilitychange, online, pageshow, перевірка build.
 import { rebase } from '../shared/attention.ts';
+import { isCode } from '../shared/text.ts';
 import { CLOSE, type ClientMsg, type RoomView, type ServerMsg } from '../shared/protocol.ts';
 import { skewClock } from './clock.ts';
 import { arrivals } from './presence.ts';
@@ -40,7 +41,7 @@ export function connect() {
   if (get().back) set(noBack());   // зв’язок знову рветься посеред м’ятної смуги: вона ховається одразу
   first = true;   // перший знімок нового сокета без руху: хто прийшов, поки зв’язку не було, просто вже сидить
   clock.reset();
-  const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${get().code}`);
+  const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${get().id}`);
   ws = s;
   heard = Date.now();
   watch();
@@ -161,7 +162,7 @@ function onClose(code: number) {
     clearTimeout(dog);
     backOnline();
     if (code === CLOSE.KICKED) return void location.assign('/');
-    if (code === CLOSE.NO_ROOM) return void location.replace(`/?gone=${get().code}`);
+    if (code === CLOSE.NO_ROOM) return void location.replace(`/?gone=${isCode(get().id) ? get().id : ''}`);
     // посадку теж скасовує; кешована кімната йде разом із профілем, інакше крок профілю тримав би увагу сесії й Wake Lock
     if (code === CLOSE.NO_PROFILE) return set({ me: null, room: null, peek: null, arrived: [], landing: false, offline: false });
     if (code === CLOSE.FULL) return set({ full: true });

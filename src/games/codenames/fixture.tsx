@@ -31,7 +31,7 @@ const ALL = [...FIVE, ...MORE];
 
 // `live` іде за `online`: фікстури позначають відсутніх лише `online: false`
 const room = (all: MemberView[], hostId = 'ivan', evening: Played[] = [], members = all.map((m) => ({ ...m, live: m.online }))): RoomView =>
-  ({ code: '4821', rev: 1, now: 0, hostId, ownerId: hostId, pick: 'codenames', members, ready: members.filter((m) => m.online).length, session: null, evening });
+  ({ id: 'Ab3dE9xY2q', code: '4821', rev: 1, now: 0, hostId, ownerId: hostId, pick: 'codenames', members, ready: members.filter((m) => m.online).length, session: null, evening });
 // вечір підсумків: сині виграють утретє поспіль (Іван і Катя), Оля сиділа в помаранчевих у першій
 const P = (team: 'a' | 'b' | null, b: string[], a: string[], at: number, reason = 'all'): Played => ({
   game: 'codenames', players: [...a, ...b], winners: team === 'b' ? b : team === 'a' ? a : [], team, reason,

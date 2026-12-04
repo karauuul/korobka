@@ -7,11 +7,12 @@ import { randomInt } from 'node:crypto';
 import { pipeline } from 'node:stream';
 import { createGzip, gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
-import { GAMES, READY, isGame } from '../games/meta.ts';
+import { GAMES, GAME_IDS, READY, isGame } from '../games/meta.ts';
 import { codenames } from '../games/codenames/rules.ts';
 import { CLOSE, type Champ, type Friends, type IndexBoot, type Person, type ProfileUpdate, type RateRow, type RoomBoot, type UserId } from '../shared/protocol.ts';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { S } from '../shared/strings/index.ts';
+import { isCode, isRoomId } from '../shared/text.ts';
 import { ProfileBody, SESSION_KEY, newUserId, readSid, sidClear, sidCookie } from './auth.ts';
 import { createGoogle, googleFromEnv, safeNext, type GoogleConf } from './google.ts';
 import { injectBoot, renderRoom } from './boot.ts';
@@ -20,7 +21,14 @@ import { VT_HUSH_CSP } from './vt-hush.ts';
 import { createHub, type Clock, type Defs } from './rooms.ts';
 
 const DIST = resolve(import.meta.dirname, '../../dist');
-const MAX_ROOMS = 300;
+// Живих кімнат у пам’яті одного процесу; на більшому сервері власник піднімає змінною (council fable 5.1)
+const MAX_ROOMS = Number(process.env.MAX_ROOMS) || 300;
+// CSRF і CSP від однієї адреси: Origin має збігатися з PUBLIC_URL (слеш у кінці відкидаємо). Без PUBLIC_URL (локально) порівнюємо
+// з Host цього ж запиту, але за NPM з TLS браузер шле https-origin, тож у проді без PUBLIC_URL кожен POST і /ws мовчки давав би 403
+const ORIGIN = process.env.PUBLIC_URL?.replace(/\/+$/, '') || undefined;
+if (process.env.NODE_ENV === 'production' && !ORIGIN) throw new Error('PUBLIC_URL обов’язковий у проді, див. .env.example');
+// Сокет на тому самому хості, що й сторінка: connect-src з PUBLIC_URL, тож переїзд на інший домен не ламає /ws (council N F)
+const WS_ORIGIN = ORIGIN ? ORIGIN.replace(/^http/, 'ws') : '';
 // Серверний реєстр правил; тести передають власний через start({ games }).
 const GAME_DEFS: Defs = { codenames };
 
@@ -30,8 +38,8 @@ const TYPES: Record<string, string> = {
   '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
 };
 const SECURITY = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' " + VT_HUSH_CSP + "; img-src 'self' data: https://cdn.discordapp.com; " +
-    "connect-src 'self' wss://korobka.katr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; " +
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' " + VT_HUSH_CSP + "; img-src 'self' data:; " +
+    `connect-src 'self'${WS_ORIGIN && ` ${WS_ORIGIN}`}; style-src 'self' 'unsafe-inline'; font-src 'self'; ` +
     "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'same-origin',
@@ -66,18 +74,15 @@ const NOT_FOUND = '<!doctype html><html lang="uk"><meta charset="utf-8"><meta na
   `<main><a href="/" aria-label="${S.homeAria}">коробка</a><h1>${S.notFound}</h1></main>`;
 const notFound = (res: ServerResponse) => send(res, 404, NOT_FOUND, TYPES['.html'], 'no-cache');
 
-// X-Real-IP ставить NPM. Віримо йому лише від loopback чи docker bridge (172.16/12), інакше беремо адресу сокета.
-const PROXY = /^(::ffff:)?(127\.|172\.(1[6-9]|2\d|3[01])\.)|^::1$/;
+// X-Real-IP ставить NPM. Віримо йому лише від адреси проксі: за замовчуванням loopback чи docker bridge (172.16/12), інший проксі
+// на іншому хості задає TRUST_PROXY регуляркою адреси (council neon 5.1), інакше беремо адресу сокета.
+const PROXY = process.env.TRUST_PROXY ? new RegExp(process.env.TRUST_PROXY) : /^(::ffff:)?(127\.|172\.(1[6-9]|2\d|3[01])\.)|^::1$/;
 function clientIp(req: IncomingMessage) {
   const addr = req.socket.remoteAddress ?? '';
   const real = req.headers['x-real-ip'];
   return PROXY.test(addr) && typeof real === 'string' && real ? real : addr;
 }
 
-// CSRF: Origin має збігатися з PUBLIC_URL (слеш у кінці відкидаємо). Без PUBLIC_URL (локально) порівнюємо з Host цього ж запиту,
-// але за NPM з TLS браузер шле https-origin, тож у проді без PUBLIC_URL кожен POST і /ws мовчки давав би 403: краще не стартувати.
-const ORIGIN = process.env.PUBLIC_URL?.replace(/\/+$/, '') || undefined;
-if (process.env.NODE_ENV === 'production' && !ORIGIN) throw new Error('PUBLIC_URL обов’язковий у проді, див. .env.example');
 function sameOrigin(req: IncomingMessage) {
   const ok = req.headers.origin === (ORIGIN ?? `http://${req.headers.host}`);
   if (!ok) log('origin_rejected', { origin: req.headers.origin ?? null, url: req.url });
@@ -121,11 +126,13 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string
 /** Сервер на port (0 = будь-який вільний) з БД у dataDir. close() шле bye і 1012 сокетам і закриває БД (SIGTERM, тести).
  *  clock: час кімнат (тести рухають його явно), hub: кімнати для перевірок у тестах. */
 export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS, hostGrace = undefined as number | undefined, resume = undefined as number | undefined, touchEvery = undefined as number | undefined, clock = undefined as Clock | undefined,
+  /** Генератор кодів кімнат: тести перевидають той самий код. */
+  codes = undefined as (() => string) | undefined,
   /** Вхід Google: з env (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PUBLIC_URL) або null без входу. Тести дають підставного провайдера;
    *  без publicUrl адреса повернення http://127.0.0.1:<порт> цього ж сервера. */
   google = googleFromEnv() as (Omit<GoogleConf, 'publicUrl'> & { publicUrl?: string }) | null } = {}) {
   const db = openDb(dataDir);
-  const hub = createHub(db, games, log, BUILD, { hostGrace, resume, touchEvery, clock });
+  const hub = createHub(db, games, log, BUILD, { hostGrace, resume, touchEvery, clock, codes });
   let oidc: ReturnType<typeof createGoogle> | null = null;   // після listen: тестовий сервер знає свій порт лише тоді
 
   /** sid з cookie або новий (v1 р. 8): рядок users з’являється лише з першим POST /api/profile. Гість, чиє злиття з акаунтом
@@ -186,7 +193,8 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   function friendsOf(me: UserId): Friends {
     const rows = db.friendsOf(me), known = new Set(rows.map((r) => r.id));
     const pick = (f: (r: (typeof rows)[number]) => boolean) => rows.filter(f).flatMap((r) => person(r.id) ?? []);
-    const friends = pick((r) => !!r.ok);
+    const ok = pick((r) => !!r.ok), on = hub.present(ok.map((f) => f.id));
+    const friends = ok.map((f) => (on.has(f.id) ? { ...f, room: true } : f));
     const played = db.coPlayers(me).filter((x) => !known.has(x.id) && db.isAccount(x.id)).flatMap((x) => person(x.id) ?? []);
     return { friends, incoming: pick((r) => !r.ok && r.asker !== me), outgoing: pick((r) => !r.ok && r.asker === me), played, rating: rating(me, friends.map((f) => f.id)) };
   }
@@ -232,25 +240,29 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
 
   // Повернення того самого вечора (product-v3, розділ 3): лише остання чинна кімната, без списку старих
   const backRoom = (me: NonNullable<ReturnType<typeof hub.profile>>) => {
-    for (const { code } of db.userRooms(me.id)) {
-      const r = hub.peek(code);
+    for (const { id } of db.userRooms(me.id)) {
+      const r = hub.peek(id);
       if (r) return r;
     }
     return null;
   };
-  const indexBoot = (id: UserId | null, gone?: string): IndexBoot => {
+  const indexBoot = (id: UserId | null, gone?: string | null): IndexBoot => {
     const me = hub.profile(id), r = me ? backRoom(me) : null;
     return {
       me,
-      room: r && { code: r.code, game: r.game, members: r.members.map(({ id: m, name, avatar, online, wins }) => ({ name, avatar, online, wins, me: m === me!.id })) },
-      ...(gone && /^\d{4}$/.test(gone) ? { gone } : {}),
+      room: r && {
+        id: r.id, code: r.code, game: r.game, host: r.members.some((m) => m.host && m.id === me!.id), owner: r.owner === me!.id,
+        members: r.members.map(({ id: m, name, avatar, online, wins, host }) => ({ id: m, name, avatar, online, wins, host, me: m === me!.id })),
+      },
+      // ?gone без цифр: закрита кімната з новим id; цифри лише в старого цифрового посилання
+      ...(gone != null && !r ? { gone: isCode(gone) ? gone : '' } : {}),
       auth: authOf(id),
       champs: champs(id, r),
     };
   };
-  const roomBoot = (me: ReturnType<typeof hub.profile>, code: string): RoomBoot | null => {
-    const r = hub.peek(code);
-    return r && { me, code, game: r.game, startedAt: r.startedAt, now: Date.now(), present: r.members.filter((m) => m.online).map(({ name, avatar, host }) => ({ name, avatar, host })) };
+  const roomBoot = (me: ReturnType<typeof hub.profile>, id: string): RoomBoot | null => {
+    const r = hub.peek(id);
+    return r && { me, id, code: r.code, game: r.game, startedAt: r.startedAt, now: Date.now(), present: r.members.filter((m) => m.online).map(({ name, avatar, host }) => ({ name, avatar, host })) };
   };
 
   async function createRoom(req: IncomingMessage, res: ServerResponse) {
@@ -261,17 +273,12 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     // дає першу готову: кімната однаково відкриється, а гру можна змінити в підготовці
     let want: unknown;
     try { want = ((await readJson(req, 256, true)) as { game?: unknown } | null)?.game; } catch { return json(res, 400, { error: 'bad_request' }); }
-    const pick = isGame(want) && READY.includes(want) && games[want] ? want : READY.find((g) => games[g]) ?? Object.keys(GAMES)[0];
-    const owner = identify(req, res), now = Date.now();
-    // Колізію ловить PRIMARY KEY таблиці rooms; 50 промахів поспіль означає, що вільних кодів майже немає
-    for (let i = 0; i < 50; i++) {
-      const code = String(randomInt(1000, 10000));
-      if (db.createRoom(code, owner, pick, now, now)) {
-        log('room_created', { room: code });
-        return json(res, 201, { code });
-      }
-    }
-    json(res, 503, { error: 'full' });
+    const pick = isGame(want) && READY.includes(want) && games[want] ? want : READY.find((g) => games[g]) ?? GAME_IDS[0];
+    // Колізію коду ловить UNIQUE; 50 промахів поспіль означає, що вільних кодів майже немає
+    const made = hub.create(identify(req, res), pick);
+    if (!made) return json(res, 503, { error: 'full' });
+    log('room_created', { room: made.id });
+    json(res, 201, made);
   }
 
   async function postProfile(req: IncomingMessage, res: ServerResponse) {
@@ -298,15 +305,15 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     }
     if (get && (p === '/' || p === '/index.html')) {
       const page = read('index.html');
-      const boot = indexBoot(identify(req, res), u.searchParams.get('gone') ?? undefined);
+      const boot = indexBoot(identify(req, res), u.searchParams.get('gone'));
       return html(req, res, page && injectBoot(page.replace(/(property="og:image" content=")\//, (_, a) => a + absolute(req, '/')), boot));
     }
-    // Fallback boot для dev (HTML віддає Vite) і bfcache: той самий JSON, що й у сторінці; ?room=CODE дає boot кімнати
+    // Fallback boot для dev (HTML віддає Vite) і bfcache: той самий JSON, що й у сторінці; ?room=<id> дає boot кімнати
     if (get && p === '/api/boot') {
-      const id = identify(req, res), me = hub.profile(id), code = u.searchParams.get('room');
-      if (code === null) return json(res, 200, indexBoot(id, u.searchParams.get('gone') ?? undefined));
+      const id = identify(req, res), me = hub.profile(id), room = u.searchParams.get('room');
+      if (room === null) return json(res, 200, indexBoot(id, u.searchParams.get('gone')));
       if (over(req, 'room', CODES)) return json(res, 429, { error: 'rate' });
-      const boot = /^\d{4}$/.test(code) ? roomBoot(me, code) : null;
+      const boot = isRoomId(room) ? roomBoot(me, room) : null;
       if (!boot) charge(req, 'room');
       return boot ? json(res, 200, boot) : json(res, 404, { error: 'not_found' });
     }
@@ -362,25 +369,37 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     }
     if (req.method === 'POST' && p === '/api/rooms') return createRoom(req, res);
     // Вийти з кімнати з головної: як room.leave, лише для того, хто там учасник
-    if (req.method === 'POST' && (m = p.match(/^\/api\/rooms\/(\d{4})\/leave$/))) {
+    if (req.method === 'POST' && (m = p.match(/^\/api\/rooms\/([A-Za-z0-9]{4,24})\/leave$/))) {
       if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
       if (limited(req, 'leave', 30)) return json(res, 429, { error: 'rate' });
       const id = readSid(req.headers.cookie);
       return id && hub.leave(m[1], id) ? send(res, 204, '') : json(res, 404, { error: 'not_found' });
     }
-    if (get && (m = p.match(/^\/api\/rooms\/(\d{4})$/))) {
-      if (over(req, 'room', CODES)) return json(res, 429, { error: 'rate' });
-      const r = hub.peek(m[1]);
-      if (!r) charge(req, 'room');
-      return r ? json(res, 200, { count: r.members.filter((x) => x.online).length }) : json(res, 404, { error: 'not_found' });
+    // Меню гравця з головної (передати керування, прибрати): ті самі правила, що й room.crown / room.kick із сокета
+    if (req.method === 'POST' && (m = p.match(/^\/api\/rooms\/([A-Za-z0-9]{4,24})\/(crown|kick)$/))) {
+      if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
+      if (limited(req, 'manage', 30)) return json(res, 429, { error: 'rate' });
+      const id = readSid(req.headers.cookie);
+      let user: unknown;
+      try { user = ((await readJson(req, 256)) as { user?: unknown }).user; } catch { return json(res, 400, { error: 'bad_request' }); }
+      if (!id || typeof user !== 'string' || user.length > 64) return json(res, 400, { error: 'bad_request' });
+      const err = hub.manage(m[1], id, m[2] === 'crown' ? 'room.crown' : 'room.kick', user);
+      return err === null ? send(res, 204, '') : json(res, err === 'NO_ROOM' ? 404 : 409, { error: err });
     }
-    if (get && (m = p.match(/^\/r\/(\d{4})$/))) {
-      // Той самий кошик, що й GET /api/rooms/:code: /r/ відповідає на те саме питання «чи є кімната»
+    // Код з головної: id чинної кімнати (посилання й сокет живуть на ньому), скільки на зв’язку і чи є місце
+    if (get && (m = p.match(/^\/api\/rooms\/(\d+)$/)) && isCode(m[1])) {
+      if (over(req, 'room', CODES)) return json(res, 429, { error: 'rate' });
+      const found = hub.find(m[1]), r = found ? hub.peek(found) : null;
+      if (!r) charge(req, 'room');
+      return r ? json(res, 200, { id: r.id, count: r.members.filter((x) => x.online).length, full: r.full }) : json(res, 404, { error: 'not_found' });
+    }
+    if (get && (m = p.match(/^\/r\/([A-Za-z0-9]{4,24})$/))) {
+      // Лише за id: код чужої нової кімнати старе посилання не відкриє. Той самий кошик, що й код: те саме питання «чи є кімната»
       if (over(req, 'room', CODES)) return send(res, 429, S.codeTooMany);
       const boot = roomBoot(hub.profile(identify(req, res)), m[1]);
       if (!boot) {
         charge(req, 'room');
-        return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: `/?gone=${m[1]}` });
+        return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: `/?gone=${isCode(m[1]) ? m[1] : ''}` });
       }
       const page = read('room.html');
       // og:image та сама картинка зі знаком, що й на головній (v2 4.3)
@@ -410,7 +429,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     wss.handleUpgrade(req, socket, head, (ws) => {
       // Кадр понад maxPayload чи кривий UTF-8: ws сам закриває сокет (1009/1007), а без слухача 'error' падав би весь процес
       ws.on('error', (e) => log('ws_error', { msg: e.message }));
-      if (!/^\d{4}$/.test(code)) return ws.close(CLOSE.NO_ROOM);
+      if (!isRoomId(code)) return ws.close(CLOSE.NO_ROOM);
       // Вхід того, хто ще не учасник, іде в той самий кошик кодів, що /r/:code (v2 4.7)
       try { hub.connect(ws, readSid(req.headers.cookie), code, { over: () => over(req, 'room', CODES), miss: () => charge(req, 'room') }); } catch (e) {
         log('error', { ev: 'connect', room: code, msg: (e as Error).message, stack: (e as Error).stack });

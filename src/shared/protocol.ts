@@ -1,5 +1,5 @@
 // Протокол кімнати (spec v2 4.2, 4.3; конверт, ack, heartbeat і версія з v1 3.4).
-// Сокет: wss://korobka.katr.net/ws?room=4821. Відкриття сокета і є room.join, reconnect це той самий URL.
+// Сокет: wss://<PUBLIC_URL>/ws?room=<id>. Відкриття сокета і є room.join, reconnect це той самий URL. id незмінний, code лише 4 цифри для вводу.
 import type { GameId } from '../games/meta.ts';
 import type { Outcome } from '../games/types.ts';
 import type { Avatar } from './avatar.ts';
@@ -19,7 +19,7 @@ export type Played = Outcome & { game: GameId; startedAt: number; finishedAt: nu
 /** `online` для показу (з 12-секундним запасом тихого рестарту), `live` для правил: справді на зв’язку, як `online()` у start на сервері. */
 export type MemberView = { id: UserId; name: string; avatar: Avatar; online: boolean; live: boolean; wins: number; plays: number };
 export type RoomView = {
-  code: string; rev: number; now: number;
+  id: string; code: string; rev: number; now: number;
   hostId: UserId; ownerId: UserId | null; pick: GameId;
   members: MemberView[];                            // усі учасники, клієнт фільтрує за online; name уже з суфіксом «2»
   ready: number;                                    // скільки сяде за стіл при запуску: після рестарту online показує й тих, хто ще перепідключається
@@ -30,12 +30,15 @@ export type RoomView = {
   evening: Played[];                                // партії вечора від найдавнішої: «Вечір», «Остання гра», +N і серії
 };
 
-/** Людина чинної кімнати на головній: me лише в мене, wins перемоги цього вечора. */
-export type HomeMember = { name: string; avatar: Avatar; online: boolean; me: boolean; wins: number };
+/** Людина чинної кімнати на головній: me лише в мене, wins перемоги цього вечора, host: зараз керує (корона на плиті). id для меню
+ *  гравця того, хто керує (передати керування, прибрати): той самий, що всі учасники й так бачать у RoomView. */
+export type HomeMember = { id: UserId; name: string; avatar: Avatar; online: boolean; me: boolean; wins: number; host: boolean };
 /** Boot JSON сторінок (4.3). room: остання ще чинна кімната, куди можна повернутися того самого вечора (product-v3, розділ 3). */
 export type IndexBoot = {
   me: Profile | null;
-  room: { code: string; game: GameId | null; members: HomeMember[] } | null;
+  /** host: я зараз керую (меню гравця на плитах); owner: я власник (лише він передає керування). */
+  room: { id: string; code: string; game: GameId | null; members: HomeMember[]; host: boolean; owner: boolean } | null;
+  /** Посилання вело в закриту кімнату: «Кімната закрита»; цифри лише для старого цифрового посилання. */
   gone?: string;
   /** off: Google не налаштовано, кнопки немає; pending: акаунт є, але злиття з гостем чекає кінця партії (product-v3 розділ 2). */
   auth: 'off' | 'guest' | 'account' | 'pending';
@@ -45,13 +48,15 @@ export type IndexBoot = {
 export type Champ = { name: string; avatar: Avatar; wins: number; me: boolean };
 /** Людина в профілі: друг, запит, той, з ким грали. */
 export type Person = { id: UserId; name: string; avatar: Avatar };
+/** Друг у профілі: room, якщо зараз на зв’язку в якійсь кімнаті (присутність, без того, в якій). */
+export type Friend = Person & { room?: boolean };
 /** Рядок рейтингу серед мене й друзів за грою: рівні перемоги дають спільне місце. */
 export type RateRow = Person & { wins: number; plays: number; place: number; me: boolean };
 /** GET /api/friends (лише акаунт). played: акаунти, з якими була спільна завершена партія, ще не друзі й без запиту. */
-export type Friends = { friends: Person[]; incoming: Person[]; outgoing: Person[]; played: Person[]; rating: Partial<Record<GameId, RateRow[]>> };
+export type Friends = { friends: Friend[]; incoming: Person[]; outgoing: Person[]; played: Person[]; rating: Partial<Record<GameId, RateRow[]>> };
 /** startedAt: початок сесії, що йде (хвилини гри на кроці профілю); now: годинник сервера, від нього рахує клієнт. */
 export type RoomBoot = {
-  me: Profile | null; code: string; game: GameId | null; startedAt: number | null; now: number;
+  me: Profile | null; id: string; code: string; game: GameId | null; startedAt: number | null; now: number;
   present: { name: string; avatar: Avatar; host?: boolean }[];
 };
 

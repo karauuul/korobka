@@ -59,7 +59,7 @@ export function Bar({ room, me, inGame, offline, restarting, regained, back, ope
         {live && <Live status={live} onClick={ret} />}
         {crown && <Crown open={crown} />}
         <span className="capsule__sep" />
-        <span className="invite"><Invite code={room.code} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
+        <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
       </div>
       <Sound />
       <div className="me-chip">
@@ -81,7 +81,7 @@ export function MBar({ room, me, inGame, offline, restarting, regained, back, op
       {/* знак · «Запросити» з кодом: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
       <span className="mbar__id">
         <span className="logo logo--mark" role="img" aria-label="коробка"><i className="spark" aria-hidden="true" /></span>
-        <span className="invite"><Invite code={room.code} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
+        <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
       </span>
       <Sound />

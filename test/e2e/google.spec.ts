@@ -63,7 +63,7 @@ test('друзі після спільної партії: «+» у профіл
   await signIn(b, 'sub-b');
   const [ia, ib] = [await meId(a), await meId(b)];
   const db = openDb(dataDir);
-  const match = (won: string[]) => db.addMatch(null as unknown as string, 'codenames', JSON.stringify([ia, ib].map((id) => ({ id, won: won.includes(id) ? 1 : 0 }))), JSON.stringify({ players: [ia, ib], winners: won }), 1, Date.now());
+  const match = (won: string[]) => db.addMatch(null as unknown as string, 'codenames', [ia, ib].map((id) => ({ id, won: won.includes(id) ? 1 : 0, place: won.includes(id) ? 1 : 2 })), JSON.stringify({ players: [ia, ib], winners: won }), 1, Date.now());
   match([ib]);
   match([ib]);
   match([ia]);
