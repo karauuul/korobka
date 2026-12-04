@@ -37,5 +37,23 @@ export function roomLink(s: string): string | null {
   return id ?? null;
 }
 
+/** Нік: до NICK_MAX графем після cleanText (одна межа для полів і сервера; maxlength рахує UTF-16, тож емодзі різались раніше). */
+export const NICK_MAX = 16;
+const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('uk', { granularity: 'grapheme' }) : null;
+export const nickLen = (s: string) => (graphemes ? [...graphemes.segment(s)].length : [...s].length);
+/** Поле ніка: зайві графеми відрізаються, пробіли й решта лишаються як набрані. */
+export function clipNick(s: string): string {
+  if (nickLen(cleanText(s)) <= NICK_MAX) return s;
+  const parts = graphemes ? [...graphemes.segment(s)].map((x) => x.segment) : [...s];
+  let out = '';
+  for (const p of parts) { if (nickLen(cleanText(out + p)) > NICK_MAX) break; out += p; }
+  return out;
+}
+/** Нік з дедуп-хвостом « 2»: обрізається основа, номер лишається видно (council: два «Максимілі…» не розрізнити). */
+export function nickParts(s: string): [string, string] {
+  const m = s.match(/^(.*\S)( \d{1,2})$/u);
+  return m ? [m[1], m[2]] : [s, ''];
+}
+
 /** Категорія множини для українських чисел: one, few, many, other. */
 export const pluralUk = new Intl.PluralRules('uk');

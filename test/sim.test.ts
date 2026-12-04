@@ -1680,6 +1680,10 @@ test('керування з головної: передати й прибрат
     assert.equal(await post(B, 'kick', C.me), 409);              // не керує
     assert.equal(await post(new Bot('чужий'), 'kick', C.me), 400); // без профілю й sid
     assert.equal(await post(O, 'kick', O.me), 409);              // себе не прибирають
+    // «Грати» з головної: гру обирає лише той, хто керує, і лише гру, що вже готова
+    const pick = (bot: Bot, game: string) => bot.http('POST', `/api/rooms/${room}/pick`, { game }).then((r) => r.status);
+    assert.deepEqual([await pick(B, 'codenames'), await pick(O, 'detective'), await pick(O, 'nope'), await pick(O, 'codenames')], [409, 400, 400, 204]);
+    assert.equal((await O.until((x) => x.pick === 'codenames' && x.session !== null)).pick, 'codenames');
     assert.equal(await post(O, 'kick', C.me), 204);
     assert.equal(await C.closeCode(), CLOSE.KICKED);
     await O.until((x) => !x.members.some((m) => m.id === C.me));

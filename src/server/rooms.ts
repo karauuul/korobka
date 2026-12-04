@@ -555,12 +555,12 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
 
   /** Керування з головної (POST /api/rooms/:id/{crown,kick}): ті самі правила handle(), що й із сокета, лише без сокета того,
    *  хто керує. Відмова кодом handle(); після вдалого прибирання сокети прибраного закриваються, як із кімнати. */
-  function manage(id: string, by: UserId, t: 'room.crown' | 'room.kick', user: UserId): string | null {
+  function manage(id: string, by: UserId, m: { t: 'room.crown' | 'room.kick'; user: UserId } | { t: 'room.pick'; game: GameId }): string | null {
     const r = load(id);
     if (!r || !r.members.has(by)) return 'NO_ROOM';
-    const code = handle(r, by, { t, id: 'http', user });
+    const code = handle(r, by, { ...m, id: 'http' });
     if (code) return code;
-    if (t === 'room.kick') closeUser(r, user, CLOSE.KICKED);
+    if (m.t === 'room.kick') closeUser(r, m.user, CLOSE.KICKED);
     broadcast(r);
     return null;
   }

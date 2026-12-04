@@ -121,11 +121,16 @@ for (const w of [1440, 390] as const) {
     await host.waitForURL(new RegExp(`/r/${id}$`));
     await host.goto('/');
     // вихід без зв’язку: кімната лишається, вихід можна повторити (рев’ю #34)
+    // «Вийти» питає вдруге: перший тап лише показує «Так, вийти»
     await host.route('**/api/rooms/*/leave', (r) => r.abort());
+    await slot.locator('.leave').click();
+    await expect(slot).toHaveClass(/is-leave/);
+    await expect(slot.locator('.leave')).toHaveText(/Так, вийти/);
     await slot.locator('.leave').click();
     await expect(slot.locator('#code-l')).toHaveText('Немає зв’язку');
     await expect(slot).toHaveClass(/is-room/);
     await host.unroute('**/api/rooms/*/leave');
+    await slot.locator('.leave').click();
     await slot.locator('.leave').click();
     await expect(slot).not.toHaveClass(/is-room/);
     await expect(slot.getByRole('button', { name: 'Покликати друзів' })).toBeVisible();

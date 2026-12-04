@@ -1,5 +1,6 @@
 // Рух головної (прототип «Друзі на весь зріст», home-final): Web Animations лише над transform і opacity.
-// prefers-reduced-motion: жодної анімації, стан змінюється одразу.
+// Три яруси тривалості (T): 160 мс відгук на дотик, 320 мс зміна стану, 480 мс вхід плити. Поява EO, зникнення EIN.
+// prefers-reduced-motion: лише прозорість не довше 120 мс, без зсувів і затримок.
 
 export const EO = 'cubic-bezier(.22,1,.36,1)';
 export const EIO = 'cubic-bezier(.65,0,.35,1)';
@@ -12,17 +13,27 @@ export const SOFT = 'linear(0,.08 4%,.32 10%,.66 18%,.9 26%,1.02 34%,1.04 40%,1.
 const reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 /** Без руху: користувач попросив або ми малюємо стан одразу (перший кадр). */
 export const still = () => !!reduce?.matches;
+export const T = { tap: 160, state: 320, enter: 480 } as const;
 
 /** Анімація із затримкою тримає перший кадр до старту (fill backwards): без стрибків. */
 export function A(el: Element | null | undefined, kf: Keyframe[], o: number | KeyframeAnimationOptions = {}) {
-  if (!el || still() || typeof el.animate !== 'function') return null;
-  return el.animate(kf, { duration: 420, easing: EO, fill: 'backwards', ...(typeof o === 'number' ? { duration: o } : o) });
+  if (!el || typeof el.animate !== 'function') return null;
+  const opt: KeyframeAnimationOptions = { duration: T.state, easing: EO, fill: 'backwards', ...(typeof o === 'number' ? { duration: o } : o) };
+  if (still()) {
+    const fade = kf.map((k) => (k.opacity === undefined ? null : { opacity: k.opacity, offset: k.offset }));
+    if (fade.some((k) => !k) || fade.length < 2) return null;   // рух без прозорості: стан одразу
+    return el.animate(fade as Keyframe[], { duration: Math.min(120, Number(opt.duration) || 120), easing: 'linear', fill: opt.fill });
+  }
+  return el.animate(kf, opt);
 }
 export const bump = (el: Element | null | undefined, h = 8) =>
-  A(el, [{ transform: 'none' }, { transform: `translateY(${-h}px)`, offset: 0.3 }, { transform: 'none' }], { duration: 560, easing: SOFT });
+  A(el, [{ transform: 'none' }, { transform: `translateY(${-Math.min(h, 6)}px)`, offset: 0.35 }, { transform: 'none' }], { duration: T.state, easing: EO });
 export const pop = (el: Element | null | undefined, delay = 0) =>
-  A(el, [{ transform: 'translateY(40%) scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, easing: SPR, delay });
+  A(el, [{ transform: 'translateY(30%) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO, delay });
 export const drop = (el: Element | null | undefined, delay = 0) =>
-  A(el, [{ transform: 'translateY(-140%)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 640, easing: SPR, delay });
-export const shake = (el: Element | null | undefined, k = 1) =>
-  A(el, [{ transform: 'none' }, { transform: `translateX(${-8 * k}px)` }, { transform: `translateX(${7 * k}px)` }, { transform: `translateX(${-4 * k}px)` }, { transform: `translateX(${2 * k}px)` }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
+  A(el, [{ transform: 'translateY(-140%)', opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: SPR, delay });
+/** Помилка: ±4 px за 280 мс, k лише зменшує амплітуду. */
+export const shake = (el: Element | null | undefined, k = 1) => {
+  const a = 4 * Math.min(1, k);
+  return A(el, [{ transform: 'none' }, { transform: `translateX(${-a}px)` }, { transform: `translateX(${a}px)` }, { transform: `translateX(${-a / 2}px)` }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
+};

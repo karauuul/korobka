@@ -3,7 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { COLORS, PATTERNS, SHAPES } from '../shared/avatar.ts';
 import type { ProfileUpdate, UserId } from '../shared/protocol.ts';
-import { cleanText } from '../shared/text.ts';
+import { cleanText, nickLen, NICK_MAX } from '../shared/text.ts';
 
 // У проді секрет обов’язковий; локально й у тестах сталий, тож sid переживає рестарт сервера.
 const SECRET = process.env.SESSION_SECRET || 'dev-secret-not-for-production';
@@ -29,11 +29,10 @@ export const sidClear = `sid=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${SECURE
 export const sidCookie = (id: UserId) =>
   `sid=${Buffer.from(id).toString('base64url')}.${sign(id)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=34560000${SECURE}`;
 
-const graphemes = new Intl.Segmenter('uk', { granularity: 'grapheme' });
 export const ProfileBody: z.ZodType<ProfileUpdate> = z.object({
   name: z.string().max(200).transform(cleanText).refine((n) => {
-    const len = [...graphemes.segment(n)].length;
-    return len >= 1 && len <= 16;
+    const len = nickLen(n);
+    return len >= 1 && len <= NICK_MAX;
   }),
   avatar: z.object({ c: z.literal([...COLORS]), s: z.enum(SHAPES), p: z.enum(PATTERNS) }),
 });

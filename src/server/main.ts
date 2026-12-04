@@ -375,15 +375,23 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       const id = readSid(req.headers.cookie);
       return id && hub.leave(m[1], id) ? send(res, 204, '') : json(res, 404, { error: 'not_found' });
     }
-    // Меню гравця з головної (передати керування, прибрати): ті самі правила, що й room.crown / room.kick із сокета
-    if (req.method === 'POST' && (m = p.match(/^\/api\/rooms\/([A-Za-z0-9]{4,24})\/(crown|kick)$/))) {
+    // Меню гравця й «Грати» з головної (передати керування, прибрати, обрати гру): ті самі правила, що й room.* із сокета
+    if (req.method === 'POST' && (m = p.match(/^\/api\/rooms\/([A-Za-z0-9]{4,24})\/(crown|kick|pick)$/))) {
       if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
       if (limited(req, 'manage', 30)) return json(res, 429, { error: 'rate' });
       const id = readSid(req.headers.cookie);
-      let user: unknown;
-      try { user = ((await readJson(req, 256)) as { user?: unknown }).user; } catch { return json(res, 400, { error: 'bad_request' }); }
-      if (!id || typeof user !== 'string' || user.length > 64) return json(res, 400, { error: 'bad_request' });
-      const err = hub.manage(m[1], id, m[2] === 'crown' ? 'room.crown' : 'room.kick', user);
+      let body: { user?: unknown; game?: unknown };
+      try { body = (await readJson(req, 256)) as typeof body; } catch { return json(res, 400, { error: 'bad_request' }); }
+      const { user, game } = body ?? {};
+      if (!id) return json(res, 400, { error: 'bad_request' });
+      let err: string | null;
+      if (m[2] === 'pick') {
+        if (!isGame(game) || !READY.includes(game)) return json(res, 400, { error: 'bad_request' });
+        err = hub.manage(m[1], id, { t: 'room.pick', game });
+      } else {
+        if (typeof user !== 'string' || user.length > 64) return json(res, 400, { error: 'bad_request' });
+        err = hub.manage(m[1], id, { t: m[2] === 'crown' ? 'room.crown' : 'room.kick', user });
+      }
       return err === null ? send(res, 204, '') : json(res, err === 'NO_ROOM' ? 404 : 409, { error: err });
     }
     // Код з головної: id чинної кімнати (посилання й сокет живуть на ньому), скільки на зв’язку і чи є місце

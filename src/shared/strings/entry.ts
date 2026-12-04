@@ -33,6 +33,13 @@ export const entry = {
   need: (n: number) => `+${n}`,
   needAria: (n: number) => `Бракує: ${players(n)}`,
   winsAria: (n: number) => `Перемог: ${n}`,
+  /** Пігулка замість «Грати» в кімнаті в того, хто не керує: «Запускає Іван». */
+  startsBy: 'Запускає',
+  moreAria: (n: number) => `Ще ${players(n)}`,
+  leaveShort: 'Вийти',
+  linkShort: 'Посилання',
+  /** Друг зараз у якійсь кімнаті (присутність з сервера). */
+  friendHere: 'у кімнаті',
 
   // Google, друзі, рейтинг (home-final PR 2)
   signInGoogle: 'Увійти через Google',
