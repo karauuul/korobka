@@ -75,7 +75,12 @@ export type ClientMsg =
   | { t: 'game.end'; id: string }                   // той, хто керує
   | { t: 'room.kick' | 'room.crown'; id: string; user: UserId }   // той, хто керує
   | { t: 'room.leave'; id: string }
+  | { t: 'chat.say'; id: string; text: string }     // будь-який учасник, і глядач; ack без rev++ і без знімка
+  | { t: 'chat.react'; id: string; e: number }      // індекс у REACTIONS (shared/chat.ts)
   | { t: 'hb' };
+
+/** Рядок чату столу: знімок автора на мить повідомлення (автор міг уже вийти). n росте й через рестарт (від часу), за ним «непрочитане». */
+export type ChatLine = { n: number; by: UserId; name: string; avatar: Avatar; text: string; at: number };
 
 export type ServerMsg =
   // pending: цей гість чекає злиття з акаунтом (product-v3 розділ 2): клієнт питає HTTP, щоб сервер злив і дав sid акаунта
@@ -85,10 +90,14 @@ export type ServerMsg =
   | { t: 'ack'; id: string; ok: true; rev: number }
   | { t: 'ack'; id: string; ok: false; code: string }   // ErrorCode або код GameError гри
   | { t: 'hb'; now: number }
-  | { t: 'bye'; reason: 'restart' };
+  | { t: 'bye'; reason: 'restart' }
+  // чат і реакції поза RoomView: без rev і без знімка. history одразу після welcome кожного сокета замінює список
+  | { t: 'chat.history'; lines: ChatLine[] }
+  | { t: 'chat'; line: ChatLine }
+  | { t: 'react'; by: UserId; e: number };
 
 /** Коди відмов платформи. NOT_HOST і IN_SESSION spec не називає (decisions-log 2026-10-08). */
-export type ErrorCode = 'BAD_ACTION' | 'INTERNAL' | 'NOT_HOST' | 'NO_SESSION' | 'IN_SESSION' | 'NEED_PLAYERS';
+export type ErrorCode = 'BAD_ACTION' | 'INTERNAL' | 'NOT_HOST' | 'NO_SESSION' | 'IN_SESSION' | 'NEED_PLAYERS' | 'SLOW';   // SLOW: тротлінг чату й реакцій
 
 /** Коди закриття: на них клієнт не перепідключається. На 1012 (рестарт) пробує кожні 500 мс, на решту backoff. */
 export const CLOSE = {

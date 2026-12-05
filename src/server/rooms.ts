@@ -5,7 +5,8 @@ import type { WebSocket } from 'ws';
 import { z } from 'zod';
 import { GAMES, isGame, type GameId } from '../games/meta.ts';
 import { GameError, type Ctx, type GameDef, type Memory, type Outcome } from '../games/types.ts';
-import { CLOSE, type ClientMsg, type MemberView, type Played, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
+import { CHAT_KEEP, CHAT_RAW, RATE, REACTIONS, allow, cleanChat } from '../shared/chat.ts';
+import { CLOSE, type ChatLine, type ClientMsg, type MemberView, type Played, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
 import { CODE_LEN } from '../shared/text.ts';
 import { dedupeOutcome, swapDeep, swapId, type Db, type RoomRow } from './db.ts';
 
@@ -40,6 +41,8 @@ type Room = {
   resumed: Set<UserId>;                                      // були онлайн у мить зупинки попереднього процесу: онлайн до bootAt + resume
   kicked: Set<UserId>;                                       // прибрані до нового вечора; у SQLite у memory.kicked, рестарт пам’ятає
   ring: object[];                                            // останні 100 дій, дамп при неочікуваній помилці
+  chat: ChatLine[];                                          // останні CHAT_KEEP рядків чату, лише в пам’яті (рестарт їх губить)
+  rate: Map<UserId, { say: number[]; react: number[] }>;     // тротлінг чату й реакцій на людину, не на сокет
 };
 
 const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
@@ -52,6 +55,8 @@ const Msg: z.ZodType<ClientMsg> = z.discriminatedUnion('t', [
   z.object({ t: z.literal('room.kick'), id: Id, user: Id }),
   z.object({ t: z.literal('room.crown'), id: Id, user: Id }),
   z.object({ t: z.literal('room.leave'), id: Id }),
+  z.object({ t: z.literal('chat.say'), id: Id, text: z.string().max(CHAT_RAW) }),
+  z.object({ t: z.literal('chat.react'), id: Id, e: z.number().int().min(0).max(REACTIONS.length - 1) }),
   z.object({ t: z.literal('hb') }),
 ]);
 
@@ -141,6 +146,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     delete r.memory.kicked;
     r.eveningAt = now;
     r.evening = [];
+    r.chat = [];
     db.setEvening(now, r.id);
   }
 
@@ -198,6 +204,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       stats: new Map(db.stats(id).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
       eveningAt: row.evening_at, evening: db.played(id, row.evening_at).map(played),
       clients: new Set(), away: new Map(), resumed: resumedOf(id), kicked: new Set(memory.kicked), ring: [],
+      chat: [], rate: new Map(),
     };
     legacyEnd(r, row);
     evening(r, clock.now());
@@ -335,6 +342,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     r.members.delete(u);
     r.away.delete(u);
     r.resumed.delete(u);
+    r.rate.delete(u);
     // пішов насовсім: з історії капітанів вечора геть, інакше вона росте з кожним гостем (офлайн лишаються)
     if (r.memory.captained) r.memory.captained = r.memory.captained.filter((p) => p !== u);
     db.removeMember(r.id, u);
@@ -433,6 +441,27 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     return null;
   }
 
+  /** Чат і реакції столу (decisions-log 2026-12-05): будь-який учасник, і глядач; прибраний сюди не доходить (onMessage, connect).
+   *  Публічні для кімнати, тож ідуть усім сокетам однаково. Текст не пишеться ні в ring, ні в лог. */
+  function talk(r: Room, by: UserId, m: Extract<ClientMsg, { t: 'chat.say' | 'chat.react' }>): string | null {
+    const now = clock.now();
+    let rt = r.rate.get(by);
+    if (!rt) r.rate.set(by, (rt = { say: [], react: [] }));
+    if (m.t === 'chat.react') {
+      if (!allow(rt.react, now, RATE.react)) return 'SLOW';
+      for (const c of r.clients) send(c.ws, { t: 'react', by, e: m.e });
+      return null;
+    }
+    const text = cleanChat(m.text), p = names(byJoined(r)).get(by);
+    if (!text || !p) return 'BAD_ACTION';
+    if (!allow(rt.say, now, RATE.say)) return 'SLOW';
+    const line: ChatLine = { n: Math.max(now, (r.chat.at(-1)?.n ?? 0) + 1), by, name: p.name, avatar: p.avatar, text, at: now };
+    r.chat.push(line);
+    if (r.chat.length > CHAT_KEEP) r.chat.splice(0, r.chat.length - CHAT_KEEP);
+    for (const c of r.clients) send(c.ws, { t: 'chat', line });
+    return null;
+  }
+
   function onMessage(r: Room, c: Client, raw: string) {
     if (stopped || c.ws.readyState !== c.ws.OPEN) return;
     const now = clock.now();
@@ -443,6 +472,11 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     try { m = Msg.parse(JSON.parse(raw)); } catch { return c.ws.close(CLOSE.BAD_MSG); }
     if (m.t === 'hb') return;
     if (!r.members.has(c.user)) return c.ws.close(CLOSE.KICKED);
+    // чат і реакції повз рушій: без commit, rev++ і знімка; відмова (тротлінг, порожнє) м’яка, сокет живе
+    if (m.t === 'chat.say' || m.t === 'chat.react') {
+      const code = talk(r, c.user, m);
+      return send(c.ws, code ? { t: 'ack', id: m.id, ok: false, code } : { t: 'ack', id: m.id, ok: true, rev: r.rev });
+    }
     const code = handle(r, c.user, m);
     send(c.ws, code ? { t: 'ack', id: m.id, ok: false, code } : { t: 'ack', id: m.id, ok: true, rev: r.rev });
     if (code) return;
@@ -501,6 +535,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       if (c.user === r.ownerId) clock.after(hostGrace + 50, () => broadcast(r));
     });
     send(ws, { t: 'welcome', me, build, now, ...(db.pendingOf(me.id) ? { pending: true as const } : {}) });
+    send(ws, { t: 'chat.history', lines: r.chat });   // і на перепідключення: клієнт замінює список, а не дописує
     // Хто з’являється онлайн під час сесії, іде в def.join() за правилами гри; для того, хто вже за столом, join нічого не робить
     if (r.session && !mine.length && defs[r.session.game]?.join) run(r, { by: me.id, join: true }, (def, s, cx) => def.join!(s, me.id, cx));
     // перший, хто зайшов у кімнату без сесії (нова кімната, новий вечір): підготовка обраної гри одразу
@@ -641,6 +676,10 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
         r.members.set(to, Math.min(joined, r.members.get(to) ?? Infinity));
       }
       for (const set of [r.resumed, r.kicked]) if (set.delete(from)) set.add(to);
+      for (const l of r.chat) if (l.by === from) l.by = to;
+      const rt = r.rate.get(from);
+      if (rt && !r.rate.has(to)) r.rate.set(to, rt);
+      r.rate.delete(from);
       const away = r.away.get(from);
       r.away.delete(from);
       if (away !== undefined && !r.away.has(to) && !hasSocket(r, to)) r.away.set(to, away);
@@ -650,6 +689,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
         c.user = to; c.sent = '';
         if (me) send(c.ws, { t: 'welcome', me, build, now: clock.now() });
       }
+      if (r.chat.some((l) => l.by === to)) for (const c of r.clients) send(c.ws, { t: 'chat.history', lines: r.chat });   // свої рядки гостя тепер мої
       r.stats = new Map(db.stats(r.id).map((x) => [x.user, { wins: x.wins, plays: x.plays }]));
       commit(r);
       broadcast(r);
