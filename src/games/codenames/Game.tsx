@@ -68,8 +68,8 @@ type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; play
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
   const phone = usePhone(), play = usePlayPhone();
   const [err, setErr] = useState<string | null>(null);
-  // щойно з головної: дошка (лобі чи партії) летить з плити гри (shared/fly.ts)
-  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.band__art .art__vt') ?? document.querySelector<HTMLElement>('.cn-board')), []);
+  // щойно з головної: дошка (лобі чи партії) летить з плити гри (shared/fly.ts); на широкому дереві плита це стіл з доком
+  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.band__art .art__vt') ?? document.querySelector<HTMLElement>('.cn .table') ?? document.querySelector<HTMLElement>('.cn-board')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);
