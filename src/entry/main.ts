@@ -399,12 +399,18 @@ function paintSeats() {
     if (!mine && host) {
       nameInto($('.by-n', by), host.name);
       by.setAttribute('aria-label', `${S.startsBy} ${host.name}`);
-      // довгий нік: пігулка бере все місце поруч з фішками, далі кегль меншає (до 12), і лише тоді нік скорочується.
+      // довгий нік: пігулка бере все місце поруч з фішками, далі кегль меншає (до 12); не влазить і так: два рядки,
+      // корона й «Запускає» над ніком, і нік знову крупніший (до 15, не менше 12). Лише тоді нік скорочується.
       // Ширину напису міряє полотно, а не сама пігулка: її кегль міняється з переходом, і посеред нього вимір був би старим
       // Ширина ряду теж з розкладки (плита гри мінус поля), бо сама плита посеред перебудови ще старої ширини
       const room = gamesW() - 2 * (phone() ? 18 : 24) - $('.seats', el).offsetWidth - 10, fixed = 64;   // поля, корона й проміжки не меншають разом з кеглем
-      const text = textW(S.startsBy, 15) + textW(host.name, 15, 700) + 2;
-      by.style.fontSize = room > fixed && fixed + text > room ? `${Math.max(12, Math.floor((15 * (room - fixed) * 10) / text) / 10)}px` : '';
+      const nw = textW(host.name, 15, 700) * 1.03 + 2, text = textW(S.startsBy, 15) * 1.03 + nw, fit = (w: number, x: number) => Math.max(12, Math.min(15, Math.floor((15 * w * 10) / x) / 10));
+      // полотно міряє на кілька відсотків вужче, ніж браузер малює дробовий кегль, звідси запас 3%
+      const two = room > fixed && fixed + (text * 12) / 15 > room, pad = 30;   // у два рядки ліворуч і праворуч лише поля
+      let px = room > fixed && fixed + text > room ? fit(room - fixed, text) : 15;
+      if (two) px = fit(room - pad, nw);
+      by.classList.toggle('is-2', two);
+      by.style.fontSize = px < 15 ? `${px}px` : '';
     }
     // «Грати»: поза кімною веде створити її; у кімнаті, коли людей мало, лише показує, скільки бракує
     const go = $('.go', el), need = GAMES[id].min - ppl.length, off = inRoom() && need > 0;

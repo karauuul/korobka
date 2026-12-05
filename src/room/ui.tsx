@@ -85,18 +85,39 @@ export function Ring({ me, others, fresh, name }: { me: Avatar; others: { id: st
 /** Модальний dialog закривається тим самим рухом, яким відкрився, назад (160 мс, лише transform і opacity), і тоді close():
  *  панель і поповер гаснуть і сідають, аркуш на телефоні їде вниз, тло гасне. Без руху (prefers-reduced-motion) закривається одразу.
  *  Лише для відмови (Escape, тап по тлу, хрестик) і дій, що не міняють екран: дія, яка відкриває щось своє, закриває dialog одразу. */
+/** Рух назад для dialog: аркуш на телефоні вниз, поповер у джерело, панель вниз і гасне. */
+const outKf = (d: HTMLElement): Keyframe[] => (matchMedia(PHONE).matches ? [{ transform: 'none' }, { transform: 'translateY(100%)' }]
+  : d.classList.contains('is-at') ? [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '.9' }]
+    : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px) scale(.985)' }]);
 export function shut(d: HTMLDialogElement | null | undefined) {
   if (!d?.open || d.dataset.out) return;
   if (still() || typeof d.animate !== 'function') return d.close();
   d.dataset.out = '1';
-  const sheet = matchMedia(PHONE).matches;
-  const kf: Keyframe[] = sheet ? [{ transform: 'none' }, { transform: 'translateY(100%)' }]
-    : d.classList.contains('is-at') ? [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '.9' }]
-      : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px) scale(.985)' }];
   const back = d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, pseudoElement: '::backdrop', fill: 'forwards' });
-  const a = d.animate(kf, { duration: 160, easing: EIN, fill: 'forwards' });
+  const a = d.animate(outKf(d), { duration: 160, easing: EIN, fill: 'forwards' });
   // після close() рух знімаємо: якщо той самий вузол відкриють знову, він не лишиться прозорим
   const end = () => { delete d.dataset.out; d.close(); a.cancel(); back.cancel(); };
+  a.finished.then(end, end);
+}
+/** Дія, що міняє екран (завершити партію, перемішати): dialog закривається одразу, тож сторінка вже не inert і фокус стає на нове,
+ *  а той самий рух назад грає його копія поверх сторінки: без натисків, без фокуса, схована від читачів екрана, і тло гасне разом з нею. */
+export function shutNow(d: HTMLDialogElement | null | undefined) {
+  if (!d?.open) return;
+  if (still() || typeof d.animate !== 'function' || d.dataset.out) return d.close();
+  const r = d.getBoundingClientRect(), cs = getComputedStyle(d), kf = outKf(d);
+  const veil = document.createElement('div');
+  veil.style.cssText = `position:fixed;inset:0;z-index:99;pointer-events:none;background:${getComputedStyle(d, '::backdrop').backgroundColor}`;
+  const g = d.cloneNode(true) as HTMLDialogElement;
+  for (const e of [g, ...g.querySelectorAll('[id]')]) e.removeAttribute('id');
+  g.inert = true;
+  g.setAttribute('aria-hidden', 'true');
+  g.style.cssText += `;position:fixed;inset:auto;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:100;` +
+    `pointer-events:none;animation:none;transform-origin:${cs.transformOrigin}`;
+  d.close();
+  document.body.append(veil, g);
+  veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+  const a = g.animate(kf, { duration: 160, easing: EIN, fill: 'forwards' });
+  const end = () => { veil.remove(); g.remove(); };
   a.finished.then(end, end);
 }
 /** Escape: замість миттєвого закриття той самий рух назад. */

@@ -11,7 +11,7 @@ import { useSure } from '../shared/sure.ts';
 import { hostActionsOf } from './games.ts';
 import type { GameStatus, HostAction, PlayerAction } from './game-props.ts';
 import { send } from './net.ts';
-import { Av, Invite, Live, Nick, Sound, Who, anchorOf, cls, lightDismiss, menuable, shut, softCancel, useMedia, useMenu, type Anchor } from './ui.tsx';
+import { Av, Invite, Live, Nick, Sound, Who, anchorOf, cls, lightDismiss, menuable, shut, shutNow, softCancel, useMedia, useMenu, type Anchor } from './ui.tsx';
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. crown: лише в того, хто керує, поки йде сесія.
  *  live: стан сесії, поверх якої людина дивиться на кімнату (пігулка замість «←», ret повертає в гру). */
@@ -133,7 +133,7 @@ export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; 
   });
   return (
     <dialog className="pm glass pm--host" ref={ref} onClose={onClose} onCancel={softCancel} onClick={lightDismiss} aria-label={S.hostMenu}>
-      <HostActs acts={acts} sid={sid} end={end} close={() => ref.current?.close()} />
+      <HostActs acts={acts} sid={sid} end={end} close={() => shutNow(ref.current)} />
       <a className="pm__act" href={`/rules/${game}`} target="_blank" rel="noopener" onClick={() => shut(ref.current)}><i className="i i-rules" />{S.rules}</a>
     </dialog>
   );
@@ -143,8 +143,8 @@ export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; 
  *  міняє екран переходом (shared/vt.ts), а повторний тап нікуди не дійде, бо підтвердження приймається лише через 400 мс після озброєння.
  *  Решта (перемішати) чекає ack зі знімком (net.ts) з відкритим меню, і поки дія в дорозі, другий тап нічого не шле; відмова в рядку меню.
  *  Озброєння скидає нова сесія чи scope пункту (хід, партія); кнопки лишаються тими самими вузлами, тож фокус не губиться.
- *  Тому після дії меню закривається одразу, без руху назад (shut лише для відмови: Escape, тап по тлу, правила): поки модальний dialog
- *  відкритий, решта сторінки inert, і фокус на те, що дія відкрила (заголовок підсумків), не став би.
+ *  Тому після дії сам dialog закривається одразу (shutNow): поки модальний dialog відкритий, решта сторінки inert, і фокус на те, що дія
+ *  відкрила (заголовок підсумків), не став би. Рух назад грає його копія без натисків і фокуса.
  *  ponytail: одне озброєння на меню, бо пункт із sure поки один (завершити). */
 function HostActs({ acts, sid, end, close }: { acts: HostAction[]; sid: string; end: (msg: HostAction['msg']) => void; close: () => void }) {
   const [sure, tap] = useSure(`${sid}:${acts.map((h) => `${h.key}=${h.scope ?? ''}`).join()}`);
