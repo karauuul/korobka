@@ -1,7 +1,7 @@
 // Повна партія Змовника через UI: 5 контекстів (телефони й десктоп), справжній сервер і сокети, колода заглушок поза продом.
 // Кімната, вибір гри, лобі, коротка партія до підсумків. Що перевіряється з DOM кожної сторінки: слово бачать лише ведучий і детективи,
 // конверт однаковий у всіх ролей, чужі картки до обговорення лежать сорочкою, голоси приховані до вердикту, штамп на змовнику.
-// Окремо 8 гравців на 375: стіл без горизонтального скролу. Знімки: E2E_SHOTS=<тека> (390, 1024, 1440).
+// Окремо 8 гравців: на 375 без горизонтального скролу, на 1440 і 1024 без вертикального. Знімки: E2E_SHOTS=<тека> (390, 1024, 1440).
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,7 +27,7 @@ async function shot(p: P, name: string, sizes: readonly (readonly [number, numbe
     await p.page.setViewportSize({ width, height });
     await p.page.evaluate(() => document.fonts.ready);
     await p.page.waitForTimeout(300);
-    await p.page.screenshot({ path: join(SHOTS, `dc-${name}-${width}.png`), scale: 'css', animations: 'disabled', fullPage: true });
+    await p.page.screenshot({ path: join(SHOTS, `dc-${name}-${width}.png`), scale: 'css', animations: 'disabled' });
   }
   await p.page.setViewportSize(was);
 }
@@ -51,7 +51,7 @@ const errors: string[] = [];
 
 async function player(browser: Browser, name: string, width: number): Promise<P> {
   const phone = width < 768;
-  const ctx = await browser.newContext(phone ? { viewport: { width, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width, height: 900 } });
+  const ctx = await browser.newContext(phone ? { viewport: { width, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width, height: width < 1440 ? 768 : 900 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
@@ -67,6 +67,26 @@ const role = (p: P) => p.page.locator('main.dc-play').getAttribute('data-role');
 const html = (p: P) => p.page.evaluate(() => document.documentElement.outerHTML.toLocaleLowerCase('uk'));
 
 /** Кімната на n гравців зі Змовником: той, хто керує, створює й обирає гру, решта входить посиланням. */
+/** Десктоп (від 1024): партія у вікні без вертикального скролу, рука й головна дія видно цілком. */
+async function fits(all: P[], label: string, more: readonly (readonly [number, number])[] = []) {
+  for (const p of all) {
+    const was = p.page.viewportSize()!;
+    if (was.width < 1024) continue;
+    for (const [width, height] of [[was.width, was.height] as const, ...more]) {
+      await p.page.setViewportSize({ width, height });
+      const m = await p.page.evaluate(() => {
+        const bottom = (q: string) => [...document.querySelectorAll(q)].reduce((b, e) => Math.max(b, e.getBoundingClientRect().bottom), 0);
+        return { sh: document.documentElement.scrollHeight, ih: innerHeight, hand: bottom('.dc-hand .dc-card'), act: bottom('.dc-act .btn, .dc-final__act .btn, .dc-final__act .hold') };
+      });
+      const at = `${p.name} ${width}×${height}, ${label}`;
+      expect(m.sh, `${at}: без вертикального скролу`).toBeLessThanOrEqual(m.ih);
+      expect(m.hand, `${at}: рука у вікні`).toBeLessThanOrEqual(m.ih);
+      expect(m.act, `${at}: дія у вікні`).toBeLessThanOrEqual(m.ih);
+    }
+    await p.page.setViewportSize(was);
+  }
+}
+
 async function room(browser: Browser, names: [string, number][], base: string): Promise<P[]> {
   const [[hn, hw], ...rest] = names;
   const host = await player(browser, hn, hw);
@@ -132,6 +152,7 @@ async function round(all: P[], ri: number, shots: boolean) {
   if (shots) await shot(ap, 'word-ap');
   await ap.page.getByRole('button', { name: 'Роздати конверти' }).click();
   for (const p of all) await expect.poll(() => phase(p)).toBe('play');
+  await fits(all, 'хід');
 
   // ролі й слово лише з DOM кожної сторінки; конверт закритий однаковий у всіх
   const roles = await Promise.all(all.map(role));
@@ -178,6 +199,7 @@ async function round(all: P[], ri: number, shots: boolean) {
   }
   expect(n).toBe(2 * (all.length - 1) + 1);
   for (const p of all) await expect.poll(() => phase(p)).toBe('discuss');
+  await fits(all, 'обговорення', ri === 0 ? [[1280, 720], [1920, 1080], [1024, 768], [1440, 900]] : []);
   // обговорення: слово відкрите всім, усі картки лицем
   for (const p of all) {
     await expect(p.page.locator('.dc-word__w')).toHaveText(word.toLocaleUpperCase('uk'));
@@ -186,6 +208,7 @@ async function round(all: P[], ri: number, shots: boolean) {
   if (shots) await shotsOf(all, 'discuss');
   await ap.page.getByRole('button', { name: 'До голосування' }).click();
   for (const p of all) await expect.poll(() => phase(p)).toBe('vote');
+  await fits(all, 'голосування');
 
   // таємне голосування: кожен детектив обирає досьє; до кінця жодна сторінка не бачить чужих голосів
   const voters = all.filter((_, i) => roles[i] !== 'ap');
@@ -212,6 +235,7 @@ async function round(all: P[], ri: number, shots: boolean) {
     await expect.poll(() => phase(p)).toMatch(/^(word|over)$/);
     if ((await phase(p)) === 'word') await expect(p.page.locator('.dc-dos.is-x .dc-stamp')).toHaveText('У змові');
   }
+  if ((await phase(all[0])) === 'word') await fits(all, 'вердикт');
   if (shots) {
     await shotsOf(all, 'verdict');
     await view(all[1], 'verdict');
@@ -254,6 +278,7 @@ test('Змовник: коротка партія на 5 до підсумків
       for (const p of all) expect(await noSideScroll(p), `${p.name}: без горизонтального скролу ${await wide(p)}`).toBe(true);
     }
     for (const p of all) await expect.poll(() => phase(p)).toBe('over');
+    await fits(all, 'підсумки', [[1280, 720], [1024, 768]]);
     for (const p of all) await expect(p.page.locator('.dc-score li')).toHaveCount(5);
     await shotsOf(all, 'final');
     await expect(olia.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
@@ -266,13 +291,13 @@ test('Змовник: коротка партія на 5 до підсумків
   }
 });
 
-test('Змовник: 8 гравців на 375 без горизонтального скролу', async ({ browser }) => {
+test('Змовник: 8 гравців, на 375 без горизонтального скролу, на десктопі без вертикального', async ({ browser }) => {
   test.setTimeout(180_000);
   const srv = await start({ port: 0, dataDir: mkdtempSync(join(tmpdir(), 'korobka-e2e-dc8-')) });
   const base = `http://localhost:${srv.port}`;
   let all: P[] = [];
   try {
-    all = await room(browser, ['Іван', 'Оля', 'Марко', 'Денис', 'Ліна', 'Олександра-Марія', 'Тарас', 'Ніна'].map((n) => [n, 375] as [string, number]), base);
+    all = await room(browser, ['Іван', 'Оля', 'Марко', 'Денис', 'Ліна', 'Олександра-Марія', 'Тарас', 'Ніна'].map((n) => [n, n === 'Тарас' ? 1440 : 375] as [string, number]), base);
     expect(await noSideScroll(all[0])).toBe(true);
     await all[0].page.getByRole('button', { name: 'Почати' }).click();
     const ap = await turnOf(all, /^Твій хід: слово/);
@@ -286,7 +311,9 @@ test('Змовник: 8 гравців на 375 без горизонтальн�
       await expect(p.page.locator('.dc-strip__s')).not.toHaveText(/^Твій хід$/);
     }
     for (const p of all) expect(await noSideScroll(p), `${p.name}: без горизонтального скролу`).toBe(true);
+    await fits(all, '8 гравців', [[1024, 768], [1280, 720]]);
     await shot(all[1], 'eight', [[375, 812]]);
+    await shot(all[6], 'eight', [[1440, 900], [1024, 768]]);
   } finally {
     for (const p of all) await p.ctx.close();
     await srv.close();

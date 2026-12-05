@@ -447,7 +447,7 @@ function Table(c: Ctx & { endSession: () => void }) {
         <section className={`dc-plate dc-plate--table${recap ? ' is-recap' : ''}`} aria-label={S.dcApCards}>
           <ApSeat {...c} sh={sh} zoomOf={zoomOf} round={round} />
         </section>
-        <ol className="dc-dossier" aria-label={S.dcTable}>
+        <ol className="dc-dossier" aria-label={S.dcTable} style={{ '--cols': sh.others.length <= 4 ? 2 : sh.others.length <= 6 ? 3 : 4 } as CSSProperties}>
           {sh.others.map((p) => <Dossier key={p} {...c} p={p} sh={sh} cur={cur} round={round} zoomOf={zoomOf}
             pick={voting && p !== me && p !== v.ap && v.seats.includes(p) ? () => setTarget(p) : undefined} chosen={target === p} />)}
         </ol>

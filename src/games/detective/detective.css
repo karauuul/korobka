@@ -263,22 +263,28 @@ button.dc-place--free .dc-place__slot{border-color:var(--dc-amb);color:var(--dc-
   .dc-dossier{grid-template-columns:repeat(3,minmax(0,1fr))}
   .dc-strip__s{font-size:20px}
 }
+/* від 1024: уся партія у вікні без прокрутки (як Кодові імена). Застосунок на висоту вікна, стіл у рядку minmax(0,1fr), картки
+   плити й досьє від висоти контейнера (cqh), рука від висоти вікна (dvh); дія під рукою завжди видна */
 @media (min-width:1024px){
-  .dc{padding-bottom:24px}
-  .dc-play{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"strip strip" "plate dossier" "hand hand" "act act";
-    column-gap:28px;row-gap:20px;align-items:start}
-  .dc-play[data-phase="over"]{grid-template-columns:minmax(0,1fr);grid-template-areas:"strip" "final"}
-  .dc-strip{grid-area:strip}
-  .dc-plate--table{grid-area:plate;align-self:stretch;justify-content:center;padding-block:28px calc(24px + var(--pe))}
-  .dc-plate__c{width:clamp(140px,14vw,200px)}
-  .dc-dossier{grid-area:dossier;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app[data-game="detective"].app--play{height:100dvh;min-height:600px}
+  .dc{padding-bottom:0}
+  .dc-play{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"strip strip" "plate dossier" "hand hand" "act act";
+    grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:28px;row-gap:14px}
+  .dc-play[data-phase="over"]{grid-template-columns:minmax(0,1fr);grid-template-areas:"strip" "final";grid-template-rows:auto minmax(0,1fr)}
+  .dc-strip{grid-area:strip;min-height:0}
+  .dc-plate--table{grid-area:plate;min-height:0;justify-content:center;container-type:size;padding-block:16px calc(14px + var(--pe))}
+  .dc-plate__c{width:min(calc(50cqw - 16px),calc((100cqh - 60px) * 2 / 3),230px)}
+  .dc-dossier{grid-area:dossier;min-height:0;container-type:size;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px}
+  .dc-dos__in{min-height:0;gap:8px}
+  .dc-dos__cards{grid-template-columns:repeat(2,auto);justify-content:center}
+  /* картка досьє: половина колонки або висота рядка мінус шапка й поля, що менше */
+  .dc-dos__c{width:min(calc((100cqw - (var(--cols,2) - 1) * 12px) / var(--cols,2) / 2 - 18px),calc(((100cqh - 12px) / 2 - 64px) * 2 / 3),130px)}
   .dc-hand{grid-area:hand;margin:0;padding:0;overflow:visible}
-  .dc-hand__row{width:auto;justify-content:center;gap:14px;padding-top:12px}
-  .dc-hand .dc-card{width:clamp(96px,10.5vw,150px)}
-  .dc-final{grid-area:final}
+  .dc-hand__row{width:auto;justify-content:center;gap:12px;padding:12px 0 0}
+  .dc-hand .dc-card{width:calc(clamp(90px,16dvh,190px) * 2 / 3)}
   .dock.dc-act,.dock.dc-dock,.dock.dc-final__act{position:static;padding:0;background:none}
   .dc-act{grid-area:act}
-  .dc-act .dock__in{max-width:640px;margin:0 auto}
+  .dc-act .dock__in{max-width:640px;margin:0 auto;padding:0}
   .dc-dock .dock__in,.dc-final__act .dock__in{max-width:none;margin:0}
   .dc-dock .dock__in .btn--primary,.dc-final__act .dock__in .btn--primary{flex:none;padding:0 28px}
   .dc-dock .dock__in .hold,.dc-final__act .dock__in .hold{flex:none}
@@ -288,16 +294,17 @@ button.dc-place--free .dc-place__slot{border-color:var(--dc-amb);color:var(--dc-
   .dc-plate--lobby{grid-area:plate;height:260px}
   .dc-seats{grid-area:seats}
   .dc-dock{grid-area:dock}
-  .dc-final{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-areas:"score gallery" "act gallery";column-gap:28px;align-items:start}
-  .dc-score{grid-area:score}
-  .dc-gallery{grid-area:gallery}
+  /* підсумки: рахунок і галерея прокручуються кожен у себе, сторінка стоїть */
+  .dc-final{grid-area:final;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) auto;
+    grid-template-areas:"score gallery" "act gallery";column-gap:28px;row-gap:16px}
+  .dc-score{grid-area:score;min-height:0;overflow-y:auto;padding:5px;margin:-5px;scrollbar-width:thin}
+  .dc-score li{flex:none}
+  .dc-gallery{grid-area:gallery;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  .dc-gallery li{flex:none}
   .dc-final__act{grid-area:act}
 }
 @media (min-width:1280px){
-  .dc-dossier{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .dc-dossier:not(:has(>li:nth-child(5))){grid-template-columns:repeat(2,minmax(0,1fr))}
-  .dc-dossier:not(:has(>li:nth-child(5))) .dc-dos__cards{grid-template-columns:repeat(2,minmax(0,120px));justify-content:center}
-  .dc-plate__c{width:clamp(170px,13vw,220px)}
+  .dc-plate__c{width:min(calc(50cqw - 16px),calc((100cqh - 60px) * 2 / 3),250px)}
 }
 /* телефон: смуга з конвертом липне вгорі, конверт під рукою, поки рука внизу */
 @media (max-width:1023px){
