@@ -3,7 +3,7 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
-import { GAMES, type GameId } from '../games/meta.ts';
+import { GAMES, isGame, type GameId } from '../games/meta.ts';
 import { GameError, type Ctx, type GameDef, type Memory, type Outcome } from '../games/types.ts';
 import { CLOSE, type ClientMsg, type MemberView, type Played, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
 import { CODE_LEN } from '../shared/text.ts';
@@ -541,6 +541,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       full: ids.length >= MAX_MEMBERS,
       // гра «йде» лише від старту партії: підготовка є в кімнаті завжди й на вході та в розгортці посилання не рахується
       game: started ? cur!.game : null,
+      // обрана гра для прогріву чанка ще в HTML і до першого room.state
+      pick: cur?.game ?? (r ? r.pick : isGame(row!.pick) ? row!.pick : GAME_IDS[0]),
       // від старту партії (matchStartedAt), а не сесії: підготовка в кімнаті може стояти годинами. Сесія старої збірки без
       // відомого старту партії лишає початок сесії
       startedAt: started ? (cur!.startUnknown ? cur!.startedAt : cur!.matchStartedAt ?? cur!.startedAt) : null,

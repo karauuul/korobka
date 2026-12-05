@@ -696,6 +696,8 @@ async function createRoom(game?: GameId) {
   creating = true;
   const call = $('#slot .call');
   call.setAttribute('aria-busy', 'true');
+  // профіль і створення кімнати летять паралельно (sid уже в cookie з GET /), а не двома послідовними запитами
+  void push();
   let err: string = S.roomFailed;
   try {
     const r = await fetch('/api/rooms', {
@@ -737,6 +739,7 @@ let copyTimer: ReturnType<typeof setTimeout> | undefined;
  *  Посеред партії вибір не проходить, і кімната просто відкривається на ній. */
 async function play(game: GameId) {
   const room = st.room!;
+  void push();
   try {
     await fetch(`/api/rooms/${room.id}/pick`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game }), signal: AbortSignal.timeout(8000),

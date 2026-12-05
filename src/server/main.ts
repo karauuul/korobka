@@ -1,11 +1,10 @@
 // HTTP-сервер (spec v2 4.3, v1 3.8, 3.10): static з dist, boot і OG, кімнати, профіль, ліміти, WebSocket, SIGTERM.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createReadStream, readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { randomInt } from 'node:crypto';
-import { pipeline } from 'node:stream';
-import { createGzip, gzipSync } from 'node:zlib';
+import { brotliCompressSync, constants as zc, gzipSync } from 'node:zlib';
 import { WebSocketServer } from 'ws';
 import { GAMES, GAME_IDS, READY, isGame, type GameId } from '../games/meta.ts';
 import { codenames } from '../games/codenames/rules.ts';
@@ -17,7 +16,7 @@ import { S } from '../shared/strings/index.ts';
 import { isCode, isRoomId } from '../shared/text.ts';
 import { ProfileBody, SESSION_KEY, checkSid, newUserId, readSid, sidClear, sidCookie } from './auth.ts';
 import { createGoogle, googleFromEnv, safeNext, type GoogleConf } from './google.ts';
-import { injectBoot, renderRoom } from './boot.ts';
+import { injectBoot, renderRoom, type Preload } from './boot.ts';
 import { openDb } from './db.ts';
 import { VT_HUSH_CSP } from './vt-hush.ts';
 import { createHub, type Clock, type Defs } from './rooms.ts';
@@ -48,24 +47,41 @@ const SECURITY = {
 };
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
-const read = (rel: string) => { try { return readFileSync(join(DIST, rel), 'utf8'); } catch { return null; } };
+const textCache = new Map<string, string | null>();
+const read = (rel: string) => {
+  if (!textCache.has(rel)) {
+    try { textCache.set(rel, readFileSync(join(DIST, rel), 'utf8')); } catch { textCache.set(rel, null); }
+  }
+  return textCache.get(rel) ?? null;
+};
 const BUILD = read('build.txt')?.trim() ?? 'dev';
+const PRELOAD: { games: Partial<Record<GameId, Preload>> } = (() => {
+  try { return JSON.parse(read('preload.json') ?? '{}'); } catch { return { games: {} }; }
+})();
+const OG_IMAGE = read('index.html')?.match(/property="og:image" content="([^"]+)"/)?.[1];
 const log = (ev: string, data: object = {}) => console.log(JSON.stringify({ ts: Date.now(), ev, ...data }));
 
 function send(res: ServerResponse, status: number, body: string | Buffer, type = TYPES['.txt'], cache = 'no-store', extra: Record<string, string> = {}) {
-  res.writeHead(status, { ...SECURITY, 'Content-Type': type, 'Cache-Control': cache, ...extra }).end(body);
+  const buf = typeof body === 'string' ? Buffer.from(body) : body;
+  res.writeHead(status, { ...SECURITY, 'Content-Type': type, 'Content-Length': buf.length, 'Cache-Control': cache, ...extra }).end(buf);
 }
 const json = (res: ServerResponse, status: number, data: unknown) => send(res, status, JSON.stringify(data), TYPES['.json']);
 
-// Бюджети spec 2.10 рахуються стиснутими, а NPM за замовчуванням CSS і JS не стискає, тож gzip робить застосунок.
-// ponytail: стискаємо на кожен запит; assets immutable і кешуються браузером, brotli на збірці, якщо колись знадобиться.
-const GZIP = /\.(html|js|css|svg|json|txt|webmanifest)$/;
-const gzip = (req: IncomingMessage) => /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+// Стиснення (br пріоритетний, далі gzip) робить сам Node: nginx лише проксує (docs/deploy.md).
+// Статика з dist/ кешується в пам’яті разом із попередньо стиснутими .br/.gz (vite.config.ts), HTML стискається динамічно.
+const COMPRESS = /\.(html|js|css|svg|json|txt|webmanifest)$/;
+const encoding = (req: IncomingMessage): 'br' | 'gzip' | null => {
+  const ae = String(req.headers['accept-encoding'] ?? '');
+  return /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : null;
+};
 const VARY = { Vary: 'Accept-Encoding' };
+const BR_FAST = { params: { [zc.BROTLI_PARAM_QUALITY]: 4, [zc.BROTLI_PARAM_MODE]: zc.BROTLI_MODE_TEXT } };
 function html(req: IncomingMessage, res: ServerResponse, body: string | null) {
   if (!body) return notFound(res);
-  if (!gzip(req)) return send(res, 200, body, TYPES['.html'], 'no-cache', VARY);
-  send(res, 200, gzipSync(body), TYPES['.html'], 'no-cache', { ...VARY, 'Content-Encoding': 'gzip' });
+  const enc = encoding(req);
+  if (enc === 'br') return send(res, 200, brotliCompressSync(body, BR_FAST), TYPES['.html'], 'no-cache', { ...VARY, 'Content-Encoding': 'br' });
+  if (enc === 'gzip') return send(res, 200, gzipSync(body), TYPES['.html'], 'no-cache', { ...VARY, 'Content-Encoding': 'gzip' });
+  send(res, 200, body, TYPES['.html'], 'no-cache', VARY);
 }
 // 404: один рядок і локап додому, без пояснень, куди йти далі. Кольори й шрифти «Іскри» (agent/design/v2/tokens.css).
 const NOT_FOUND = '<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
@@ -107,22 +123,46 @@ async function readJson(req: IncomingMessage, limit = 1024, empty = false): Prom
   return empty && !body.trim() ? null : JSON.parse(body);
 }
 
+type Asset = { raw: Buffer; br: Buffer | null; gz: Buffer | null; type: string; cache: string };
+const assetCache = new Map<string, Asset | null>();
+function loadAsset(file: string, p: string): Asset | null {
+  if (assetCache.has(file)) return assetCache.get(file)!;
+  let raw: Buffer;
+  try {
+    if (!statSync(file).isFile()) { assetCache.set(file, null); return null; }
+    raw = readFileSync(file);
+  } catch {
+    assetCache.set(file, null);
+    return null;
+  }
+  const readOpt = (ext: string) => { try { return readFileSync(file + ext); } catch { return null; } };
+  let br: Buffer | null = null, gz: Buffer | null = null;
+  if (COMPRESS.test(file)) {
+    br = readOpt('.br') ?? (raw.length >= 256 ? brotliCompressSync(raw, BR_FAST) : null);
+    gz = readOpt('.gz') ?? (raw.length >= 256 ? gzipSync(raw) : null);
+    if (br && br.length >= raw.length) br = null;
+    if (gz && gz.length >= raw.length) gz = null;
+  }
+  const immutable = /^\/(assets|fonts|img)\//.test(p) || /\.v\d+\.\w+$/.test(p);
+  const a: Asset = { raw, br, gz, type: TYPES[extname(file)] ?? 'application/octet-stream', cache: immutable ? IMMUTABLE : 'no-cache' };
+  assetCache.set(file, a);
+  return a;
+}
+
 function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
   let p: string;
   try { p = decodeURIComponent(pathname); } catch { return notFound(res); }
-  const file = resolve(DIST, '.' + p);
-  // HTML віддають лише маршрути з boot-ін’єкцією
-  if (p.includes('\0') || !file.startsWith(DIST + sep) || extname(file) === '.html') return notFound(res);
-  let size: number;
-  try { const st = statSync(file); if (!st.isFile()) return notFound(res); size = st.size; } catch { return notFound(res); }
-  const immutable = /^\/(assets|fonts|img)\//.test(p) || /\.v\d+\.\w+$/.test(p);
-  const gz = GZIP.test(file) && gzip(req);
-  res.writeHead(200, { ...SECURITY, ...VARY, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
-    'Cache-Control': immutable ? IMMUTABLE : 'no-cache', ...(gz ? { 'Content-Encoding': 'gzip' } : { 'Content-Length': size }) });
+  const file = resolve(DIST, '.' + p), ext = extname(file);
+  // HTML віддають лише маршрути з boot-ін’єкцією; .br/.gz і preload.json не віддаємо напряму
+  if (p.includes('\0') || !file.startsWith(DIST + sep) || ext === '.html' || ext === '.br' || ext === '.gz' || p === '/preload.json') return notFound(res);
+  const a = loadAsset(file, p);
+  if (!a) return notFound(res);
+  const enc = encoding(req);
+  const chosen = enc === 'br' && a.br ? { buf: a.br, enc: 'br' } : (enc === 'br' || enc === 'gzip') && a.gz ? { buf: a.gz, enc: 'gzip' } : { buf: a.raw, enc: null };
+  res.writeHead(200, { ...SECURITY, ...VARY, 'Content-Type': a.type, 'Content-Length': chosen.buf.length, 'Cache-Control': a.cache,
+    ...(chosen.enc ? { 'Content-Encoding': chosen.enc } : {}) });
   if (req.method === 'HEAD') return res.end();
-  // pipeline, а не pipe: помилка читання (файл зник між stat і open) закриває відповідь, а не валить процес
-  if (gz) pipeline(createReadStream(file), createGzip(), res, () => {});
-  else pipeline(createReadStream(file), res, () => {});
+  res.end(chosen.buf);
 }
 
 /** Сервер на port (0 = будь-який вільний) з БД у dataDir. close() шле bye і 1012 сокетам і закриває БД (SIGTERM, тести).
@@ -284,9 +324,12 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       film: film(r, rate),
     };
   };
-  const roomBoot = (me: ReturnType<typeof hub.profile>, id: string): RoomBoot | null => {
+  const roomBoot = (me: ReturnType<typeof hub.profile>, id: string): { boot: RoomBoot; pick: GameId } | null => {
     const r = hub.peek(id);
-    return r && { me, id, code: r.code, game: r.game, startedAt: r.startedAt, now: Date.now(), present: r.members.filter((m) => m.online).map(({ name, avatar, host }) => ({ name, avatar, host })) };
+    return r && {
+      boot: { me, id, code: r.code, game: r.game, startedAt: r.startedAt, now: Date.now(), present: r.members.filter((m) => m.online).map(({ name, avatar, host }) => ({ name, avatar, host })) },
+      pick: r.pick,
+    };
   };
 
   async function createRoom(req: IncomingMessage, res: ServerResponse) {
@@ -337,9 +380,9 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       const id = identify(req, res), me = hub.profile(id), room = u.searchParams.get('room');
       if (room === null) return json(res, 200, indexBoot(id, u.searchParams.get('gone')));
       if (over(req, 'room', CODES)) return json(res, 429, { error: 'rate' });
-      const boot = isRoomId(room) ? roomBoot(me, room) : null;
-      if (!boot) charge(req, 'room');
-      return boot ? json(res, 200, boot) : json(res, 404, { error: 'not_found' });
+      const found = isRoomId(room) ? roomBoot(me, room) : null;
+      if (!found) charge(req, 'room');
+      return found ? json(res, 200, found.boot) : json(res, 404, { error: 'not_found' });
     }
     if (get && p === '/api/me') {
       const me = hub.profile(readSid(req.headers.cookie));
@@ -428,15 +471,14 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     if (get && (m = p.match(/^\/r\/([A-Za-z0-9]{4,24})$/))) {
       // Лише за id: код чужої нової кімнати старе посилання не відкриє. Той самий кошик, що й код: те саме питання «чи є кімната»
       if (over(req, 'room', CODES)) return send(res, 429, S.codeTooMany);
-      const boot = roomBoot(hub.profile(identify(req, res)), m[1]);
-      if (!boot) {
+      const found = roomBoot(hub.profile(identify(req, res)), m[1]);
+      if (!found) {
         charge(req, 'room');
         return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: `/?gone=${isCode(m[1]) ? m[1] : ''}` });
       }
-      const page = read('room.html');
-      // og:image та сама картинка зі знаком, що й на головній (v2 4.3)
-      const image = read('index.html')?.match(/property="og:image" content="([^"]+)"/)?.[1];
-      return html(req, res, page && renderRoom(page, boot, image ? absolute(req, image) : ''));
+      const page = read('room.html'), game = found.boot.game ?? found.pick;
+      const pre = PRELOAD.games?.[game];
+      return html(req, res, page && renderRoom(page, found.boot, OG_IMAGE ? absolute(req, OG_IMAGE) : '', pre, game));
     }
     if (get && (m = p.match(/^\/rules\/(\w+)$/)) && isGame(m[1])) {
       const page = read('index.html');
