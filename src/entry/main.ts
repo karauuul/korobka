@@ -380,11 +380,11 @@ function slabEl(id: GameId) {
 /** Прев’ю-хід будуємо лише для гри, яку справді видно на весь блок: приховані ігри не створюють зайвий DOM на старті. */
 function ensurePreview(id: GameId) {
   if (previews.has(id)) return previews.get(id)!;
-  const g = GAMES[id], h = homeOf(id);
+  const h = homeOf(id);
   if (!h?.preview) return null;
   const el = $(`.gs[data-g="${id}"]`, gamesBox);
   if (!el) return null;
-  const soon = g.status === 'soon';
+  const soon = isSoon(id);
   const pv = h.preview({ phone, meChip: (size) => chip(me.avatar, size, { me: true }), done: (d) => { if (!soon) previewDone(id, d); } });
   previews.set(id, pv);
   $('.sl-f', el).insertBefore(pv.el, $('.gs-b', el));
