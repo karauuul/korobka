@@ -46,11 +46,11 @@ export function pending(id: GameId): Promise<unknown> | null {
 /** Перезавантаження після чанка, що не завантажився. WebKit (Safari, а на iPhone усі браузери) тримає такий модуль у кеші пам’яті:
  *  після reload і навіть переходу між сторінками він файла не просить, а одразу падає, і повтор нічого не дає, поки вкладку не закрито.
  *  Перезапит з cache: 'reload' міняє запис у кеші. Адреси чанків ігор лише в тексті завантажувачів glob (`() => import("./Game-….js")`):
- *  обірваний запит запису в resource timing не лишає. Звідти ж решта /assets/ сторінки (стилі гри, спільні чанки). Це лише шлях невдачі */
+ *  обірваний запит запису в resource timing не лишає. Стилі сторінки (і гри) з resource timing. Не довше 3 с: повтор не стоїть мертвим */
 export async function reload(auto = false) {
   const games = Object.values(MODULES).flatMap((f) => [...String(f).matchAll(/import\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => new URL(m[1], import.meta.url).href));
-  const seen = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /^\/assets\/[^/]+\.(?:js|css)$/.test(new URL(u).pathname));
-  await Promise.all([...new Set([...games, ...seen])].map((u) => fetch(u, { cache: 'reload', signal: AbortSignal.timeout(8000) }).catch(() => {})));
+  const css = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /^\/assets\/[^/]+\.css$/.test(new URL(u).pathname));
+  await Promise.all([...new Set([...games, ...css])].map((u) => fetch(u, { cache: 'reload', signal: AbortSignal.timeout(3000) }).catch(() => {})));
   if (!(auto && leaving)) location.reload();   // поки перезапитували, сторінку почали покидати: перехід не перебиваємо
 }
 
@@ -71,6 +71,11 @@ const never = () => new Promise<never>(() => {});
  *  потрібен екрану, інакше beforeunload завжди висів би на сторінці */
 let leaving = false;
 const onLeave = () => { leaving = true; };
+// iOS Safari beforeunload не шле: там вихід видно з кліку по посиланню (лого шапки), якого обробник не скасував
+const onLink = (e: MouseEvent) => {
+  const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+  if (a && !e.defaultPrevented && !a.getAttribute('target') && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaving = true;
+};
 
 /** vite:preloadError (чанк старої збірки зник після деплою, обрив): невдалий прогрів мовчить, а коли чанк потрібен екрану, перезавантаження. */
 export function onPreloadError(e: Event) {
@@ -91,9 +96,10 @@ export function gameView(id: GameId): GameView | null {
       if (spoiled) return reloadOnce() ? never() : Promise.reject(new Error(id));
       NEED.add(id);
       addEventListener('beforeunload', onLeave);
+      addEventListener('click', onLink);
       return load(id).finally(() => {
         NEED.delete(id);
-        if (!NEED.size) removeEventListener('beforeunload', onLeave);
+        if (!NEED.size) { removeEventListener('beforeunload', onLeave); removeEventListener('click', onLink); }
       }).catch((e) => (reloading ? never() : Promise.reject(e)));
     }));
   }
