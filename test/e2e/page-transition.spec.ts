@@ -194,3 +194,25 @@ test('правила з головної в тій самій вкладці: с
   // поза переходом імен немає: наступний перехід (у кімнату) летить столом, як завжди
   expect(await names(p)).toEqual([]);
 });
+
+test('з профілем з головної в кімнату: плита стоїть на місці, поки кімната вантажиться, дошка вилітає з неї; назад дошка летить у плиту', async ({ browser }) => {
+  const host = await enter(browser, { viewport: VP[1440] });
+  const url = host.url();
+  await host.goto('/');
+  await expect(host.getByRole('button', { name: 'Повернутися' })).toBeVisible();
+  await painted(host);
+  await host.getByRole('button', { name: 'Повернутися' }).click();
+  await host.waitForURL(url);
+  await expect(host.locator('.launch .band__art .art__vt')).toBeVisible();
+  // дошка вилітає: її рух іде (translate/scale), запис польоту прибрано, плита-заступник розтає й зникає
+  expect(await host.evaluate(() => [sessionStorage.getItem('kb-fly'), document.querySelector('.art__vt')!.getAnimations().length > 0 || document.querySelectorAll('.fly-ghost').length === 0])).toEqual([null, true]);
+  await expect(host.locator('.fly-ghost')).toHaveCount(0, { timeout: 5000 });
+  await settled(host);
+  expect(await names(host)).toEqual([]);
+  // назад: дошка лобі й плита головної під одним ім’ям, перехід парний
+  await painted(host);
+  await host.evaluate(() => location.assign('/'));
+  await host.waitForURL(/\/$/);
+  await settled(host);
+  expect(await names(host)).toEqual([]);
+});

@@ -410,9 +410,13 @@ html{-webkit-tap-highlight-color:transparent}
 ::view-transition{pointer-events:none}
 /* усі перельоти, між сторінками й усередині кімнати, 300 мс в обидва боки */
 ::view-transition-group(*){animation-duration:300ms;animation-timing-function:var(--ease-in-out)}
+/* стіл між сторінками: туди й назад тим самим рухом, що й політ дошки з плити (shared/fly.ts, ease-out), без паузи на старті */
+html.is-nav-vt::view-transition-group(table){animation-timing-function:var(--ease-out)}
 /* ім’я лише на час переходу між сторінками (html.is-nav-vt ставить і знімає вбудований скрипт, src/server/vt-hush.ts):
    поза ним імен немає, як і в переходах усередині кімнати (html.is-vt, room.css) */
 .is-nav-vt .door__table{view-transition-name:table}
+/* учасник з профілем у кімнату: плита-заступник на місці плити головної (shared/fly.ts), стара плита переходить у неї */
+.is-nav-vt:not(:has(.door__table)) .fly-ghost{view-transition-name:table}
 /* правила з головної в тій самій вкладці: сторінка правил виїжджає знизу поверх головної, назад з’їжджає вниз тим самим рухом.
    Лише на час переходу ім’я в кореня обох сторінок (головна: html.vt-rules ставить main.ts, коли йде на правила чи прийшла з них);
    стіл головної тоді без імені, інакше його знімок лишив би діру в знімку сторінки */

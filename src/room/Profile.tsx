@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
+import { drop } from '../shared/fly.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import type { Profile, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
@@ -90,6 +91,7 @@ export function ProfileStep() {
   const [p, setP] = useState<ProfileUpdate>(() => stored() ?? { name: '', avatar: randomAvatar(present.map((x) => x.avatar.c)) });
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [landing, setLanding] = useState(false);
   const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(drop, []);   // гостю стіл перелітає переходом між сторінками, а не з плити (shared/fly.ts)
   // Сокет закрився 4001 посеред посадки (cookie не збереглась): net скинув me і landing, форма та сама, тож спроба
   // скидається тут, інакше busy назавжди блокував би наступний Enter
   useEffect(() => {

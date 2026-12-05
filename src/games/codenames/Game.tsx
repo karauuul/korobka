@@ -6,6 +6,7 @@ import { streaks } from '../../shared/evening.ts';
 import { upperEm } from '../../shared/fit.ts';
 import { calm, cssMs, cssVar, flipFrom, flyBy, motion, pagePos } from '../../shared/flip.ts';
 import { busy } from '../../shared/vt.ts';
+import { pickup } from '../../shared/fly.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
@@ -66,6 +67,8 @@ type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; play
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
   const phone = usePhone(), play = usePlayPhone();
   const [err, setErr] = useState<string | null>(null);
+  // щойно з головної: дошка (лобі чи партії) летить з плити гри (shared/fly.ts)
+  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.band__art .art__vt') ?? document.querySelector<HTMLElement>('.cn-board')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);
