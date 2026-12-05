@@ -321,6 +321,7 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
     const mine = <T,>(rec: Record<PlayerId, T>): Record<PlayerId, T> => (over ? { ...rec } : own ? { [viewer!]: rec[viewer!] } : {});
     const plays: PlayView[] = r ? r.plays.map((p) => ({ by: p.by, pass: p.pass, card: open || p.by === viewer || p.by === r.ap ? p.card : null })) : [];
     return {
+      me: viewer,
       phase: s.phase, length: s.length,
       seats: [...s.seats],
       role,

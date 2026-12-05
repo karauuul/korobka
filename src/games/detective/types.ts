@@ -65,6 +65,7 @@ export type Role = 'ap' | 'detective' | 'conspirator' | 'player' | 'spectator';
 export type PlayView = { by: PlayerId; card: CardId | null; pass: 1 | 2 };
 
 export type View = {
+  me: PlayerId | null;                         // хто дивиться (свій id не таємниця)
   phase: Phase; length: Length;
   seats: PlayerId[];
   /** Моя роль у поточному раунді: player до слова ведучого, spectator поза столом. */
