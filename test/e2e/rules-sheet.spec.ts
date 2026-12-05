@@ -60,6 +60,11 @@ test('головна (десктоп): шторка правил, фокус-п�
   await expect(sheet.locator('.rs__lead')).toContainText('25');
   await expect(sheet.locator('.rs__ex')).toBeVisible();
   expect(new URL(p.url()).pathname).toBe('/');
+  // головна не вантажить room-kit.css: кнопка закриття й хрестик мають стилі з base.css, а не білий квадрат без рамки
+  const x = sheet.locator('.rs__close');
+  expect((await x.boundingBox())!.width).toBe(40);
+  await expect(x).not.toHaveCSS('border-top-width', '0px');
+  await expect(x.locator('.i-close')).not.toHaveCSS('mask-image', 'none');
 
   // бічна панель праворуч на десктопі
   const box = (await sheet.boundingBox())!;

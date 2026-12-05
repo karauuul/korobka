@@ -7,7 +7,6 @@
 .i-copy{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='8.5' y='8.5' width='12' height='12' rx='3'/><path d='M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5'/></svg>")}
 .i-edit{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/></svg>")}
 .i-play{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M7 4.9v14.2a1.2 1.2 0 0 0 1.8 1l11.6-7.1a1.2 1.2 0 0 0 0-2L8.8 3.9A1.2 1.2 0 0 0 7 4.9z'/></svg>")}
-.i-close{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><path d='M6 6l12 12M18 6 6 18'/></svg>")}
 .i-check{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m5 12.5 4.5 4.5L19 7.5'/></svg>")}
 .i-back{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M19 12H5M11 6l-6 6 6 6'/></svg>")}
 .i-leave{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h10'/></svg>")}
@@ -70,15 +69,6 @@
 
 /* ---------- кнопки ---------- */
 /* другорядна: легка випукла кнопка (світліший верх обідка й грань 2 px смугою знизу), розмір коробки той самий */
-.btn{--h:48px;height:var(--h);min-width:var(--h);padding:0 18px;border-radius:12px;display:inline-flex;align-items:center;
-  justify-content:center;gap:8px;font:600 15px/1 var(--font-body);white-space:nowrap;
-  transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
-.btn--secondary{background:var(--s2);color:var(--t1);border:1px solid var(--line);border-top-color:var(--line-2);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3)}
-.btn--secondary .i{color:var(--t2)}
-@media (hover:hover){.btn--secondary:not(:disabled,.is-off):hover{background-color:var(--s3)}}
-.btn--secondary:active{transform:translateY(1px)}
-.btn--icon{padding:0;width:var(--h)}
-.btn--sm{--h:40px;padding:0 14px;border-radius:10px}
 .btn--ghost{background:none;border-color:transparent;color:var(--t2);box-shadow:none}
 /* головна дія: лице над гранню кольору дії. Обидва шари псевдоелементами під вмістом, тож розмітка кнопки не міняється;
    грань звисає на --eh нижче коробки кнопки, сусідні кнопки рівняються по лицях */
