@@ -235,6 +235,18 @@ async function round(all: P[], ri: number, shots: boolean) {
     await expect.poll(() => phase(p)).toMatch(/^(word|over)$/);
     if ((await phase(p)) === 'word') await expect(p.page.locator('.dc-dos.is-x .dc-stamp')).toHaveText('У змові');
   }
+  // вхід штампа й дельт (зі scale) не розсуває телефон: анімацію знову з першого кадру й міряємо
+  for (const p of all) {
+    if (p.page.viewportSize()!.width >= 768 || (await phase(p)) !== 'word') continue;
+    const w = await p.page.evaluate(() => {
+      const els = [...document.querySelectorAll<HTMLElement>('.is-verdict .dc-stamp, .is-verdict .dc-delta, .dc-token')];
+      for (const e of els) e.style.animation = 'none';
+      void document.body.offsetWidth;
+      for (const e of els) e.style.animation = '';
+      return document.documentElement.scrollWidth;
+    });
+    expect(w, `${p.name}: штамп вердикту в межах екрана ${await wide(p)}`).toBeLessThanOrEqual(p.page.viewportSize()!.width);
+  }
   if ((await phase(all[0])) === 'word') await fits(all, 'вердикт');
   if (shots) {
     await shotsOf(all, 'verdict');

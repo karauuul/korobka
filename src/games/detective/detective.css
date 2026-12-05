@@ -149,7 +149,8 @@ button.dc-place--free .dc-place__slot{border-color:var(--dc-amb);color:var(--dc-
 .dc-plate__who .spark{--s:18px}
 
 /* досьє гравців: темна картка над гранню, ім’я й фішка, дві картки за колами */
-.dc-dossier{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* штамп входить зі scale(1.8): обрізаємо за краєм списку, щоб не розсував телефон */
+.dc-dossier{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow:clip;overflow-clip-margin:8px}
 .dc-dos{display:flex;min-width:0;transition:opacity var(--d-base) var(--ease-out)}
 .dc-dos__in{--pe:4px;position:relative;isolation:isolate;flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;padding:10px 10px calc(8px + var(--pe));border-radius:18px;text-align:left;color:var(--t1);
   outline:2px solid transparent;outline-offset:3px;transition:transform var(--d-fast) var(--ease-out),outline-color var(--d-fast) var(--ease-out)}
