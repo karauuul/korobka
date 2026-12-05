@@ -405,6 +405,22 @@ test('реванш: перший ведучий наступний після п
   assert.equal(g.s.phase, 'setup');
 });
 
+test('реванш: хто не на зв’язку, звільняє місце для глядача (8 місць за столом)', () => {
+  const g = started(8, 21, 'short');
+  const first = g.s.firstAp!;
+  ok(g, 'p0', { type: 'endGame' });
+  // п’ятеро з восьми пропали, двоє глядачів на зв’язку: за столом 3 + 2 = 5, без NEED_PLAYERS
+  g.offline = new Set(['p3', 'p4', 'p5', 'p6', 'p7'].filter((p) => p !== 'p0'));
+  g.members.push('w1', 'w2');
+  ok(g, 'p0', { type: 'rematch' });
+  assert.equal(g.s.phase, 'word');
+  assert.deepEqual(g.s.seats, ['p0', 'p1', 'p2', 'w1', 'w2']);
+  // перший ведучий: перше місце на зв’язку після першого ведучого минулої партії
+  const old = ids(8), at = old.indexOf(first);
+  const next = [...old.slice(at + 1), ...old.slice(0, at + 1)].find((p) => !g.offline!.has(p))!;
+  assert.equal(g.s.schedule[0], next);
+});
+
 /* ---------- приховане: диференційні перевірки ---------- */
 
 /** Змінює одну таємницю в копії стану; view кожного, хто її не знає, має лишитись байт-у-байт тим самим. */

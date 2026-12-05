@@ -287,16 +287,17 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
       case 'rematch': {
         host(); phase('over');
         // місця ті самі, плюс ті, хто дивився (до 8); перший ведучий наступний після першого минулої партії
-        const prev = s.firstAp;
+        // хто не на зв’язку, звільняє місце до того, як сідають глядачі: інакше 8 старих місць не пускали б нікого
         const on = live(ctx);
+        const old = s.seats, pi = s.firstAp === null ? -1 : old.indexOf(s.firstAp);
+        const first = [...old.slice(pi + 1), ...old.slice(0, pi + 1)].find(on) ?? null;
+        s.seats = old.filter(on);
         for (const m of ctx.members) if (m.online && !s.seats.includes(m.id) && s.seats.length < MAX) s.seats.push(m.id);
         const list = cards();
         s.cards = list.length;
         toSetup(s);
         if (blockers(s.seats, list.length, on).length) return;   // лобі з місцями й причиною
-        s.seats = s.seats.filter(on);
-        const at = prev === null ? -1 : s.seats.indexOf(prev);
-        return newMatch(s, list, (at + 1) % s.seats.length, ctx);
+        return newMatch(s, list, Math.max(0, first === null ? 0 : s.seats.indexOf(first)), ctx);
       }
       case 'toSetup':
         host(); phase('over');
