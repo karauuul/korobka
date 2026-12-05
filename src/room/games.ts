@@ -49,6 +49,9 @@ export function pending(id: GameId): Promise<unknown> | null {
  *  обірваний запит запису в resource timing не лишає. Так само статичні залежності чанка гри, яких сторінка сама не вантажила (з його тексту);
  *  що вже завантажилось (resource timing), не просимо. Стилі сторінки (і гри) теж з resource timing */
 export async function reload(auto = false) {
+  if (!auto) leaving = false;   // повтор натиснули тут і зараз: сторінку не покидають
+  refreshing = true;            // вихід стежимо до самого перезавантаження, а не лише поки чанк ще вантажився
+  watchLeave();
   const games = Object.values(MODULES).flatMap((f) => [...String(f).matchAll(/import\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => new URL(m[1], import.meta.url).href));
   const loaded = performance.getEntriesByType('resource').map((e) => e.name);
   const css = loaded.filter((u) => /^\/assets\/[^/]+\.css$/.test(new URL(u).pathname));
@@ -61,7 +64,7 @@ export async function reload(auto = false) {
     return Promise.all(deps.map(js));
   };
   await Promise.all([...games.map(js), ...css.map((u) => fetch(u, { cache: 'reload', signal: AbortSignal.timeout(3000) }).catch(() => {}))]);
-  if (!(auto && leaving)) location.reload();   // поки перезапитували, сторінку почали покидати: перехід не перебиваємо
+  if (!leaving) location.reload();   // поки перезапитували, сторінку почали покидати: перехід не перебиваємо
 }
 
 /** Перезавантаження раз на збірку: чанк, що не вантажиться й після нього, сторінку не зациклює. */
@@ -87,6 +90,17 @@ const onLink = (e: MouseEvent) => {
   if (a && !e.defaultPrevented && !a.getAttribute('target') && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaving = true;
 };
 
+let refreshing = false;
+function watchLeave() {
+  addEventListener('beforeunload', onLeave);
+  addEventListener('click', onLink);
+}
+function unwatchLeave() {
+  if (NEED.size || refreshing) return;
+  removeEventListener('beforeunload', onLeave);
+  removeEventListener('click', onLink);
+}
+
 /** vite:preloadError (чанк старої збірки зник після деплою, обрив): невдалий прогрів мовчить, а коли чанк потрібен екрану, перезавантаження. */
 export function onPreloadError(e: Event) {
   if (NEED.size) return void (leaving || reloadOnce());
@@ -105,11 +119,10 @@ export function gameView(id: GameId): GameView | null {
       // без автоматичного перезавантаження невдача доходить до Guard (Room.tsx): знак і повтор, а не гра без стилів чи вічне очікування
       if (spoiled) return reloadOnce() ? never() : Promise.reject(new Error(id));
       NEED.add(id);
-      addEventListener('beforeunload', onLeave);
-      addEventListener('click', onLink);
+      watchLeave();
       return load(id).finally(() => {
         NEED.delete(id);
-        if (!NEED.size) { removeEventListener('beforeunload', onLeave); removeEventListener('click', onLink); }
+        unwatchLeave();
       }).catch((e) => (reloading ? never() : Promise.reject(e)));
     }));
   }
