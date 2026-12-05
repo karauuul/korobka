@@ -23,7 +23,7 @@ body.is-lock{overflow:hidden}
 .meb>span{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}
 
 /* сцена */
-.top,.stage{max-width:1560px;margin-inline:auto}
+.top,.stage{max-width:1760px;margin-inline:auto}
 /* три блоки (blocks.ts): «Ти» з друзями, «Компанія», «Ігри». Сітку (areas, columns) ставить main.ts з порядку глядача: у ряду три
    колонки одного зросту, верх і низ на одній лінії, шапка на тих самих полях; вужче блоки стовпцем */
 .stage{display:grid;gap:var(--gap);padding:0 var(--pad) 40px;align-items:stretch}

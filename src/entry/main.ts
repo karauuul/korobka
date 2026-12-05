@@ -201,6 +201,7 @@ function seatEl() {
   el.type = 'button';
   el.className = 'seat';
   el.dataset.act = 'seat';
+  el.setAttribute('aria-label', S.friendSeat);
   el.innerHTML = PLUS;
   return el;
 }
@@ -278,7 +279,6 @@ function syncPeople(anim = false) {
   const box = $('.cseats', inviteBox), want = Math.max(1, NEED - all.length);
   while (box.childElementCount > want) box.lastElementChild!.remove();
   while (box.childElementCount < want) box.appendChild(seatEl());
-  for (const s of $$('.seat', box)) s.setAttribute('aria-label', inRoom() ? S.copyLink : S.callFriends);
   paintSlot();
   // друг заходить: плита опускається згори й сідає (460 мс), іде вгору за 240 мс
   if (anim) for (const el of fresh) A(el, [{ transform: 'translateY(-32px)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: EO });
