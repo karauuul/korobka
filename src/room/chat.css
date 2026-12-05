@@ -94,3 +94,5 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 }
 /* партія на 320–359: «←», корона, пігулка ходу й чат не влазять зі звуком; звук лишається в профілі й на клавіші M */
 @media (max-width:359px){.app--game .mbar:has(.chat-btn) .snd{display:none}}
+/* кімната на 320–359: знак, «Запросити» з кодом, чат, звук і я не влазять; знак іде, як поруч з короною (код потрібен друзям) */
+@media (max-width:359px){.mbar:has(.chat-btn) .logo--mark{display:none}}
