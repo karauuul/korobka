@@ -68,8 +68,8 @@ type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; play
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
   const phone = usePhone(), play = usePlayPhone();
   const [err, setErr] = useState<string | null>(null);
-  // щойно з головної: дошка (лобі чи партії) летить з плити гри (shared/fly.ts)
-  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.band__art .art__vt') ?? document.querySelector<HTMLElement>('.cn-board')), []);
+  // щойно з головної: дошка (лобі чи партії) летить з плити гри (shared/fly.ts); на широкому дереві плита це стіл з доком
+  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.band__art .art__vt') ?? document.querySelector<HTMLElement>('.cn .table') ?? document.querySelector<HTMLElement>('.cn-board')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);
@@ -468,7 +468,7 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
           </>;
           // той, хто керує: тап по місцю відкриває меню гравця (хто підказуватиме, до іншої команди, у глядачі, передати керування, прибрати)
           return (
-            <li key={p} data-fly={p} data-me={p === me || undefined}>{pick && canPick(p)
+            <li key={p} data-fly={p} data-me={p === me || undefined} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>{pick && canPick(p)
               ? <button className="place" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>
                   {body}
                 </button>
@@ -691,10 +691,11 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
       if (document.activeElement?.matches('input, textarea')) return;
       const b = boardRef.current, dock = dockRef.current?.firstElementChild, m = mainRef.current;
       if (!b || !dock || !m) return;
-      const gap = parseFloat(getComputedStyle(b).rowGap) || 0, br = b.getBoundingClientRect();
+      // дошка сама плита: її відступи й грань знизу теж стоять між верхом дошки й доком
+      const cs = getComputedStyle(b), gap = parseFloat(cs.rowGap) || 0, br = b.getBoundingClientRect(), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
       // що стоїть під дошкою в потоці (стрічка попередніх підказок, рядок стану) від висоти рядків не залежить
       const below = [...m.children].filter((x) => x !== dockRef.current && x.getClientRects().length).reduce((y, x) => Math.max(y, x.getBoundingClientRect().bottom), br.bottom) - br.bottom;
-      const free = dock.getBoundingClientRect().top - (br.top + scrollY) - 4 * gap - below - 12;
+      const free = dock.getBoundingClientRect().top - (br.top + scrollY) - 4 * gap - pad - below - 12;
       m.style.setProperty('--cn-dock', `${Math.ceil(dock.getBoundingClientRect().height)}px`);
       setRow(Math.max(ROW_FLOOR, Math.floor(free / 5)));
     };
@@ -1064,7 +1065,7 @@ function Panel({ t, v, me, room, who, score, pick, spot, onSpot }: Ctx & { t: Te
           const m = who(p);
           const inner = <><Badged m={m!} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={v.phase !== 'over'} /><span className="roster__n">{m && <Nick name={m.name} />}</span></>;
           // той, хто керує: меню гравця (передати керування, прибрати) від його місця в рейці
-          return m && <li key={p}>{pick && menuable(room, me, p)
+          return m && <li key={p} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>{pick && menuable(room, me, p)
             ? <button className="roster__b" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>{inner}</button>
             : inner}</li>;
         })}
@@ -1148,7 +1149,7 @@ function Results({ v, room, me, act, who, sealed, err, notice, endSession, live,
               {winners.map((p, i) => {
                 const m = whom(p);
                 return m && (
-                  <li key={p} style={{ '--i': i } as CSSProperties}>
+                  <li key={p} style={{ '--i': i } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
                     {(streak[p] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[p])}><i className="i i-flame" />{streak[p]}</span>}
                     <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt />
                     <span className="res__n"><Nick name={m.name} /></span>

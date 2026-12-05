@@ -88,10 +88,8 @@ html{-webkit-tap-highlight-color:transparent}
 /* слот дії: у Кодових іменах під час гри його бере моя команда; запуск і підсумки лишаються брендовими */
 [data-game="codenames"][data-phase="play"][data-my-team="a"]{--action:var(--team-a);--action-edge:var(--ta-edge);--on-action:var(--on-team-a)}
 [data-game="codenames"][data-phase="play"][data-my-team="b"]{--action:var(--team-b);--action-edge:var(--tb-edge);--on-action:var(--on-team-b)}
-.team--a,.is-a{--tc:var(--team-a);--on-tc:var(--on-team-a);--tc-t:var(--ta-t);--tc-key:var(--ta-key);--tc-key-edge:var(--ta-key-edge);--tc-open:var(--ta-open);--tc-open-t:var(--ta-open-t);
-  --tc-rim:color-mix(in oklab,var(--team-a) 45%,transparent)}
-.team--b,.is-b{--tc:var(--team-b);--on-tc:var(--on-team-b);--tc-t:var(--tb-t);--tc-key:var(--tb-key);--tc-key-edge:var(--tb-key-edge);--tc-open:var(--tb-open);--tc-open-t:var(--tb-open-t);
-  --tc-rim:color-mix(in oklab,var(--team-b) 45%,transparent)}
+.team--a,.is-a{--tc:var(--team-a);--on-tc:var(--on-team-a);--tc-t:var(--ta-t)}
+.team--b,.is-b{--tc:var(--team-b);--on-tc:var(--on-team-b);--tc-t:var(--tb-t)}
 .t-a{color:var(--ta-t)}.t-b{color:var(--tb-t)}
 
 /* ---------- каркас: однаковий на кожному екрані ---------- */
