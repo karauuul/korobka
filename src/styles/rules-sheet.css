@@ -23,6 +23,7 @@ html.is-rules-open{overflow:hidden}
   box-shadow:var(--sh-pop);
 }
 .rs:not([open]){display:none}
+.rs:focus{outline:none}
 .rs::backdrop{background:rgb(5 5 8 / calc(.72 * var(--rs-bg,1)))}
 .rs.is-drag{user-select:none;-webkit-user-select:none}
 

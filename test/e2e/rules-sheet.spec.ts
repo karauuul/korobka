@@ -68,7 +68,10 @@ test('головна (десктоп): шторка правил, фокус-п�
   expect(box.width).toBeLessThanOrEqual(520);
 
   // фокус-пастка: Tab не виходить за межі шторки
+  // фокус на самій шторці (без кільця на хрестику), перший Tab веде на хрестик
   const closeBtn = sheet.getByRole('button', { name: 'Закрити' });
+  await expect(sheet).toBeFocused();
+  await p.keyboard.press('Tab');
   await expect(closeBtn).toBeFocused();
   await p.keyboard.press('Tab');
   expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
