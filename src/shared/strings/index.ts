@@ -7,5 +7,6 @@ import { room } from './room.ts';
 import { profile } from './profile.ts';
 import { codenames } from './codenames.ts';
 import { detective } from './detective.ts';
+import { masks } from './masks.ts';
 
-export const S = { ...common, ...entry, ...room, ...profile, ...codenames, ...detective } as const;
+export const S = { ...common, ...entry, ...room, ...profile, ...codenames, ...detective, ...masks } as const;

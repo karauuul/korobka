@@ -8,7 +8,7 @@ const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 
 const open = async (browser: Browser, w: 1440 | 390, path = '/') => {
   const p = await (await browser.newContext({ viewport: VP[w], isMobile: w === 390, hasTouch: w === 390 })).newPage();
   await p.goto(path);
-  await expect(p.locator('.gs')).toHaveCount(2);
+  await expect(p.locator('.gs')).toHaveCount(3);
   return p;
 };
 const box = async (l: Locator) => (await l.boundingBox())!;
@@ -20,15 +20,15 @@ const inside = async (a: Locator, b: Locator) => {
 const noSideScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 for (const w of [1440, 390] as const) {
-  test(`${w}: дві гри з маніфесту, хід у шматочку дошки, «Грати з друзями» просить нік і відкриває кімнату`, async ({ browser }) => {
+  test(`${w}: три гри з маніфесту, хід у шматочку дошки, «Грати з друзями» просить нік і відкриває кімнату`, async ({ browser }) => {
     const p = await open(browser, w);
     // блок ігор: одна вибрана гра на весь блок, кнопка з числом ігор відкриває всі плитками; дві гри поруч не стоять ніколи
     const vis = p.locator('.gs:visible'), det = p.locator('.gs[data-g="detective"]');
     await expect(vis).toHaveCount(1);
     await expect(vis.locator('.gs-n')).toHaveText('Кодові імена');
-    await expect(vis.locator('.gall b')).toHaveText('2');
+    await expect(vis.locator('.gall b')).toHaveText('3');
     await p.getByRole('button', { name: 'Усі ігри' }).click();
-    await expect(vis).toHaveCount(2);
+    await expect(vis).toHaveCount(3);
     await expect(p.locator('.gs .well:visible, .gs .go:visible')).toHaveCount(0);
     await expect(det.locator('.tag')).toHaveText('Скоро');
     expect(await noSideScroll(p)).toBe(true);
@@ -36,7 +36,24 @@ for (const w of [1440, 390] as const) {
     await expect(vis).toHaveCount(1);
     await expect(vis.locator('.gs-n')).toHaveText('Детектив клуб');
     await expect(det.locator('.go')).toHaveCount(0);
+    // Бал масок: три маски лягають і міняються під столом, коли віконце видно; тап відкриває всі, рівно одна шукана
     await det.locator('.gall').click();
+    // поки блок ще перемикається (120 мс), тап ігнорується: повторюємо, доки плита не відкрилась
+    await expect(async () => {
+      await p.locator('.gs[data-g="masks"] .gs-open').click();
+      await expect(vis).toHaveCount(1, { timeout: 600 });
+    }).toPass();
+    await expect(vis.locator('.gs-n')).toHaveText('Бал масок');
+    const mk = p.locator('.gs[data-g="masks"]');
+    await mk.locator('.well').scrollIntoViewIfNeeded();
+    await expect(mk.locator('.mkc[aria-disabled="false"]')).toHaveCount(3, { timeout: 8000 });
+    await mk.locator('.mkc').nth(1).click();
+    await expect(mk.locator('.mkc.is-hit')).toHaveCount(1);
+    await expect(mk.locator('.mkc.is-out')).toHaveCount(2);
+    await expect(mk.locator('.mkc .is-me')).toHaveCount(1);
+    await expect(mk.locator('.clue-s .is-on, .clue-s .is-bad')).toHaveCount(1);
+    await expect(mk.getByRole('button', { name: 'Грати з друзями' })).toBeVisible();
+    await mk.locator('.gall').click();
     await p.locator('.gs[data-g="codenames"] .gs-open').click();
     await expect(vis).toHaveCount(1);
     await expect(vis.locator('.gs-n')).toHaveText('Кодові імена');

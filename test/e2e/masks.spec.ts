@@ -1,0 +1,233 @@
+// Повна партія Балу масок (docs/spec-masks.md): 4 контексти через UI, справжній сервер і сокети.
+// Кімната, вибір гри шевроном, короткий бал з 22:00, показ, підглядання, обмін під столом з «Міняти» і «Лишити», оголошення з
+// запереченням і відкриттям, північ, підсумки з +1, «Ще раз», завершення з корони, «До кімнати». Чужих масок сторінка не бачить.
+// Знімки: E2E_SHOTS=<тека> npx playwright test masks.spec (1440x900 і 390x844).
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { start } from '../../src/server/main.ts';
+import { S } from '../../src/shared/strings/index.ts';
+import type { Mask } from '../../src/games/masks/types.ts';
+
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+
+const SHOTS = process.env.E2E_SHOTS;
+type P = { name: string; ctx: BrowserContext; page: Page; id?: string };
+
+async function shot(p: P, name: string) {
+  if (!SHOTS) return;
+  const was = p.page.viewportSize()!;
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await p.page.setViewportSize({ width, height });
+    await p.page.waitForTimeout(400);
+    await p.page.screenshot({ path: join(SHOTS, `mk-${name}-${width}x${height}.png`), scale: 'css', animations: 'disabled' });
+  }
+  await p.page.setViewportSize(was);
+}
+async function player(browser: Browser, name: string, phone: boolean): Promise<P> {
+  const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+  return { name, ctx, page: await ctx.newPage() };
+}
+/** Маски лицем догори на столі цієї сторінки: місце → маска. */
+const faces = (p: P) => p.page.$$eval('.mk-spot', (els) => Object.fromEntries(els.flatMap((e) => {
+  const m = e.querySelector<HTMLElement>('.mk-spot__card .mk-card')?.dataset.m;
+  return m ? [[(e as HTMLElement).dataset.spot!, m]] : [];
+})));
+/** Що сторінка знає про свою маску (значок на моєму місці), null якщо не знає. */
+const known = async (p: P) => {
+  const k = p.page.locator('.mk-spot.is-me .mk-know');
+  return (await k.count()) ? await k.getAttribute('aria-label') : null;
+};
+const mineLabel = (m: string) => `${S.mkMine}: ${S.mkMask[m as Mask]}`;
+
+test('Бал масок: повна партія на 4, обмін під столом, заперечення, північ, ще раз, до кімнати', async ({ browser }) => {
+  test.setTimeout(240_000);
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-mk-'));
+  const srv = await start({ port: 0, dataDir });
+  const base = `http://localhost:${srv.port}`;
+  const all: P[] = [];
+  try {
+    // ---------- кімната, гравці, вибір гри ----------
+    const host = await player(browser, 'Іван', false);
+    all.push(host);
+    await host.page.goto(base + '/');
+    await host.page.fill('#nick', 'Іван');
+    await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
+    for (const [name, phone] of [['Оля', true], ['Марко', false], ['Денис', true]] as const) {
+      const g = await player(browser, name, phone);
+      all.push(g);
+      await g.page.goto(host.page.url());
+      await g.page.fill('#nick', name);
+      await g.page.getByRole('button', { name: 'Увійти' }).click();
+      await expect(g.page.locator('main.launch')).toBeVisible();
+    }
+    // шеврон біля назви лише в того, хто керує
+    for (const p of all.slice(1)) await expect(p.page.locator('.gpick')).toHaveCount(0);
+    await host.page.locator('.gpick').click();
+    await host.page.getByRole('dialog').getByRole('button', { name: /Бал масок/ }).click();
+    for (const p of all) {
+      await expect(p.page.locator('main.mk-lobby')).toBeVisible();
+      await expect(p.page.locator('.mk-places .mk-place:not(.mk-place--free)')).toHaveCount(4);
+    }
+    await expect(all[2].page.getByRole('button', { name: S.mkStart })).toHaveCount(0);
+    // правила шторкою поверх лобі: сила кожної маски там, сокет живий
+    await host.page.locator('.mk-lobby a[href="/rules/masks"]').click();
+    const sheet = host.page.locator('dialog.rs[open]');
+    await expect(sheet.locator('.rs__title')).toHaveText('Бал масок');
+    await expect(sheet).toContainText(`${S.mkMask.owl}:`);
+    await host.page.keyboard.press('Escape');
+    await expect(host.page.locator('dialog.rs')).toHaveCount(0);
+    await host.page.getByRole('radio', { name: '22:00' }).click();
+    await expect(all[1].page.locator('.mk-band .meta')).toContainText('22:00');
+    await shot(host, '01-lobby-host');
+    await shot(all[1], '01-lobby-guest');
+    await host.page.getByRole('button', { name: S.mkStart }).click();
+
+    // ---------- показ: усі бачать усі маски, однаково ----------
+    for (const p of all) await expect(p.page.locator('main.mk[data-phase="show"]')).toBeVisible();
+    await expect.poll(async () => Object.keys(await faces(host)).length).toBe(6);   // 4 гравці й 2 стільці
+    const deal = await faces(host);
+    for (const p of all) {
+      expect(await faces(p)).toEqual(deal);
+      p.id = await p.page.locator('.mk-spot.is-me').getAttribute('data-spot') ?? undefined;
+    }
+    expect(Object.values(deal)).toContain('lion');
+    await shot(all[1], '02-show');
+    for (const p of all) await p.page.getByRole('button', { name: S.mkReady }).click();
+
+    // ---------- маски лягають: жодного чужого лиця; свою кожен пам’ятає з показу ----------
+    for (const p of all) {
+      await expect(p.page.locator('main.mk[data-phase="turn"]')).toBeVisible();
+      await expect.poll(() => faces(p)).toEqual({});
+      expect(await known(p)).toBe(mineLabel(deal[p.id!]));
+    }
+    // чий хід: сторінка з «Підглянути»; prev (хто щойно ходив) не береться, поки його DOM ще не оновився
+    const actor = async (prev?: P) => {
+      let who: P | undefined;
+      await expect.poll(async () => {
+        for (const p of all) if (p !== prev && await p.page.getByRole('button', { name: S.mkPeek }).count()) { who = p; return p.name; }
+        return null;
+      }).not.toBeNull();
+      return who!;
+    };
+
+    // хід 1: підглянути. У першому колі оголошувати не можна
+    const a1 = await actor();
+    await expect(a1.page.getByRole('button', { name: S.mkClaim })).toBeDisabled();
+    await a1.page.getByRole('button', { name: S.mkPeek }).click();
+    // підглянута маска на мить лицем догори лише в того, хто підглядав; у решти стіл без лиць
+    await expect(a1.page.locator(`.mk-spot[data-spot="${a1.id}"] .mk-card[data-m="${deal[a1.id!]}"]`)).toBeVisible();
+    for (const p of all.filter((x) => x !== a1)) expect(await faces(p)).toEqual({});
+    await expect.poll(() => known(a1)).toBe(mineLabel(deal[a1.id!]));
+
+    // хід 2: під стіл з гравцем і «Міняти». Обмін бачать усі однаково; хто втратив маску з очей, її не знає
+    const a2 = await actor(a1);
+    await a2.page.getByRole('button', { name: S.mkSwap }).click();
+    const t2 = all.find((p) => p !== a2)!;
+    await a2.page.locator(`button.mk-spot[data-spot="${t2.id}"]`).click();
+    for (const p of all.filter((x) => x !== a2)) await expect(p.page.locator('.mk-dock .mk-hold')).toContainText(S.mkUnder);
+    await expect(a2.page.locator('.mk-spot__card.is-under')).toHaveCount(2);
+    for (const p of all) await expect(p.page.locator('.mk-spot__card.is-under')).toHaveCount(2);
+    await shot(a2, '03-under');
+    await a2.page.getByRole('button', { name: S.mkDoSwap }).click();
+    await expect.poll(() => known(a2)).toBe(mineLabel(deal[t2.id!]));
+    await expect.poll(() => known(t2)).toBeNull();
+    for (const p of all.filter((x) => x !== a2 && x !== t2)) expect(await known(p)).toBe(mineLabel(deal[p.id!]));
+    let truth: Record<string, string> = { ...deal, [a2.id!]: deal[t2.id!], [t2.id!]: deal[a2.id!] };
+
+    // хід 3: під стіл зі стільцем і «Лишити»: для інших так само, як обмін
+    const a3 = await actor(a2);
+    await a3.page.getByRole('button', { name: S.mkSwap }).click();
+    const chair = Object.keys(deal).find((x) => x.startsWith('#'))!;
+    await a3.page.locator(`button.mk-spot[data-spot="${chair}"]`).click();
+    await a3.page.getByRole('button', { name: S.mkKeep }).click();
+    let prev = await actor(a3);
+    if (a3 !== t2) expect(await known(a3)).toBe(mineLabel(truth[a3.id!]));
+
+    // доходимо коло підгляданням
+    for (let i = 0; i < 8; i++) {
+      if (!(await prev.page.getByRole('button', { name: S.mkClaim }).isDisabled())) break;
+      await prev.page.getByRole('button', { name: S.mkPeek }).click();
+      await expect.poll(async () => (await known(prev)) !== null).toBe(true);
+      prev = await actor(prev);
+    }
+
+    // ---------- оголошення «Лев» і заперечення: обидва відкриваються, самозванець платить ----------
+    const c = prev;
+    await c.page.getByRole('button', { name: S.mkClaim }).click();
+    await c.page.locator('.mk-fan__b', { hasText: S.mkMask.lion }).click();
+    for (const p of all) await expect(p.page.locator('main.mk[data-phase="claim"]')).toBeVisible();
+    await expect(c.page.locator('.mk-mid--claim')).toContainText(S.mkMask.lion);
+    const [rival, ...rest] = all.filter((p) => p !== c);
+    await rival.page.getByRole('button', { name: S.mkItsMe }).click();
+    await shot(rest[0], '04-claim');
+    // останній мовчить: вікно закривається за часом дією клієнта (сервер без таймерів), а не висить
+    const silent = rest[rest.length - 1];
+    for (const p of rest.slice(0, -1)) await p.page.getByRole('button', { name: S.mkPass }).click();
+    await expect(silent.page.getByRole('button', { name: S.mkItsMe })).toBeVisible();
+    const t0 = Date.now();
+    for (const p of all) await expect(p.page.locator('.mk-said.is-true, .mk-said.is-false')).toHaveCount(2, { timeout: 20_000 });
+    expect(Date.now() - t0).toBeGreaterThan(3000);   // не раніше, ніж вийшов час (вікно 12 с від оголошення)
+    for (const p of all) {
+      const f = await faces(p);
+      expect(Object.keys(f).sort()).toEqual([c.id!, rival.id!].sort());
+      for (const [x, m] of Object.entries(f)) if (x !== chair) expect(m).toBe(truth[x]);
+    }
+    await shot(c, '05-reveal');
+    truth = {};
+
+    // ---------- далі до півночі: кожен хід підглядання (вікно сили, якщо випало, закриває той, хто оголосив) ----------
+    for (let i = 0; i < 40; i++) {
+      if (await host.page.locator('.mk-res').count()) break;
+      let moved = false;
+      for (const p of all) {
+        const peek = p.page.getByRole('button', { name: S.mkPeek });
+        if (await peek.count()) { await peek.click({ timeout: 1500 }).catch(() => {}); moved = true; break; }
+        // сила після відкриття: обрати першу ціль (і маску для Сови)
+        const spot = p.page.locator('button.mk-spot').first();
+        if (await spot.count()) {
+          await spot.click({ timeout: 1500 }).catch(() => {});
+          const fan = p.page.locator('.mk-fan__b').first();
+          if (await fan.count()) await fan.click({ timeout: 1500 }).catch(() => {});
+          moved = true;
+          break;
+        }
+      }
+      if (!moved) await host.page.waitForTimeout(300);
+    }
+
+    // ---------- підсумки: північ, переможці з +1, вирішує той, хто керує ----------
+    for (const p of all) {
+      await expect(p.page.locator('.mk-res')).toBeVisible();
+      await expect(p.page.locator('.mk-res .chip')).toContainText(S.mkReason.midnight);
+      await expect(p.page.locator('.mk-res__l li')).toHaveCount(4);
+      await expect(p.page.locator('.mk-res__l li.is-win .delta')).not.toHaveCount(0);
+    }
+    expect(Object.keys(await faces(host)).length).toBe(6);   // наприкінці всі маски лицем догори
+    await expect(all[1].page.locator('.mk-res')).toContainText(S.mkDecides('Іван'));
+    await shot(host, '06-results');
+
+    // «Ще раз»: новий показ у всіх
+    await host.page.getByRole('button', { name: S.mkAgain }).click();
+    for (const p of all) await expect(p.page.locator('main.mk[data-phase="show"]')).toBeVisible();
+    for (const p of all) await expect(p.page.locator('.mk-res')).toHaveCount(0);
+
+    // завершити з корони: підсумки без переможця, далі «До кімнати»
+    await host.page.getByRole('button', { name: 'Керування' }).click();
+    const end = host.page.getByRole('dialog', { name: 'Керування' }).getByRole('button', { name: /завершити/i });
+    await end.click();
+    await host.page.waitForTimeout(450);
+    await end.click();
+    for (const p of all) await expect(p.page.locator('.mk-res')).toContainText(S.mkNoWinner);
+    await host.page.getByRole('button', { name: S.mkToRoom }).click();
+    for (const p of all) await expect(p.page.locator('main.mk-lobby')).toBeVisible();
+    await expect(host.page.locator('.mk-places .mk-place:not(.mk-place--free)')).toHaveCount(4);
+  } finally {
+    for (const p of all) await p.ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
