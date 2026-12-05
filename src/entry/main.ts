@@ -344,7 +344,9 @@ function syncPeople(anim = false) {
 }
 
 // ---------- ігри: плита на весь зріст ----------
-const ORDER = [...GAME_IDS].sort((a, b) => Number(GAMES[a].status === 'soon') - Number(GAMES[b].status === 'soon'));
+// статус читається як GameMeta: коли всі ігри готові, літеральний тип маніфесту не має 'soon'
+const isSoon = (id: GameId) => (GAMES[id] as GameMeta).status === 'soon';
+const ORDER = [...GAME_IDS].sort((a, b) => Number(isSoon(a)) - Number(isSoon(b)));
 const previews = new Map<GameId, Preview>();
 st.game = ORDER[0] ?? null;
 const GRID = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>';
@@ -356,7 +358,7 @@ const meta = (id: GameId, rules: boolean) => {
     (rules ? `<a class="hrules" href="/rules/${id}" data-rules="${id}" aria-label="${S.rulesAria(id)}"><i class="i i-rules" aria-hidden="true"></i>${S.rules}</a>` : '') + '</span>';
 };
 function slabEl(id: GameId) {
-  const g = GAMES[id], h = homeOf(id), soon = g.status === 'soon';
+  const g = GAMES[id], h = homeOf(id), soon = isSoon(id);
   const el = document.createElement('section');
   el.className = `sl gs${soon ? ' is-soon' : ''}`;
   el.dataset.g = id;

@@ -34,12 +34,12 @@ for (const w of [1440, 390] as const) {
     await p.getByRole('button', { name: 'Усі ігри' }).click();
     await expect(vis).toHaveCount(4);
     await expect(p.locator('.gs .well:visible, .gs .go:visible')).toHaveCount(0);
-    await expect(det.locator('.tag')).toHaveText('Скоро');
+    await expect(det.locator('.tag')).toHaveCount(0);
     expect(await noSideScroll(p)).toBe(true);
     await det.locator('.gs-open').click();
     await expect(vis).toHaveCount(1);
     await expect(vis.locator('.gs-n')).toHaveText('Змовник');
-    await expect(det.locator('.go')).toHaveCount(0);
+    await expect(det.locator('.go')).toBeVisible();
     // Бал масок: три маски лягають і міняються під столом, коли віконце видно; тап відкриває всі, рівно одна шукана
     await det.locator('.gall').click();
     // поки блок ще перемикається (120 мс), тап ігнорується: повторюємо, доки плита не відкрилась
