@@ -277,6 +277,9 @@ export function openRulesSheet(id: GameId, from?: HTMLElement | null, onClose?: 
   closeCb = onClose;
 
   const d = el('dialog', 'rs');
+  // фокус на самій шторці, а не на хрестику: showModal інакше ставить його на першу кнопку, і Safari й Chrome малюють кільце на кожному відкритті
+  d.tabIndex = -1;
+  d.autofocus = true;
   d.dataset.game = id;
   d.setAttribute('aria-modal', 'true');
   d.setAttribute('aria-labelledby', 'rs-title');
@@ -335,7 +338,7 @@ export function openRulesSheet(id: GameId, from?: HTMLElement | null, onClose?: 
   });
 
   d.showModal();
-  closeBtn.focus({ preventScroll: true });
+  d.focus({ preventScroll: true });
 
   // Вхід: на телефоні знизу, на ширших екранах праворуч; reduced-motion лише короткий фейд
   if (still()) {
