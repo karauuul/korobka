@@ -175,3 +175,22 @@ test('reduced-motion: переходу немає, вхід у кімнату т
   expect(await swapped(host)).toBe('false');
   await expect(host.locator('.mbar .me-btn')).toBeVisible();
 });
+
+test('правила з головної в тій самій вкладці: сторінка правил виїжджає і назад з’їжджає, туди й назад перехід доходить до кінця', async ({ browser }) => {
+  const p = await page(browser, { viewport: { width: 1440, height: 900 } });
+  await p.goto('/');
+  await p.fill('#nick', 'Іван');
+  await painted(p);
+  // обкладинка гри (збільшена scale) не накриває «Правила»
+  await p.locator('a.hrules').first().click({ trial: true, timeout: 2000 });
+  await p.locator('a.hrules').first().click();
+  await p.waitForURL(/\/rules\/codenames$/);
+  await settled(p);
+  await expect(p.locator('main.rules h1')).toBeVisible();
+  await painted(p);
+  await p.goBack();
+  await expect(p.locator('#stage')).toBeVisible();
+  await settled(p);
+  // поза переходом імен немає: наступний перехід (у кімнату) летить столом, як завжди
+  expect(await names(p)).toEqual([]);
+});

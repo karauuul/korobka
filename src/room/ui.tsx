@@ -84,10 +84,10 @@ export function Ring({ me, others, fresh, name }: { me: Avatar; others: { id: st
 
 /** Модальний dialog закривається тим самим рухом, яким відкрився, назад (160 мс, лише transform і opacity), і тоді close():
  *  панель і поповер гаснуть і сідають, аркуш на телефоні їде вниз, тло гасне. Без руху (prefers-reduced-motion) закривається одразу.
- *  Лише для відмови (Escape, тап по тлу, хрестик) і дій, що не міняють екран: дія, яка відкриває щось своє, закриває dialog одразу. */
-export function shut(d: HTMLDialogElement | null | undefined) {
+ *  then: після close(), коли dialog уже не в верхньому шарі (дія меню корони, що міняє екран, іде саме тоді). */
+export function shut(d: HTMLDialogElement | null | undefined, then?: () => void) {
   if (!d?.open || d.dataset.out) return;
-  if (still() || typeof d.animate !== 'function') return d.close();
+  if (still() || typeof d.animate !== 'function') { d.close(); return then?.(); }
   d.dataset.out = '1';
   const sheet = matchMedia(PHONE).matches;
   const kf: Keyframe[] = sheet ? [{ transform: 'none' }, { transform: 'translateY(100%)' }]
@@ -96,7 +96,7 @@ export function shut(d: HTMLDialogElement | null | undefined) {
   const back = d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, pseudoElement: '::backdrop', fill: 'forwards' });
   const a = d.animate(kf, { duration: 160, easing: EIN, fill: 'forwards' });
   // після close() рух знімаємо: якщо той самий вузол відкриють знову, він не лишиться прозорим
-  const end = () => { delete d.dataset.out; d.close(); a.cancel(); back.cancel(); };
+  const end = () => { delete d.dataset.out; d.close(); a.cancel(); back.cancel(); then?.(); };
   a.finished.then(end, end);
 }
 /** Escape: замість миттєвого закриття той самий рух назад. */

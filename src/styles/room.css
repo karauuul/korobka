@@ -50,7 +50,7 @@
 
 /* ---------- рух від подій: хто прийшов, сідає; людей досить. Лише transform/opacity ---------- */
 /* фішка сідає на місце: у шапці, в місцях сцени, навколо поля, у «Гравцях» телефона. Лише id, яких не було в попередньому знімку */
-.is-new{animation:sit 560ms var(--ease-pop)}
+.is-new{animation:sit 300ms var(--ease-pop)}
 .player.is-new{animation-name:sit-in}
 @keyframes sit{from{scale:.4;opacity:0}30%{opacity:1}}
 @keyframes sit-in{from{translate:0 8px;scale:.6;opacity:0}35%{opacity:1}}
@@ -207,9 +207,9 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
    а так він і в польоті той самий, що на екрані). Центр дошки в cqw/cqh арту (.art-cn тут контейнер), тож рахується і всередині рамки */
 /* аватар, якого не видно (поза вікном, за краєм блока, під доком), без імені: data-vt-off ставить shared/vt.ts перед знімком */
 .is-vt [data-vt]:not([data-vt-off]){view-transition-name:var(--vt)}
-.is-vt::view-transition-group(*){animation-duration:var(--d-hero);animation-timing-function:var(--ease-in-out);z-index:1}
+.is-vt::view-transition-group(*){animation-duration:300ms;animation-timing-function:var(--ease-in-out);z-index:1}
 /* дошка під аватарами. Знімки дошки міняються за перші --d-base, далі летить лише новий: зрізаний краєм арту старий
-   (сцена кімнати на 1440) і велика дошка над смугою підказки й заголовком не летять усі 640 мс */
+   (сцена кімнати на 1440) і велика дошка над смугою підказки й заголовком не летять увесь переліт */
 .is-vt::view-transition-group(art){z-index:0}
 .is-vt::view-transition-old(art),.is-vt::view-transition-new(art){animation-duration:var(--d-base);animation-timing-function:var(--ease-in-out)}
 /* заголовок сцени й лобі над дошкою, що летить (на екрані дошка під ним), і не летить: старий зникає одразу, як решта

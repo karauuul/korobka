@@ -22,7 +22,9 @@ test('імена: летить лише коло (.door__table без тла п�
   assert.match(VT_HUSH, /pageswap.*is-nav-vt.*pagereveal.*is-nav-vt.*finally/);
   assert.match(base, /:root\s*\{\s*view-transition-name:\s*none\s*\}/);
   assert.match(base, /::view-transition\s*\{\s*pointer-events:\s*none/);
-  assert.deepEqual([...new Set([...base.matchAll(/view-transition-name:\s*([\w-]+)/g)].map((m) => m[1]))].sort(), ['none', 'table']);
+  // home/rules/logo лише між головною й правилами (html.vt-rules і сторінка правил): там корінь з іменем, бо їде вся сторінка
+  assert.deepEqual([...new Set([...base.matchAll(/view-transition-name:\s*([\w-]+)/g)].map((m) => m[1]))].sort(), ['home', 'logo', 'none', 'rules', 'table']);
+  assert.match(base, /html\.vt-rules\.is-nav-vt\s*\{\s*view-transition-name:\s*home\s*\}/);
   // коробка кола однакових пропорцій на всіх сторінках (em від --u), тож група масштабує одне коло, а не двоїть два
   assert.match(read('src/styles/door.css'), /\.door__table\{position:absolute;left:50%;top:50%;width:80em;height:47\.5em;margin:-23\.75em 0 0 -40em;font-size:var\(--u\)\}/);
   assert.doesNotMatch(read('vite.config.ts'), /blocking/);   // блок першого кадру подвоював FCP на холодному вході

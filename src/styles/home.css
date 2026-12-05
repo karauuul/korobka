@@ -43,7 +43,10 @@ body[data-m="row"] .people>.sl{height:auto}
 .gbody>.sl{width:auto}
 .gs[hidden]{display:none}
 body[data-m="tab"] .gbody.is-all{grid-auto-rows:208px}
-body.is-side .gbody.is-all{grid-auto-rows:minmax(150px,1fr)}
+body.is-side .gbody.is-all{grid-auto-rows:minmax(160px,1fr)}
+/* багато ігор поруч з картками: сцена лишається на екран заввишки, плитки гортаються в самому блоці ігор, а картки людей
+   не тягнуться на висоту списку */
+body.is-side .gbody.is-all{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent;padding-bottom:var(--e);margin-bottom:calc(-1 * var(--e))}
 body[data-m="tab"] .gbody.is-one{grid-auto-rows:var(--GB,680px)}   /* телефон боком: гра на екран заввишки (layout.ts GB) */
 body[data-m="phone"] .gbody.is-all{grid-auto-rows:128px}
 body[data-m="phone"] .gbody.is-one{grid-auto-rows:auto}
@@ -161,7 +164,7 @@ button.ps-g{cursor:pointer}
 .gs-n{display:block;font:600 clamp(22px,calc((100cqi - 70px)/5.6),34px)/1.04 var(--fd);letter-spacing:-.04em;white-space:nowrap}
 .hmeta{display:flex;align-items:center;gap:14px;margin-top:14px;font:500 15px/1 var(--fb);color:color-mix(in oklab,var(--t1) 72%,var(--f));white-space:nowrap}
 .hmeta span{display:inline-flex;align-items:center;gap:6px}
-.hfan{position:relative;flex:1;min-height:0}
+.hfan{position:relative;flex:1;min-height:0;pointer-events:none}   /* обкладинка лише картинка; збільшена scale, вона накривала «Правила» */
 .hfan svg{position:absolute;left:50%;top:50%;width:150px;height:200px;margin:-100px 0 0 -75px;border-radius:var(--r4);box-shadow:0 3px 0 rgb(10 8 10),var(--sh-vol)}
 .gs .hfan{margin-top:6px}
 /* «Скоро»: на місці «Грати», тієї ж висоти, але вдавлена (натиснути не можна) */
@@ -224,6 +227,11 @@ button.ps-g{cursor:pointer}
 .gs-b>.seats{flex:none}
 @media (hover:hover){.by:hover{background-color:color-mix(in oklab,var(--f) 50%,#000)}}
 .by:active{transform:translateY(1px)}
+/* нік не влазить в один рядок і на 12: корона й «Запускає» дрібно зверху, нік на всю ширину пігулки під ними */
+.by.is-2{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;justify-items:start;text-align:left;column-gap:5px;row-gap:3px;padding-inline:14px 16px}
+.by.is-2 .i{--s:13px}
+.by.is-2>span{font-size:12px}
+.by.is-2 .by-n{grid-column:1/-1}
 .go:active>span{transform:translateY(2px)}
 .go.is-off::before{display:none}
 .go.is-off>span{height:var(--ctl);background:rgb(0 0 0/.3);color:rgb(255 255 255/.62);box-shadow:inset 0 2px 0 rgb(0 0 0/.4),inset 0 -1px 0 rgb(255 255 255/.15)}
@@ -260,6 +268,9 @@ button.ps-g{cursor:pointer}
 .gs.is-tile:active .sl-f{transform:translateY(1px)}
 .gs.is-tile .gs-h{grid-area:1/1;min-height:0}
 .gs.is-tile .gs-n{font-size:clamp(20px,5.4cqi,28px)}
+/* від чотирьох ігор плитки низькі: назва в рядок, переноситься лише коли не влазить, інакше «Скоро» й місця налазили на хвилини */
+.gbody:has(>.gs:nth-child(4)) .gs.is-tile .gs-n{white-space:normal}
+.gbody:has(>.gs:nth-child(4)) .gs.is-tile .gs-n br{display:none}
 .gs.is-tile .hmeta{margin-top:10px}
 .gs.is-tile .hfan{grid-area:1/2/3/3;margin:0}
 .gs.is-tile .gs-b{grid-area:2/1;padding-top:0;justify-content:flex-start}
@@ -498,8 +509,8 @@ body.is-land .gs-n br{display:none}
 /* ---------- «Друзі на весь зріст» (2026-12-05) ---------- */
 /* ряд на весь зріст: висота рахується від вікна, тож низ сцени не дає зайвої прокрутки */
 body[data-m="row"] .stage{height:calc(var(--H) + 28px);padding-bottom:28px}
-/* усі ігри плитками: коли їх багато, сцена росте вниз, а не ріже плитки */
-body[data-m="row"].is-allg .stage{height:auto;min-height:calc(var(--H) + 28px)}
+/* широкий планшет з усіма іграми поруч з картками: сцена на висоту плити гри, плитки гортаються в блоці ігор, як у ряду */
+body[data-m="tab"].is-side.is-allg .stage{height:calc(var(--GB) + 40px)}
 /* смуга коду із запрошенням: нейтральна плита тієї самої поверхні, що лого й кнопка профілю (--s2). Код у вдавлених клітинках
    завжди рядком, поруч «Покликати друзів» чи «Повернутися», посилання й вихід. Блок знає свою ширину (container size) */
 .slot{--sg:clamp(8px,calc(8px + (100cqw - 560px)*.015),10px);position:relative;height:100%;border-radius:var(--r);background:var(--s2);--pit:var(--bg);box-shadow:inset 0 1px 0 rgb(255 255 255/.08),inset 0 -3px 0 rgb(0 0 0/.4);display:flex;align-items:flex-end;gap:var(--sg);padding:16px 20px 28px}

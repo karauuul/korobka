@@ -325,3 +325,30 @@ test('довгі ніки на картках і в «Запускає» ціл�
     socks.forEach((s) => s.close());
   }
 });
+
+test('«Запускає» з 16 найширших літер: у два рядки, нік цілий і в межах плити на 320, 390 і 1024', async ({ browser }) => {
+  const host = await person('ЩЩЩЩЩЩЩЩЩЩЩЩЩЩЩЩ', 1), guest = await person('Ян', 2);
+  const { id } = await (await fetch(`${base}/api/rooms`, { method: 'POST', headers: { origin: base, cookie: host.cookie } })).json() as { id: string };
+  const socks = [await sock(id, host.cookie), await sock(id, guest.cookie)];
+  try {
+    for (const [width, height] of [[320, 640], [390, 844], [1024, 768]] as const) {
+      const ctx = await browser.newContext({ baseURL: base, viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
+      await ctx.addCookies([{ name: 'sid', value: guest.cookie.split('=')[1], url: base }]);
+      await ctx.addInitScript(() => sessionStorage.setItem('kb-in', '1'));
+      const g = await ctx.newPage();
+      await g.goto('/');
+      await expect(g.locator('.gs:not([hidden]) .by')).toBeVisible();
+      await g.evaluate(() => document.fonts.ready);
+      await sound(g, `${width} «Запускає» Щ×16`);
+      const by = await g.evaluate(() => {
+        const b = document.querySelector<HTMLElement>('.gs:not([hidden]) .by')!, n = b.querySelector<HTMLElement>('.by-n span')!;
+        const s = b.closest('.gs')!.getBoundingClientRect(), r = b.getBoundingClientRect();
+        return { two: b.classList.contains('is-2'), cut: n.scrollWidth > n.clientWidth + 1, out: r.left < s.left || r.right > s.right };
+      });
+      expect(by, `${width}: «Запускає» Щ×16`).toEqual({ two: true, cut: false, out: false });
+      await ctx.close();
+    }
+  } finally {
+    socks.forEach((s) => s.close());
+  }
+});

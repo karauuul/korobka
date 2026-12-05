@@ -169,24 +169,29 @@ test('копіювання: «Скопійовано» лише після ус�
   }
 });
 
-test('3 і більше ігор: «Усі ігри» показує сітку рівних плиток без бічної прокрутки на 1440, 768 і 390', async ({ browser }) => {
+test('3–20 ігор: «Усі ігри» показує сітку рівних плиток без бічної прокрутки на 1440, 768 і 390, у ряду сцена на екран заввишки', async ({ browser }) => {
   for (const w of [1440, 768, 390] as const) {
     const p = await (await browser.newContext({ viewport: WIDTHS[w], isMobile: w < 500 })).newPage();
     await p.goto('/');
     await expect(p.locator('.gs')).toHaveCount(2);
-    // маніфест поки має дві гри: копії плит перевіряють розкладку на 3–10
+    // маніфест поки має дві гри: копії плит перевіряють розкладку на 20
     await p.evaluate(() => {
       const body = document.querySelector('.gbody')!, src = [...body.children];
-      for (let i = 0; i < 6; i++) body.append(src[i % src.length].cloneNode(true));
+      for (let i = 0; i < 18; i++) body.append(src[i % src.length].cloneNode(true));
     });
     await p.setViewportSize({ width: WIDTHS[w].width + 1, height: WIDTHS[w].height });   // resize перераховує розкладку з копіями
-    await expect(p.locator('.gs')).toHaveCount(8);
+    await expect(p.locator('.gs')).toHaveCount(20);
     // одна вибрана гра; кнопка «Усі ігри» розкладає всі плитками в тому самому блоці
     await expect(p.locator('.gs[data-g="detective"]:visible')).toHaveCount(0);
     await p.locator('.gs:visible .gall').first().click();
     await expect(p.locator('.gbody')).toHaveClass(/is-all/);
-    await expect(p.locator('.gs:visible')).toHaveCount(8);
+    await expect(p.locator('.gs:visible')).toHaveCount(20);
     await expect.poll(() => noSideScroll(p)).toBe(true);
+    // ряд: картки й смуга коду не тягнуться на висоту списку, плитки гортаються в блоці ігор
+    if (w === 1440) {
+      await expect.poll(() => p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true);
+      expect(await p.evaluate(() => { const g = document.querySelector('.gbody')!; return g.scrollHeight > g.clientHeight; }), '1440: плитки гортаються в блоці').toBe(true);
+    }
     for (const el of await p.locator('.gs').all()) {
       const b = (await el.boundingBox())!;
       expect(b.x >= 0 && b.x + b.width <= WIDTHS[w].width + 1, `${w}: плита гри за краєм`).toBe(true);
