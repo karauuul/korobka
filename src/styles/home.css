@@ -84,7 +84,7 @@ button.ps-g{cursor:pointer}
 .ps.is-flat .shuf{display:none}
 .ps.is-flat .ps-name,.ps.is-flat .nick{order:-1;margin-top:clamp(10px,12cqi,20px)}
 /* знак завжди цілком у плиті */
-.ps.is-flat .ps-g{--gw:min(140px,calc(100cqi - 2*clamp(8px,14cqi,26px)),calc(var(--H)*.42));flex:none;width:var(--gw);height:var(--gw);padding:0}
+.ps.is-flat .ps-g{--gw:min(140px,calc(100cqi - 2*clamp(8px,14cqi,26px)),calc(var(--H)*.36));flex:none;width:var(--gw);height:var(--gw);padding:0}
 .ps.is-flat .sp1{flex-grow:.8}
 .ps.is-flat.has-w .ps-g{--gw:min(140px,calc(100cqi - 2*clamp(8px,14cqi,26px)),calc(var(--H)*.3))}
 .ps-w{position:relative;order:7;flex:none;display:flex;flex-direction:column;align-items:center;gap:clamp(6px,5cqi,14px);width:100%;padding:0 clamp(6px,9cqi,26px) clamp(10px,8cqi,22px)}
@@ -215,10 +215,13 @@ button.ps-g{cursor:pointer}
 .go::before{content:"";position:absolute;inset:var(--eb) 0 0;border-radius:var(--r3);background:#9d968a;box-shadow:var(--sh-vol)}
 .go>span{position:relative;display:flex;align-items:center;gap:9px;height:calc(var(--ctl) - var(--eb));padding:0 26px 0 20px;border-radius:var(--r3);background:var(--t1);color:var(--ink);font:700 17px/1 var(--fb);white-space:nowrap;box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgb(0 0 0/.16);transition:transform 160ms var(--ease-out)}
 .go[hidden],.by[hidden]{display:none}
-.by{flex:none;min-width:0;max-width:62%;height:var(--ctl);padding:0 18px var(--eb) 14px;border-radius:var(--r3);background:color-mix(in oklab,var(--f) 62%,#000);box-shadow:inset 0 1px 0 rgb(255 255 255/.14),inset 0 -3px 0 rgb(0 0 0/.3);color:var(--t1);display:flex;align-items:center;gap:7px;font:600 15px/1 var(--fb);white-space:nowrap}
+.by{flex:0 1 auto;min-width:0;overflow:hidden;height:var(--ctl);padding:0 18px var(--eb) 14px;border-radius:var(--r3);background:color-mix(in oklab,var(--f) 62%,#000);box-shadow:inset 0 1px 0 rgb(255 255 255/.14),inset 0 -3px 0 rgb(0 0 0/.3);color:var(--t1);display:flex;align-items:center;gap:7px;font:600 15px/1 var(--fb);white-space:nowrap}
 .by .i{--s:18px;color:#ffd36b}
 .by>span{flex:none;color:rgb(255 255 255/.66)}
 .by-n{display:flex;min-width:0;font-weight:700}
+.by-n>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.by-n>span+span{flex:none;white-space:pre;overflow:visible}
+.gs-b>.seats{flex:none}
 @media (hover:hover){.by:hover{background-color:color-mix(in oklab,var(--f) 50%,#000)}}
 .by:active{transform:translateY(1px)}
 .go:active>span{transform:translateY(2px)}
@@ -547,4 +550,5 @@ body[data-m="phone"] .gall svg{width:20px;height:20px}
 #people .ps.is-flat .nick{z-index:1;height:calc(1.3em*var(--nl,1));padding:0 5px;color:transparent;caret-color:var(--ink)}
 #people .ps.is-flat .nick:focus{color:var(--ink)}
 #people .ps.is-flat .nick:focus~.nick-l{visibility:hidden}
-#people .ps.is-flat .ps-k{top:calc(var(--ht,16px) + var(--nf,16px)*1.3*var(--nl,1) + clamp(3px,4cqi,10px))}
+/* на низькій картці (два ряди) корона меншає разом з висотою, щоб між ніком і знаком лишався проміжок з обох боків */
+#people .ps.is-flat .ps-k{--s:clamp(12px,min(16cqi,var(--H)*.1),26px);top:calc(var(--ht,16px) + var(--nf,16px)*1.3*var(--nl,1) + clamp(2px,min(4cqi,var(--H)*.02),10px))}

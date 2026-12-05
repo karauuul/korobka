@@ -272,7 +272,7 @@ test('компанія росте й меншає наживо з увімкне
   }
 });
 
-test('довгі ніки на картках цілі (дрібніший кегль чи два рядки, без трьох крапок), а знаки всіх карток ряду на одній лінії', async ({ browser }) => {
+test('довгі ніки на картках і в «Запускає» цілі (дрібніший кегль чи два рядки, без трьох крапок), а знаки всіх карток ряду на одній лінії', async ({ browser }) => {
   const names = ['Максим Найдовший', 'Олександра-Марія', 'Нікбезпробілів16', 'Maximilian_Great', 'Ян'];
   const ppl = [];
   for (const [i, n] of names.entries()) ppl.push(await person(n, i + 1));
@@ -304,6 +304,22 @@ test('довгі ніки на картках цілі (дрібніший ке�
       // знаки одного ряду карток на одній лінії, хоч у когось нік у два рядки, а в мене ще й корона
       for (const row of new Set(cards.map((c) => c.top))) expect(new Set(cards.filter((c) => c.top === row).map((c) => c.glyph)).size, `${width}: знаки ряду на одній лінії`).toBe(1);
       await ctx.close();
+      // гість бачить «Запускає <нік>»: пігулка в межах плити гри, нік того, хто керує, цілий
+      const gctx = await browser.newContext({ baseURL: base, viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
+      await gctx.addCookies([{ name: 'sid', value: ppl[2].cookie.split('=')[1], url: base }]);
+      await gctx.addInitScript(() => sessionStorage.setItem('kb-in', '1'));
+      const g = await gctx.newPage();
+      await g.goto('/');
+      await expect(g.locator('.gs:not([hidden]) .by')).toBeVisible();
+      await g.evaluate(() => document.fonts.ready);
+      await sound(g, `${width} «Запускає»`);
+      const by = await g.evaluate(() => {
+        const b = document.querySelector<HTMLElement>('.gs:not([hidden]) .by')!, n = b.querySelector<HTMLElement>('.by-n span')!;
+        const s = b.closest('.gs')!.getBoundingClientRect(), r = b.getBoundingClientRect();
+        return { name: n.textContent, cut: n.scrollWidth > n.clientWidth + 1, out: r.left < s.left || r.right > s.right };
+      });
+      expect(by, `${width}: «Запускає» з довгим ніком`).toEqual({ name: names[0], cut: false, out: false });
+      await gctx.close();
     }
   } finally {
     socks.forEach((s) => s.close());

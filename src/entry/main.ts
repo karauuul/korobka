@@ -156,11 +156,11 @@ const nameHtml = (name: string) => { const [a, b] = nickParts(name); return `<sp
 
 /** Ширина напису кеглем px шрифтом ніків (полотно міряє без розкладки). */
 let meter: CanvasRenderingContext2D | null = null, nickFont = '';
-function textW(t: string, px: number) {
+function textW(t: string, px: number, weight = 600) {
   meter ??= document.createElement('canvas').getContext('2d');
   if (!meter) return t.length * px * 0.6;
   nickFont ||= getComputedStyle(document.body).getPropertyValue('--font-body').trim() || 'sans-serif';
-  meter.font = `600 ${px}px ${nickFont}`;
+  meter.font = `${weight} ${px}px ${nickFont}`;
   return meter.measureText(t).width;
 }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -373,7 +373,7 @@ function paintSeats() {
     const gc = Number($('.gbody', gamesBox).style.getPropertyValue('--gc')) || 1;
     const id = el.dataset.g as GameId, box = $('.seats', el), gw = st.game ? gamesW() : (gamesW() - (gc - 1) * L.pg) / gc;
     // поруч з пігулкою «Запускає <нік>» місць менше: пігулка не наїжджає на фішки
-    const maxSeats = (phone() ? (L.W < 360 ? 4 : 5) : (gw < 420 ? 5 : 6)) - (mine ? 0 : phone() ? 3 : 2);
+    const maxSeats = (phone() ? (L.W < 360 ? 4 : 5) : (gw < 420 ? 5 : 6)) - (mine ? 0 : phone() || gw < 420 ? 3 : 2);
     // гра «скоро»: місць стільки, скільки влазить поруч зі «Скоро», без «+N» (сідати ще нікуди)
     const soon = el.classList.contains('is-soon'), fitN = Math.floor((gw - 2 * (phone() ? 18 : 24) - (phone() ? 96 : 112) + 7) / (size + 7));
     const k = Math.max(GAMES[id].min, ppl.length), shown = Math.max(0, Math.min(k, soon ? Math.min(maxSeats, fitN) : maxSeats)), rest = !soon && ppl.length > shown ? 1 : 0;
@@ -396,7 +396,16 @@ function paintSeats() {
     const by = $('.by', el);
     by.hidden = mine;
     $('.go', el).hidden = !mine;
-    if (!mine && host) { nameInto($('.by-n', by), host.name); by.setAttribute('aria-label', `${S.startsBy} ${host.name}`); }
+    if (!mine && host) {
+      nameInto($('.by-n', by), host.name);
+      by.setAttribute('aria-label', `${S.startsBy} ${host.name}`);
+      // довгий нік: пігулка бере все місце поруч з фішками, далі кегль меншає (до 12), і лише тоді нік скорочується.
+      // Ширину напису міряє полотно, а не сама пігулка: її кегль міняється з переходом, і посеред нього вимір був би старим
+      // Ширина ряду теж з розкладки (плита гри мінус поля), бо сама плита посеред перебудови ще старої ширини
+      const room = gamesW() - 2 * (phone() ? 18 : 24) - $('.seats', el).offsetWidth - 10, fixed = 64;   // поля, корона й проміжки не меншають разом з кеглем
+      const text = textW(S.startsBy, 15) + textW(host.name, 15, 700) + 2;
+      by.style.fontSize = room > fixed && fixed + text > room ? `${Math.max(12, Math.floor((15 * (room - fixed) * 10) / text) / 10)}px` : '';
+    }
     // «Грати»: поза кімною веде створити її; у кімнаті, коли людей мало, лише показує, скільки бракує
     const go = $('.go', el), need = GAMES[id].min - ppl.length, off = inRoom() && need > 0;
     const was = go.classList.contains('is-off');

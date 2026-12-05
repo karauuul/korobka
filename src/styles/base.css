@@ -409,6 +409,8 @@ html{-webkit-tap-highlight-color:transparent}
 :root{view-transition-name:none}
 ::view-transition{pointer-events:none}
 ::view-transition-group(*){animation-duration:var(--d-slow);animation-timing-function:var(--ease-in-out)}
+/* між сторінками (головна ↔ кімната, в обидва боки той самий політ) коротше: 300 мс */
+html.is-nav-vt::view-transition-group(*){animation-duration:300ms}
 /* ім’я лише на час переходу між сторінками (html.is-nav-vt ставить і знімає вбудований скрипт, src/server/vt-hush.ts):
    поза ним імен немає, як і в переходах усередині кімнати (html.is-vt, room.css) */
 .is-nav-vt .door__table{view-transition-name:table}
