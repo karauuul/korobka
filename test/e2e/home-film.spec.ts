@@ -91,10 +91,10 @@ for (const [width, height] of [[844, 390], [740, 360], [667, 375]] as const) {
       await expect(p.locator('body')).toHaveAttribute('data-m', 'tab');
       const people = (await p.locator('.people').boundingBox())!;
       expect(people.y + people.height, 'ряд людей на першому екрані').toBeLessThanOrEqual(height);
-      for (const g of ['codenames', 'detective']) {
-        const slab = (await p.locator(`.gs[data-g="${g}"]`).boundingBox())!;
-        expect(slab.height, `${g}: плита на екран`).toBeLessThanOrEqual(height);
-      }
+      // блок ігор показує одну вибрану гру: її плита на екран заввишки, друга схована до перемикання
+      const slab = (await p.locator('.gs[data-g="codenames"]').boundingBox())!;
+      expect(slab.height, 'плита на екран').toBeLessThanOrEqual(height);
+      await expect(p.locator('.gs[data-g="detective"]')).toBeHidden();
       const face = (await p.locator('.gs[data-g="codenames"] .sl-f').boundingBox())!, go = (await p.locator('.gs[data-g="codenames"] .go').boundingBox())!;
       expect(go.y + go.height, '«Грати» на лиці плити').toBeLessThanOrEqual(face.y + face.height + 0.5);
       expect(go.height).toBeGreaterThanOrEqual(44);

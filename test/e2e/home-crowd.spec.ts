@@ -169,7 +169,7 @@ test('копіювання: «Скопійовано» лише після ус�
   }
 });
 
-test('3 і більше ігор: сітка рівних плит без бічної прокрутки на 1440, 768 і 390', async ({ browser }) => {
+test('3 і більше ігор: «Усі ігри» показує сітку рівних плиток без бічної прокрутки на 1440, 768 і 390', async ({ browser }) => {
   for (const w of [1440, 768, 390] as const) {
     const p = await (await browser.newContext({ viewport: WIDTHS[w], isMobile: w < 500 })).newPage();
     await p.goto('/');
@@ -181,12 +181,17 @@ test('3 і більше ігор: сітка рівних плит без біч
     });
     await p.setViewportSize({ width: WIDTHS[w].width + 1, height: WIDTHS[w].height });   // resize перераховує розкладку з копіями
     await expect(p.locator('.gs')).toHaveCount(8);
-    if (w !== 390) await expect(p.locator('.gbody')).toHaveClass(/is-many/);
+    // одна вибрана гра; кнопка «Усі ігри» розкладає всі плитками в тому самому блоці
+    await expect(p.locator('.gs[data-g="detective"]:visible')).toHaveCount(0);
+    await p.locator('.gs:visible .gall').first().click();
+    await expect(p.locator('.gbody')).toHaveClass(/is-all/);
+    await expect(p.locator('.gs:visible')).toHaveCount(8);
     await expect.poll(() => noSideScroll(p)).toBe(true);
     for (const el of await p.locator('.gs').all()) {
       const b = (await el.boundingBox())!;
       expect(b.x >= 0 && b.x + b.width <= WIDTHS[w].width + 1, `${w}: плита гри за краєм`).toBe(true);
       expect(b.width).toBeGreaterThanOrEqual(w === 390 ? 300 : 280);
+      expect(b.height, `${w}: плитка не сплюснута`).toBeGreaterThanOrEqual(120);
     }
     await p.context().close();
   }

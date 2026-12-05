@@ -1,7 +1,7 @@
 // Кодові імена на головній: обкладинка (ключ капітана між двома картками слів) і прев’ю-хід. Прев’ю це шматочок, а не гра:
 // одна підказка, два видимі ряди по три слова й зріз третього; один хід відкриває до двох слів, далі плита пропонує грати з друзями.
 // Повна партія лише в кімнаті (Game.tsx). Порт з прототипу home-pitch/zrist-v2 (cnEl, fitWell, tapWord, redo, wave).
-import type { HomeGame, Preview, PreviewCtx } from '../home.ts';
+import { wellSize, type HomeGame, type Preview, type PreviewCtx } from '../home.ts';
 import { A, EO, drop, shake, SOFT, SPR } from '../../shared/motion.ts';
 import { S } from '../../shared/strings/index.ts';
 
@@ -79,18 +79,18 @@ function preview(ctx: PreviewCtx): Preview {
     });
     redoB.hidden = !st.done;
     el.classList.toggle('is-done', st.done);
-    if (changed || flip) A(clueF, [{ transform: 'rotateX(80deg)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: SPR });
+    if (changed || flip) A(clueF, [{ transform: 'rotateX(80deg)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: SPR });
   }
   function paintBoard(flip = false) {
     bd.querySelectorAll<HTMLElement>('.w').forEach((b, i) => {
       paintWord(b);
-      if (flip) A(b.querySelector('.w-f'), [{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0)' }], { duration: 420, easing: EO, delay: (i % COLS) * 40 + Math.floor(i / COLS) * 45 });
+      if (flip) A(b.querySelector('.w-f'), [{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0)' }], { duration: 280, easing: EO, delay: (i % COLS) * 40 + Math.floor(i / COLS) * 45 });
     });
     paintClue();
   }
   function wave() {
     bd.querySelectorAll('.w').forEach((b, i) => A(b, [{ transform: 'none' }, { transform: 'translateY(-7px)', offset: 0.35 }, { transform: 'none' }],
-      { duration: 520, easing: SOFT, delay: (i % COLS) * 50 + Math.floor(i / COLS) * 50 }));
+      { duration: 300, easing: SOFT, delay: (i % COLS) * 50 + Math.floor(i / COLS) * 50 }));
   }
   function tap(b: HTMLElement) {
     const t = b.dataset.w!;
@@ -106,7 +106,7 @@ function preview(ctx: PreviewCtx): Preview {
     paintClue();
     if (!st.done) return;
     if (all) wave(); else shake(clueF, 0.6);
-    if (st.done) A(redoB, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: SPR, delay: 500 });
+    if (st.done) A(redoB, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: SPR, delay: 300 });
     setTimeout(() => ctx.done(true), all ? 520 : 380);
   }
   function reset() {
@@ -124,12 +124,10 @@ function preview(ctx: PreviewCtx): Preview {
   });
   redoB.addEventListener('click', reset);
 
-  /** Два цілі ряди й зріз третього (0.45 ряду): видно, що дошка більша за віконце. */
+  /** Два цілі ряди слів: віконце закінчується рівно під другим рядом, нічого не обрізано. */
   function fit() {
-    const cs = getComputedStyle(el), gap = parseFloat(getComputedStyle(bd).rowGap) || 8;
-    const r = ctx.phone() ? (innerWidth < 360 ? 42 : 46) : 52;
-    const h = parseFloat(cs.paddingTop) + (el.querySelector<HTMLElement>('.clue')!.offsetHeight) + (parseFloat(cs.rowGap) || 10) + ROWS * (r + gap) + 0.45 * r;
-    el.style.height = `${h}px`;
+    const gap = parseFloat(getComputedStyle(bd).rowGap) || 8, { r, h } = wellSize(el, el.querySelector<HTMLElement>('.clue')!, ctx.phone(), gap);
+    el.style.height = `${h - 0.45 * r - gap + parseFloat(getComputedStyle(el).paddingTop)}px`;
     bd.style.setProperty('--rowh', `${r}px`);
   }
   paintBoard();

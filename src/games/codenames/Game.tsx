@@ -9,7 +9,7 @@ import { busy } from '../../shared/vt.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
-import { Live, Nick, SoonTile, anchorOf, lightDismiss, menuable, vtAv, type Anchor } from '../../room/ui.tsx';
+import { Live, Nick, SoonTile, anchorOf, lightDismiss, menuable, softCancel, vtAv, type Anchor } from '../../room/ui.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
@@ -401,7 +401,7 @@ function OwnWords({ words, act, sealed, onClose }: { words: string[]; act: Act; 
     } else setSettle(toks);
   };
   return (
-    <dialog className="pm glass cn-words" ref={ref} inert={sealed} onClose={onClose} onClick={lightDismiss} aria-labelledby="cn-words-t">
+    <dialog className="pm glass cn-words" ref={ref} inert={sealed} onClose={onClose} onCancel={softCancel} onClick={lightDismiss} aria-labelledby="cn-words-t">
       <header className="cn-words__head">
         <b className="pm__n" id="cn-words-t">{S.cnOwn}</b>
         <span className="pm__w num">{words.length}</span>

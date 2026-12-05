@@ -1,7 +1,8 @@
 // Дрібні спільні шматки кімнати: аватар, корона, арт ігор, медіазапит, «Запросити».
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type RefObject, type SyntheticEvent } from 'react';
 import type { GameId } from '../games/meta.ts';
 import { isMuted, onMuted, setMuted } from '../shared/audio.ts';
+import { EIN, still } from '../shared/motion.ts';
 import type { Avatar } from '../shared/avatar.ts';
 import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
@@ -81,10 +82,32 @@ export function Ring({ me, others, fresh, name }: { me: Avatar; others: { id: st
   );
 }
 
+/** Модальний dialog закривається тим самим рухом, яким відкрився, назад (160 мс, лише transform і opacity), і тоді close():
+ *  панель і поповер гаснуть і сідають, аркуш на телефоні їде вниз, тло гасне. Без руху (prefers-reduced-motion) закривається одразу.
+ *  Лише для відмови (Escape, тап по тлу, хрестик) і дій, що не міняють екран: дія, яка відкриває щось своє, закриває dialog одразу. */
+export function shut(d: HTMLDialogElement | null | undefined) {
+  if (!d?.open || d.dataset.out) return;
+  if (still() || typeof d.animate !== 'function') return d.close();
+  d.dataset.out = '1';
+  const sheet = matchMedia(PHONE).matches;
+  const kf: Keyframe[] = sheet ? [{ transform: 'none' }, { transform: 'translateY(100%)' }]
+    : d.classList.contains('is-at') ? [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '.9' }]
+      : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px) scale(.985)' }];
+  const back = d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, pseudoElement: '::backdrop', fill: 'forwards' });
+  const a = d.animate(kf, { duration: 160, easing: EIN, fill: 'forwards' });
+  // після close() рух знімаємо: якщо той самий вузол відкриють знову, він не лишиться прозорим
+  const end = () => { delete d.dataset.out; d.close(); a.cancel(); back.cancel(); };
+  a.finished.then(end, end);
+}
+/** Escape: замість миттєвого закриття той самий рух назад. */
+export function softCancel(e: SyntheticEvent<HTMLDialogElement>) {
+  e.preventDefault();
+  shut(e.currentTarget);
+}
 /** Тап поза модальним dialog (по ::backdrop) закриває його. */
 export function lightDismiss(e: MouseEvent<HTMLDialogElement>) {
   const r = e.currentTarget.getBoundingClientRect();
-  if (e.target === e.currentTarget && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) e.currentTarget.close();
+  if (e.target === e.currentTarget && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) shut(e.currentTarget);
 }
 
 /** Звідки відкрили меню: джерело (учасник капсули з ніком, рядок «Перемог», «Гравці», корона, «+N») і аватар у ньому, якщо є.

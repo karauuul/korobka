@@ -119,7 +119,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
   .pm{inset:auto 0 0;margin:0;width:auto;border-radius:var(--r-4) var(--r-4) 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
   .pm.cn-words{width:auto;padding:16px 16px calc(12px + env(safe-area-inset-bottom))}
   .pm__act{height:48px}
-  .pm[open]{animation:sheet-in 320ms var(--ease-out)}
+  .pm[open]{animation:sheet-in 300ms var(--ease-out)}
 }
 
 /* ---------- профіль: панель поверх кімнати (десктоп), аркуш знизу (телефон). Конструктор не висить на третину екрана ---------- */
@@ -165,7 +165,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 @media (max-width:767px){
   .pf{inset:56px 0 0;margin:0;width:auto;height:auto;max-height:none;overscroll-behavior:contain;
     border-radius:var(--r-4) var(--r-4) 0 0;padding:0 16px calc(24px + env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr);gap:12px}
-  .pf[open]{animation:sheet-in 320ms var(--ease-out)}
+  .pf[open]{animation:sheet-in 300ms var(--ease-out)}
   .pf__grab{display:block;justify-self:center;width:40px;height:4px;margin-top:8px;margin-bottom:-8px;border-radius:2px;background:var(--line-3)}
   .pf__head{min-height:44px}
   .pf__head .t-label{font-size:17px}
@@ -233,7 +233,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .mbar:has(.live,.crown-btn) .logo--mark{display:none}
 /* смуга зв’язку в грі на телефоні лягає на місце пігулки ходу: пігулка ховається під нею */
 @media (max-width:767px){.app:has(.conn.is-on) .turn{opacity:0}}
-.mbar .invite{height:44px;border-radius:12px;min-width:0;border:0;box-shadow:inset 0 0 0 1px var(--line)}   /* межа тінню: кнопка всередині лишається 44 px під палець */
+.mbar .invite{height:44px;border-radius:12px;min-width:0;border:0;box-shadow:inset 0 0 0 1px var(--line),inset 0 -2px 0 rgb(0 0 0/.3)}   /* межа тінню: кнопка всередині лишається 44 px під палець */
 .mbar .invite .btn{--h:44px;min-width:44px;border-radius:12px 0 0 12px;padding:0 12px}
 .mbar .invite .code-inline{padding:0 12px}
 /* у партії на телефоні фішки профілю немає: її місце бере пігулка ходу з відліком; профіль лишається кімнаті */

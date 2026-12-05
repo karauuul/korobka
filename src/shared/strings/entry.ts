@@ -8,6 +8,8 @@ const CROWD = ['', '', 'Двоє', 'Троє', 'Четверо', 'П’ятер�
 export const entry = {
   goBack: 'Повернутися',
   games: 'Ігри',
+  allGames: 'Усі ігри',
+  friendSeat: 'Місце для друга',
   /** Лічильник над іграми для скрінрідера. */
   gamesN: (n: number) => `Ігор: ${n}`,
   roomLabel: 'Кімната',
