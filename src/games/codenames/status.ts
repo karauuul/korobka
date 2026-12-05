@@ -17,3 +17,6 @@ export function status(v: View, name: (id: PlayerId) => string | undefined): Gam
   }
   return { text: S.cnTurn[v.team], tone: v.team };
 }
+
+/** Глядач для чату столу (позначка біля ніка): без місця за столом. */
+export const watching = (v: View, id: PlayerId) => !v.seats[id];

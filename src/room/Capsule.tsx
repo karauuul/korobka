@@ -9,6 +9,7 @@ import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.t
 import { openRules, plainClick } from '../shared/rules.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
+import { ChatBtn } from './Chat.tsx';
 import { hostActionsOf } from './games.ts';
 import type { GameStatus, HostAction, PlayerAction } from './game-props.ts';
 import { send } from './net.ts';
@@ -79,6 +80,7 @@ export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, re
         <span className="capsule__sep" />
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
       </div>
+      <ChatBtn />
       <Sound />
       <div className="me-chip">
         <Av a={me.avatar} />
@@ -103,6 +105,7 @@ export const MBar = memo(function MBar({ room, me, inGame, offline, restarting, 
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
       </span>
+      <ChatBtn />
       <Sound />
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>
     </header>

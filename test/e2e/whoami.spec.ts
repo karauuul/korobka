@@ -133,7 +133,9 @@ test('«Хто я?»: повна партія на 4, своя картка сх
       ({ asker, voters: vs } = await voters());
       const was = asker.id;
       await vote(vs, /^Вгадано/);
-      await expect.poll(async () => (await host.page.locator('main.wh-play[data-phase="over"]').count()) > 0 || (await askerId(host)) !== was).toBe(true);
+      // між останнім «Вгадано» і підсумками буває кадр без того, хто питає: читаємо без очікування, інакше getAttribute чекає довше за poll
+      await expect.poll(() => host.page.evaluate((was) => !!document.querySelector('main.wh-play[data-phase="over"]')
+        || (document.querySelector('.wh-seat.is-asker')?.getAttribute('data-id') ?? was) !== was, was)).toBe(true);
     }
     for (const p of all) await expect(p.page.locator('main.wh-play[data-phase="over"]')).toBeVisible();
     // на підсумках кожен бачить і своє слово; переможці в голові

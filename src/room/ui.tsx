@@ -15,14 +15,15 @@ export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(B
 /** Меню гравця (в того, хто керує) не на собі; на власнику лише в самого власника: заступник його не прибирає (spec 2.8). */
 export const menuable = (room: RoomView, me: UserId, id: UserId) => id !== me && (room.ownerId === me || id !== room.ownerId);
 
-/** Ім’я переходу між екранами (shared/vt.ts) для єдиного на екрані аватара людини: діє лише під html.is-vt (room.css). */
-export const vtAv = (id: UserId) => ({ 'data-vt': '', style: { '--vt': `av-${id}` } as CSSProperties });
+/** Ім’я переходу між екранами (shared/vt.ts) для єдиного на екрані аватара людини: діє лише під html.is-vt (room.css).
+ *  data-who: той самий єдиний аватар як якір реакцій і бульбашок чату над столом (Chat.tsx). */
+export const vtAv = (id: UserId) => ({ 'data-vt': '', 'data-who': id, style: { '--vt': `av-${id}` } as CSSProperties });
 
 /** Аватар з system.md «Аватар»: суцільний візерунок = без data-pat. vt: id людини, чий це єдиний аватар на екрані. */
 export function Av({ a, me, className, style, vt }: { a: Avatar; me?: boolean; className?: string; style?: CSSProperties; vt?: UserId }) {
   const v = vt ? vtAv(vt) : undefined;
   return <span className={cls('av', me && 'is-me', className)} data-c={a.c} data-shape={a.s} data-pat={a.p === 'solid' ? undefined : a.p}
-    data-vt={v?.['data-vt']} style={v ? { ...style, ...v.style } : style} />;
+    data-vt={v?.['data-vt']} data-who={v?.['data-who']} style={v ? { ...style, ...v.style } : style} />;
 }
 
 /** Аватар з короною того, хто керує. */

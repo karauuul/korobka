@@ -9,6 +9,7 @@ import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
 import { Bar, HostMenu, MBar, PlayerMenu } from './Capsule.tsx';
+import { ChatPanel, TableFx } from './Chat.tsx';
 import type { HostAction } from './game-props.ts';
 import { endKey, latch } from './end-notice.ts';
 import { endScope, gameView, hostActionsOf, playerActionsOf, sinceTap, statusOf, turnOf } from './games.ts';
@@ -199,6 +200,8 @@ export function App() {
             peek={live && { status: live, since, until, ret: toGame }} pick={pick} />
         </Suspense></Guard> : <Wait />}</div>
       </div>
+      <ChatPanel room={room} me={me.id} session={session} />
+      <TableFx room={room} />
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
       {picked && pick && <PlayerMenu key={picked.id} m={picked} room={room} me={me.id} acts={playerActionsOf(session.game, session.view, picked.id)}
         crown={room.ownerId === me.id && picked.live} at={menu?.at} onClose={() => setMenu(null)} />}

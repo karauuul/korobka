@@ -72,4 +72,15 @@ export const room = {
   hostMenu: 'Керування',               // меню корони в шапці того, хто керує
   endGame: 'Завершити партію',
   endGameSure: 'Так, завершити',
+  // чат і реакції столу: кнопка в шапці з лічильником непрочитаного, панель (десктоп) чи шторка (телефон)
+  chat: 'Чат',
+  chatAria: (n: number) => (n ? `Чат, нових ${n}` : 'Чат'),
+  chatPlaceholder: 'Повідомлення',
+  chatSend: 'Надіслати',
+  chatLog: 'Повідомлення столу',
+  reactions: 'Реакції',
+  reactAria: (e: string) => `Реакція ${e}`,
+  reactBy: (name: string, e: string) => `${name}: ${e}`,
+  chatWatcher: 'дивиться',
+  chatSlow: 'Не так швидко',
 } as const;

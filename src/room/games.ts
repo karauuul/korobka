@@ -109,3 +109,8 @@ const PLAYERS = import.meta.glob<(v: any, p: UserId) => PlayerAction[]>('../game
 /** Дії гри щодо гравця для меню того, хто керує (пересадити, зробити тим, хто підказує); гра без них дає порожньо. */
 export const playerActionsOf = (id: GameId, view: unknown, p: UserId): PlayerAction[] => PLAYERS[`../games/${id}/host.ts`]?.(view, p) ?? [];
 export const endScope = (id: string, view: unknown) => hostActionsOf(id as GameId, view).find((h) => h.sure)?.scope;
+
+// Глядач у чаті столу: так само чиста функція з view (src/games/<id>/status.ts watching). Гра без неї глядачів не позначає
+// `watching` необов’язковий: гра без нього глядачів у чаті не позначає (тому модуль цілий, а не `import: 'watching'`)
+const WATCHING = import.meta.glob<{ watching?: (v: any, p: UserId) => boolean }>('../games/*/status.ts', { eager: true });
+export const watchingOf = (id: GameId, view: unknown, p: UserId): boolean => WATCHING[`../games/${id}/status.ts`]?.watching?.(view, p) ?? false;

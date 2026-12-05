@@ -1,0 +1,232 @@
+// Чат і реакції столу (decisions-log 2026-12-05): 4 контексти через UI, справжній сервер і сокети.
+// Реакція видна в інших над фішкою того, хто кинув; повідомлення доходить лише текстом; лічильник непрочитаного; глядач позначений;
+// перепідключення віддає історію й рахує пропущене; Enter шле, Esc закриває; шторка телефона над клавіатурою; панель не на дошці.
+// Знімки: E2E_SHOTS=<тека> npx playwright test chat.spec (390x844, 1024x768, 1440x900).
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { start } from '../../src/server/main.ts';
+
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+
+const SHOTS = process.env.E2E_SHOTS;
+type P = { name: string; ctx: BrowserContext; page: Page };
+
+async function player(browser: Browser, name: string, size: [number, number]): Promise<P> {
+  const phone = size[0] < 768;
+  const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
+  return { name, ctx, page: await ctx.newPage() };
+}
+async function shot(p: P, name: string) {
+  if (!SHOTS) return;
+  await p.page.evaluate(() => document.fonts.ready);
+  await p.page.waitForTimeout(300);
+  const { width, height } = p.page.viewportSize()!;
+  await p.page.screenshot({ path: join(SHOTS, `${name}-${width}x${height}.png`) });
+}
+const btn = (p: P) => p.page.locator('.chat-btn');
+const panel = (p: P) => p.page.locator('#chat');
+const open = async (p: P) => {
+  await btn(p).click();
+  await expect(panel(p)).toHaveClass(/\bis-open\b/);
+};
+/** Що вилазить за 390 на телефоні: порожньо, коли сторінка не ширша за вікно. */
+const wide = (p: P) => p.page.evaluate(() => (document.documentElement.scrollWidth <= 390 && innerWidth === 390 ? [] :
+  [`${innerWidth}/${document.documentElement.scrollWidth}`, ...[...document.querySelectorAll<HTMLElement>('body *')]
+    .filter((e) => e.getBoundingClientRect().right > 390.01 && ![...function* up(x: Element | null): Generator<Element> { for (; x; x = x.parentElement) yield x; }(e)].some((x) => getComputedStyle(x).position === 'fixed'))
+    .map((e) => `${e.tagName}.${e.className}:${e.getBoundingClientRect().right.toFixed(2)}`).slice(0, 8)]));
+const rect = (p: P, sel: string) => p.page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
+const hit = (a: { l: number; r: number; t: number; b: number }, b: typeof a) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1;
+
+test('чат і реакції столу: лобі й партія, 4 контексти, перепідключення, клавіатура телефона', async ({ browser }) => {
+  test.setTimeout(240_000);
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-chat-'));
+  const srv = await start({ port: 0, dataDir });
+  const base = `http://localhost:${srv.port}`;
+  const all: P[] = [];
+  try {
+    const host = await player(browser, 'Іван', [1440, 900]);
+    all.push(host);
+    await host.page.goto(base + '/');
+    await host.page.fill('#nick', 'Іван');
+    await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
+    const url = host.page.url();
+    for (const [name, size] of [['Оля', [390, 844]], ['Марко', [1024, 768]], ['Денис', [390, 844]]] as const) {
+      const g = await player(browser, name, [...size]);
+      all.push(g);
+      await g.page.goto(url);
+      await g.page.fill('#nick', name);
+      await g.page.getByRole('button', { name: 'Увійти' }).click();
+      await expect(g.page.locator('main.launch')).toBeVisible();
+    }
+    const [, olia, marko, denys] = all;
+    for (const p of all) await expect(p.page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
+    for (const p of all) await expect(btn(p)).toBeVisible();
+
+    // реакція: Оля з телефона, інші бачать емодзі над її фішкою, і злітає воно саме з неї
+    await open(olia);
+    await shot(olia, 'chat-01-lobby-sheet');
+    await olia.page.getByRole('button', { name: 'Реакція 🔥' }).click();
+    await Promise.all([host, marko].map(async (p) => {
+      const pop = p.page.locator('.tfx__r', { hasText: '🔥' });
+      // реакція живе 1.5 с, на завантаженій машині може згаснути між кроками: місце й фішку міряємо одним знімком
+      const at = await (await p.page.waitForFunction(() => {
+        const e = [...document.querySelectorAll<HTMLElement>('.tfx__r')].find((x) => x.textContent?.includes('🔥'));
+        const av = [...document.querySelectorAll('.place')].find((x) => x.textContent?.includes('Оля'))?.querySelector('[data-who]');
+        if (!e || !av) return null;
+        const r = av.getBoundingClientRect();
+        return { x: parseFloat(e.style.left), l: r.left, r: r.right };
+      })).jsonValue() as { x: number; l: number; r: number };
+      expect(at.x, `${p.name}: реакція над фішкою Олі`).toBeGreaterThanOrEqual(at.l);
+      expect(at.x).toBeLessThanOrEqual(at.r);
+      await expect(pop).toHaveCount(0, { timeout: 3000 });   // тане за 1.5 с
+    }));
+    // кілька поспіль розходяться, не лягають одна на одну
+    await olia.page.evaluate(() => { for (const b of [...document.querySelectorAll<HTMLButtonElement>('.chat__e')].slice(0, 3)) b.click(); });   // три тапи поспіль
+    await expect(host.page.locator('.tfx__r')).toHaveCount(3);
+    const xs = await host.page.locator('.tfx__r').evaluateAll((es) => es.map((e) => e.getBoundingClientRect().left));
+    expect(new Set(xs.map(Math.round)).size, 'реакції поспіль розходяться віялом').toBe(3);
+    await shot(host, 'chat-02-lobby-reactions');
+
+    // повідомлення: Enter шле, лише текст; у закритих лічильник і бульбашка біля фішки
+    await open(host);
+    await expect(host.page.locator('.chat__in')).toBeFocused();
+    await host.page.locator('.chat__in').fill('Привіт <b>усім</b>');
+    await host.page.keyboard.press('Enter');
+    await expect(host.page.locator('.chat__in')).toHaveValue('');
+    await expect(olia.page.locator('.chat__t').last()).toHaveText('Привіт <b>усім</b>');
+    await expect(olia.page.locator('.chat__t b')).toHaveCount(0);
+    for (const p of [marko, denys]) {
+      await expect(btn(p).locator('.chat-btn__n')).toHaveText('1');
+      await expect(btn(p)).toHaveAttribute('aria-label', 'Чат, нових 1');
+    }
+    await expect(marko.page.locator('.tfx__b')).toHaveText('Привіт <b>усім</b>');
+    await shot(marko, 'chat-03-lobby-bubble');
+    await expect(olia.page.locator('.chat-btn__n')).toHaveCount(0);   // відкрита шторка: прочитано одразу
+    await open(marko);
+    await expect(marko.page.locator('.chat-btn__n')).toHaveCount(0);
+    await expect(marko.page.locator('.chat__t')).toHaveText(['Привіт <b>усім</b>']);
+    // лобі з панеллю (1440 посунуте, 1024 карткою): смуга «Почати» не стиснута до накладання, панель не на ній
+    for (const p of [host, marko]) {
+      await expect.poll(() => p.page.evaluate(() => {
+        const ks = [...document.querySelectorAll<HTMLElement>('.lob-dock > *')].filter((e) => e.getBoundingClientRect().width > 0);
+        const bad: string[] = [];
+        for (const [i, a] of ks.entries()) for (const b of ks.slice(i + 1)) {
+          const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+          if (x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 0.5 && y.top < x.bottom - 0.5) bad.push(`${a.className} × ${b.className}`);
+        }
+        for (const e of ks) if (e.scrollWidth > e.clientWidth + 1) bad.push(`${e.className}: текст ширший за місце`);
+        return bad;
+      }), { message: `${p.name}: смуга лобі з панеллю` }).toEqual([]);
+      expect(hit(await rect(p, '#chat'), await rect(p, '.lob-dock')), `${p.name}: панель не на смузі лобі`).toBe(false);
+    }
+    await shot(host, 'chat-04-lobby-panel');
+    // Esc закриває, фокус повертається на кнопку
+    await host.page.keyboard.press('Escape');
+    await expect(panel(host)).not.toHaveClass(/\bis-open\b/);
+    await expect(btn(host)).toBeFocused();
+    await marko.page.keyboard.press('Escape');
+
+    // глядач позначений у чаті: п’ята людина сідає й одразу обирає «Дивитися», розсадка четвірки та сама
+    const tania = await player(browser, 'Таня', [1440, 900]);
+    all.push(tania);
+    await tania.page.goto(url);
+    await tania.page.fill('#nick', 'Таня');
+    await tania.page.getByRole('button', { name: 'Увійти' }).click();
+    await tania.page.getByRole('button', { name: 'Дивитися' }).click();
+    for (const p of all) await expect(p.page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
+    await open(tania);
+    await tania.page.locator('.chat__in').fill('я дивлюсь');
+    await tania.page.getByRole('button', { name: 'Надіслати' }).click();
+    await expect(olia.page.locator('.chat__l', { hasText: 'я дивлюсь' }).locator('.chat__w')).toHaveText('дивиться');
+    // новенька могла сісти підказувати, і її команда тепер без того, хто підказує: той, хто керує, перемішує, доки не можна почати
+    await olia.page.getByRole('button', { name: 'Закрити' }).click();
+    const start = host.page.getByRole('button', { name: 'Почати' });
+    for (let i = 0; i < 6 && !(await start.isVisible()); i++) {
+      await host.page.getByRole('button', { name: 'Перемішати' }).click();
+      await host.page.waitForTimeout(400);
+    }
+    await expect(start).toBeEnabled();
+    await open(olia);
+
+    // сторінка телефона не ширша за вікно (інакше мобільний в’юпорт зменшує масштаб і клавіатура рахується криво); у звіті те, що вилазить
+    await expect.poll(() => wide(olia), { timeout: 5000 }).toEqual([]);
+    // телефон: клавіатура (visualViewport стає нижчим) піднімає шторку, поле над клавіатурою, сторінка не їде вбік
+    await olia.page.locator('.chat__in').focus();
+    await olia.page.evaluate(() => {
+      const vv = window.visualViewport!;
+      Object.defineProperty(vv, 'height', { configurable: true, get: () => 844 - 320 });
+      vv.dispatchEvent(new Event('resize'));
+    });
+    // низ видимої області: верх клавіатури (visualViewport), шторка стоїть на ньому
+    const kbTop = await olia.page.evaluate(() => visualViewport!.height + visualViewport!.offsetTop);
+    await olia.page.waitForTimeout(400);
+    await expect.poll(() => rect(olia, '#chat').then((r) => Math.abs(r.b - kbTop))).toBeLessThanOrEqual(1);
+    const sheet = await rect(olia, '#chat'), field = await rect(olia, '.chat__in');
+    expect(sheet.t).toBeGreaterThanOrEqual(0);
+    expect(field.b).toBeLessThanOrEqual(kbTop);
+    await expect.poll(() => wide(olia), { timeout: 5000 }).toEqual([]);
+    await shot(olia, 'chat-05-phone-keyboard');
+    await olia.page.evaluate(() => {
+      const vv = window.visualViewport!;
+      Object.defineProperty(vv, 'height', { configurable: true, get: () => 844 });
+      vv.dispatchEvent(new Event('resize'));
+    });
+
+    // партія: кнопка під рукою, панель від 1024 не закриває дошку
+    await host.page.getByRole('button', { name: 'Почати' }).click();
+    for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);   // і глядач
+    for (const p of all) await expect(btn(p)).toBeVisible();
+    await open(host);
+    await open(marko);
+    for (const p of [host, marko]) {
+      await expect.poll(async () => hit(await rect(p, '#chat'), await rect(p, '.cn-board')), `${p.name}: панель не на дошці`).toBe(false);
+      await expect.poll(async () => hit(await rect(p, '#chat'), await rect(p, '.cn-bar, .cn-dock')), `${p.name}: панель не на смузі ходу`).toBe(false);
+      // поле не стиснуте понад найвужчу природну розкладку (стос на 768: колонка 688, поле на плиті 656 px), смуга ходу без обрізаного
+      const board = await rect(p, '.cn-board');
+      expect(board.r - board.l, `${p.name}: ширина поля з панеллю`).toBeGreaterThanOrEqual(650);
+      expect(await p.page.locator('.cn-bar, .cn-dock').first().evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+      // шапка з панеллю: чат, звук і фішка профілю на місці, нічим не накриті; у звіті те, що лежить зверху
+      await expect.poll(() => p.page.evaluate(() => ['.bar .chat-btn', '.bar .snd', '.bar .me-chip'].flatMap((sel) => {
+        const e = document.querySelector<HTMLElement>(sel);
+        if (!e) return [`${sel}: немає`];
+        const r = e.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        const turn = document.querySelector('.turn')?.getBoundingClientRect();
+        if (turn && turn.right > r.left && r.right > turn.left && turn.bottom > r.top && r.bottom > turn.top) return [`${sel}: під пігулкою ходу`];
+        return r.width > 0 && top && e.contains(top) ? [] : [`${sel}: ${Math.round(r.left)}+${Math.round(r.width)} під ${top?.tagName}.${top?.className}`];
+      })), { message: `${p.name}: шапка з панеллю` }).toEqual([]);
+    }
+    await olia.page.getByRole('button', { name: 'Реакція 👏' }).click();
+    await expect(host.page.locator('.tfx__r', { hasText: '👏' })).toHaveCount(1);
+    await shot(host, 'chat-06-game-panel');
+    await shot(marko, 'chat-06-game-panel');
+    await shot(olia, 'chat-06-game-sheet');
+    await olia.page.getByRole('button', { name: 'Закрити' }).click();
+    await shot(olia, 'chat-07-game-phone');
+
+    // перепідключення: Марко без мережі пропускає повідомлення, після повернення історія з ним і лічильник
+    await marko.page.keyboard.press('Escape');
+    await marko.ctx.setOffline(true);
+    await expect(marko.page.locator('.conn.is-on')).toBeVisible();
+    await host.page.locator('.chat__in').fill('поки тебе не було');
+    await host.page.keyboard.press('Enter');
+    await expect(olia.page.locator('.chat-btn__n')).toHaveText('1');
+    await marko.ctx.setOffline(false);
+    await expect(marko.page.locator('.chat-btn__n')).toHaveText('1', { timeout: 15_000 });
+    await open(marko);
+    await expect(marko.page.locator('.chat__t')).toHaveText(['Привіт <b>усім</b>', 'я дивлюсь', 'поки тебе не було']);
+    // перезавантаження: та сама історія, уся прочитана
+    await denys.page.reload();
+    await expect(btn(denys)).toBeVisible();
+    await expect(denys.page.locator('.chat-btn__n')).toHaveCount(0);
+    await open(denys);
+    await expect(denys.page.locator('.chat__t')).toHaveText(['Привіт <b>усім</b>', 'я дивлюсь', 'поки тебе не було']);
+  } finally {
+    for (const p of all) await p.ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
