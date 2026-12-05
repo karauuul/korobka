@@ -14,9 +14,11 @@ const SHOTS = process.env.E2E_SHOTS;
 const SIZES = [[390, 844], [1024, 768], [1440, 900]] as const;
 type P = { name: string; ctx: BrowserContext; page: Page };
 
+/** Знімок кроку. Мобільний контекст знімається лише у своєму розмірі: зміна в’юпорту телефону до 1440 і назад лишає ширшу розкладку. */
 async function shot(p: P, name: string, sizes: readonly (readonly [number, number])[] = SIZES) {
   if (!SHOTS) return;
   const was = p.page.viewportSize()!;
+  if (was.width < 768) sizes = [[was.width, was.height]];
   for (const [width, height] of sizes) {
     await p.page.setViewportSize({ width, height });
     await p.page.evaluate(() => document.fonts.ready);
@@ -26,6 +28,13 @@ async function shot(p: P, name: string, sizes: readonly (readonly [number, numbe
   await p.page.setViewportSize(was);
 }
 
+/** Той самий крок з телефону (390) і з десктопу (1024, 1440). */
+async function shotsOf(all: P[], name: string) {
+  const phone = all.find((p) => p.page.viewportSize()!.width < 768), desk = all.find((p) => p.page.viewportSize()!.width >= 1024);
+  if (phone) await shot(phone, name);
+  if (desk) await shot(desk, name, SIZES.filter(([w]) => w >= 1024));
+}
+
 async function player(browser: Browser, name: string, width: number): Promise<P> {
   const phone = width < 768;
   const ctx = await browser.newContext(phone ? { viewport: { width, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width, height: 900 } });
@@ -33,6 +42,9 @@ async function player(browser: Browser, name: string, width: number): Promise<P>
 }
 /** Ширина сторінки не більша за екран (на телефоні innerWidth росте разом із вмістом, тож порівнюємо з розміром в’юпорту). */
 const noSideScroll = async (p: P) => (await p.page.evaluate(() => document.documentElement.scrollWidth)) <= p.page.viewportSize()!.width;
+/** Що вилазить за край в’юпорту (для повідомлення тесту). */
+const wide = (p: P) => p.page.evaluate((w) => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > w + 1 && !e.closest('.dc-hand')).slice(0, 5)
+  .map((e) => `${e.tagName}.${e.className}:${Math.round(e.getBoundingClientRect().right)}`).join(' '), p.page.viewportSize()!.width);
 const phase = (p: P) => p.page.locator('main.dc').getAttribute('data-phase');
 const role = (p: P) => p.page.locator('main.dc-play').getAttribute('data-role');
 const html = (p: P) => p.page.evaluate(() => document.documentElement.outerHTML.toLocaleLowerCase('uk'));
@@ -151,7 +163,7 @@ async function round(all: P[], ri: number, shots: boolean) {
     await expect(p.page.locator('.dc-word__w')).toHaveText(word.toLocaleUpperCase('uk'));
     await expect(p.page.locator('.dc-dossier .dc-card.is-back')).toHaveCount(0);
   }
-  if (shots) await shot(all[1], 'discuss');
+  if (shots) await shotsOf(all, 'discuss');
   await ap.page.getByRole('button', { name: 'До голосування' }).click();
   for (const p of all) await expect.poll(() => phase(p)).toBe('vote');
 
@@ -171,7 +183,7 @@ async function round(all: P[], ri: number, shots: boolean) {
     await expect.poll(() => phase(p)).toMatch(/^(word|over)$/);
     if ((await phase(p)) === 'word') await expect(p.page.locator('.dc-dos.is-x .dc-stamp')).toHaveText('У змові');
   }
-  if (shots) await shot(all[1], 'verdict');
+  if (shots) await shotsOf(all, 'verdict');
   return { ap, sx };
 }
 
@@ -207,12 +219,11 @@ test('Змовник: коротка партія на 5 до підсумків
         await olia.page.keyboard.press('Escape');
         await expect(olia.page.locator('dialog.dc-zoom')).toHaveCount(0);
       }
-      for (const p of all) expect(await noSideScroll(p), `${p.name}: без горизонтального скролу`).toBe(true);
+      for (const p of all) expect(await noSideScroll(p), `${p.name}: без горизонтального скролу ${await wide(p)}`).toBe(true);
     }
     for (const p of all) await expect.poll(() => phase(p)).toBe('over');
     for (const p of all) await expect(p.page.locator('.dc-score li')).toHaveCount(5);
-    await shot(host, 'final');
-    await shot(olia, 'final-guest', [[390, 844]]);
+    await shotsOf(all, 'final');
     await expect(olia.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
     await host.page.getByRole('button', { name: 'Ще раз' }).click();
     for (const p of all) await expect.poll(() => phase(p)).toBe('word');
