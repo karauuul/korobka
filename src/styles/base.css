@@ -413,6 +413,21 @@ html{-webkit-tap-highlight-color:transparent}
 /* ім’я лише на час переходу між сторінками (html.is-nav-vt ставить і знімає вбудований скрипт, src/server/vt-hush.ts):
    поза ним імен немає, як і в переходах усередині кімнати (html.is-vt, room.css) */
 .is-nav-vt .door__table{view-transition-name:table}
+/* правила з головної в тій самій вкладці: сторінка правил виїжджає знизу поверх головної, назад з’їжджає вниз тим самим рухом.
+   Лише на час переходу ім’я в кореня обох сторінок (головна: html.vt-rules ставить main.ts, коли йде на правила чи прийшла з них);
+   стіл головної тоді без імені, інакше його знімок лишив би діру в знімку сторінки */
+html.is-nav-vt:has(main.rules){view-transition-name:rules}
+html.vt-rules.is-nav-vt{view-transition-name:home}
+html.vt-rules.is-nav-vt .gbody .gs:not([hidden]){view-transition-name:none}
+::view-transition-group(rules){z-index:1}
+::view-transition-group(home),::view-transition-group(rules){animation:none}
+::view-transition-old(home),::view-transition-new(home){animation:none}
+::view-transition-new(rules){animation:rules-in 300ms var(--ease-out) both}
+::view-transition-old(rules){animation:rules-in 300ms var(--ease-in-out) reverse both}
+@keyframes rules-in{from{transform:translateY(40%);opacity:0}40%{opacity:1}}
+/* шапка однакова на обох сторінках: стоїть на місці */
+html.vt-rules.is-nav-vt .top>.logo,html.is-nav-vt:has(main.rules) .bar>.logo{view-transition-name:logo}
+::view-transition-group(logo){z-index:2}
 /* кімната до першого room.state без сцени: старе поле не гасне привидом над чужим вмістом, а зникає одразу */
 ::view-transition-old(table):only-child{animation-duration:0s}
 @media (prefers-reduced-motion:reduce){

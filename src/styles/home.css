@@ -164,7 +164,7 @@ button.ps-g{cursor:pointer}
 .gs-n{display:block;font:600 clamp(22px,calc((100cqi - 70px)/5.6),34px)/1.04 var(--fd);letter-spacing:-.04em;white-space:nowrap}
 .hmeta{display:flex;align-items:center;gap:14px;margin-top:14px;font:500 15px/1 var(--fb);color:color-mix(in oklab,var(--t1) 72%,var(--f));white-space:nowrap}
 .hmeta span{display:inline-flex;align-items:center;gap:6px}
-.hfan{position:relative;flex:1;min-height:0}
+.hfan{position:relative;flex:1;min-height:0;pointer-events:none}   /* обкладинка лише картинка; збільшена scale, вона накривала «Правила» */
 .hfan svg{position:absolute;left:50%;top:50%;width:150px;height:200px;margin:-100px 0 0 -75px;border-radius:var(--r4);box-shadow:0 3px 0 rgb(10 8 10),var(--sh-vol)}
 .gs .hfan{margin-top:6px}
 /* «Скоро»: на місці «Грати», тієї ж висоти, але вдавлена (натиснути не можна) */
