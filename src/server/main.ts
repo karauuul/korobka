@@ -436,7 +436,17 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       const image = read('index.html')?.match(/property="og:image" content="([^"]+)"/)?.[1];
       return html(req, res, page && renderRoom(page, boot, image ? absolute(req, image) : ''));
     }
-    if (get && (m = p.match(/^\/rules\/(\w+)$/)) && Object.hasOwn(GAMES, m[1])) return html(req, res, read(`rules/${m[1]}.html`));
+    if (get && (m = p.match(/^\/rules\/(\w+)$/)) && isGame(m[1])) {
+      const page = read('index.html');
+      const boot = indexBoot(identify(req, res));
+      const title = `коробка · ${S.rules}: ${GAMES[m[1]].title}`;
+      const rendered = page && injectBoot(
+        page.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
+          .replace(/(property="og:image" content=")\//, (_, a) => a + absolute(req, '/')),
+        boot,
+      );
+      return html(req, res, rendered);
+    }
     if (p.startsWith('/api/')) return json(res, 404, { error: 'not_found' });
     if (get) return serveStatic(req, res, p);
     send(res, 405, '', TYPES['.txt'], 'no-store', { Allow: 'GET, HEAD' });

@@ -13,8 +13,9 @@ import { S } from '../shared/strings/index.ts';
 import { watchHidden } from '../shared/hidden.ts';
 import { keyAction } from '../shared/keys.ts';
 import { cleanText, clipNick, isCode, nickParts, roomCode, roomLink } from '../shared/text.ts';
-import { GAMES, GAME_IDS, type GameId, type GameMeta } from '../games/meta.ts';
+import { GAMES, GAME_IDS, isGame, type GameId, type GameMeta } from '../games/meta.ts';
 import { homeOf, type Preview } from '../games/home.ts';
+import { openRules, plainClick, rulesOpen } from '../shared/rules.ts';
 import { chip, googleMark, ic, plateGlyph } from './chips.ts';
 import { dropped, grid, loadLay, saveLay, setupDrag, type BlockId } from './blocks.ts';
 import { layout, type Layout } from './layout.ts';
@@ -322,8 +323,8 @@ const GRID = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidde
 const meta = (id: GameId, rules: boolean) => {
   const g: GameMeta = GAMES[id];
   return `<span class="hmeta num"><span>${ic('users', 16)}${g.min === g.max ? g.min : `${g.min}–${g.max}`}</span><span>${ic('clock', 16)}${S.cnMinutes(g.minutes)}</span>` +
-    // правила гри окремою сторінкою /rules/<id> (у грі «скоро» їх ще немає)
-    (rules ? `<a class="hrules" href="/rules/${id}" aria-label="${S.rulesAria(id)}"><i class="i i-rules" aria-hidden="true"></i>${S.rules}</a>` : '') + '</span>';
+    // правила гри шторкою (у грі «скоро» кнопки на плиті немає; пряме /rules/<id> відкриває шторку поверх головної)
+    (rules ? `<a class="hrules" href="/rules/${id}" data-rules="${id}" aria-label="${S.rulesAria(id)}"><i class="i i-rules" aria-hidden="true"></i>${S.rules}</a>` : '') + '</span>';
 };
 function slabEl(id: GameId) {
   const g = GAMES[id], h = homeOf(id), soon = g.status === 'soon';
@@ -947,6 +948,15 @@ function switchGames(id: GameId | null) {
 
 // ---------- події ----------
 document.addEventListener('click', (e) => {
+  const rulesLink = (e.target as Element).closest<HTMLAnchorElement>('a.hrules');
+  if (rulesLink && plainClick(e)) {
+    const id = rulesLink.dataset.rules;
+    if (isGame(id)) {
+      e.preventDefault();
+      openRules(id, rulesLink);
+      return;
+    }
+  }
   const a = (e.target as Element).closest<HTMLElement>('[data-act]');
   if (st.pop && !(e.target as Element).closest('#pop') && a?.dataset.act !== 'rate') closePop();
   if (!a || a.closest('.panel')) return;
@@ -1034,7 +1044,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && sheetOpen()) return closeSheet();
   if (e.key === 'Escape' && st.pop) return closePop();
   // цифра поза полем веде в код (spec 4.9)
-  if (keyAction(e) !== 'digit' || sheetOpen() || inRoom() || t.closest('input, textarea, [contenteditable]')) return;
+  if (keyAction(e) !== 'digit' || sheetOpen() || rulesOpen() || inRoom() || document.querySelector('dialog:modal') || t.closest('input, textarea, [contenteditable]')) return;
   e.preventDefault();
   const code = $<HTMLInputElement>('#code');
   code.focus();
@@ -1127,25 +1137,22 @@ function swapBlocks(a: BlockId, b: BlockId) {
   flip(was);
 }
 setupDrag(stage, { name: (b) => ({ people: S.friends, invite: S.callFriends, games: S.games })[b], swap: swapBlocks });
+const directRulesMatch = location.pathname.match(/^\/rules\/(\w+)$/);
+const directRules: GameId | null = directRulesMatch && isGame(directRulesMatch[1]) ? directRulesMatch[1] : null;
 if (st.err) shake($('#slot .hkeys'), 1.1);
-else if (!inRoom() && matchMedia('(hover: hover) and (pointer: fine)').matches && cleanText(me.name)) {
+else if (!directRules && !inRoom() && matchMedia('(hover: hover) and (pointer: fine)').matches && cleanText(me.name)) {
   $<HTMLInputElement>('#code').focus({ preventScroll: true });   // десктоп з ніком: каретка вже в першій вільній клавіші
 }
-// Правила в тій самій вкладці: сторінка правил виїжджає знизу і назад з’їжджає (base.css, лише під html.is-nav-vt).
-// html.vt-rules: перехід цієї сторінки з правилами, туди (pageswap перед знімком) чи звідти (адреса, з якої прийшли)
-const RULES = /^\/rules\/\w+$/;
-function toRules(url: string | undefined) {
-  let on = false;
-  try { on = !!url && RULES.test(new URL(url).pathname); } catch { /* не адреса */ }
-  document.documentElement.classList.toggle('vt-rules', on);
+if (directRules) {
+  openRules(directRules, null, () => {
+    if (location.pathname.startsWith('/rules/')) history.replaceState(null, '', '/');
+    document.title = 'коробка';
+  });
 }
-type Act = { activation?: { entry?: { url?: string }; from?: { url?: string } | null } | null };
-toRules((self as unknown as { navigation?: Act }).navigation?.activation?.from?.url);
-addEventListener('pageswap', (e) => toRules((e as unknown as Act).activation?.entry?.url));
 // вхід: плити піднімаються по черзі за 300 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
 let seen = false;
 try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
-if (!seen) {
+if (!seen && !directRules) {
   const parts = [...$$('.ps, .pm', peopleBox), $('#slot'), ...$$('.gbody > :not([hidden])', gamesBox)];
   parts.forEach((p, i) => A(p, [{ transform: 'translateY(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: EO, delay: i * 40 }));
 }

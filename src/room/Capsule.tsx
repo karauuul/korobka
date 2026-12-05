@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { View as CnView } from '../games/codenames/types.ts';
 import type { GameId } from '../games/meta.ts';
 import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
+import { openRules, plainClick } from '../shared/rules.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
 import { hostActionsOf } from './games.ts';
@@ -134,7 +135,12 @@ export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; 
   return (
     <dialog className="pm glass pm--host" ref={ref} onClose={onClose} onCancel={softCancel} onClick={lightDismiss} aria-label={S.hostMenu}>
       <HostActs acts={acts} sid={sid} end={end} close={(then) => shut(ref.current, then)} />
-      <a className="pm__act" href={`/rules/${game}`} target="_blank" rel="noopener" onClick={() => shut(ref.current)}><i className="i i-rules" />{S.rules}</a>
+      <a className="pm__act" href={`/rules/${game}`} onClick={(e) => {
+        if (!plainClick(e)) return;
+        e.preventDefault();
+        const ret = (at.el.isConnected ? at.el : at.find?.()) as HTMLElement | null;
+        shut(ref.current, () => openRules(game, ret));
+      }}><i className="i i-rules" />{S.rules}</a>
     </dialog>
   );
 }
