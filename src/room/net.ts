@@ -4,6 +4,7 @@ import { rebase } from '../shared/attention.ts';
 import { play } from '../shared/audio.ts';
 import { isCode } from '../shared/text.ts';
 import { CLOSE, type ClientMsg, type RoomView, type ServerMsg } from '../shared/protocol.ts';
+import * as chat from './chat.ts';
 import { skewClock } from './clock.ts';
 import { arrivals } from './presence.ts';
 import { get, set, unpeek, type State } from './store.ts';
@@ -154,6 +155,15 @@ function onMessage(m: ServerMsg) {
     case 'hb':
       { const k = skew(m.now); if (k.skew !== undefined) set(k); }
       ws?.send(JSON.stringify({ t: 'hb' } satisfies ClientMsg));   // сервер рве сокет без вхідних 60 с
+      break;
+    case 'chat.history':
+      chat.history(m.lines);
+      break;
+    case 'chat':
+      chat.line(m.line);
+      break;
+    case 'react':
+      chat.react(m.by, m.e);
       break;
     case 'bye':
       clearTimeout(dark);   // таймер 1.5 с від можливого попереднього обриву поступається запасу рестарту
