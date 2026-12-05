@@ -46,11 +46,21 @@ export function pending(id: GameId): Promise<unknown> | null {
 /** Перезавантаження після чанка, що не завантажився. WebKit (Safari, а на iPhone усі браузери) тримає такий модуль у кеші пам’яті:
  *  після reload і навіть переходу між сторінками він файла не просить, а одразу падає, і повтор нічого не дає, поки вкладку не закрито.
  *  Перезапит з cache: 'reload' міняє запис у кеші. Адреси чанків ігор лише в тексті завантажувачів glob (`() => import("./Game-….js")`):
- *  обірваний запит запису в resource timing не лишає. Стилі сторінки (і гри) з resource timing. Не довше 3 с: повтор не стоїть мертвим */
+ *  обірваний запит запису в resource timing не лишає. Так само статичні залежності чанка гри, яких сторінка сама не вантажила (з його тексту);
+ *  що вже завантажилось (resource timing), не просимо. Стилі сторінки (і гри) теж з resource timing */
 export async function reload(auto = false) {
   const games = Object.values(MODULES).flatMap((f) => [...String(f).matchAll(/import\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => new URL(m[1], import.meta.url).href));
-  const css = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /^\/assets\/[^/]+\.css$/.test(new URL(u).pathname));
-  await Promise.all([...new Set([...games, ...css])].map((u) => fetch(u, { cache: 'reload', signal: AbortSignal.timeout(3000) }).catch(() => {})));
+  const loaded = performance.getEntriesByType('resource').map((e) => e.name);
+  const css = loaded.filter((u) => /^\/assets\/[^/]+\.css$/.test(new URL(u).pathname));
+  const seen = new Set(loaded.filter((u) => u.endsWith('.js')));
+  const js = async (u: string): Promise<unknown> => {
+    if (seen.has(u)) return;
+    seen.add(u);
+    const r = await fetch(u, { cache: 'reload', signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const deps = r?.ok ? [...(await r.text().catch(() => '')).matchAll(/from\s*["'](\.\/[^"']+\.js)["']/g)].map((m) => new URL(m[1], u).href) : [];
+    return Promise.all(deps.map(js));
+  };
+  await Promise.all([...games.map(js), ...css.map((u) => fetch(u, { cache: 'reload', signal: AbortSignal.timeout(3000) }).catch(() => {}))]);
   if (!(auto && leaving)) location.reload();   // поки перезапитували, сторінку почали покидати: перехід не перебиваємо
 }
 

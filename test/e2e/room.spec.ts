@@ -686,13 +686,15 @@ test('вихід з кімнати, поки чанк гри в дорозі, н
 
 // Чанк гри тепер двері кімнати (кімната це підготовка гри): не завантажився й після автоматичного перезавантаження, тож знак
 // з повтором під шапкою; повтор жестом людини відкриває кімнату
-test('чанк гри не вантажиться: знак з повтором, повтор відкриває кімнату', async ({ browser }) => {
+// і сам чанк гри, і його залежність, якої кімната без гри не вантажить (pick): WebKit тримає обидва невдалими в кеші пам’яті
+for (const [what, re] of [['чанк гри', /\/assets\/Game-[^/]*\.js$/], ['залежність чанка гри', /\/assets\/pick-[^/]*\.js$/]] as const)
+test(`${what} не вантажиться: знак з повтором, повтор відкриває кімнату`, async ({ browser }) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-chunk-'));
   const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
   const ctx = await browser.newContext({ baseURL: base });
   try {
     let block = true;
-    await ctx.route(/\/assets\/Game-[^/]*\.js$/, (r) => (block ? r.abort() : r.continue()));
+    await ctx.route(re, (r) => (block ? r.abort() : r.continue()));
     const page = await ctx.newPage();
     await page.goto('/');
     await page.fill('#nick', 'Іван');

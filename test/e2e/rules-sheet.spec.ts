@@ -65,6 +65,13 @@ test('головна (десктоп): шторка правил, фокус-п�
   expect((await x.boundingBox())!.width).toBe(40);
   await expect(x).not.toHaveCSS('border-top-width', '0px');
   await expect(x.locator('.i-close')).not.toHaveCSS('mask-image', 'none');
+  // знак очікування чанка шторки теж зі стилями головної
+  expect(await p.evaluate(() => {
+    const i = document.body.appendChild(Object.assign(document.createElement('i'), { className: 'spark spark--load' }));
+    const c = getComputedStyle(i), r = [c.width, c.animationName];
+    i.remove();
+    return r;
+  })).toEqual(['28px', 'spark-tick']);
 
   // бічна панель праворуч на десктопі
   const box = (await sheet.boundingBox())!;

@@ -49,6 +49,21 @@ html{-webkit-tap-highlight-color:transparent}
 .btn--secondary:active{transform:translateY(1px)}
 .btn--icon{padding:0;width:var(--h)}
 .btn--sm{--h:40px;padding:0 14px;border-radius:10px}
+/* знак Іскри: і в кімнаті, і в шторці правил на головній (очікування її чанка) */
+.spark{--s:28px;width:var(--s);height:var(--s);flex:none;display:inline-block;color:var(--acc);background:currentColor;
+  mask:var(--spark) center/contain no-repeat;transform-origin:46.7% 48.1%} /* центр отвору, не центр коробки */
+/* завантаження: храповик на 7 пелюсток, кожен крок 1/7 оберту з дотягуванням */
+.spark--load{animation:spark-tick 3.5s infinite}
+@keyframes spark-tick{
+  0%{transform:rotate(0);animation-timing-function:var(--ease-out)}
+  14.29%{transform:rotate(51.43deg);animation-timing-function:var(--ease-out)}
+  28.57%{transform:rotate(102.86deg);animation-timing-function:var(--ease-out)}
+  42.86%{transform:rotate(154.29deg);animation-timing-function:var(--ease-out)}
+  57.14%{transform:rotate(205.71deg);animation-timing-function:var(--ease-out)}
+  71.43%{transform:rotate(257.14deg);animation-timing-function:var(--ease-out)}
+  85.71%{transform:rotate(308.57deg);animation-timing-function:var(--ease-out)}
+  100%{transform:rotate(360deg)}
+}
 
 /* ---------- лого ---------- */
 /* лого «Вирубка» (scripts/logo.py): фішка з краєм по контуру знака й рівним тілом під слово; слово в контурах, тож шрифту не чекає.

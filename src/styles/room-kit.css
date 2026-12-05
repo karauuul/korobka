@@ -27,21 +27,7 @@
 .i-inf{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 12c-2-2.700-3.600-4-5.600-4a4 4 0 0 0 0 8c2 0 3.600-1.300 5.600-4zm0 0c2 2.700 3.600 4 5.600 4a4 4 0 0 0 0-8c-2 0-3.600 1.300-5.600 4z'/></svg>")}
 
 /* ---------- знак і голова лого (вбудовано один раз для обох селекторів) ---------- */
-.spark{--s:28px;width:var(--s);height:var(--s);flex:none;display:inline-block;color:var(--acc);background:currentColor;
-  mask:var(--spark) center/contain no-repeat;transform-origin:46.7% 48.1%} /* центр отвору, не центр коробки */
 .logo--mark,.app--game .bar>.logo{aspect-ratio:217.94/236.33;background-image:url(../assets/logo-mark.svg)}   /* лише голова зі знаком: шапка гри й телефон */
-/* завантаження: храповик на 7 пелюсток, кожен крок 1/7 оберту з дотягуванням */
-.spark--load{animation:spark-tick 3.5s infinite}
-@keyframes spark-tick{
-  0%{transform:rotate(0);animation-timing-function:var(--ease-out)}
-  14.29%{transform:rotate(51.43deg);animation-timing-function:var(--ease-out)}
-  28.57%{transform:rotate(102.86deg);animation-timing-function:var(--ease-out)}
-  42.86%{transform:rotate(154.29deg);animation-timing-function:var(--ease-out)}
-  57.14%{transform:rotate(205.71deg);animation-timing-function:var(--ease-out)}
-  71.43%{transform:rotate(257.14deg);animation-timing-function:var(--ease-out)}
-  85.71%{transform:rotate(308.57deg);animation-timing-function:var(--ease-out)}
-  100%{transform:rotate(360deg)}
-}
 
 /* слот дії: у Кодових іменах під час гри його бере моя команда; запуск і підсумки лишаються брендовими */
 [data-game="codenames"][data-phase="play"][data-my-team="a"]{--action:var(--team-a);--action-edge:var(--ta-edge);--on-action:var(--on-team-a)}
