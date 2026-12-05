@@ -22,11 +22,24 @@ const noSideScroll = (p: Page) => p.evaluate(() => document.documentElement.scro
 for (const w of [1440, 390] as const) {
   test(`${w}: дві гри з маніфесту, хід у шматочку дошки, «Грати з друзями» просить нік і відкриває кімнату`, async ({ browser }) => {
     const p = await open(browser, w);
-    await expect(p.locator('#games-t + i')).toHaveText('2');
-    await expect(p.locator('.gs[data-g="codenames"] .gs-n')).toHaveText('Кодові імена');
-    const det = p.locator('.gs[data-g="detective"]');
+    // блок ігор: одна вибрана гра на весь блок, кнопка з числом ігор відкриває всі плитками; дві гри поруч не стоять ніколи
+    const vis = p.locator('.gs:visible'), det = p.locator('.gs[data-g="detective"]');
+    await expect(vis).toHaveCount(1);
+    await expect(vis.locator('.gs-n')).toHaveText('Кодові імена');
+    await expect(vis.locator('.gall b')).toHaveText('2');
+    await p.getByRole('button', { name: 'Усі ігри' }).click();
+    await expect(vis).toHaveCount(2);
+    await expect(p.locator('.gs .well:visible, .gs .go:visible')).toHaveCount(0);
     await expect(det.locator('.tag')).toHaveText('Скоро');
-    await expect(det.locator('.go, .well')).toHaveCount(0);
+    expect(await noSideScroll(p)).toBe(true);
+    await det.locator('.gs-open').click();
+    await expect(vis).toHaveCount(1);
+    await expect(vis.locator('.gs-n')).toHaveText('Детектив клуб');
+    await expect(det.locator('.go')).toHaveCount(0);
+    await det.locator('.gall').click();
+    await p.locator('.gs[data-g="codenames"] .gs-open').click();
+    await expect(vis).toHaveCount(1);
+    await expect(vis.locator('.gs-n')).toHaveText('Кодові імена');
     expect(await noSideScroll(p)).toBe(true);
 
     // хід: дві правильні картки під «Море», фішка на кожній і цілком у віконці; далі заклик грати з друзями

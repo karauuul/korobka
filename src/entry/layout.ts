@@ -18,6 +18,8 @@ export type Layout = {
   GB: number;
   /** Телефон боком: tab, стиснутий по висоті. */
   land?: boolean;
+  /** Ігри збоку від карток (row завжди, tab сам на сам); інакше блоки рядами. */
+  side: boolean;
   /** Картки не вужчі за мінімум; інакше сторінка покаже менше карток і «+N». */
   fit: boolean;
 };
@@ -45,7 +47,7 @@ export function layout(n: number, room: boolean): Layout {
   const pg = M === 'phone' || n > 6 ? 8 : 10;
   const top = land ? 60 : M === 'phone' ? 64 : M === 'tab' ? 76 : 84;
   const Aw = W - 2 * pad;
-  const o: Layout = { M, W, Aw, pad, gap, pg, top, H: 0, Lw: Aw, SH: M === 'phone' ? (room ? 213 : 157) : 125, rows: 1, tw: 0, th: 0, GB: 680, fit: true };
+  const o: Layout = { M, W, Aw, pad, gap, pg, top, H: 0, Lw: Aw, SH: M === 'phone' ? (room ? 213 : 157) : 125, rows: 1, tw: 0, th: 0, GB: 680, side: M === 'row', fit: true };
   if (land) { o.land = true; o.GB = clamp(Hv - 16, 300, 600); }
   /** Картки в ряд, доки кожна не вужча за one; далі у два ряди, доки не вужча за min. */
   const cards = (w: number, one: number, min: number) => {
@@ -68,9 +70,17 @@ export function layout(n: number, room: boolean): Layout {
     return o;
   }
   if (M === 'tab') {
-    const ph = land ? clamp(Hv - top - 12, 200, 240) : 300;
+    // сам на сам: як у ряду, вузька колонка (картка над смугою-стовпчиком) поруч з грою, а не одна картка на всю ширину
+    if (n < 2 && !land) {
+      o.side = true;
+      o.GB = clamp(Hv - top - 16, 560, 680);
+      o.tw = o.Lw = 280;
+      o.SH = room ? 261 : 193;
+      o.th = o.GB - o.SH - gap;
+      return o;
+    }
     cards(Aw, 72, 64);
-    o.th = o.rows > 1 ? (land ? 110 : 160) : ph;
+    o.th = land ? (o.rows > 1 ? 110 : 132) : o.rows > 1 ? 160 : 300;
     return o;
   }
   cards(Aw, 64, 60);

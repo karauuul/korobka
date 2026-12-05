@@ -92,7 +92,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     const boxes = () => page.evaluate(() => ['.top', '.people', '.gs[data-g="codenames"]', '.gs[data-g="codenames"] .gs-n', '.gs[data-g="codenames"] .hmeta', '.gs[data-g="codenames"] .go']
       .map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [s, Math.round(r.y), Math.round(r.height)]; }));
     // ширина самого тексту: запасний з size-adjust тримає її в межах кількох відсотків (голий системний шрифт відхилявся до 12 %)
-    const texts = () => page.evaluate(() => ['.top .logo', '.gh h2', '.gs[data-g="codenames"] .gs-n', '.gs[data-g="codenames"] .hmeta', '.gs[data-g="codenames"] .go span', '.gs[data-g="codenames"] .w-f']
+    const texts = () => page.evaluate(() => ['.code-l', '.gs[data-g="codenames"] .gs-n', '.gs[data-g="codenames"] .hmeta', '.gs[data-g="codenames"] .go span', '.gs[data-g="codenames"] .w-f']
       .map((s) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(s)!); return [s, r.getBoundingClientRect().width] as const; }));
     const w0 = await texts();
     const before = await boxes();

@@ -1,5 +1,7 @@
-// Знімки головної й кімнати для брифу home-tactile (до й після). Свій сервер на вільному порту з тимчасовою БД; dist має бути
-// зібраний (npm run build). Запуск: node agent/scripts/tactile-shots.mjs <OUT> <префікс> [фільтр]
+// Знімки головної, кімнати й гри для брифу home-tactile. Свій сервер на вільному порту з тимчасовою БД; dist має бути
+// зібраний (npm run build). Запуск: node agent/scripts/tactile-shots.mjs <OUT> [фільтр]
+// Головна: 6 розмірів × (без кімнати, 0, 1, 3, 5, 8, 12 друзів), «Усі ігри», кожна розкладка блоків з localStorage (kb-lay),
+// зіпсований запис, профіль, новачок. Далі кімната (1 і 4 людини), склад команд і дошка Кодових імен.
 import { chromium } from '@playwright/test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,79 +9,126 @@ import { join, resolve } from 'node:path';
 import { start } from '../../src/server/main.ts';
 
 const OUT = resolve(process.argv[2] ?? join(import.meta.dirname, '../previews/tactile'));
-const PRE = process.argv[3] ?? 'after';
-const ONLY = process.argv[4] ?? '';
+const ONLY = process.argv[3] ?? '';
 mkdirSync(OUT, { recursive: true });
 const dataDir = mkdtempSync(join(tmpdir(), 'korobka-tactile-'));
 const srv = await start({ port: 0, dataDir });
 const base = `http://127.0.0.1:${srv.port}`;
 const browser = await chromium.launch();
-const A = (c, s, p = 'solid') => ({ c, s, p });
-const P = { ivan: ['Ivan', A(3, 'rhomb', 'stripes')], olya: ['Оля', A(2, 'ring', 'dots')], marko: ['Марко', A(1, 'tri')], denys: ['Денис', A(6, 'plus', 'split')] };
-const SIZES = { 1440: [1440, 900], 1280: [1280, 800], 1024: [1024, 768], 390: [390, 844], 2000: [2000, 989], 2560: [2560, 1262] };
+const SIZES = { 2000: [2000, 990], 2560: [2560, 1262], 1440: [1440, 900], 1280: [1280, 800], 1024: [1024, 768], 390: [390, 844] };
+const NAMES = ['Оля', 'Марко', 'Денис', 'Соломія', 'Тарас', 'Ярина', 'Богдан', 'Леся', 'Назар', 'Христина', 'Остап', 'Мирослава'];
+const SH = ['ring', 'tri', 'plus', 'leaf', 'arch', 'drop', 'clover', 'rhomb'], PT = ['dots', 'solid', 'split', 'stripes'], CL = [2, 1, 6, 4, 5, 7, 8, 3];
+const IVAN = { name: 'Ivan', avatar: { c: 3, s: 'rhomb', p: 'stripes' } };
 const log = [];
 
-async function person(id, w = 1440) {
+const ctxOf = (w, extra = {}) => {
   const [width, height] = SIZES[w];
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: w === 390 ? 2 : 1, isMobile: w === 390, hasTouch: w === 390, reducedMotion: 'reduce' });
+  return browser.newContext({ viewport: { width, height }, deviceScaleFactor: w === 390 ? 2 : 1, isMobile: w === 390, hasTouch: w === 390, reducedMotion: 'reduce', ...extra });
+};
+async function person(profile, w = 1440) {
+  const ctx = await ctxOf(w);
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => log.push(`[${id}] ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') log.push(`[${id}] ${m.text()}`); });
+  page.on('pageerror', (e) => log.push(`[${profile.name}] ${e.message}`));
   await page.goto(base + '/');
-  const [name, avatar] = P[id];
   await page.evaluate(async (b) => {
     localStorage.setItem('kb_profile', JSON.stringify(b));
     await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
-  }, { name, avatar });
+  }, profile);
   return { ctx, page };
 }
 const shot = async (page, name, full = false) => {
   if (ONLY && !name.includes(ONLY)) return;
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: join(OUT, `${PRE}-${name}.png`), fullPage: full });
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: full });
 };
-const at = async (page, w) => { const [width, height] = SIZES[w]; await page.setViewportSize({ width, height }); await page.waitForTimeout(250); };
+/** Сторінка Івана потрібного розміру з його сесією (і розкладкою блоків, якщо задана). */
+async function view(ivan, w, lay) {
+  const ctx = await ctxOf(w, { storageState: await ivan.ctx.storageState() });
+  if (lay !== undefined) await ctx.addInitScript((s) => localStorage.setItem('kb-lay', s), lay);
+  const page = await ctx.newPage();
+  await page.goto(base + '/');
+  await page.waitForSelector('.gs');
+  return page;
+}
+const full = (w) => w === 390 || w === 1024;
 
 try {
-  // 1. головна, сам (стан зі знімка власника)
-  const ivan = await person('ivan');
-  for (const w of [2560, 2000, 1440, 1280, 1024]) { await at(ivan.page, w); await ivan.page.goto(base + '/'); await shot(ivan.page, `home-${w}`, w === 1024); }
-  await at(ivan.page, 1440);
+  const ivan = await person(IVAN);
+  // 1. головна без кімнати на всіх розмірах, профіль, новачок, усі ігри
+  for (const w of Object.keys(SIZES).map(Number)) { const p = await view(ivan, w); await shot(p, `home-${w}-solo`, full(w)); await p.context().close(); }
   await ivan.page.goto(base + '/');
   await ivan.page.locator('[data-act="acct"]').click();
   await shot(ivan.page, 'profile-1440');
   await ivan.page.keyboard.press('Escape');
-  const ph = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce', storageState: await ivan.ctx.storageState() });
-  const pp = await ph.newPage();
-  await pp.goto(base + '/');
-  await shot(pp, 'home-390', true);
-  // новачок без ніка
-  const fresh = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-  const fp = await fresh.newPage();
-  await fp.goto(base + '/');
-  await fp.evaluate(() => localStorage.setItem('kb_profile', JSON.stringify({ name: '', avatar: { c: 5, s: 'leaf', p: 'solid' } })));
-  await fp.goto(base + '/');
-  await shot(fp, 'home-new-1440');
+  const fresh = await (await ctxOf(1440)).newPage();
+  await fresh.goto(base + '/');
+  await shot(fresh, 'home-1440-new');
+  await fresh.context().close();
+  for (const lay of ['{"side":"l","top":false}', '{"side":"r","top":true}', '{"side":"l","top":true}', 'сміття{']) {
+    for (const w of [1440, 390]) { const p = await view(ivan, w, lay); await shot(p, `drag-${w}-solo-${lay.startsWith('{') ? (lay.includes('"l"') ? 'l' : 'r') + (lay.includes('true') ? 't' : 'f') : 'broken'}`, full(w)); await p.context().close(); }
+  }
 
-  // 2. кімната: лобі
+  // 2. кімната: сам, далі друзі заходять по одному; головна знімається на 0, 1, 3, 5, 8 і 12 друзях
   const id = await ivan.page.evaluate(async () => (await (await fetch('/api/rooms', { method: 'POST' })).json()).id);
   await ivan.page.goto(`${base}/r/${id}`);
   await ivan.page.waitForSelector('main');
-  await shot(ivan.page, 'room-1-1440');
-  const others = [];
-  for (const k of ['olya', 'marko', 'denys']) { const o = await person(k); await o.page.goto(`${base}/r/${id}`); await o.page.waitForSelector('main'); others.push(o); }
-  await ivan.page.waitForTimeout(800);
-  await shot(ivan.page, 'room-4-1440');
-  await pp.goto(`${base}/r/${id}`);
-  await pp.waitForSelector('main');
-  await shot(pp, 'room-4-390', true);
-
-  // 3. головна з друзями в кімнаті
-  const home = await ivan.ctx.newPage();
-  for (const w of [1440, 1280, 1024]) { await at(home, w); await home.goto(base + '/'); await shot(home, `home-room-${w}`, w === 1024); }
-  await pp.goto(base + '/');
-  await shot(pp, 'home-room-390', true);
+  await shot(ivan.page, 'room-1440-1');
+  const friends = [];
+  const homes = async (n) => {
+    for (const w of Object.keys(SIZES).map(Number)) { const p = await view(ivan, w); await shot(p, `home-${w}-f${n}`, full(w)); await p.context().close(); }
+  };
+  await homes(0);
+  for (let i = 0; i < 12; i++) {
+    const f = await person({ name: NAMES[i], avatar: { c: CL[i % 8], s: SH[i % 8], p: PT[i % 4] } });
+    await f.page.goto(`${base}/r/${id}`);
+    await f.page.waitForSelector('main');
+    friends.push(f);
+    if ([1, 3, 5, 8, 12].includes(i + 1)) await homes(i + 1);
+    if (i + 1 === 3) {
+      // три друзі: усі ігри плитками, кожна розкладка блоків, кімната й гра
+      for (const w of [1440, 390]) {
+        const p = await view(ivan, w);
+        await p.locator('.gs:visible .gall').click();
+        await shot(p, `home-${w}-f3-all`, full(w));
+        await p.context().close();
+        for (const lay of ['{"side":"l","top":false}', '{"side":"r","top":true}', '{"side":"l","top":true}']) {
+          const q = await view(ivan, w, lay);
+          await shot(q, `drag-${w}-f3-${lay.includes('"l"') ? 'l' : 'r'}${lay.includes('true') ? 't' : 'f'}`, full(w));
+          await q.context().close();
+        }
+      }
+      await ivan.page.waitForTimeout(600);
+      await shot(ivan.page, 'room-1440-4');
+      const ph = await view(ivan, 390);
+      await ph.goto(`${base}/r/${id}`);
+      await ph.waitForSelector('main');
+      await shot(ph, 'room-390-4', true);
+      await ph.context().close();
+    }
+  }
+  // 3. гра: нова кімната на чотирьох, хост запускає Кодові імена; дошка на 1440 і 390
+  try {
+    for (const f of friends) await f.ctx.close();
+    const id2 = await ivan.page.evaluate(async () => (await (await fetch('/api/rooms', { method: 'POST' })).json()).id);
+    await ivan.page.goto(`${base}/r/${id2}`);
+    await ivan.page.waitForSelector('main');
+    for (let i = 0; i < 3; i++) {
+      const f = await person({ name: NAMES[i], avatar: { c: CL[i], s: SH[i], p: PT[i] } });
+      await f.page.goto(`${base}/r/${id2}`);
+      await f.page.waitForSelector('main');
+    }
+    await ivan.page.getByRole('button', { name: 'Почати' }).click({ timeout: 8000 });
+    await ivan.page.waitForSelector('.cn-board .tile', { timeout: 8000 });
+    await ivan.page.waitForTimeout(1500);
+    await shot(ivan.page, 'game-1440-board');
+    const ph = await view(ivan, 390);
+    await ph.goto(`${base}/r/${id2}`);
+    await ph.waitForSelector('.cn-board .tile', { timeout: 8000 });
+    await ph.waitForTimeout(1500);
+    await shot(ph, 'game-390-board', true);
+    await ph.context().close();
+  } catch (e) { log.push(`гра: ${e.message.split('\n')[0]}`); }
 } finally {
   await browser.close();
   await srv.close?.();

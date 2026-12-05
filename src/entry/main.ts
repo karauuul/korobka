@@ -1,8 +1,8 @@
-// Головна (/): три блоки одного зросту, які глядач переставляє сам (blocks.ts). «Ти»: моя плита з ніком і кольором, поруч
-// друзі чинної кімнати окремими плитами. «Компанія»: місця під друзів, великий код кімнати, «Покликати друзів» і посилання.
-// «Ігри»: одна вибрана гра з маніфесту на весь блок (прев’ю-хід, учасники, «Грати») і перемикач ігор у її шапці; він же відкриває всі ігри плитками. Повна гра лише в кімнаті (/r/:id); головна сама
-// кімнати не тримає й сокета не відкриває: «Покликати друзів», «Грати» і код ведуть туди, а повернення того самого вечора бере
-// кімнату з boot.
+// Головна (/): три блоки, які глядач переставляє сам (blocks.ts). Картки людей у ряд на весь зріст (моя з ніком, що правиться
+// на місці, і друзі чинної кімнати), під ними смуга коду із запрошенням (код рядком, «Покликати друзів» чи «Повернутися»,
+// посилання, вихід), поруч ігри: одна вибрана гра з маніфесту на весь блок (прев’ю-хід, учасники, «Грати») або всі плитками.
+// Головна кімнати не тримає й сокета не відкриває: «Покликати друзів», «Грати» і код ведуть туди, а повернення того самого
+// вечора бере кімнату з boot.
 import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
 import { canVibrate, isMuted, isStill, setMuted, setStill } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
@@ -266,8 +266,8 @@ function syncPeople(anim = false) {
   });
   if (!document.getElementById('slot')) inviteBox.appendChild(slotEl());
   paintSlot();
-  // друг заходить: плита опускається згори й сідає (460 мс), іде вгору за 240 мс
-  if (anim) for (const el of fresh) A(el, [{ transform: 'translateY(-32px)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: EO });
+  // друг заходить: картка опускається згори й сідає (300 мс), іде вгору за 240 мс
+  if (anim) for (const el of fresh) A(el, [{ transform: 'translateY(-32px)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: EO });
   if (listOpen()) paintList();
 }
 
@@ -409,10 +409,11 @@ function plan() {
   for (let v = n - 1; !L.fit && v >= 1; v--) { L = layout(v + 1, inRoom()); shown = v; }
 }
 function applyLayout() {
-  const wide = L.M === 'row';
+  const wide = L.side;
   const b = document.body;
   if (b.dataset.m !== L.M) b.dataset.m = L.M;
   b.classList.toggle('is-land', !!L.land);
+  b.classList.toggle('is-side', wide);
   const s = document.documentElement.style;
   for (const [k, v] of Object.entries({ pad: L.pad, gap: L.gap, pg: L.pg, top: L.top, H: L.H, GB: L.GB })) s.setProperty(`--${k}`, `${v}px`);
   // області з розкладки глядача (blocks.ts), розміри з layout.ts
@@ -428,7 +429,10 @@ function applyLayout() {
   const slabs = $$('.gs', gamesBox), body = $('.gbody', gamesBox), one = st.game;
   body.classList.toggle('is-one', !!one);
   body.classList.toggle('is-all', !one);
-  body.style.setProperty('--gc', String(slabs.length > 3 && L.M !== 'phone' ? 2 : 1));
+  // усі ігри: до трьох плиток стовпчиком, далі у дві чи три колонки, коли блок досить широкий; блок росте вниз разом зі сторінкою
+  const gw = gamesBox.clientWidth;
+  body.style.setProperty('--gc', String(slabs.length > 6 && gw >= 960 ? 3 : slabs.length > 3 && gw >= 600 ? 2 : 1));
+  b.classList.toggle('is-allg', !one);
   for (const el of slabs) {
     el.hidden = !!one && el.dataset.g !== one;
     el.classList.toggle('is-tile', !one);
@@ -467,7 +471,7 @@ function fitFans() {
     const w = f.clientWidth, h = f.clientHeight;
     // обкладинці замало місця (прев’ю-хід у тісній плиті сітки): ховається, а не наїжджає на назву
     f.style.visibility = h < 90 ? 'hidden' : '';
-    if (w && h) f.style.scale = Math.min(1, w / 320, h / 250).toFixed(3);
+    if (w && h) f.style.scale = Math.min(1.4, w / 320, h / 250).toFixed(3);
   }
 }
 

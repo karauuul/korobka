@@ -1,6 +1,6 @@
 /* Головна «Друзі на весь зріст» (home-final): порт стилів прототипу home-pitch/zrist-v2 на токени «Іскри».
    Об’єм лише лицем над гранню: грань це псевдоелемент або нижня рамка того самого відтінку, тінь коротка й нейтральна.
-   Розміри плит рахує src/entry/layout.ts і кладе в змінні --pw, --pad, --gap, --pg, --top, --H, --GB, --ph. */
+   Розміри плит рахує src/entry/layout.ts і кладе в змінні --pw, --pad, --gap, --pg, --top, --H, --GB. */
 @property --c{syntax:'<color>';inherits:true;initial-value:#6fd8ae}
 /* одна легка тактильна система: грані 4 (плита), 3 (кнопка, клавіша, плитка слова), 2 (дрібне); радіуси 32, 24, 18, 14; світло згори.
    Вдавлене як картка запрошення: темніше дно, тонка тінь згори, ледь помітний обідок (--lo); випукле так само легке (--up або грань 3 px).
@@ -38,8 +38,8 @@ body[data-m="row"] .people>.sl{height:auto}
 .gbody.is-one{grid-template-columns:minmax(0,1fr)}
 .gbody>.sl{width:auto}
 .gs[hidden]{display:none}
-body[data-m="row"] .gbody.is-all{grid-auto-rows:minmax(150px,1fr)}
 body[data-m="tab"] .gbody.is-all{grid-auto-rows:208px}
+body.is-side .gbody.is-all{grid-auto-rows:minmax(150px,1fr)}
 body[data-m="tab"] .gbody.is-one{grid-auto-rows:var(--GB,680px)}   /* телефон боком: гра на екран заввишки (layout.ts GB) */
 body[data-m="phone"] .gbody.is-all{grid-auto-rows:128px}
 body[data-m="phone"] .gbody.is-one{grid-auto-rows:auto}
@@ -478,6 +478,8 @@ body.is-land .gs-n br{display:none}
 /* ---------- «Друзі на весь зріст» (2026-12-05) ---------- */
 /* ряд на весь зріст: висота рахується від вікна, тож низ сцени не дає зайвої прокрутки */
 body[data-m="row"] .stage{height:calc(var(--H) + 28px);padding-bottom:28px}
+/* усі ігри плитками: коли їх багато, сцена росте вниз, а не ріже плитки */
+body[data-m="row"].is-allg .stage{height:auto;min-height:calc(var(--H) + 28px)}
 /* смуга коду із запрошенням: нейтральна плита тієї самої поверхні, що лого й кнопка профілю (--s2). Код у вдавлених клітинках
    завжди рядком, поруч «Покликати друзів» чи «Повернутися», посилання й вихід. Блок знає свою ширину (container size) */
 .slot{position:relative;height:100%;border-radius:var(--r);background:var(--s2);--pit:var(--bg);box-shadow:inset 0 1px 0 rgb(255 255 255/.08),inset 0 -3px 0 rgb(0 0 0/.4);display:flex;align-items:flex-end;gap:10px;padding:16px 20px 28px}
