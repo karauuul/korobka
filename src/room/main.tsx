@@ -1,7 +1,7 @@
 // Вхід сторінки кімнати /r/:code (spec v2 етап 3): boot, стор, сокет-синглтон, React.
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { unlock, unlocked } from '../shared/audio.ts';
+import { wakeOnGesture } from '../shared/audio.ts';
 import { drop, hold } from '../shared/fly.ts';
 import { watchHidden } from '../shared/hidden.ts';
 import type { RoomBoot } from '../shared/protocol.ts';
@@ -28,12 +28,8 @@ else {
   if (boot.game) preloadGame(boot.game);   // сесія вже йде: чанк гри паралельно з сокетом, а не після першого знімка
   if (boot.me) connect();   // без профілю сокет відкриває крок профілю після POST /api/profile
   if (boot.me) hold(); else drop();   // щойно з плити гри головної: плита стоїть на місці, поки дошка не вилетить з неї (shared/fly.ts)
-  // Safari дає AudioContext лише з жесту. Гість може ввійти самою клавіатурою (автофокус ніка, Enter), тож і keydown;
-  // capture і синхронно, ще до await POST профілю. Слухаємо, доки контекст не запрацює: перший жест міг не розблокувати
-  const wake = (e: Event) => {
-    if (e.isTrusted) void unlock().then(() => { if (unlocked()) for (const t of ['pointerdown', 'keydown']) removeEventListener(t, wake, true); });
-  };
-  for (const t of ['pointerdown', 'keydown']) addEventListener(t, wake, true);
+  // Safari дає AudioContext лише з жесту. Гість може ввійти самою клавіатурою (автофокус ніка, Enter), тож і keydown (audio.ts)
+  wakeOnGesture();
   addEventListener('vite:preloadError', onPreloadError);
   watchHidden();
   // Синхронно: перший кадр (і знімок переходу між сторінками) уже з кроком профілю, а не з порожньою шапкою

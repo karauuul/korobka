@@ -1,7 +1,25 @@
-// Один сигнал «твій хід» (spec v2 В13), синтез через Web Audio, без аудіофайлів.
+// Звуки столу (spec v1 1.7): сухі, близькі, тихі. Папір, картон, дерево, штамп; без музики, біпів і реверберації.
+// Синтез у рантаймі без аудіофайлів: кожен сигнал один раз рахується семплами (sfx.ts, лінивий чанк з першим жестом; той
+// самий код рендерить WAV для перевірки) в AudioBuffer і грає через AudioBufferSourceNode з playbackRate ±4%. Майстер-гучність .35,
+// не частіше одного звуку на 120 мс (knock проходить завжди), у прихованій вкладці грає лише knock.
+//
+// Який сигнал на яку подію (нова гра бере звідси, а не вигадує свій):
+//   whff     аркуш виїхав: велика шторка відкрилась (правила, профіль, список), нова підказка лягла на смугу
+//   thup     аркуш ліг назад: велика шторка закрилась
+//   snap     картку чи плитку перевернуто (відкриття слова, роль показано)
+//   wood     дерев’яний предмет: натиск на плиту гри, голос чи жетон ліг на місце
+//   tick     легкий дотик фішкою: своя мітка, реакція, вибір без наслідків
+//   stamp    вердикт: правильний код кімнати, чорна картка, вирок
+//   knock    твій хід (єдиний, що грає в прихованій вкладці)
+//   tuk      хтось прийшов, нове повідомлення в чаті
+//   shuffle  картон: кришка коробки, запуск гри
+//   win      кінець партії: три дерев’яні удари вгору
+// Сигнали однакові для всіх ролей. Виклик: play('snap'); тихіше: play('tick', .5). Жодних звуків на hover і звичайних кнопках.
 const KEY = 'kb_sound';
 let ctx: AudioContext | null = null;
 let out: GainNode;
+let waking: Promise<void> | null = null;
+let kit: typeof import('./sfx.ts') | null = null, loading: Promise<void> | null = null;
 let muted = (() => { try { return localStorage.getItem(KEY) === 'off'; } catch { return false; } })();
 
 export const isMuted = () => muted;
@@ -28,8 +46,8 @@ export function setStill(v: boolean) {
 }
 export function buzz(ms: number) { if (!still) navigator.vibrate?.(ms); }
 
-/** AudioContext уже грає: жести більше не потрібні. */
-export const unlocked = () => ctx?.state === 'running';
+/** AudioContext уже грає й синтез приїхав: жести більше не потрібні. */
+export const unlocked = () => ctx?.state === 'running' && !!kit;
 
 /** Викликати синхронно в обробнику жесту (тап чи клавіша): створює й розблоковує AudioContext (Safari дозволяє лише з жесту). */
 export function unlock(): Promise<void> {
@@ -37,34 +55,68 @@ export function unlock(): Promise<void> {
     // Без Web Audio (старий Safari, вимкнено приватністю) сайт мовчить
     try {
       ctx = new AudioContext();
-      out = new GainNode(ctx, { gain: 0.35 });
+      out = ctx.createGain();
+      out.gain.value = 0.35;
       out.connect(ctx.destination);
     } catch {
       ctx = null;
       return Promise.resolve();
     }
   }
-  return ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
+  // синтез окремим чанком: головна до першого жесту його не вантажує
+  loading ??= import('./sfx.ts').then((m) => { kit = m; }, () => { loading = null; });
+  if (ctx.state !== 'suspended') return Promise.resolve();
+  return waking ??= ctx.resume().catch(() => {}).finally(() => { waking = null; });
 }
 
-function tone(c: AudioContext, t: number, hz: number) {
-  const g = new GainNode(c, { gain: 0 });
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(0.8, t + 0.003);
-  g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-  g.connect(out);
-  const o = new OscillatorNode(c, { frequency: hz });
-  o.connect(g);
-  o.start(t);
-  o.stop(t + 0.06);
+/** Перший жест на сторінці розблоковує звук; слухач живе, доки контекст не запрацює (перший жест міг не розблокувати).
+ *  Capture і синхронно: обробник тапу, що грає звук, іде вже після unlock(). */
+export function wakeOnGesture() {
+  const ts = ['pointerdown', 'keydown'];
+  const wake = (e: Event) => {
+    if (e.isTrusted) void unlock().then(() => { if (unlocked()) for (const t of ts) removeEventListener(t, wake, true); });
+  };
+  for (const t of ts) addEventListener(t, wake, true);
 }
 
-export type Signal = 'knock';
+// ---------- відтворення ----------
+export const SIGNALS = ['whff', 'thup', 'snap', 'wood', 'tick', 'stamp', 'knock', 'tuk', 'shuffle', 'win'] as const;
+export type Signal = typeof SIGNALS[number];
+const bufs = new Map<Signal, AudioBuffer>();
+let last = -1e9;
+const now = () => performance.now();
 
-/** «Твій хід»: два короткі тони. Сигнатура play(sig) лишилась від шести сигналів v1, тож виклики не змінюються. */
-export function play(_sig: Signal) {
-  if (!ctx || muted || ctx.state !== 'running') return;
-  const t = ctx.currentTime, r = 1 + (Math.random() * 2 - 1) * 0.04; // ±4%
-  tone(ctx, t, 660 * r);
-  tone(ctx, t + 0.12, 880 * r);
+function fire(sig: Signal, vol: number) {
+  const c = ctx!;
+  let buf = bufs.get(sig);
+  if (!buf) {
+    const s = kit!.synth(sig, c.sampleRate);
+    buf = c.createBuffer(1, s.length, c.sampleRate);
+    buf.getChannelData(0).set(s);
+    bufs.set(sig, buf);
+  }
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = 1 + (Math.random() * 2 - 1) * 0.04;   // ±4%: той самий звук двічі не однаковий
+  let to: AudioNode = out;
+  if (vol < 1) {
+    const g = c.createGain();
+    g.gain.value = vol;
+    g.connect(out);
+    to = g;
+  }
+  src.connect(to);
+  src.start();
+}
+
+/** Звук події. Мовчить без розблокованого контексту, з вимкненим звуком, у прихованій вкладці (крім knock) і частіше 120 мс.
+ *  Сигнал з першого ж тапу (контекст прокидається, синтез ще в дорозі) грає, щойно обидва готові, якщо встигли за 300 мс. */
+export function play(sig: Signal, vol = 1) {
+  (globalThis as { __sfx?: string[] }).__sfx?.push(sig);   // e2e-шпигун
+  if (!ctx || muted || (sig !== 'knock' && typeof document !== 'undefined' && document.hidden)) return;
+  const t = now();
+  if (sig !== 'knock' && t - last < 120) return;
+  last = t;
+  if (ctx.state === 'running' && kit) return fire(sig, vol);
+  void Promise.all([waking, loading]).then(() => { if (ctx?.state === 'running' && kit && now() - t < 300 && !muted) fire(sig, vol); });
 }
