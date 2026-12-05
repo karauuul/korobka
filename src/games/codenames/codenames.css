@@ -671,6 +671,10 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .is-vt .band__title{view-transition-name:band-t}   /* над полем, що летить (room.css) */
 .cn-board__vt{position:absolute;inset:0;pointer-events:none}
 .is-vt .cn-board__vt{view-transition-name:art}
+/* кімната → головна (перехід між сторінками, html.is-nav-vt): поле лобі чи рамка дошки партії летить у плиту гри головної (ім’я table,
+   home.css), як туди з неї (shared/fly.ts). Лише одне: у лобі поле, у партії рамка дошки */
+.is-nav-vt:not(:has(.fly-ghost)) .launch .band__art .art__vt{view-transition-name:table}
+.is-nav-vt:not(:has(.fly-ghost,.launch .band__art)) .cn-board__vt{view-transition-name:table}
 
 /* телефон боком (низький, ширина 568–1023, Game.tsx PHONE): команди рейками обабіч дошки, дошка й док на екран заввишки без прокрутки.
    Стоїть у кінці файлу: правила телефона (max-width:767px) вище, а 740×360 підпадає і під них */

@@ -14,6 +14,7 @@ import { endKey, latch } from './end-notice.ts';
 import { endScope, gameView, hostActionsOf, playerActionsOf, sinceTap, statusOf, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
+import { drop } from '../shared/fly.ts';
 import { get, set, useStore, watch, type State } from './store.ts';
 import { PHONE, cls, useMedia, type Anchor } from './ui.tsx';
 
@@ -108,6 +109,9 @@ export function App() {
     const href = tab === 'turn' ? '/favicon-turn.svg' : '/favicon.svg';
     if (icon && icon.getAttribute('href') !== href) icon.setAttribute('href', href);
   }, [room?.code, !me, inGame, session?.game, tab]);
+  // плита з головної (shared/fly.ts) не висить над екраном, де дошки не буде: кімната повна, забагато спроб, гра без екрана
+  const noBoard = s.full || s.limited || (!!session && !gameView(session.game));
+  useEffect(() => { if (noBoard) drop(); }, [noBoard]);
   useWakeLock(!!session && (session.view as { phase?: unknown }).phase !== 'setup');   // екран не гасне лише під час партії
   useTurnSignal(session?.id ?? null, session ? turnOf(session.game, session.view) : null);
   // Кімната ↔ гра: кнопка, що мала фокус, зникла разом з екраном, тож фокус іде на заголовок нового (spec 4.10), а не на body.

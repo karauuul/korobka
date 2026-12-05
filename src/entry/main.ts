@@ -7,6 +7,7 @@ import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
 import { canVibrate, isMuted, isStill, setMuted, setStill } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import { A, bump, EIN, EO, pop, shake, still, T } from '../shared/motion.ts';
+import { stash } from '../shared/fly.ts';
 import type { Friends, HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { watchHidden } from '../shared/hidden.ts';
@@ -105,6 +106,8 @@ function changed(spin = false) {
 /** Перехід у кімнату: спершу профіль на сервер, щоб кімната не питала його вдруге (не довше 2 с). */
 async function go(url: string) {
   await Promise.race([push(), wait(2000)]);
+  // плита, з якої дошка кімнати полетить (shared/fly.ts): та сама, що під переходом між сторінками має ім’я table (home.css)
+  stash(gamesBox.querySelector('.gbody.is-one .gs:not([hidden]), .gbody.is-all .gs[data-g="codenames"]'), url);
   location.assign(url);
 }
 
