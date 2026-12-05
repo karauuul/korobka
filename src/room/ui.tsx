@@ -93,9 +93,10 @@ export function shut(d: HTMLDialogElement | null | undefined) {
   const kf: Keyframe[] = sheet ? [{ transform: 'none' }, { transform: 'translateY(100%)' }]
     : d.classList.contains('is-at') ? [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '.9' }]
       : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px) scale(.985)' }];
-  d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, pseudoElement: '::backdrop', fill: 'forwards' });
+  const back = d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, pseudoElement: '::backdrop', fill: 'forwards' });
   const a = d.animate(kf, { duration: 160, easing: EIN, fill: 'forwards' });
-  const end = () => { delete d.dataset.out; d.close(); };
+  // після close() рух знімаємо: якщо той самий вузол відкриють знову, він не лишиться прозорим
+  const end = () => { delete d.dataset.out; d.close(); a.cancel(); back.cancel(); };
   a.finished.then(end, end);
 }
 /** Escape: замість миттєвого закриття той самий рух назад. */

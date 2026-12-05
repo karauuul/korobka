@@ -545,7 +545,8 @@ body[data-m="phone"] .gall svg{width:20px;height:20px}
 #people .ps.is-flat .sl-f{padding-top:calc(var(--ht,16px) + var(--nb,16px)*1.3)}
 #people .ps.is-flat .ps-name,#people .ps.is-flat .nick{position:absolute;left:0;right:0;top:var(--ht,16px);order:0;margin:0;width:auto;font:600 var(--nf,16px)/1.3 var(--fb)}
 #people .ps.is-flat .ps-name{display:block;max-width:none;padding:0 5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:clip}
-#people .ps.is-flat[data-nl="2"] .ps-name{white-space:normal;overflow-wrap:anywhere;max-height:2.6em}
+/* два рядки й не більше: якщо нік з найширших літер не влазить і так (картка 67 px), другий рядок кінчається трьома крапками, а не зрізаною літерою */
+#people .ps.is-flat[data-nl="2"] .ps-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
 #people .ps.is-flat .ps-name>span{display:inline;overflow:visible;white-space:inherit}
 #people .ps.is-flat .nick{z-index:1;height:calc(1.3em*var(--nl,1));padding:0 5px;color:transparent;caret-color:var(--ink)}
 #people .ps.is-flat .nick:focus{color:var(--ink)}

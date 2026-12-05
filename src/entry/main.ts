@@ -176,7 +176,7 @@ function fitName(el: HTMLElement, name: string) {
       // два рядки: перенос на пробілі чи після дефіса, тож найдовша частина має влізти в рядок; суцільний нік ламається будь-де
       const part = Math.max(...name.split(/\s+|(?<=-)/).map((x) => textW(x, base)));
       lines = 2;
-      size = clamp(Math.min((base * room * 1.84) / w, part < w ? (base * room) / part : base), 8, base);
+      size = clamp(Math.min((base * room * 1.84) / w, part < w ? (base * room) / part : base), 7, base);
     }
   }
   const s = el.style;

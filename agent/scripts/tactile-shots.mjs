@@ -140,12 +140,16 @@ try {
     const id3 = await boss.page.evaluate(async () => (await (await fetch('/api/rooms', { method: 'POST' })).json()).id);
     await boss.page.goto(`${b3}/r/${id3}`);
     await boss.page.waitForSelector('main');
+    let pal = null;
     for (let i = 0; i < LONG.length; i++) {
       const f = await person({ name: LONG[i], avatar: { c: CL[i], s: SH[i], p: PT[i] } }, 1440, b3);
       await f.page.goto(`${b3}/r/${id3}`);
       await f.page.waitForSelector('main');
+      pal ??= f;
     }
     for (const w of [1440, 1024, 390]) { const p = await view(boss, w, undefined, b3); await shot(p, `home-${w}-long`, full(w)); await p.context().close(); }
+    // очима гостя: «Запускає <довгий нік>» у плиті гри
+    for (const w of [1024, 390]) { const p = await view(pal, w, undefined, b3); await shot(p, `home-${w}-long-guest`, full(w)); await p.context().close(); }
     await srv3.close?.();
     rmSync(dir3, { recursive: true, force: true });
   } catch (e) { log.push(`довгі ніки: ${e.message.split('\n')[0]}`); }
