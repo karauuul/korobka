@@ -2,6 +2,7 @@
 // Одне дерево на телефон і десктоп: розкладку міняє CSS (whoami.css), док на телефоні прилипає знизу.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
+import { GamePick } from '../../room/pick.tsx';
 import { Av, Live, Nick, PHONE, Who, anchorOf, cls, useMedia } from '../../room/ui.tsx';
 import { upperEm } from '../../shared/fit.ts';
 import { pickup } from '../../shared/fly.ts';
@@ -161,7 +162,7 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
   return (
     <main className="wh wh-lobby" data-game="whoami" data-phase={ro ? 'peek' : 'setup'} data-n={seats.length}>
       <section className="wh-band" aria-labelledby="wh-title">
-        <h1 className="wh-title" id="wh-title" tabIndex={-1}>{GAMES.whoami.title}</h1>
+        <div className="gtitle"><h1 className="wh-title" id="wh-title" tabIndex={-1}>{GAMES.whoami.title}</h1><GamePick game="whoami" host={isHost && !ro} /></div>
         <div className="meta">
           <span><i className="i i-users" />{S.gamePlayers('whoami')}</span>
           <span><i className="i i-clock" />{S.minutes('whoami')}</span>

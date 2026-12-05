@@ -51,6 +51,7 @@ const board = (hop?: { id: UserId; k: number; c: number }) => <div className="ar
  *  Дошка в рамці `.art__vt` без 3D: під переходом між екранами летить рамка (ім’я на самій дошці сплющило б її). */
 export function Art({ game, className, hop }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
   if (game === 'masks') return <MaskFan className={className} />;
+  if (game === 'whoami') return <div className={cls(className, 'art-wh')} aria-hidden="true"><div className="whfan"><i /><i /><i /></div></div>;
   return game === 'codenames'
     ? <div className={cls(className, 'art-cn')} aria-hidden="true">{board(hop)}</div>
     : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;

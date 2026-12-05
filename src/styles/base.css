@@ -350,6 +350,7 @@ html{-webkit-tap-highlight-color:transparent}
   .switch__soon{left:12px;bottom:12px}
   .switch .art-cn{--u:1.7px;--tx:72%;--ty:68%}
   .switch .art-mk{--u:2.6px}
+  .switch .art-wh{--u:2.6px}
 }
 
 /* ---------- арт: Кодові імена, поле лежить ---------- */
@@ -397,6 +398,16 @@ html{-webkit-tap-highlight-color:transparent}
 .mkfan i:nth-child(4){transform:rotate(17deg)}
 .mkfan i:nth-child(5){transform:rotate(34deg)}
 .switch .art-mk{--u:3.2px;--fx:76%;--fy:66%}
+
+/* ---------- арт: Хто я?, віяло з трьох карток, середня сорочкою зі знаком питання (моя) ---------- */
+.art-wh{position:relative;font-size:var(--u,10px);overflow:hidden;background:#22184f}
+.whfan{position:absolute;left:var(--fx,50%);top:var(--fy,58%);width:0;height:0}
+.whfan i{position:absolute;left:-6em;top:-8.2em;width:12em;height:16.4em;border-radius:1.6em;box-shadow:0 .55em 0 rgb(0 0 0/.45)}
+.whfan i:nth-child(1){background:var(--av-6);transform:translateX(-6.4em) rotate(-13deg)}
+.whfan i:nth-child(2){background:var(--av-2);transform:translateX(6.4em) rotate(11deg)}
+.whfan i:nth-child(3){display:grid;place-items:center;background:#24242e;color:#ffc24a;transform:translateY(-1.2em) rotate(-2deg)}
+.whfan i:nth-child(3)::after{content:"?";font:700 9em/1 var(--font-display)}
+.switch .art-wh{--u:3.2px;--fx:76%;--fy:62%}
 
 /* назва гри в лобі з шевроном вибору іншої гри (room/pick.tsx): лише в того, хто керує */
 .gtitle{display:flex;align-items:center;gap:6px;min-width:0}
