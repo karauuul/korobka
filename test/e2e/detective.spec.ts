@@ -56,8 +56,8 @@ async function player(browser: Browser, name: string, width: number): Promise<P>
 /** Ширина сторінки не більша за екран (на телефоні innerWidth росте разом із вмістом, тож порівнюємо з розміром в’юпорту). */
 const noSideScroll = async (p: P) => (await p.page.evaluate(() => document.documentElement.scrollWidth)) <= p.page.viewportSize()!.width;
 /** Що вилазить за край в’юпорту (для повідомлення тесту). */
-const wide = (p: P) => p.page.evaluate((w) => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > w + 1 && !e.closest('.dc-hand')).slice(0, 5)
-  .map((e) => `${e.tagName}.${e.className}:${Math.round(e.getBoundingClientRect().right)}`).join(' '), p.page.viewportSize()!.width);
+const wide = (p: P) => p.page.evaluate((w) => `${document.documentElement.scrollWidth} ${scrollX} ` + [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right + scrollX > w + 1 && !e.closest('.dc-hand__row')).slice(0, 6)
+  .map((e) => `${e.tagName}.${e.className}:${Math.round(e.getBoundingClientRect().right + scrollX)}`).join(' '), p.page.viewportSize()!.width);
 const phase = (p: P) => p.page.locator('main.dc').getAttribute('data-phase');
 const role = (p: P) => p.page.locator('main.dc-play').getAttribute('data-role');
 const html = (p: P) => p.page.evaluate(() => document.documentElement.outerHTML.toLocaleLowerCase('uk'));
