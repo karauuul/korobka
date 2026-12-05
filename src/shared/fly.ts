@@ -46,11 +46,15 @@ function melt(g: HTMLElement, to?: DOMRect) {
 }
 
 /** Кімната, синхронно до першого кадру: плита того самого кольору на місці плити головної. */
+/** Плита, яку поставив вбудований скрипт чи hold. */
+const placed = () => ghost ?? document.querySelector<HTMLElement>('.fly-ghost');
+
 export function hold() {
   const s = read(false);
-  if (!s || still()) return;
+  let g = placed();
+  // запис протух, поки модуль кімнати вантажився (вбудований скрипт плиту вже поставив), чи рух вимкнено: плита гасне одразу
+  if (!s || still()) return void (g && melt(g));
   // зазвичай її вже поставив вбудований скрипт до першого кадру (src/server/vt-hush.ts); без pagereveal ставимо тут
-  let g = document.querySelector<HTMLElement>('.fly-ghost');
   if (!g) {
     g = document.createElement('div');
     g.className = 'fly-ghost';
@@ -66,13 +70,14 @@ export function hold() {
 /** Крок профілю (гість): політ не для нього, стіл перелітає переходом між сторінками. */
 export function drop() {
   read(true);
-  if (ghost) melt(ghost);
+  const g = placed();
+  if (g) melt(g);
   ghost = null;
 }
 
 /** Кімната: дошка з’явилась уперше. Летить з плити головної, коли туди щойно пішли з неї. */
 export function pickup(el: HTMLElement | null) {
-  const s = read(true), g = ghost;
+  const s = read(true), g = placed();
   ghost = null;
   const b = el?.getBoundingClientRect();
   if (!el || !s || !b?.width || !b.height || still() || typeof el.animate !== 'function') return void (g && melt(g));

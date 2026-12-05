@@ -2,7 +2,7 @@
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { unlock, unlocked } from '../shared/audio.ts';
-import { hold } from '../shared/fly.ts';
+import { drop, hold } from '../shared/fly.ts';
 import { watchHidden } from '../shared/hidden.ts';
 import type { RoomBoot } from '../shared/protocol.ts';
 import { onPreloadError, pending, preloadGame } from './games.ts';
@@ -27,7 +27,7 @@ else {
   gate((s) => (s.room?.session ? pending(s.room.session.game) : null));
   if (boot.game) preloadGame(boot.game);   // сесія вже йде: чанк гри паралельно з сокетом, а не після першого знімка
   if (boot.me) connect();   // без профілю сокет відкриває крок профілю після POST /api/profile
-  if (boot.me) hold();   // щойно з плити гри головної: плита стоїть на місці, поки дошка не вилетить з неї (shared/fly.ts)
+  if (boot.me) hold(); else drop();   // щойно з плити гри головної: плита стоїть на місці, поки дошка не вилетить з неї (shared/fly.ts)
   // Safari дає AudioContext лише з жесту. Гість може ввійти самою клавіатурою (автофокус ніка, Enter), тож і keydown;
   // capture і синхронно, ще до await POST профілю. Слухаємо, доки контекст не запрацює: перший жест міг не розблокувати
   const wake = (e: Event) => {
