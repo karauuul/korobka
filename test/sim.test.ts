@@ -13,6 +13,7 @@ import { GameError, type GameDef } from '../src/games/types.ts';
 import type { Avatar } from '../src/shared/avatar.ts';
 import { CLOSE, type RoomView, type ServerMsg } from '../src/shared/protocol.ts';
 import type { View as CnView } from '../src/games/codenames/types.ts';
+import type { View as WhView } from '../src/games/whoami/types.ts';
 import { start } from '../src/server/main.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { MIGRATIONS, openDb } from '../src/server/db.ts';
@@ -460,6 +461,82 @@ test('справжні Кодові імена через рушій: запус
     db.close();
     assert.deepEqual(captained, [caps[1].me]);
   } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('справжній «Хто я?» через рушій: свої картки сховані, голоси, вихід посеред партії, місця й перемоги', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const srv = await start({ port: 0, dataDir });
+  port = srv.port;
+  const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n));
+  const wv = (b: Bot) => b.room!.session!.view as unknown as WhView;
+  const live = () => bots.filter((b) => b.ws);
+  const all = (pred: (v: WhView) => boolean) => Promise.all(live().map((b) => b.until((x) => x.session !== null && pred(x.session.view as unknown as WhView))));
+  // голос після того, як більшість уже закрила питання, сервер відкидає як STALE: це не помилка бота
+  const vote = async (b: Bot, q: number, answer: string) => {
+    const a = await b.send({ t: 'game.action', a: { type: 'vote', q, answer } });
+    if (!a.ok) assert.equal(a.code, 'STALE', b.name);
+  };
+  try {
+    for (const b of bots) assert.equal((await b.profile()).status, 200);
+    ({ id: room, code } = (await bots[0].http('POST', '/api/rooms', { game: 'whoami' })).body);
+    for (const b of bots) assert.equal((await b.connect()).pick, 'whoami');
+    await bots[0].until((x) => x.members.filter((m) => m.online).length === 4);
+    ok(await bots[0].send({ t: 'game.launch' }));
+    await all((v) => v.phase === 'setup' && v.seats.length === 4);
+    fail(await bots[1].send({ t: 'game.action', a: { type: 'start' } }), 'NOT_HOST');
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'start' } }));
+    await all((v) => v.phase === 'play');
+    // своє слово знають усі, крім власника: ні в картці, ні деінде в проєкції
+    const words = Object.fromEntries(bots.map((b) => [b.me, wv(bots.find((o) => o !== b)!).cards[b.me].word!]));
+    for (const b of bots) {
+      assert.equal(wv(b).cards[b.me].word, null, `${b.name}: своя картка сорочкою`);
+      const low = (w: string) => w.toLocaleLowerCase('uk');
+      const others = bots.filter((o) => o !== b).map((o) => low(words[o.me])).sort((x, y) => y.length - x.length);
+      // чужі картки прибрано, далі своє слово цілим словом без регістру: «Тор» не ловиться в «Термінатор»
+      const rest = others.reduce((t, w) => t.split(w).join(' '), low(JSON.stringify(b.room)));
+      assert.ok(!new RegExp(`(?<!\\p{L})${low(words[b.me]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\p{L})`, 'u').test(rest), `${b.name}: своє слово не в RoomView`);
+      for (const o of bots) if (o !== b) assert.equal(wv(b).cards[o.me].word, words[o.me]);
+    }
+    const byId = (id: string) => bots.find((b) => b.me === id)!;
+    // перший питає, решта кажуть «так»: питає далі; потім «ні»: хід іде далі
+    let v = wv(bots[0]);
+    const first = v.asker!;
+    fail(await byId(first).send({ t: 'game.action', a: { type: 'vote', q: v.q, answer: 'yes' } }), 'NOT_YOUR_TURN');
+    for (const b of bots) if (b.me !== first) await vote(b, v.q, 'yes');
+    await all((x) => x.q === v.q + 1 && x.asker === first);
+    v = wv(bots[0]);
+    for (const b of bots) if (b.me !== first) await vote(b, v.q, 'no');
+    await all((x) => x.asker !== first);
+    // той, хто питає тепер, виходить з кімнати: стіл без нього, хід далі
+    const gone = byId(wv(bots[0]).asker!);
+    ok(await gone.send({ t: 'room.leave' }));
+    gone.ws?.close();
+    gone.ws = null;
+    await all((x) => x.seats.length === 3 && x.asker !== gone.me && !(gone.me in x.cards));
+    // далі кожен, хто питає, вгадує з першого разу: кінець, коли вгадали всі
+    for (let guard = 0; guard < 10 && wv(live()[0]).phase === 'play'; guard++) {
+      v = wv(live()[0]);
+      const asker = v.asker!, q = v.q;
+      for (const b of live()) if (b.me !== asker) await vote(b, q, 'got');
+      await all((x) => x.q > q || x.phase === 'over');
+    }
+    await all((x) => x.phase === 'over');
+    const over = wv(live()[0]);
+    for (const b of live()) assert.equal(wv(b).cards[b.me].word, words[b.me], `${b.name}: на підсумках своє слово відкрито`);
+    // перший вгадав за 3 питання, решта за 1: вони ділять перше місце
+    const winners = live().map((b) => b.me).filter((id) => id !== first);
+    assert.deepEqual([...over.over!.places[0]].sort(), [...winners].sort());
+    const ev = live()[0].room!.evening;
+    assert.equal(ev.length, 1);
+    assert.deepEqual([ev[0].game, [...ev[0].winners].sort()], ['whoami', [...winners].sort()]);
+    ok(await live()[0].send({ t: 'game.end' }));
+    const r = await live()[0].until((x) => (x.session?.view as { phase?: string } | undefined)?.phase === 'setup');
+    for (const m of r.members) assert.equal(m.wins, winners.includes(m.id) ? 1 : 0, m.name);
+  } finally {
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }
 });

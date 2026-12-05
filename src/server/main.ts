@@ -10,6 +10,7 @@ import { WebSocketServer } from 'ws';
 import { GAMES, GAME_IDS, READY, isGame, type GameId } from '../games/meta.ts';
 import { codenames } from '../games/codenames/rules.ts';
 import { masks } from '../games/masks/rules.ts';
+import { whoami } from '../games/whoami/rules.ts';
 import { CLOSE, type Champ, type Film, type Friends, type IndexBoot, type Person, type ProfileUpdate, type RateRow, type RoomBoot, type UserId } from '../shared/protocol.ts';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { S } from '../shared/strings/index.ts';
@@ -31,7 +32,7 @@ if (process.env.NODE_ENV === 'production' && !ORIGIN) throw new Error('PUBLIC_UR
 // Сокет на тому самому хості, що й сторінка: connect-src з PUBLIC_URL, тож переїзд на інший домен не ламає /ws (council N F)
 const WS_ORIGIN = ORIGIN ? ORIGIN.replace(/^http/, 'ws') : '';
 // Серверний реєстр правил; тести передають власний через start({ games }).
-const GAME_DEFS: Defs = { codenames, masks };
+const GAME_DEFS: Defs = { codenames, masks, whoami };
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',

@@ -1,0 +1,143 @@
+// Повна партія «Хто я?» (docs/spec-whoami.md): 4 контексти через UI, справжній сервер і сокети.
+// Кімната, вибір гри, набір, старт, своя картка сорочкою (слова немає в DOM), «Так» і «Ні» з порогом більшості, «Далі»,
+// «Здаюсь» з підтвердженням, «Вгадано», підсумки зі словами, «До кімнати».
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { start } from '../../src/server/main.ts';
+
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+
+type P = { name: string; ctx: BrowserContext; page: Page; id: string };
+
+async function player(browser: Browser, name: string, phone: boolean): Promise<P> {
+  const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+  return { name, ctx, page: await ctx.newPage(), id: '' };
+}
+const myId = (p: P) => p.page.locator('.wh-seat.is-me').getAttribute('data-id');
+const askerId = (p: P) => p.page.locator('.wh-seat.is-asker').getAttribute('data-id');
+/** Слова на картках столу цієї сторінки: id → слово чи null (сорочка). */
+const table = (p: P) => p.page.$$eval('.wh-table .wh-seat', (ls) => Object.fromEntries(ls.map((l) => [(l as HTMLElement).dataset.id!, l.querySelector('.wh-word')?.textContent ?? null])));
+/** Чи є слово в тексті цілим словом, без регістру, після того як прибрано чужі картки: «Тор» не ловиться в «Термінатор», «Анна» в «Анна Ярославна». */
+function leaks(text: string, word: string, others: string[]) {
+  const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const o of [...others].sort((x, y) => y.length - x.length)) text = text.replace(new RegExp(esc(o), 'giu'), ' ');
+  return new RegExp(`(?<!\\p{L})${esc(word)}(?!\\p{L})`, 'iu').test(text);
+}
+const answer = (p: P, name: RegExp) => p.page.locator('.wh-ans').getByRole('button', { name });
+
+test('«Хто я?»: повна партія на 4, своя картка схована, голоси, здача, вгадування, підсумки', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-wh-'));
+  const srv = await start({ port: 0, dataDir });
+  const base = `http://localhost:${srv.port}`;
+  const all: P[] = [];
+  try {
+    const host = await player(browser, 'Іван', false);
+    all.push(host);
+    await host.page.goto(base + '/');
+    await host.page.fill('#nick', 'Іван');
+    await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
+    const url = host.page.url();
+    const room = url.split('/').at(-1)!;
+    // гру обирає той, хто керує: той самий шлях, що «Грати» на головній
+    expect(await host.page.evaluate(async (id) => (await fetch(`/api/rooms/${id}/pick`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: 'whoami' }) })).status, room)).toBe(204);
+    await host.page.reload();
+    await expect(host.page.locator('main.wh-lobby')).toBeVisible();
+    await expect(host.page.locator('.wh-dock .btn--primary')).toBeDisabled();
+    // правила в шторці поверх лобі, сокет живий
+    await host.page.locator('.wh-lobby a[href="/rules/whoami"]').click();
+    const sheet = host.page.locator('dialog.rs[open]');
+    await expect(sheet.locator('.rs__title')).toHaveText('Хто я?');
+    await host.page.keyboard.press('Escape');
+    await expect(host.page.locator('dialog.rs')).toHaveCount(0);
+
+    for (const [name, phone] of [['Оля', true], ['Марко', false], ['Денис', true]] as const) {
+      const g = await player(browser, name, phone);
+      all.push(g);
+      await g.page.goto(url);
+      await g.page.fill('#nick', name);
+      await g.page.getByRole('button', { name: 'Увійти' }).click();
+      await expect(g.page.locator('main.wh-lobby')).toBeVisible();
+    }
+    for (const p of all) await expect(p.page.locator('.wh-lobby .wh-seat')).toHaveCount(4);
+    // набір обирає той, хто керує; інші бачать вибір і не мають «Почати»
+    await host.page.getByRole('radio', { name: 'Тварини' }).click();
+    for (const p of all) await expect(p.page.getByRole('radio', { name: 'Тварини' })).toHaveAttribute('aria-checked', 'true');
+    await expect(all[2].page.getByRole('button', { name: 'Почати' })).toHaveCount(0);
+    await host.page.getByRole('button', { name: 'Почати' }).click();
+    for (const p of all) await expect(p.page.locator('main.wh-play[data-phase="play"]')).toBeVisible();
+    for (const p of all) p.id = (await myId(p))!;
+    const byId = (id: string) => all.find((p) => p.id === id)!;
+
+    // своя картка сорочкою, чужі зі словом; свого слова немає ніде в DOM сторінки
+    const seen = await Promise.all(all.map(table));
+    for (const [i, p] of all.entries()) {
+      expect(seen[i][p.id], `${p.name}: своя картка сорочкою`).toBeNull();
+      const mine = seen[(i + 1) % all.length][p.id]!;
+      expect(mine).toBeTruthy();
+      expect(leaks(await p.page.content(), mine, Object.values(seen[i]).filter((w) => w !== null)), `${p.name}: своє слово не в DOM`).toBe(false);
+      for (const o of all) if (o !== p) expect(seen[i][o.id], `${p.name} бачить слово ${o.name}`).toBeTruthy();
+    }
+    // на телефоні без горизонтального скролу
+    for (const p of all.filter((x) => x.page.viewportSize()!.width < 768)) expect(await p.page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+    const voters = async () => {
+      const a = (await askerId(host))!;
+      return { asker: byId(a), voters: all.filter((p) => p.id !== a) };
+    };
+    /** Два голоси з трьох це більшість: питання закривається, третій голос не потрібен. */
+    const vote = async (vs: P[], name: RegExp) => {
+      for (const p of vs.slice(0, 2)) {
+        await answer(p, name).click();
+        if (p !== vs[1]) await expect(answer(p, name)).toHaveAttribute('aria-pressed', 'true');
+      }
+    };
+
+    // «Так»: той самий питає далі, лічильник питань +1
+    let { asker, voters: vs } = await voters();
+    await expect(asker.page.locator('.wh-head')).toContainText('Твоє питання');
+    await expect(asker.page.locator('.wh-ans button')).toHaveCount(0);
+    await vote(vs, /^Так/);
+    await expect(asker.page.locator('.wh-head__n')).toHaveText(/^1 з \d+$/);
+    expect(await askerId(host)).toBe(asker.id);
+    // один «Ні» і «Далі» того, хто питає: хід іде далі
+    await answer(vs[0], /^Ні/).click();
+    await expect(answer(vs[0], /^Ні/)).toHaveAttribute('aria-pressed', 'true');
+    await asker.page.getByRole('button', { name: 'Далі' }).click();
+    await expect.poll(() => askerId(host)).not.toBe(asker.id);
+
+    // «Здаюсь» з другого натиску: картка відкривається і власнику
+    ({ asker, voters: vs } = await voters());
+    const gaveWord = (await table(vs[0]))[asker.id]!;
+    await asker.page.getByRole('button', { name: 'Здаюсь' }).click();
+    await expect(asker.page.getByRole('button', { name: 'Так, здаюсь' })).toBeVisible();
+    expect(await askerId(host)).toBe(asker.id);
+    await asker.page.waitForTimeout(500);   // другий натиск одразу після першого кнопка ковтає (shared/sure.ts SETTLE)
+    await asker.page.getByRole('button', { name: 'Так, здаюсь' }).click();
+    await expect.poll(() => askerId(host)).not.toBe(asker.id);
+    await expect(asker.page.locator(`.wh-seat[data-id="${asker.id}"] .wh-word`)).toHaveText(gaveWord.toLocaleUpperCase('uk'));
+
+    // далі кожен вгадує з першого питання
+    for (let i = 0; i < 6 && !(await host.page.locator('main.wh-play[data-phase="over"]').count()); i++) {
+      ({ asker, voters: vs } = await voters());
+      const was = asker.id;
+      await vote(vs, /^Вгадано/);
+      await expect.poll(async () => (await host.page.locator('main.wh-play[data-phase="over"]').count()) > 0 || (await askerId(host)) !== was).toBe(true);
+    }
+    for (const p of all) await expect(p.page.locator('main.wh-play[data-phase="over"]')).toBeVisible();
+    // на підсумках кожен бачить і своє слово; переможці в голові
+    const fin = await Promise.all(all.map(table));
+    for (const [i, p] of all.entries()) expect(fin[i][p.id], `${p.name}: своє слово відкрито`).toBe(seen[(i + 1) % all.length][p.id]);
+    await expect(host.page.locator('.wh-head')).toContainText('Перемога');
+    await expect(all[1].page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
+    await host.page.getByRole('button', { name: 'До кімнати' }).click();
+    for (const p of all) await expect(p.page.locator('main.wh-lobby')).toBeVisible();
+  } finally {
+    for (const p of all) await p.ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});

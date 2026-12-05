@@ -30,6 +30,10 @@ export const GAMES = {
     title: 'Кодові імена', min: 4, max: 12, minutes: 15, status: 'ready', format: 'table', result: 'team', device: 'any', spectators: true,
     paint: { face: '#2a43c4', edge: '#15206b', accent: '#5b82ff' },
   },
+  whoami: {
+    title: 'Хто я?', min: 3, max: 10, minutes: 20, status: 'ready', format: 'table', result: 'places', device: 'any', spectators: true,
+    paint: { face: '#5b3cc4', edge: '#2c1d66', accent: '#ffc24a' },
+  },
   detective: {
     title: 'Детектив клуб', min: 4, max: 8, minutes: 45, status: 'soon', format: 'table', result: 'winners', device: 'any', spectators: true,
     paint: { face: '#5a1a2f', edge: '#2d0c17', accent: '#ffb547' },
