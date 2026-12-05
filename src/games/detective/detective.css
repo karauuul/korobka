@@ -188,7 +188,7 @@ button.dc-dos__in{cursor:pointer}
 .is-verdict .dc-delta{animation:dc-drop var(--d-slow) var(--ease-pop) 520ms backwards}
 
 /* рука: шість карток рядком; на телефоні прокручується вбік всередині себе, сторінка не їде */
-.dc-hand{margin:0 calc(-1*var(--page-pad));padding:4px var(--page-pad) 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity}
+.dc-hand{scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom));margin:0 calc(-1*var(--page-pad));padding:4px var(--page-pad) 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity}
 .dc-hand::-webkit-scrollbar{display:none}
 .dc-hand__row{display:flex;gap:10px;width:max-content;padding:10px 0 4px}
 .dc-hand__c{position:relative;scroll-snap-align:center}
@@ -297,7 +297,7 @@ button.dc-dos__in{cursor:pointer}
 }
 /* телефон: смуга з конвертом липне вгорі, конверт під рукою, поки рука внизу */
 @media (max-width:1023px){
-  .dc-strip{position:sticky;top:0;z-index:20;margin:0 calc(-1*var(--page-pad));padding:8px var(--page-pad);background:var(--bg)}
+  .dc-play:not([data-phase="over"]) .dc-strip{position:sticky;top:0;z-index:20;margin:0 calc(-1*var(--page-pad));padding:8px var(--page-pad);background:var(--bg)}
 }
 @media (max-width:359px){
   .dc-env__btn{width:112px}

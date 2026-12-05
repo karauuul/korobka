@@ -35,10 +35,23 @@ async function shotsOf(all: P[], name: string) {
   if (desk) await shot(desk, name, SIZES.filter(([w]) => w >= 1024));
 }
 
+/** Знімок рівно того, що видно у в’юпорті (без fullPage): згин, липка смуга й док на своїх місцях. */
+async function view(p: P, name: string) {
+  if (!SHOTS) return;
+  await p.page.waitForTimeout(500);
+  await p.page.screenshot({ path: join(SHOTS, `dc-${name}-view-${p.page.viewportSize()!.width}.png`), scale: 'css', animations: 'disabled' });
+}
+
+/** Помилки сторінок (pageerror і console.error): партія має пройти без жодної. */
+const errors: string[] = [];
+
 async function player(browser: Browser, name: string, width: number): Promise<P> {
   const phone = width < 768;
   const ctx = await browser.newContext(phone ? { viewport: { width, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width, height: 900 } });
-  return { name, ctx, page: await ctx.newPage() };
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
+  return { name, ctx, page };
 }
 /** Ширина сторінки не більша за екран (на телефоні innerWidth росте разом із вмістом, тож порівнюємо з розміром в’юпорту). */
 const noSideScroll = async (p: P) => (await p.page.evaluate(() => document.documentElement.scrollWidth)) <= p.page.viewportSize()!.width;
@@ -87,7 +100,7 @@ async function turnOf(all: P[], text: RegExp): Promise<P> {
 }
 
 /** Утримати конверт і прочитати картку всередині: слово й роль. */
-async function peek(p: P): Promise<[string, string]> {
+async function peek(p: P, shotName?: string): Promise<[string, string]> {
   const b = p.page.locator('.dc-env__btn');
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
@@ -95,6 +108,7 @@ async function peek(p: P): Promise<[string, string]> {
   await p.page.mouse.down();
   await expect(p.page.locator('.dc-env__w')).toBeVisible();
   const out: [string, string] = [await p.page.locator('.dc-env__w').innerText(), await p.page.locator('.dc-env__r').innerText()];
+  if (shotName) await view(p, shotName);
   await p.page.mouse.up();
   await expect(p.page.locator('.dc-env__w')).toHaveCount(0);
   return out;
@@ -126,7 +140,8 @@ async function round(all: P[], ri: number, shots: boolean) {
     const has = (await html(p)).includes(word.toLocaleLowerCase('uk'));
     if (roles[i] === 'conspirator') expect(has, `${p.name}: змовник не має слова в DOM`).toBe(false);
     if (ri === 0 || roles[i] !== 'ap') {
-      const [w, r] = await peek(p);
+      const phone = p.page.viewportSize()!.width < 768;
+      const [w, r] = await peek(p, shots && phone ? `envelope-${roles[i]}` : undefined);
       expect(w).toBe(roles[i] === 'conspirator' ? 'Слова немає' : word.toLocaleUpperCase('uk'));
       expect(r).toBe({ ap: 'Ведучий', detective: 'Детектив', conspirator: 'Змовник' }[roles[i]!]);
     }
@@ -142,6 +157,7 @@ async function round(all: P[], ri: number, shots: boolean) {
     const before = await p.page.locator('.dc-hand .dc-card').count();
     await p.page.locator('.dc-hand button.dc-hand__pick').first().click();
     if (shots && n === 2) await shot(p, 'play-pick');
+    if (shots && p.page.viewportSize()!.width < 768) await view(p, `turn-${n}`);
     await p.page.getByRole('button', { name: 'Зіграти' }).click();
     await expect(p.page.locator('.dc-strip__s')).not.toHaveText(/^Твій хід$/);
     await expect(p.page.locator('.dc-hand .dc-card')).toHaveCount(before);
@@ -183,7 +199,10 @@ async function round(all: P[], ri: number, shots: boolean) {
     await expect.poll(() => phase(p)).toMatch(/^(word|over)$/);
     if ((await phase(p)) === 'word') await expect(p.page.locator('.dc-dos.is-x .dc-stamp')).toHaveText('У змові');
   }
-  if (shots) await shotsOf(all, 'verdict');
+  if (shots) {
+    await shotsOf(all, 'verdict');
+    await view(all[1], 'verdict');
+  }
   return { ap, sx };
 }
 
@@ -227,6 +246,7 @@ test('Змовник: коротка партія на 5 до підсумків
     await expect(olia.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
     await host.page.getByRole('button', { name: 'Ще раз' }).click();
     for (const p of all) await expect.poll(() => phase(p)).toBe('word');
+    expect(errors, 'помилки на сторінках').toEqual([]);
   } finally {
     for (const p of all) await p.ctx.close();
     await srv.close();

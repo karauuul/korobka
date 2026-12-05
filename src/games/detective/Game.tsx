@@ -344,13 +344,19 @@ function Table(c: Ctx & { endSession: () => void }) {
   useEffect(() => {
     const p = prev.current;
     prev.current = { plays, votes, phase: v.phase, round: v.last?.round ?? -1, turn: v.turn };
-    if (v.turn <= p.turn && plays === p.plays && votes === p.votes) return;
+    if (v.turn <= p.turn && plays === p.plays && votes === p.votes && v.phase === p.phase) return;
+    if (v.phase === 'over' && p.phase !== 'over') return sound('end');
     if ((v.last?.round ?? -1) > p.round && v.last) return sound('stamp');
     if (v.phase === 'discuss' && p.phase === 'play') return sound('snap');
     if (plays > p.plays) return sound(v.plays.at(-1)?.by === me ? 'wood' : 'snap');
-    if (votes > p.votes) return sound('wood');
-    if (v.phase === 'over' && p.phase !== 'over') sound('end');
+    if (votes > p.votes) sound('wood');
   }, [v.turn, plays, votes, v.phase]);
+
+  // телефон: на своєму ході рука виїжджає в поле зору над доком (scroll-margin у detective.css)
+  useEffect(() => {
+    if (!myTurn || !matchMedia('(max-width: 1023px)').matches) return;
+    handRef.current?.scrollIntoView({ block: 'end', behavior: calm() ? 'auto' : 'smooth' });
+  }, [myTurn, v.turn]);
 
   // своя картка летить з руки на своє місце (FLIP): прямокутник у руці береться перед відправкою
   useLayoutEffect(() => {
