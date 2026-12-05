@@ -1191,7 +1191,7 @@ function swapBlocks(a: BlockId, b: BlockId) {
   paintAll();
   flip(was);
 }
-setTimeout(() => setupDrag(stage, { name: (b) => ({ people: S.friends, invite: S.callFriends, games: S.games })[b], swap: swapBlocks }), afterIntro);
+setupDrag(stage, { name: (b) => ({ people: S.friends, invite: S.callFriends, games: S.games })[b], swap: swapBlocks });
 if (st.err) shake($('#slot .hkeys'), 1.1);
 else if (!directRules && !inRoom() && matchMedia('(hover: hover) and (pointer: fine)').matches && cleanText(me.name)) {
   $<HTMLInputElement>('#code').focus({ preventScroll: true });   // десктоп з ніком: каретка вже в першій вільній клавіші
