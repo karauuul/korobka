@@ -9,8 +9,8 @@ import { nb } from './src/shared/text.ts';
 const BUILD = process.env.BUILD_ID ?? 'dev';
 const API = `http://localhost:${process.env.PORT ?? 3000}`;
 
-// У dev Vite сам віддає HTML, тож GET / проходить через ту саму renderIndex, що й у проді.
-// /r/1234 і /rules/<slug> переписуємо на відповідні входи (boot кімнати клієнт бере з /api/rooms).
+// У dev Vite сам віддає HTML, тож GET / і /rules/<slug> проходять через ту саму renderIndex, що й у проді.
+// /r/1234 переписуємо на room.html (boot кімнати клієнт бере з /api/boot?room=...).
 const devPages = (): Plugin => ({
   name: 'korobka-dev-pages',
   apply: 'serve',
@@ -18,8 +18,8 @@ const devPages = (): Plugin => ({
     server.middlewares.use(async (req, res, next) => {
       const path = req.url?.split('?')[0] ?? '';
       if (/^\/r\/[A-Za-z0-9]{4,24}$/.test(path)) req.url = '/room.html';   // код (4 цифри) або id кімнати (isRoomId), як на сервері
-      else if (/^\/rules\/\w+$/.test(path)) req.url = `${path}.html`;
-      if (req.method !== 'GET' || (path !== '/' && path !== '/index.html')) return next();
+      const isHome = path === '/' || path === '/index.html' || /^\/rules\/\w+$/.test(path);
+      if (req.method !== 'GET' || !isHome) return next();
       try {
         const html = await server.transformIndexHtml(req.url ?? '/', readFileSync('index.html', 'utf8'), req.originalUrl);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -66,7 +66,7 @@ export default defineConfig({
     // лого йде в CSS data-URI: шапка малюється з першим кадром, без окремого запиту й миготіння
     assetsInlineLimit: (file) => (/src\/assets\/logo(-mark)?\.svg$/.test(file) ? true : undefined),
     rolldownOptions: {
-      input: ['index.html', 'room.html', 'rules/codenames.html', 'rules/detective.html'],
+      input: ['index.html', 'room.html'],
     },
   },
 });

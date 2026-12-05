@@ -469,7 +469,7 @@ body[data-m="phone"] .plist{margin:auto 0 0;width:100vw;max-width:none;border-ra
 .champ .i-cup{--s:20px;color:#ffd36b;margin-left:2px}
 .champ b{margin-left:0}
 body[data-m="phone"] .champ .i-cup{--s:17px}
-/* правила гри окремою сторінкою */
+/* правила гри */
 .hrules{position:relative;display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none;border-radius:8px}
 .hrules .i{--s:16px}
 .hrules::after{content:"";position:absolute;inset:-12px -8px}

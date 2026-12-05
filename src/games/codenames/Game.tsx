@@ -12,6 +12,7 @@ import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
 import { Live, Nick, SoonTile, anchorOf, lightDismiss, menuable, softCancel, vtAv, type Anchor } from '../../room/ui.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
+import { openRules, plainClick } from '../../shared/rules.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
@@ -125,7 +126,10 @@ function Countdown({ deadline, skew }: { deadline: number; skew: number }) {
 }
 
 const Rules = () => (
-  <a className="btn btn--secondary btn--sm" href="/rules/codenames" target="_blank" rel="noopener" aria-label={S.rulesAria('codenames')}><i className="i i-rules" />{S.rules}</a>
+  <a className="btn btn--secondary btn--sm" href="/rules/codenames" aria-label={S.rulesAria('codenames')}
+    onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules('codenames', e.currentTarget); }}>
+    <i className="i i-rules" />{S.rules}
+  </a>
 );
 
 // арт гри в тонах ключа (agent/design/v6 ART_KEY): це не справжній ключ, гру ще не роздано

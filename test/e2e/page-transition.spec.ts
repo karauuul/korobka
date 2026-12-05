@@ -176,7 +176,7 @@ test('reduced-motion: переходу немає, вхід у кімнату т
   await expect(host.locator('.mbar .me-btn')).toBeVisible();
 });
 
-test('правила з головної в тій самій вкладці: сторінка правил виїжджає і назад з’їжджає, туди й назад перехід доходить до кінця', async ({ browser }) => {
+test('правила з головної відкриваються шторкою поверх сторінки без переходу, обкладинка не накриває «Правила»', async ({ browser }) => {
   const p = await page(browser, { viewport: { width: 1440, height: 900 } });
   await p.goto('/');
   await p.fill('#nick', 'Іван');
@@ -184,13 +184,10 @@ test('правила з головної в тій самій вкладці: с
   // обкладинка гри (збільшена scale) не накриває «Правила»
   await p.locator('a.hrules').first().click({ trial: true, timeout: 2000 });
   await p.locator('a.hrules').first().click();
-  await p.waitForURL(/\/rules\/codenames$/);
-  await settled(p);
-  await expect(p.locator('main.rules h1')).toBeVisible();
-  await painted(p);
-  await p.goBack();
-  await expect(p.locator('#stage')).toBeVisible();
-  await settled(p);
+  await expect(p.locator('dialog.rs[open]')).toBeVisible();
+  expect(new URL(p.url()).pathname).toBe('/');
+  await p.keyboard.press('Escape');
+  await expect(p.locator('dialog.rs')).toHaveCount(0);
   // поза переходом імен немає: наступний перехід (у кімнату) летить столом, як завжди
   expect(await names(p)).toEqual([]);
 });

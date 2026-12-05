@@ -1,0 +1,210 @@
+import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+
+// Раннер node --test пропускає e2e-файли.
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+
+// Свій IP на кожен контекст (сервер вірить X-Real-IP з loopback), щоб не чіпати ліміт 10 кімнат/хв.
+let ip = 100;
+const own = (o: BrowserContextOptions = {}): BrowserContextOptions => ({
+  ...o,
+  extraHTTPHeaders: { ...o.extraHTTPHeaders, 'x-real-ip': `10.88.0.${++ip}` },
+});
+
+const opened: BrowserContext[] = [];
+async function openPage(browser: Browser, o: BrowserContextOptions = {}) {
+  const ctx = await browser.newContext(own(o));
+  opened.push(ctx);
+  return ctx.newPage();
+}
+test.afterEach(async () => {
+  await Promise.all(opened.splice(0).map((c) => c.close()));
+});
+
+async function joinRoom(browser: Browser, url: string, name: string, o: BrowserContextOptions = {}) {
+  const p = await openPage(browser, o);
+  await p.goto(url);
+  await p.fill('#nick', name);
+  await p.getByRole('button', { name: 'Увійти' }).click();
+  await expect(p.locator('.bar .code-inline')).toHaveText(/^\d{4}$/);
+  return p;
+}
+
+async function createAndFillLobby(browser: Browser, hostOpts: BrowserContextOptions = {}) {
+  const host = await openPage(browser, hostOpts);
+  await host.goto('/');
+  await host.fill('#nick', 'Іван');
+  await host.getByRole('button', { name: 'Покликати друзів' }).click();
+  await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
+  await expect(host.locator('.launch')).toBeVisible();
+  const url = host.url();
+  const peers = await Promise.all([
+    joinRoom(browser, url, 'Оля'),
+    joinRoom(browser, url, 'Марко'),
+    joinRoom(browser, url, 'Катя'),
+  ]);
+  await expect(host.getByRole('button', { name: 'Почати' })).toBeEnabled();
+  return { host, peers };
+}
+
+test('головна (десктоп): шторка правил, фокус-пастка, Esc і тап поза межами', async ({ browser }) => {
+  const p = await openPage(browser, { viewport: { width: 1440, height: 900 } });
+  await p.goto('/');
+
+  const link = p.locator('a.hrules').first();
+  await link.click();
+
+  const sheet = p.locator('dialog.rs[open]');
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveAttribute('aria-modal', 'true');
+  await expect(sheet.locator('.rs__title')).toHaveText('Кодові імена');
+  await expect(sheet.locator('.rs__lead')).toContainText('25');
+  await expect(sheet.locator('.rs__ex')).toBeVisible();
+  expect(new URL(p.url()).pathname).toBe('/');
+
+  // бічна панель праворуч на десктопі
+  const box = (await sheet.boundingBox())!;
+  expect(box.x).toBeGreaterThan(800);
+  expect(box.width).toBeGreaterThanOrEqual(420);
+  expect(box.width).toBeLessThanOrEqual(520);
+
+  // фокус-пастка: Tab не виходить за межі шторки
+  const closeBtn = sheet.getByRole('button', { name: 'Закрити' });
+  await expect(closeBtn).toBeFocused();
+  await p.keyboard.press('Tab');
+  expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
+  await p.keyboard.press('Tab');
+  await expect(closeBtn).toBeFocused();
+  await p.keyboard.press('Shift+Tab');
+  expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
+
+  // Esc закриває й повертає фокус на кнопку
+  await p.keyboard.press('Escape');
+  await expect(p.locator('dialog.rs')).toHaveCount(0);
+  await expect(link).toBeFocused();
+
+  // відкрити знову й закрити тапом поза межами (ліворуч по фону)
+  await link.click();
+  await expect(sheet).toBeVisible();
+  await p.mouse.click(120, 450);
+  await expect(p.locator('dialog.rs')).toHaveCount(0);
+});
+
+test('телефон 390: bottom sheet зі свайпом униз і поверненням при короткому драгу', async ({ browser }) => {
+  const p = await openPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await p.goto('/');
+
+  await p.locator('a.hrules').first().click();
+  const sheet = p.locator('dialog.rs[open]');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.rs__ex')).toBeVisible();
+  await expect(sheet.locator('.rs__grab')).toBeVisible();
+  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+
+  // bottom sheet притиснутий до низу екрана
+  const box = (await sheet.boundingBox())!;
+  expect(box.width).toBeCloseTo(390, 0);
+  expect(box.y + box.height).toBeCloseTo(844, 0);
+
+  // скрол усередині працює
+  const scrollable = await sheet.locator('.rs__body').evaluate((el) => {
+    const can = el.scrollHeight > el.clientHeight;
+    el.scrollTop = 60;
+    const moved = el.scrollTop;
+    el.scrollTop = 0;
+    return { can, moved };
+  });
+  expect(scrollable.can).toBe(true);
+  expect(scrollable.moved).toBeGreaterThan(0);
+
+  // короткий драг униз (25 px): шторка не закривається, повертається назад
+  const head = (await sheet.locator('.rs__head').boundingBox())!;
+  const cx = head.x + head.width / 2, cy = head.y + 14;
+  await p.mouse.move(cx, cy);
+  await p.mouse.down();
+  await p.mouse.move(cx, cy + 25, { steps: 5 });
+  await p.mouse.up();
+  await p.waitForTimeout(260);
+  await expect(sheet).toBeVisible();
+
+  // повний свайп униз (220 px): шторка закривається
+  await p.mouse.move(cx, cy);
+  await p.mouse.down();
+  await p.mouse.move(cx, cy + 220, { steps: 10 });
+  await p.mouse.up();
+  await expect(p.locator('dialog.rs')).toHaveCount(0);
+});
+
+test('прямі посилання /rules/codenames і /rules/detective відкривають головну зі шторкою', async ({ browser }) => {
+  const p = await openPage(browser, { viewport: { width: 1024, height: 768 } });
+
+  await p.goto('/rules/detective');
+  const sheet = p.locator('dialog.rs[open]');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.rs__title')).toHaveText('Детектив клуб');
+  await expect(sheet.locator('.rs__lead')).toContainText('змовника');
+  await expect(sheet.locator('.rs__facts')).toContainText('+5');
+
+  // після закриття шторки адреса стає /, головна жива
+  await p.keyboard.press('Escape');
+  await expect(p.locator('dialog.rs')).toHaveCount(0);
+  expect(new URL(p.url()).pathname).toBe('/');
+  await expect(p.locator('#stage')).toBeVisible();
+
+  await p.goto('/rules/codenames');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.rs__title')).toHaveText('Кодові імена');
+});
+
+test('лобі гри й меню корони в партії: шторка відкривається без розриву сокета, кімната й гра відповідають', async ({ browser }) => {
+  const { host } = await createAndFillLobby(browser, { viewport: { width: 1440, height: 900 } });
+
+  // стежимо, щоб новий WebSocket не створювався під час відкриття/закриття правил
+  await host.evaluate(() => {
+    const Orig = window.WebSocket;
+    (window as unknown as { wsCreated: number }).wsCreated = 0;
+    window.WebSocket = new Proxy(Orig, {
+      construct(target, args) {
+        (window as unknown as { wsCreated: number }).wsCreated++;
+        return new target(...(args as [string]));
+      },
+    });
+  });
+
+  // 1. З лобі гри
+  const lobbyRules = host.locator('.launch a[href="/rules/codenames"]');
+  await expect(lobbyRules).toBeVisible();
+  await lobbyRules.click();
+  const sheet = host.locator('dialog.rs[open]');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.rs__title')).toHaveText('Кодові імена');
+  await host.keyboard.press('Escape');
+  await expect(host.locator('dialog.rs')).toHaveCount(0);
+
+  // сокет живий: можемо запустити партію
+  await host.getByRole('button', { name: 'Почати' }).click();
+  await expect(host.locator('.cn-board .tile')).toHaveCount(25);
+
+  // 2. З меню корони під час партії
+  const crown = host.getByRole('button', { name: 'Керування' });
+  await crown.click();
+  const menu = host.getByRole('dialog', { name: 'Керування' });
+  await expect(menu).toBeVisible();
+  await menu.getByRole('link', { name: 'Правила' }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator('.rs__title')).toHaveText('Кодові імена');
+
+  // закрити тапом поза шторкою; повертаємось у живу партію
+  await host.mouse.click(120, 450);
+  await expect(host.locator('dialog.rs')).toHaveCount(0);
+  await expect(host.locator('.cn-board .tile')).toHaveCount(25);
+
+  // жодного перепідключення сокета, і кімната відповідає на дію через сокет (перевіримо меню корони -> Завершити партію)
+  expect(await host.evaluate(() => (window as unknown as { wsCreated: number }).wsCreated)).toBe(0);
+  await crown.click();
+  const end = host.getByRole('dialog', { name: 'Керування' }).getByRole('button', { name: /завершити/i });
+  await end.click();
+  await host.waitForTimeout(500);
+  await end.click();
+  await expect(host.locator('.res')).toContainText('Без переможця');
+});
