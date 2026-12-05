@@ -1,8 +1,10 @@
 // Звуки столу (spec v1 1.7, src/shared/audio.ts): шпигун на play() бачить сигнали подій головної, шторок і кімнати,
 // лічильник AudioBufferSourceNode.start бачить, що звук справді грає, а з вимкненим звуком не грає нічого і сайт працює.
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { closeContexts } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 /** sfx: що просили зіграти (шпигун на вході play); src: що справді заграло (джерело стартувало з буфером цього сигналу). */
 type Ear = { page: Page; sfx: string[]; src: string[] };
