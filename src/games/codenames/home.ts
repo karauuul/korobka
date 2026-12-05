@@ -124,10 +124,10 @@ function preview(ctx: PreviewCtx): Preview {
   });
   redoB.addEventListener('click', reset);
 
-  /** Два цілі ряди й зріз третього (0.45 ряду): видно, що дошка більша за віконце. */
+  /** Два цілі ряди слів: віконце закінчується рівно під другим рядом, нічого не обрізано. */
   function fit() {
-    const { r, h } = wellSize(el, el.querySelector<HTMLElement>('.clue')!, ctx.phone(), parseFloat(getComputedStyle(bd).rowGap) || 8);
-    el.style.height = `${h}px`;
+    const gap = parseFloat(getComputedStyle(bd).rowGap) || 8, { r, h } = wellSize(el, el.querySelector<HTMLElement>('.clue')!, ctx.phone(), gap);
+    el.style.height = `${h - 0.45 * r - gap + parseFloat(getComputedStyle(el).paddingTop)}px`;
     bd.style.setProperty('--rowh', `${r}px`);
   }
   paintBoard();

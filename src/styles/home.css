@@ -14,24 +14,26 @@ body.is-lock{overflow:hidden}
 .top-r{display:flex;align-items:center;gap:10px;min-width:0}
 .meb{position:relative;isolation:isolate;display:inline-flex;align-items:center;gap:10px;font:600 15px/1 var(--fb);color:var(--t1);height:47px;padding:0 7px var(--eb) 14px;border-radius:var(--r4);flex:none}
 /* фішка профілю: те саме лице над гранню, що й у лого ліворуч */
-.meb::before{content:"";position:absolute;z-index:-2;inset:var(--eb) 0 0;border-radius:inherit;background:var(--tile-edge);box-shadow:var(--sh-vol)}
-.meb::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--eb);border-radius:inherit;background:var(--tile);box-shadow:inset 0 1px 0 rgb(255 255 255/.1),inset 0 -1px 0 rgb(0 0 0/.3)}
+.meb::before{content:"";position:absolute;z-index:-2;inset:var(--eb) 0 0;border-radius:inherit;background:#050507;box-shadow:var(--sh-vol)}
+.meb::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--eb);border-radius:inherit;background:var(--s2);box-shadow:inset 0 1px 0 rgb(255 255 255/.08),inset 0 -1px 0 rgb(0 0 0/.3)}
 .meb.is-bare{padding:0;height:auto;border-radius:30%}
 .meb.is-bare::before,.meb.is-bare::after{display:none}
 .meb:active{transform:translateY(1px)}
-@media (hover:hover){.meb:hover::after{background-color:var(--tile-mine)}}
+@media (hover:hover){.meb:hover::after{background-color:var(--s3)}}
 .meb>span{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35}
 
 /* сцена */
-.top,.stage{max-width:1760px;margin-inline:auto}
-/* три блоки (blocks.ts): «Ти» з друзями, «Компанія», «Ігри». Сітку (areas, columns) ставить main.ts з порядку глядача: у ряду три
-   колонки одного зросту, верх і низ на одній лінії, шапка на тих самих полях; вужче блоки стовпцем */
+.top,.stage{max-width:2000px;margin-inline:auto}
+/* «Друзі на весь зріст» (blocks.ts): картки людей у ряд, під ними смуга коду із запрошенням, поруч ігри на весь зріст. Області,
+   колонки й ряди ставить main.ts з розкладки глядача й layout.ts. Сам на сам екран той самий, у ряду одна картка. Вужче блоки
+   рядами. Верх і низ блоків на одній лінії, шапка на тих самих полях */
 .stage{display:grid;gap:var(--gap);padding:0 var(--pad) 40px;align-items:stretch}
 .stage>[data-b]{position:relative;min-width:0;min-height:0;-webkit-touch-callout:none}
-.people{grid-area:people;z-index:2;display:flex;gap:var(--pg)}
-.invb{grid-area:invite;z-index:2;container-type:inline-size}
+.people{grid-area:people;z-index:2;display:flex;flex-wrap:wrap;gap:var(--pg)}
+.people>.sl{flex:1 1 var(--pw);min-width:0;height:var(--H)}
+body[data-m="row"] .people>.sl{height:auto}
+.invb{grid-area:invite;z-index:2;container-type:size}
 .games{grid-area:games;z-index:1;display:flex;flex-direction:column}
-body[data-m="tab"] .people{height:var(--H)}
 .gbody{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--gc,1),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:var(--pg)}
 .gbody.is-one{grid-template-columns:minmax(0,1fr)}
 .gbody>.sl{width:auto}
@@ -77,9 +79,9 @@ button.ps-g{cursor:pointer}
 .ps.is-flat .shuf{display:none}
 .ps.is-flat .ps-name,.ps.is-flat .nick{order:-1;margin-top:clamp(10px,12cqi,20px)}
 /* знак завжди цілком у плиті */
-.ps.is-flat .ps-g{--gw:min(calc(var(--pw) - 2*clamp(8px,calc(var(--pw)*.14),26px)),calc(var(--H)*.42));flex:none;width:var(--gw);height:var(--gw);padding:0}
+.ps.is-flat .ps-g{--gw:min(140px,calc(var(--pw) - 2*clamp(8px,calc(var(--pw)*.14),26px)),calc(var(--H)*.42));flex:none;width:var(--gw);height:var(--gw);padding:0}
 .ps.is-flat .sp1{flex-grow:.8}
-.ps.is-flat.has-w .ps-g{--gw:min(calc(var(--pw) - 2*clamp(8px,calc(var(--pw)*.14),26px)),calc(var(--H)*.3))}
+.ps.is-flat.has-w .ps-g{--gw:min(140px,calc(var(--pw) - 2*clamp(8px,calc(var(--pw)*.14),26px)),calc(var(--H)*.3))}
 .ps-w{position:relative;order:7;flex:none;display:flex;flex-direction:column;align-items:center;gap:clamp(6px,5cqi,14px);width:100%;padding:0 clamp(6px,9cqi,26px) clamp(10px,8cqi,22px)}
 .ps:not(.has-w) .ps-w{display:none}
 .ps.is-off{opacity:.42}
@@ -97,7 +99,7 @@ button.ps-g{cursor:pointer}
 .ps-n{display:block;font:600 min(clamp(26px,46cqi,92px),calc(var(--H)*.17))/.86 var(--fd);letter-spacing:-.05em}
 
 /* «+N»: ті, хто не вліз у ряд */
-.pm{--f:var(--tile);--g:#1a1b24;display:block;color:var(--t1);text-align:center}
+.pm{--f:var(--s2);--g:#050507;display:block;color:var(--t1);text-align:center}
 .pm .sl-f{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,6cqi,14px);container-type:inline-size;box-shadow:inset 0 1px 0 rgb(255 255 255/.08),inset 0 0 0 1px var(--line-2)}
 .pm b{font:600 clamp(18px,24cqi,40px)/1 var(--fd);letter-spacing:-.03em}
 .pm-c{display:flex;justify-content:center}
@@ -125,14 +127,14 @@ button.ps-g{cursor:pointer}
 @media (hover:hover){.call:hover span{background-color:#ff7a50}}
 .call[aria-busy] span{opacity:.7}
 .slot:not(.is-room) .racts{display:none}
-.copy{position:relative;flex:none;min-width:0;height:var(--ctl);padding:0 18px var(--es);border-radius:var(--r4);background:var(--tile-mine);box-shadow:var(--up);display:grid;grid-template-columns:minmax(0,1fr);font:600 15px/1 var(--fb);color:var(--t1);overflow:hidden}
+.copy{position:relative;flex:none;min-width:0;height:var(--ctl);padding:0 18px var(--es);border-radius:var(--r4);background:var(--s3);box-shadow:var(--up);display:grid;grid-template-columns:minmax(0,1fr);font:600 15px/1 var(--fb);color:var(--t1);overflow:hidden}
 .copy>span{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;min-width:0;transition:transform .35s var(--ease-out),opacity .25s}
 .copy .cp-b{transform:translateY(100%);opacity:0;color:var(--ok)}
 .copy.is-done .cp-a{transform:translateY(-100%);opacity:0}
 .copy.is-done .cp-b{transform:none;opacity:1}
 .copy em{font-style:normal}
 .copy .cp-s{display:none}
-.leave{flex:none;min-width:var(--ctl);height:var(--ctl);padding:0 14px var(--es);border-radius:var(--r4);background:var(--tile-mine);box-shadow:var(--up);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--t2);font:600 15px/1 var(--fb);white-space:nowrap}
+.leave{flex:none;min-width:var(--ctl);height:var(--ctl);padding:0 14px var(--es);border-radius:var(--r4);background:var(--s3);box-shadow:var(--up);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--t2);font:600 15px/1 var(--fb);white-space:nowrap}
 .leave em{font-style:normal}
 .leave .lv-s,.slot.is-leave .leave em:not(.lv-s),.slot.is-leave .leave .ic{display:none}
 .slot.is-leave .leave .lv-s{display:inline}
@@ -142,7 +144,7 @@ button.ps-g{cursor:pointer}
 /* копіювання не вдалося: посилання виділеним полем на місці кнопки */
 .slot-url{flex:1;min-width:0;height:var(--ctl);border:0;outline:0;border-radius:var(--r4);background:var(--pit);color:var(--t1);box-shadow:inset 0 3px 0 #000,inset 0 0 0 2px rgb(243 241 236);padding:0 12px;font:500 14px/1 var(--fb)}
 .slot-url[hidden]{display:none}
-@media (hover:hover){.copy:hover,.leave:hover{background-color:#424355;color:var(--t1)}}
+@media (hover:hover){.copy:hover,.leave:hover{background-color:#2e2e3a;color:var(--t1)}}
 
 /* гра: плита її світу */
 .gs .sl-f{display:flex;flex-direction:column;padding:var(--in);container-type:inline-size;box-shadow:inset 0 1px 0 rgb(255 255 255/.18),inset 0 -1px 0 rgb(0 0 0/.22);color:var(--t1)}
@@ -185,7 +187,7 @@ button.ps-g{cursor:pointer}
 .w.is-o{--wf:#ff6b3d;--tx:#1c0b04}
 .w.is-s{--wf:#e8e1d0;--tx:#1b1810}
 .w .av{position:absolute;right:-5px;top:-5px;z-index:2}
-.w[data-cut]{pointer-events:none}
+.w[data-cut]{display:none}
 .well.is-done .w{pointer-events:none}
 /* після ходу: віконце пропонує грати з друзями */
 .wcta{flex:none;display:flex;margin-top:18px}
@@ -239,16 +241,6 @@ button.ps-g{cursor:pointer}
 .well.is-done .dcc{pointer-events:none}
 
 /* місце під майбутню гру серед плиток: обрис плитки, усе вдавлене; знак у гнізді обкладинки */
-.gph{position:relative;border-radius:var(--r);background:var(--tray);box-shadow:var(--lo);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%);grid-template-rows:minmax(0,1fr) auto;column-gap:12px;padding:20px;overflow:hidden;--pit:#0c0c10}
-.gph i{display:block;font-style:normal}
-.gph .gph-h{grid-area:1/1}
-.gph-h>i:first-child,.gph-k,.gph-b{background:var(--pit);box-shadow:var(--lo)}
-.gph-h>i:first-child{width:min(64%,190px);height:28px;border-radius:10px}
-.gph-h>i:last-child{width:min(40%,110px);height:12px;margin-top:12px;border-radius:99px;background:var(--pit)}
-.gph .gph-c{grid-area:1/2/3/3;min-height:0;display:grid;place-items:center}
-.gph .gph-k{height:min(100%,170px);aspect-ratio:3/4;max-width:100%;border-radius:var(--r4);display:grid;place-items:center}
-.gph-k .spark{--s:44%;height:auto;aspect-ratio:1;color:rgb(255 255 255/.1)}
-.gph-b{grid-area:2/1;width:96px;height:36px;border-radius:11px}
 /* плитка гри серед усіх: назва й місця ліворуч, обкладинка праворуч; уся плитка це кнопка, що відкриває гру */
 .gs-open{display:none}
 .gs.is-tile .gs-open{display:block;position:absolute;inset:0;z-index:3;border-radius:var(--r);cursor:pointer}
@@ -263,8 +255,8 @@ button.ps-g{cursor:pointer}
 .gs.is-tile .well,.gs.is-tile .wcta,.gs.is-tile .go,.gs.is-tile .by,.gs.is-tile .hrules,.gs.is-tile .wins,.gs.is-tile .gs-r,.gs.is-tile.is-soon .seats{display:none}
 .gs.is-tile .tag{height:40px;padding:1px 16px 0;border-radius:var(--r4);font-size:15px}
 /* перетягування блоків (blocks.ts): значок модифікатора внизу, пігулка з назвою їде за курсором, ціль стає вдавленим місцем */
-.kbd-b{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:60;min-width:48px;height:48px;padding:0 14px 2px;border-radius:var(--r4);background:var(--tile);box-shadow:var(--up),var(--sh-pop);display:grid;place-items:center;font:600 20px/1 var(--fb);color:var(--t1);pointer-events:none}
-.drag-p{position:fixed;left:0;top:0;z-index:61;margin:16px 0 0 14px;height:34px;padding:0 13px 2px;border-radius:11px;background:var(--tile);box-shadow:var(--up),var(--sh-pop);font:600 14px/32px var(--fb);color:var(--t1);white-space:nowrap;pointer-events:none}
+.kbd-b{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:60;min-width:48px;height:48px;padding:0 14px 2px;border-radius:var(--r4);background:var(--s3);box-shadow:var(--up),var(--sh-pop);display:grid;place-items:center;font:600 20px/1 var(--fb);color:var(--t1);pointer-events:none}
+.drag-p{position:fixed;left:0;top:0;z-index:61;margin:16px 0 0 14px;height:34px;padding:0 13px 2px;border-radius:11px;background:var(--s3);box-shadow:var(--up),var(--sh-pop);font:600 14px/32px var(--fb);color:var(--t1);white-space:nowrap;pointer-events:none}
 .kbd-b[hidden],.drag-p[hidden]{display:none}
 body.is-mod .stage>[data-b],body.is-mod .stage>[data-b] *{cursor:grab}
 body.is-drag,body.is-drag *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
@@ -317,8 +309,6 @@ body[data-m="phone"] .grab{display:block;width:44px;height:5px;border-radius:3px
 /* планшет і телефон */
 body[data-m="tab"]{--r:28px}
 body[data-m="phone"]{--e:3px;--r:22px;--r2:18px;--r3:15px;--ctl:52px;--in:18px}
-body[data-m="phone"] .people{flex-wrap:wrap;height:auto;row-gap:10px}
-body[data-m="phone"] .people>*{height:var(--ph)}
 body[data-m="phone"] .hcode{gap:6px}
 body[data-m="phone"] .code-l{font-size:12px}
 body[data-m="phone"] .hkey{border-radius:12px}
@@ -329,15 +319,13 @@ body[data-m="phone"] .gs.is-tile .sl-f{padding:14px 16px}
 body[data-m="phone"] .gs.is-tile .gs-n{font-size:20px}
 body[data-m="phone"] .gs.is-tile .seats{display:none}
 body[data-m="phone"] .gs.is-tile .tag{height:32px;font-size:13px;padding:1px 12px 0;border-radius:10px}
-body[data-m="phone"] .gph{padding:14px 16px}
-body[data-m="phone"] .gph-b{height:28px;width:72px}
 body[data-m="phone"] .nick{margin:0 9px 9px;padding:2px 12px 0;font-size:16px}
 body[data-m="phone"] .ps.is-flat .nick{margin:6px 0 0;height:auto;padding:2px;font-size:clamp(10px,15cqi,13px)}
 body[data-m="phone"] .ps-name,body[data-m="phone"] .ps.is-flat .ps-name{font-size:clamp(10px,15cqi,13px);margin-top:8px}
 body[data-m="phone"] .shuf{right:9px;top:9px;width:34px;height:34px;border-radius:10px}
 body[data-m="phone"] .shuf svg{width:16px;height:16px}
 body[data-m="phone"] .ps-g{height:min(84px,calc(100cqi - 28px));padding:0 10px}
-body[data-m="phone"] .ps.is-flat .ps-g,body[data-m="phone"] .ps.is-flat.has-w .ps-g{--gw:min(calc(var(--pw) - 18px),calc(var(--ph)*.36))}
+body[data-m="phone"] .ps.is-flat .ps-g,body[data-m="phone"] .ps.is-flat.has-w .ps-g{--gw:min(96px,calc(var(--pw) - 18px),calc(var(--H)*.42))}
 body[data-m="phone"] .ps.is-flat .ps-name,body[data-m="phone"] .ps.is-flat .nick{margin-top:8px}
 body[data-m="phone"] .ps-n{font-size:clamp(18px,34cqi,30px)}
 body[data-m="phone"] .ps-w{gap:4px;padding:0 7px 8px}
@@ -363,8 +351,6 @@ body[data-m="phone"] .tag{font-size:16px;padding:2px 20px 0}
 body[data-m="phone"] .go>span{padding:0 20px 0 15px;font-size:16px}
 body[data-m="phone"] .gs:not(.is-tile) .hfan{flex:none;height:200px}
 
-/* телефон, двоє рядів людей: менше деталей, усе цілком */
-body[data-m="phone"] .people.is-2r .ps-w{padding-bottom:10px}
 
 /* ---------- Google, чемпіони, друзі й рейтинг (home-final PR 2) ---------- */
 .bt{height:44px;padding:0 16px var(--es);border-radius:12px;background:var(--tile);box-shadow:var(--up);font:600 15px/1 var(--fb);color:var(--t1);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex:none;text-decoration:none}
@@ -489,61 +475,45 @@ body.is-land .gs-n br{display:none}
 /* фокус на світлих плитах людей (аудит 10.2): світле кільце на жовтій чи рожевій плиті давало 1.4:1, темне чорнилом дає 11:1 */
 .ps .shuf:focus-visible,.ps .ps-g:focus-visible{outline-color:var(--ink)}
 
-/* ---------- блоки одного зросту (2026-12-05) ---------- */
-/* ряд на весь зріст: висота рахується від вікна, тож низ сцени не дає зайвих 12 px прокрутки */
-body[data-m="row"] .stage{height:calc(var(--H) + 28px);padding-bottom:28px;grid-template-rows:minmax(0,1fr)}
-/* «Компанія»: нейтральна плита тієї самої поверхні, що лого й кнопка профілю в шапці. Місця під друзів маленькими вдавленими гніздами,
-   код кімнати у вдавлених клітинках, під ним «Покликати друзів» і посилання. Вужче за ряд це смуга на всю ширину */
-.slot{position:relative;height:100%;border-radius:var(--r);background:var(--tile);box-shadow:inset 0 1px 0 rgb(255 255 255/.1),inset 0 -4px 0 rgb(0 0 0/.42);display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:16px 16px 20px;--pit:#1c1d26}
-.cseats{display:flex;flex-wrap:wrap;gap:8px;flex:1 0 100%}
-.seat{flex:none;width:44px;height:44px;border-radius:30%;background:var(--pit);box-shadow:inset 0 2px 0 rgb(0 0 0/.5),inset 0 -1px 0 rgb(255 255 255/.07);display:grid;place-items:center;color:var(--t3);transition:color .2s}
-.seat svg{width:42%;height:42%}
-@media (hover:hover){.seat:hover{color:var(--t1)}}
-.seat:active{transform:translateY(1px)}
+/* ---------- «Друзі на весь зріст» (2026-12-05) ---------- */
+/* ряд на весь зріст: висота рахується від вікна, тож низ сцени не дає зайвої прокрутки */
+body[data-m="row"] .stage{height:calc(var(--H) + 28px);padding-bottom:28px}
+/* смуга коду із запрошенням: нейтральна плита тієї самої поверхні, що лого й кнопка профілю (--s2). Код у вдавлених клітинках
+   завжди рядком, поруч «Покликати друзів» чи «Повернутися», посилання й вихід. Блок знає свою ширину (container size) */
+.slot{position:relative;height:100%;border-radius:var(--r);background:var(--s2);--pit:var(--bg);box-shadow:inset 0 1px 0 rgb(255 255 255/.08),inset 0 -3px 0 rgb(0 0 0/.4);display:flex;align-items:flex-end;gap:10px;padding:16px 20px 28px}
 .hcode{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;cursor:text}
-.hkeys{position:relative;display:grid;gap:8px;grid-template-columns:repeat(4,54px);white-space:nowrap}
-.hkey{position:relative;display:block;height:var(--ctl);border-radius:var(--r4);background:var(--pit);box-shadow:inset 0 3px 0 rgb(0 0 0/.5),inset 0 -1px 0 rgb(255 255 255/.07);perspective:500px;font-style:normal;min-width:0}
-.racts{display:flex;gap:8px;flex:none}
-@container (max-width:719px){.copy .cp-l{display:none}.copy .cp-s{display:inline}}
-@container (max-width:599px){.racts{flex:1 0 100%}.racts .copy,.racts .slot-url{flex:1}}
-@container (max-width:459px){.hcode{flex:1 1 0}.hkeys{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.slot .call{flex:1.2 1 0}.call span{font:700 15px/1 var(--fb);letter-spacing:0}}
-@container (min-width:600px){.cseats{flex:none;height:var(--ctl);align-items:center;flex-wrap:nowrap}}
-@container (max-width:259px){.hcode,.slot .call{flex:1 0 100%}.slot{align-content:space-between}}
-/* ряд: блок на весь зріст; код стовпчиком, клітинки ділять між собою весь вільний зріст, тож порожнього місця в блоці немає */
-body[data-m="row"] .slot{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:14px;padding:var(--in) var(--in) calc(var(--in) + 4px)}
-body[data-m="row"] .cseats{flex:none}
-body[data-m="row"] .hcode{flex:1;min-height:0;gap:10px}
-body[data-m="row"] .hkeys{flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:10px}
-body[data-m="row"] .hkey{height:auto;border-radius:var(--r3)}
-body[data-m="row"] .hkey b{font-size:clamp(30px,34cqi,84px)}
-body[data-m="row"] .hkey::after{width:clamp(16px,13cqi,36px);height:5px;margin-left:calc(clamp(16px,13cqi,36px)/-2);border-radius:3px}
-body[data-m="row"] .slot .call{flex:none;width:100%}
-body[data-m="row"] .racts{flex:none}
-body[data-m="row"] .racts .copy,body[data-m="row"] .racts .slot-url{flex:1}
-/* поруч з друзями блок вузький: ті самі речі стовпчиком, дії значками */
-@container (max-width:200px){
-  body[data-m="row"] .slot{padding:12px 12px 16px;gap:10px}
-  body[data-m="row"] .cseats{justify-content:center}
-  body[data-m="row"] .code-l{padding:0;text-align:center}
-  body[data-m="row"] .hkey{border-radius:var(--r4)}
-  body[data-m="row"] .call span{font:700 13px/1 var(--fb);letter-spacing:0}
-  body[data-m="row"] .racts{flex-direction:column}
-  body[data-m="row"] .racts .copy,body[data-m="row"] .racts .leave,body[data-m="row"] .racts .slot-url{flex:none;width:100%;height:52px;padding-inline:6px}
-  body[data-m="row"] .copy .cp-a em,body[data-m="row"] .leave em:not(.lv-s){display:none}
+.hkeys{position:relative;display:grid;grid-template-columns:repeat(4,54px);gap:8px;white-space:nowrap}
+.hkey{position:relative;display:block;height:var(--ctl);border-radius:var(--r4);background:var(--pit);box-shadow:var(--lo);perspective:500px;font-style:normal;min-width:0;min-height:0}
+.sacts{flex:1;min-width:0;display:flex;gap:10px}
+.slot .call{flex:1 1 0}
+.racts{display:flex;gap:10px;flex:none;min-width:0}
+.racts .leave em:not(.lv-s),.copy .cp-l{display:none}
+.copy .cp-s{display:inline}
+.slot.is-leave .leave,.racts .slot-url{min-width:150px}
+@container (max-width:699px){
+  .copy .cp-a em,.copy .cp-b em{display:none}
+  .racts .copy{padding-inline:0;width:var(--ctl)}
+  .slot.is-leave .leave,.racts .slot-url{min-width:120px}
 }
-/* ігри: одна вибрана на весь блок; перемикач у шапці плити: значки ігор у вдавленому лотку (вибрана піднята), гніздо під майбутню
-   й кнопка, що відкриває всі ігри плитками */
-.gs-r{display:flex;flex-direction:column;align-items:flex-end;gap:10px;flex:none}
-.gsw{display:flex;gap:4px;padding:5px;border-radius:var(--r3);background:rgb(0 0 0/.3);box-shadow:inset 0 2px 0 rgb(0 0 0/.4),inset 0 -1px 0 rgb(255 255 255/.12)}
-.gsw-b,.gsw-a,.gsw-h{width:44px;height:44px;border-radius:13px;flex:none}
-.gsw-b,.gsw-a{display:grid;place-items:center;color:color-mix(in oklab,var(--t1) 72%,var(--f))}
-.gsw-b svg,.gsw-a svg{width:24px;height:24px}
-.gsw-b.is-on{background:var(--ga);color:var(--ink);box-shadow:inset 0 1px 0 rgb(255 255 255/.4),inset 0 -3px 0 rgb(0 0 0/.28)}
-.gsw-b.is-on svg{margin-top:-2px}
-.gsw-h{background:rgb(0 0 0/.24);box-shadow:inset 0 2px 0 rgb(0 0 0/.35)}
-@media (hover:hover){.gsw-b:not(.is-on):hover,.gsw-a:hover{background:rgb(255 255 255/.12);color:var(--t1)}}
-.gsw-b:active,.gsw-a:active{transform:translateY(1px)}
-body[data-m="phone"] .slot{padding:12px 12px 15px;gap:10px}
-body[data-m="phone"] .seat{width:40px;height:40px}
-body[data-m="phone"] .gsw-b,body[data-m="phone"] .gsw-a,body[data-m="phone"] .gsw-h{width:40px;height:40px;border-radius:12px}
-body[data-m="phone"] .gsw{padding:4px}
+@container (max-width:599px){.hkeys{grid-template-columns:repeat(4,46px);gap:6px}.slot,.sacts,.racts{gap:8px}}
+/* вузька смуга (сам на сам під однією карткою, телефон): стовпчик. Код рядком на всю ширину, під ним кнопка, під нею посилання й вихід */
+@container (max-width:479px){
+  .slot{flex-direction:column;align-items:stretch}
+  .hcode{flex:none}
+  .hkeys{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .sacts{flex:none;flex-wrap:wrap}
+  .slot .call,.racts{flex:1 0 100%}
+  .racts .copy,.racts .slot-url{flex:1;width:auto;padding-inline:12px}
+  .copy .cp-a .cp-s,.copy .cp-b em{display:inline}
+}
+body[data-m="phone"] .slot{padding:12px 12px 15px}
+body[data-m="phone"] .slot,body[data-m="phone"] .sacts,body[data-m="phone"] .racts{gap:8px}
+/* одна гра чи всі: кнопка в шапці плити перемикає блок ігор на плитки всіх ігор */
+.gs-r{display:flex;align-items:flex-start;gap:8px;flex:none}
+.gall{order:2;flex:none;height:calc(56px + var(--eb));padding:0 16px var(--eb);gap:9px;border-radius:var(--r3);background:color-mix(in oklab,var(--f) 62%,#000);box-shadow:inset 0 1px 0 rgb(255 255 255/.14),inset 0 -3px 0 rgb(0 0 0/.3);display:flex;align-items:center;color:var(--t1)}
+.gall svg{width:22px;height:22px}
+.gall b{font:600 17px/1 var(--fd);letter-spacing:-.03em}
+.gall:active{transform:translateY(1px)}
+@media (hover:hover){.gall:hover{background-color:color-mix(in oklab,var(--f) 48%,#000)}}
+body[data-m="phone"] .gall{height:calc(48px + var(--eb));padding-inline:12px;gap:7px;border-radius:14px}
+body[data-m="phone"] .gall svg{width:20px;height:20px}

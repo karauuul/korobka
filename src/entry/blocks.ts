@@ -1,33 +1,42 @@
-// Блоки головної: «Ти» з друзями (people), «Компанія» (invite), «Ігри» (games). Порядок блоків у кожного глядача свій (localStorage) і міняється
-// перетягуванням, як панелі Rex (superlogical.com/rex): Cmd чи Ctrl і тягти мишкою, на телефоні довге натискання. Блок, на який
-// кинули, міняється з тим, що тягли, місцями. Звичайні кліки не зачіпаються: без модифікатора нічого не відбувається.
+// Блоки головної: картки людей (people), код із запрошенням (invite), ігри (games). Розкладку глядач міняє сам перетягуванням,
+// як панелі Rex (superlogical.com/rex): Cmd чи Ctrl і тягти мишкою, на телефоні довге натискання. Блоки різної форми (високі картки,
+// низька смуга коду, великий блок гри), тож перетягування не міняє їх місцями довільно, а перемикає дві речі, у кожній з яких
+// кожен блок лишається у своїй формі: ігри з одного чи з другого боку (side), смуга коду над картками чи під ними (top).
+// Розкладка зберігається в localStorage; зіпсований запис дає типову. Звичайні кліки не зачіпаються.
 export const BLOCKS = ['people', 'invite', 'games'] as const;
 export type BlockId = (typeof BLOCKS)[number];
+export type Lay = { side: 'l' | 'r'; top: boolean };
+export const DEFAULT: Lay = { side: 'r', top: false };
+export const LAY_KEY = 'kb-lay';
 
-const KEY = 'kb-blocks';
-export const validOrder = (v: unknown): v is BlockId[] =>
-  Array.isArray(v) && v.length === BLOCKS.length && BLOCKS.every((b) => v.includes(b));
-export function loadOrder(): BlockId[] {
+export function parse(raw: string | null): Lay {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (validOrder(v)) return v;
-  } catch { /* приватний режим чи зіпсований запис: типовий порядок */ }
-  return [...BLOCKS];
+    const v = JSON.parse(raw ?? 'null') as Partial<Lay> | null;
+    if (v && (v.side === 'l' || v.side === 'r') && typeof v.top === 'boolean') return { side: v.side, top: v.top };
+  } catch { /* зіпсований запис: типова розкладка */ }
+  return { ...DEFAULT };
 }
-export function saveOrder(o: BlockId[]) {
-  try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* приватний режим: порядок живе до перезавантаження */ }
+export function loadLay(): Lay {
+  try { return parse(localStorage.getItem(LAY_KEY)); } catch { return { ...DEFAULT }; }
 }
-export const swapped = (o: BlockId[], a: BlockId, b: BlockId) => o.map((x) => (x === a ? b : x === b ? a : x));
+export function saveLay(s: Lay) {
+  try { localStorage.setItem(LAY_KEY, JSON.stringify(s)); } catch { /* приватний режим: розкладка живе до перезавантаження */ }
+}
+/** Блок a кинули на блок b: ігри з будь-чим міняють бік, картки з кодом міняються між собою. */
+export function dropped(s: Lay, a: BlockId, b: BlockId): Lay {
+  if (a === b) return s;
+  return a === 'games' || b === 'games' ? { ...s, side: s.side === 'l' ? 'r' : 'l' } : { ...s, top: !s.top };
+}
 
-/** Сітка блоків з порядку (grid-template-areas). row: три колонки одного зросту зліва направо. stack: блоки стовпцем.
- *  pair (вужче за ряд, поки я сам): «Ти» й «Компанія» поруч, якщо стоять поруч у порядку, ігри на всю ширину. */
-export function grid(order: BlockId[], mode: 'row' | 'pair' | 'stack') {
-  if (mode === 'row') return `"${order.join(' ')}"`;
-  if (mode === 'stack') return order.map((b) => `"${b}"`).join(' ');
-  const i = order.indexOf('games'), row = (a: BlockId, b = a) => `"${a} ${b}"`;
-  if (i === 1) return order.map((b) => row(b)).join(' ');
-  const two = order.filter((b) => b !== 'games');
-  return i === 0 ? `${row('games')} ${row(two[0], two[1])}` : `${row(two[0], two[1])} ${row('games')}`;
+/** Сітка з розкладки: області (grid-template-areas), колонки й ряди назвами, розміри яких ставить сторінка.
+ *  wide: картки людей і смуга коду одна над одною (left), ігри на весь зріст з другого боку. Вужче все рядами (one).
+ *  Сам на сам розкладка та сама: у ряду одна картка. */
+export function grid(s: Lay, wide: boolean) {
+  const pi = s.top ? ['invite', 'people'] : ['people', 'invite'], gl = s.side === 'l';
+  const cols = wide ? (gl ? ['games', 'left'] : ['left', 'games']) : ['one'];
+  const rows = wide ? pi : gl ? ['games', ...pi] : [...pi, 'games'];
+  const cells = wide ? pi.map((x) => (gl ? ['games', x] : [x, 'games'])) : rows.map((r) => [r]);
+  return { areas: cells.map((r) => `"${r.join(' ')}"`).join(' '), cols, rows };
 }
 
 const HOLD = 450, SLOP = 6, SLOP_TOUCH = 8;
