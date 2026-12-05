@@ -315,7 +315,10 @@ export const whoami: GameDef<State, Action, View> = {
     }
     if (s.phase !== 'play') return;
     if (s.asker === p) {
+      // голоси, що ще в дорозі до питання того, хто пішов, не мають лягти на питання наступного
       s.asker = null;
+      s.q++;
+      s.votes = {};
       return s.seats.length ? passFrom(s, at - 1) : finish(s);
     }
     if (s.seats.length < 2) return finish(s);

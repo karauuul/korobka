@@ -239,8 +239,13 @@ test('той, хто керує: пропустити хід зі STALE, зав�
 test('вихід: той, хто питає, передає хід наступному; виборець, що пішов, перераховує поріг; менше двох: кінець', () => {
   const g = started(5);
   const [a, b, c, d] = g.s.seats;
+  const q0 = g.s.q;
+  vote(g, c, 'got');
   leave(g.s, a, ctxOf(g));
   assert.equal(g.s.asker, b);
+  // голос, що ще летів до питання того, хто пішов, не лягає на питання наступного (рев’ю #47)
+  assert.deepEqual(g.s.votes, {});
+  no(g, d, { type: 'vote', q: q0, answer: 'got' }, 'STALE');
   assert.equal(g.s.cards[a], undefined);
   vote(g, c, 'no');
   g.offline.add(d);
