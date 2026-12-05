@@ -66,7 +66,9 @@ export function unlock(): Promise<void> {
   // синтез окремим чанком: головна до першого жесту його не вантажує
   loading ??= import('./sfx.ts').then((m) => { kit = m; warm(0); }, () => { loading = null; });
   if (ctx.state !== 'suspended') return Promise.resolve();
-  return waking ??= ctx.resume().catch(() => {}).finally(() => { waking = null; });
+  // resume() у кожному жесті, поки контекст не грає: жест без активації (модифікатор, Safari) лишає попередній завислим
+  const w: Promise<void> = waking = ctx.resume().catch(() => {}).finally(() => { if (waking === w) waking = null; });
+  return w;
 }
 
 /** Перший жест на сторінці розблоковує звук; слухач живе, доки контекст не запрацює (перший жест міг не розблокувати).

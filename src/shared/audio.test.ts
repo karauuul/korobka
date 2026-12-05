@@ -95,6 +95,25 @@ test('звук з першого тапу грає, щойно контекст 
   assert.equal(started.length, 1);
 });
 
+test('жест без активації не глушить наступний: resume() кличеться знову', async () => {
+  const a = await fresh('suspended');
+  let calls = 0;
+  const orig = FakeCtx.prototype.resume;
+  FakeCtx.prototype.resume = function () { calls++; return calls === 1 ? new Promise<void>(() => {}) : orig.call(this); };
+  try {
+    void a.unlock();   // перший жест: браузер не дав активації, проміс висить
+    a.play('wood');
+    await settle();
+    assert.equal(started.length, 0);
+    void a.unlock();   // другий жест
+    clock += 200;
+    a.play('wood');
+    await settle();
+    assert.equal(calls, 2);
+    assert.equal(started.length, 1);
+  } finally { FakeCtx.prototype.resume = orig; }
+});
+
 test('синтез: без кліку на краях, без DC, пік у межах, без NaN', () => {
   for (const sig of SIGNALS) for (const sr of [8000, 16000, 44100, 48000]) {
     const s = synth(sig, sr);
