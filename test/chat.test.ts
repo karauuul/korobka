@@ -97,8 +97,8 @@ async function setup(t: { after: (fn: () => Promise<void>) => void }, names: str
 }
 
 test('чистка: control, bidi, zero-width, рядки, пробіли; межа CHAT_MAX графем', () => {
-  assert.equal(cleanChat('  при\u0007віт\n\nдрузі ‮абв​  '), 'привіт друзі абв');
-  assert.equal(cleanChat('\u0000​ \n'), '');
+  assert.equal(cleanChat('  при\u0007віт\n\nдрузі \u{202E}абв\u{200B}  '), 'привіт друзі абв');
+  assert.equal(cleanChat('\u0000\u{200B} \n'), '');
   const long = 'я'.repeat(CHAT_MAX + 50);
   assert.equal([...cleanChat(long)].length, CHAT_MAX);
   assert.equal(cleanChat('👍'.repeat(CHAT_MAX + 1)), '👍'.repeat(CHAT_MAX));   // графеми, а не UTF-16
@@ -107,13 +107,13 @@ test('чистка: control, bidi, zero-width, рядки, пробіли; ме�
 test('повідомлення від будь-якого учасника доходить усім; лише текст, без rev++ і без знімка; порожнє відмова без розриву', async (t) => {
   const { bots: [A, B] } = await setup(t, ['Іван', 'Оля']);
   const states = A.of('room.state').length, rev = A.of('room.state').at(-1)!.room.rev;
-  const ack = await B.say('  <b>привіт</b>‮\n  як ви?  ');
+  const ack = await B.say('  <b>привіт</b>\u{202E}\n  як ви?  ');
   assert.equal(code(ack), 'ok');
   assert.equal(ack.ok && ack.rev, rev);
   const line = await A.waitFor(() => A.lines()[0], 'chat');
   assert.deepEqual({ ...line, n: 0, at: 0 }, { n: 0, at: 0, by: B.me, name: 'Оля', avatar: { c: 2, s: 'leaf', p: 'solid' }, text: '<b>привіт</b> як ви?' } satisfies ChatLine);
   await B.waitFor(() => B.lines()[0], 'своє відлуння');
-  assert.equal(code(await A.say(' \n​ ')), 'BAD_ACTION');
+  assert.equal(code(await A.say(' \n\u{200B} ')), 'BAD_ACTION');
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(A.of('room.state').length, states, 'чат не шле знімок кімнати');
   assert.equal(A.closed, null);

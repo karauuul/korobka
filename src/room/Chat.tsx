@@ -60,9 +60,12 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
   useViewport(open && !side);
 
   // від 1024 гра посувається вліво на ширину панелі: дошка не під панеллю
+  // Ширина гри змінилась без зміни вікна: те, що гра міряє на resize (пігулка ходу, кегль плиток), міряє наново
   useLayoutEffect(() => {
-    document.documentElement.classList.toggle('chat-side', open && side);
-    return () => document.documentElement.classList.remove('chat-side');
+    const root = document.documentElement, was = root.classList.contains('chat-side');
+    root.classList.toggle('chat-side', open && side);
+    if (was !== (open && side)) dispatchEvent(new Event('resize'));
+    return () => root.classList.remove('chat-side');
   }, [open, side]);
 
   // відкрили: на десктопі одразу в поле (на телефоні клавіатура не вискакує сама, реакції під пальцем); закрили: фокус на кнопку
@@ -154,7 +157,7 @@ function Line({ l, cont, me, watch }: { l: ChatLine; cont: boolean; me: boolean;
 
 // ---------- шар над столом ----------
 
-type Fly = { k: number; kind: 'react' | 'line'; by: UserId; x: number; y: number; dx: number; under: boolean; emoji?: string; text?: string; av?: Avatar; at?: boolean };
+type Fly = { k: number; kind: 'react' | 'line'; by: UserId; x: number; y: number; yb: number; dx: number; under: boolean; emoji?: string; text?: string; av?: Avatar; at?: boolean };
 const MAX_FLY = 24;          // на весь стіл: найстаріші йдуть першими
 const PER_PERSON = 4;        // реакцій однієї людини в повітрі одночасно
 const REACT_MS = 1500, BUBBLE_MS = 3200;
@@ -193,7 +196,7 @@ export function TableFx({ room }: { room: RoomView }) {
       if (x.t === 'line') next = next.filter((f) => !(f.kind === 'line' && f.by === by));   // одна бульбашка на людину
       const mine = next.filter((f) => f.kind === 'react' && f.by === by);
       if (x.t === 'react' && mine.length >= PER_PERSON) next = next.filter((f) => f !== mine[0]);
-      const f: Fly = { k: ++seq.current, kind: x.t, by, x: b.left + b.width / 2, y: r ? b.top : b.bottom + 8, under: !r, dx: x.t === 'react' ? SPREAD[mine.length % SPREAD.length] : 0,
+      const f: Fly = { k: ++seq.current, kind: x.t, by, x: b.left + b.width / 2, y: r ? b.top : b.bottom + 8, yb: b.bottom, under: !r, dx: x.t === 'react' ? SPREAD[mine.length % SPREAD.length] : 0,
         ...(x.t === 'react' ? { emoji: REACTIONS[x.e], av: r ? undefined : av } : { text: x.line.text }) };
       return [...next, f].slice(-MAX_FLY);
     });
@@ -236,7 +239,7 @@ function Bubble({ f, done }: { f: Fly; done: (k: number) => void }) {
     const el = ref.current;
     if (!el) return;
     const w = el.offsetWidth, h = el.offsetHeight, below = f.y - h - 10 < 8;
-    setPos({ left: Math.round(Math.min(Math.max(8, f.x - w / 2), innerWidth - w - 8)), top: Math.round(below ? f.y + 58 : f.y - h - 10), below });
+    setPos({ left: Math.round(Math.min(Math.max(8, f.x - w / 2), innerWidth - w - 8)), top: Math.round(below ? f.yb + 10 : f.y - h - 10), below });
   }, []);
   useEffect(() => {
     if (!pos) return;

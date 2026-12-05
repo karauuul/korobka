@@ -6,19 +6,37 @@
 .chat-btn.is-on{background:var(--s3)}
 .chat-btn.is-on .i{color:var(--t1)}
 .chat-btn__n{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;display:grid;place-items:center;
-  background:var(--acc);color:var(--on-acc);font:700 12px/1 var(--font-body);font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--bg)}
+  background:var(--acc);color:var(--on-acc);font:700 12px/1 var(--font-body);font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px rgb(11 11 15)}
 
 /* ---------- панель ---------- */
-.chat{--chat-w:340px;position:fixed;z-index:40;display:flex;flex-direction:column;min-height:0;color:var(--t1);
+/* Від 1024 колонка праворуч. Гра посувається на її ширину лише там, де колонка дошки не стає вужчою за найвужчу природну тієї ж
+   розкладки (стос 1024–1279: 688 px, тож панель до 100vw − 768). Партія від 1280 (рейка · поле · рейка, брейкпойнти від вікна):
+   посунути не можна, панель стає на місце правої рейки від краю поля до краю вікна, під шапкою; рейка під нею закрита
+   (decisions-log 2026-12-05). */
+:root{--chat-w:min(340px,calc(100vw - 768px))}
+@media (min-width:1280px){
+  :root:has(.app .cn){--chat-w:calc((100vw - min(100vw,var(--page-max) + 2 * var(--page-pad))) / 2 + var(--page-pad) + clamp(200px,15.5vw,224px) + 16px)}
+}
+.chat{position:fixed;z-index:40;display:flex;flex-direction:column;min-height:0;color:var(--t1);container-type:inline-size;
   transition:transform var(--d-base) var(--ease-out),opacity var(--d-base) var(--ease-out),visibility 0s}
 .chat:not(.is-open){opacity:0;visibility:hidden;pointer-events:none;transition-delay:0s,0s,var(--d-base)}
-/* від 1024: колонка праворуч на всю висоту, гра посувається (html.chat-side) */
 .chat--side{top:0;right:0;bottom:0;width:var(--chat-w);background:var(--s1);border-left:1px solid var(--line-2);padding:24px 16px 20px}
 .chat--side:not(.is-open){transform:translateX(24px)}
-html.chat-side{--chat-w:340px}
 html.chat-side .app{margin-left:auto;margin-right:var(--chat-w)}
-html.chat-side .dock{right:var(--chat-w)}
-html.chat-side .res{right:var(--chat-w)}
+html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
+@media (min-width:1280px){
+  html.chat-side .app:has(.cn){margin-right:auto}
+  html.chat-side:has(.app .cn) .dock,html.chat-side:has(.app .cn) .res{right:0}
+  :root:has(.app .cn) .chat--side{top:calc(24px + var(--bar-h) + 16px);border-top:1px solid var(--line-2);border-top-left-radius:var(--r-4);padding-top:16px}
+}
+/* лобі тримає розкладку від 1024 (смуга «Почати» на всю ширину): посувається лише від 1340, коли лишається понад 1000;
+   до того панель карткою праворуч між шапкою й смугою лобі, поверх правої команди */
+@media (min-width:1024px) and (max-width:1339px){
+  html.chat-side .app:has(.launch){margin-right:auto}
+  :root:has(.app .launch){--chat-w:320px}
+  :root:has(.app .launch) .chat--side{top:calc(24px + var(--bar-h) + 16px);right:16px;bottom:136px;border:1px solid var(--line-2);border-radius:var(--r-4);
+    background:var(--s2);box-shadow:var(--sh-pop);padding-top:16px}
+}
 /* телефон і планшет: шторка знизу над клавіатурою (--chat-kb, --chat-vh з visualViewport) */
 .chat--sheet{left:0;right:0;bottom:var(--chat-kb,0px);max-height:min(440px,calc(var(--chat-vh,100dvh) - 96px));border-radius:var(--r-4) var(--r-4) 0 0;
   padding:12px 12px calc(10px + env(safe-area-inset-bottom));background:var(--s2);border:1px solid var(--line-2);border-bottom-width:0;box-shadow:var(--sh-pop)}
@@ -35,6 +53,7 @@ html.chat-side .res{right:var(--chat-w)}
 .chat__e:active{transform:translateY(1px) scale(.94)}
 .chat__x{flex:none}
 .chat--side .chat__x{display:none}   /* у колонці закриває та сама кнопка в шапці */
+@container (max-width:300px){.chat__react{grid-template-columns:repeat(4,minmax(0,1fr))}}   /* вузька колонка партії: реакції у два ряди */
 
 .chat__log{flex:1;min-height:96px;overflow-y:auto;overscroll-behavior:contain;margin:12px -4px 8px;padding:0 4px;display:flex;flex-direction:column;gap:2px;
   list-style:none;scrollbar-width:thin}
@@ -73,3 +92,5 @@ html.chat-side .res{right:var(--chat-w)}
 @media (max-width:767px){
   .mbar:has(.chat-btn) .invite .btn{font-size:0;gap:0;padding:0 13px}
 }
+/* партія на 320–359: «←», корона, пігулка ходу й чат не влазять зі звуком; звук лишається в профілі й на клавіші M */
+@media (max-width:359px){.app--game .mbar:has(.chat-btn) .snd{display:none}}

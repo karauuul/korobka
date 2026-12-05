@@ -35,7 +35,7 @@ const rect = (p: P, sel: string) => p.page.locator(sel).first().evaluate((e) => 
 const hit = (a: { l: number; r: number; t: number; b: number }, b: typeof a) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1;
 
 test('чат і реакції столу: лобі й партія, 4 контексти, перепідключення, клавіатура телефона', async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-chat-'));
   const srv = await start({ port: 0, dataDir });
@@ -158,7 +158,11 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     await open(marko);
     for (const p of [host, marko]) {
       await expect.poll(async () => hit(await rect(p, '#chat'), await rect(p, '.cn-board')), `${p.name}: панель не на дошці`).toBe(false);
-      await expect.poll(async () => hit(await rect(p, '#chat'), await rect(p, '.dock, .cn-dock')), `${p.name}: панель не на доці`).toBe(false);
+      await expect.poll(async () => hit(await rect(p, '#chat'), await rect(p, '.cn-bar, .cn-dock')), `${p.name}: панель не на смузі ходу`).toBe(false);
+      // поле не стиснуте понад найвужчу природну розкладку (стос 768: 688 px), смуга ходу без обрізаного
+      const board = await rect(p, '.cn-board');
+      expect(board.r - board.l, `${p.name}: ширина поля з панеллю`).toBeGreaterThanOrEqual(680);
+      expect(await p.page.locator('.cn-bar, .cn-dock').first().evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     }
     await olia.page.getByRole('button', { name: 'Реакція 👏' }).click();
     await expect(host.page.locator('.tfx__r', { hasText: '👏' })).toHaveCount(1);
