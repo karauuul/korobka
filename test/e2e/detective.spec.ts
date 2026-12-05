@@ -161,8 +161,9 @@ async function round(all: P[], ri: number, shots: boolean) {
     await target.click();
     if (shots && k === 0) await shot(v, 'vote');
     await v.page.getByRole('button', { name: /^Звинуватити: / }).click();
+    if (k === voters.length - 1) break;   // останній голос одразу дає вердикт
     await expect(v.page.getByRole('button', { name: /^Твій голос: / })).toBeVisible();
-    if (k < voters.length - 1) for (const q of all) expect(await q.page.locator('.dc-token').count(), `${q.name}: голоси приховані`).toBeLessThanOrEqual(1);
+    for (const q of all) expect(await q.page.locator('.dc-token').count(), `${q.name}: голоси приховані`).toBeLessThanOrEqual(1);
   }
   // вердикт: штамп на змовнику в усіх, слово видно, нові очки
   for (const p of all) {
