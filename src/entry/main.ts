@@ -1173,9 +1173,11 @@ gone();
 buildGames();
 paintAll();
 // вхід: плити піднімаються по черзі за 300 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
+const directRulesMatch = location.pathname.match(/^\/rules\/(\w+)$/);
+const directRules: GameId | null = directRulesMatch && isGame(directRulesMatch[1]) ? directRulesMatch[1] : null;
 let seen = false;
 try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
-const afterIntro = seen || still() ? 0 : 420;
+const afterIntro = seen || directRules || still() ? 0 : 420;
 const refitNames = () => {
   for (const el of $$('.ps:not(.is-gone)', peopleBox)) fitName(el, el.dataset.k === 'me' ? cleanText(me.name) || S.yourNick : $('.ps-name', el).dataset.n ?? '');
   if (inRoom() && !iHost()) paintSeats();
@@ -1190,8 +1192,6 @@ function swapBlocks(a: BlockId, b: BlockId) {
   flip(was);
 }
 setTimeout(() => setupDrag(stage, { name: (b) => ({ people: S.friends, invite: S.callFriends, games: S.games })[b], swap: swapBlocks }), afterIntro);
-const directRulesMatch = location.pathname.match(/^\/rules\/(\w+)$/);
-const directRules: GameId | null = directRulesMatch && isGame(directRulesMatch[1]) ? directRulesMatch[1] : null;
 if (st.err) shake($('#slot .hkeys'), 1.1);
 else if (!directRules && !inRoom() && matchMedia('(hover: hover) and (pointer: fine)').matches && cleanText(me.name)) {
   $<HTMLInputElement>('#code').focus({ preventScroll: true });   // десктоп з ніком: каретка вже в першій вільній клавіші
@@ -1202,17 +1202,7 @@ if (directRules) {
     document.title = 'коробка';
   });
 }
-<<<<<<< HEAD
-// вхід: плити піднімаються по черзі за 300 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
-let seen = false;
-try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
 if (!seen && !directRules) {
-=======
-type Act = { activation?: { entry?: { url?: string }; from?: { url?: string } | null } | null };
-toRules((self as unknown as { navigation?: Act }).navigation?.activation?.from?.url);
-addEventListener('pageswap', (e) => toRules((e as unknown as Act).activation?.entry?.url));
-if (!seen) {
->>>>>>> 1f5d09a (Пріоритет CSS/JS перед шрифтами, AudioContext у простої й без примусових layout на головній)
   const parts = [...$$('.ps, .pm', peopleBox), $('#slot'), ...$$('.gbody > :not([hidden])', gamesBox)];
   parts.forEach((p, i) => A(p, [{ transform: 'translateY(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: EO, delay: i * 40 }));
 }
