@@ -55,6 +55,19 @@ const buildArtifacts = (): Plugin => ({
   name: 'korobka-build-artifacts',
   apply: 'build',
   enforce: 'post',
+  // Спільний base.css має йти ПЕРШИМ у каскаді перед page-specific index.css / room.css
+  transformIndexHtml: {
+    order: 'post',
+    handler(html) {
+      const m = html.match(/[ \t]*<link rel="stylesheet"[^>]*href="\/assets\/base-[^"]+\.css"[^>]*>\n?/);
+      if (!m) return html;
+      const first = html.indexOf('<link rel="stylesheet"');
+      if (first < 0 || html.indexOf(m[0]) <= first) return html;
+      const without = html.replace(m[0], '');
+      const at = without.indexOf('<link rel="stylesheet"');
+      return without.slice(0, at) + m[0] + without.slice(at);
+    },
+  },
   generateBundle(_, bundle) {
     this.emitFile({ type: 'asset', fileName: 'build.txt', source: BUILD });
     // Карта чанків кожної гри (JS + CSS): сервер додає modulepreload/preload у HTML /r/:id до сокета
@@ -107,6 +120,19 @@ export default defineConfig({
     assetsInlineLimit: (file) => (/src\/assets\/logo(-mark)?\.svg$/.test(file) ? true : undefined),
     rolldownOptions: {
       input: ['index.html', 'room.html'],
+      output: {
+        // Дрібні спільні модулі (avatar, hidden, strings, audio, text, keys, motion, fly) в один кешований чанк shared,
+        // щоб не плодити мікрочанки по 140 байт на холодній головній і при переході в кімнату
+        codeSplitting: {
+          groups: [
+            {
+              name: 'shared',
+              test: /\/src\/(shared\/(avatar|audio|glyph|hidden|keys|me|motion|fly|text|rules\.ts|strings\/)|games\/meta\.ts)/,
+              priority: 10,
+            },
+          ],
+        },
+      },
     },
   },
 });

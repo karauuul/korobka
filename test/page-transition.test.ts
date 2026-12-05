@@ -13,7 +13,9 @@ const base = read('src/styles/base.css');
 
 test('згода на перехід вбудована, reduced-motion його вимикає в base.css (далі в каскаді)', () => {
   assert.equal(VT_OPT_IN, '@view-transition{navigation:auto}');
-  for (const css of ['src/styles/entry.css', 'src/styles/room.css']) assert.match(read(css), /@import "\.\/base\.css"/);
+  for (const page of ['index.html', 'room.html']) {
+    assert.match(read(page), /href="\/src\/styles\/base\.css"/, `${page}: підключає спільний base.css`);
+  }
   assert.match(base, /@media \(prefers-reduced-motion:\s*reduce\)\s*\{\s*@view-transition\s*\{\s*navigation:\s*none\s*\}/);
 });
 

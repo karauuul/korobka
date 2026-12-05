@@ -1,0 +1,354 @@
+/* Компоненти кімнати й ігор (винесено з base.css, щоб головна й правила не вантажили стилі кімнати, а base.css кешувався спільним файлом). */
+
+/* ---------- іконки кімнати й ігор (4 спільні з головною лишаються в base.css) ---------- */
+.i-users{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='9' cy='8' r='3.5'/><path d='M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8'/></svg>")}
+.i-clock{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>")}
+.i-link{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/></svg>")}
+.i-copy{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='8.5' y='8.5' width='12' height='12' rx='3'/><path d='M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5'/></svg>")}
+.i-edit{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/></svg>")}
+.i-play{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M7 4.9v14.2a1.2 1.2 0 0 0 1.8 1l11.6-7.1a1.2 1.2 0 0 0 0-2L8.8 3.9A1.2 1.2 0 0 0 7 4.9z'/></svg>")}
+.i-close{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><path d='M6 6l12 12M18 6 6 18'/></svg>")}
+.i-check{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m5 12.5 4.5 4.5L19 7.5'/></svg>")}
+.i-back{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M19 12H5M11 6l-6 6 6 6'/></svg>")}
+.i-leave{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h10'/></svg>")}
+.i-swap{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4'/></svg>")}
+.i-retry{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5'/></svg>")}
+.i-flame{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M6 0c1 3 4 4 4 7.5A4 4 0 0 1 2 7.5C2 5.6 3.4 4.6 4 3c.6 1.2 1.2 1.6 1.6 1.6C5.6 3 5.4 1.6 6 0z'/></svg>")}
+.i-plus{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><path d='M12 5v14M5 12h14'/></svg>")}
+.i-words{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 6h12M4 11h12M4 16h7M18 13v6M15 16h6'/></svg>")}
+.i-shuffle{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 7h3.2c2 0 3.3 1 4.3 2.7l2.6 4.6c1 1.700 2.3 2.7 4.3 2.7H21M18 14l3 3-3 3M21 7h-3.6c-1.3 0-2.3.4-3.1 1.2M3 17h3.2c1.3 0 2.3-.4 3.1-1.2M18 4l3 3-3 3'/></svg>")}
+.i-dice{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 7h3.2c2 0 3.3 1 4.3 2.7l2.6 4.6c1 1.700 2.3 2.7 4.3 2.7H21M18 14l3 3-3 3M21 7h-3.6c-1.3 0-2.3.4-3.1 1.2M3 17h3.2c1.3 0 2.3-.4 3.1-1.2M18 4l3 3-3 3'/></svg>")}
+.i-sound{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3.5 9.5v5h3.6l4.9 4v-13l-4.9 4z'/><path d='M15.6 9.2a4 4 0 0 1 0 5.6M18.4 6.4a8 8 0 0 1 0 11.2'/></svg>")}
+.i-mute{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3.5 9.5v5h3.6l4.9 4v-13l-4.9 4z'/><path d='M16 9.500l5 5M21 9.500l-5 5'/></svg>")}
+.i-send{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M20.5 3.5 10.5 13.5M20.5 3.5l-6.5 17-3.5-7-7-3.5z'/></svg>")}
+.i-right{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M5 12h14M13 6l6 6-6 6'/></svg>")}
+.i-down{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9.5l6 6 6-6'/></svg>")}
+.i-timer{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='13.5' r='7.5'/><path d='M12 9.5v4l2.5 1.5M9.500 3h5'/></svg>")}
+.i-more{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><circle cx='5.5' cy='12' r='1.7'/><circle cx='12' cy='12' r='1.7'/><circle cx='18.5' cy='12' r='1.7'/></svg>")}
+.i-inf{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 12c-2-2.700-3.600-4-5.600-4a4 4 0 0 0 0 8c2 0 3.600-1.300 5.600-4zm0 0c2 2.700 3.600 4 5.600 4a4 4 0 0 0 0-8c-2 0-3.600 1.300-5.600 4z'/></svg>")}
+
+/* ---------- знак і голова лого (вбудовано один раз для обох селекторів) ---------- */
+.spark{--s:28px;width:var(--s);height:var(--s);flex:none;display:inline-block;color:var(--acc);background:currentColor;
+  mask:var(--spark) center/contain no-repeat;transform-origin:46.7% 48.1%} /* центр отвору, не центр коробки */
+.logo--mark,.app--game .bar>.logo{aspect-ratio:217.94/236.33;background-image:url(../assets/logo-mark.svg)}   /* лише голова зі знаком: шапка гри й телефон */
+/* завантаження: храповик на 7 пелюсток, кожен крок 1/7 оберту з дотягуванням */
+.spark--load{animation:spark-tick 3.5s infinite}
+@keyframes spark-tick{
+  0%{transform:rotate(0);animation-timing-function:var(--ease-out)}
+  14.29%{transform:rotate(51.43deg);animation-timing-function:var(--ease-out)}
+  28.57%{transform:rotate(102.86deg);animation-timing-function:var(--ease-out)}
+  42.86%{transform:rotate(154.29deg);animation-timing-function:var(--ease-out)}
+  57.14%{transform:rotate(205.71deg);animation-timing-function:var(--ease-out)}
+  71.43%{transform:rotate(257.14deg);animation-timing-function:var(--ease-out)}
+  85.71%{transform:rotate(308.57deg);animation-timing-function:var(--ease-out)}
+  100%{transform:rotate(360deg)}
+}
+
+/* слот дії: у Кодових іменах під час гри його бере моя команда; запуск і підсумки лишаються брендовими */
+[data-game="codenames"][data-phase="play"][data-my-team="a"]{--action:var(--team-a);--action-edge:var(--ta-edge);--on-action:var(--on-team-a)}
+[data-game="codenames"][data-phase="play"][data-my-team="b"]{--action:var(--team-b);--action-edge:var(--tb-edge);--on-action:var(--on-team-b)}
+.team--a,.is-a{--tc:var(--team-a);--on-tc:var(--on-team-a);--tc-t:var(--ta-t)}
+.team--b,.is-b{--tc:var(--team-b);--on-tc:var(--on-team-b);--tc-t:var(--tb-t)}
+
+/* телефон: [←] [корона] знак · «Запросити» з кодом · звук · я */
+.mbar{gap:8px}
+.mbar .btn{--h:44px;border-radius:12px}
+.mbar .btn--icon .i{--s:20px}
+.mbar .logo--mark{margin-right:4px}
+.mbar__id{position:relative;display:flex;align-items:center;gap:8px;min-width:0;margin-right:auto}
+.me-btn{width:var(--tap);height:var(--tap);flex:none;display:grid;place-items:center;border-radius:12px}
+.me-btn .av{--size:32px}
+
+/* ---------- панель ---------- */
+.block{position:relative;border-radius:var(--r-4);background:var(--s1);border:1px solid var(--line);padding:var(--block-pad);min-width:0}
+.block__head{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:24px}
+.block__head .t-label{display:flex;align-items:center;gap:var(--sp-2)}
+.count{display:inline-grid;place-items:center;flex:none;white-space:nowrap;min-width:24px;height:24px;padding:0 7px;border-radius:999px;
+  background:var(--s2);border:1px solid var(--line);color:var(--t2);font:500 13px/1 var(--font-body)}
+/* шар поверх екрана (меню, профіль, підсумки): суцільна світліша поверхня з коротшою тінню, без скла й розмиття */
+.glass{background:var(--s2);border:1px solid var(--line-2);box-shadow:var(--sh-pop)}
+
+/* ---------- кнопки ---------- */
+/* другорядна: легка випукла кнопка (світліший верх обідка й грань 2 px смугою знизу), розмір коробки той самий */
+.btn{--h:48px;height:var(--h);min-width:var(--h);padding:0 18px;border-radius:12px;display:inline-flex;align-items:center;
+  justify-content:center;gap:8px;font:600 15px/1 var(--font-body);white-space:nowrap;
+  transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
+.btn--secondary{background:var(--s2);color:var(--t1);border:1px solid var(--line);border-top-color:var(--line-2);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3)}
+.btn--secondary .i{color:var(--t2)}
+@media (hover:hover){.btn--secondary:not(:disabled,.is-off):hover{background-color:var(--s3)}}
+.btn--secondary:active{transform:translateY(1px)}
+.btn--icon{padding:0;width:var(--h)}
+.btn--sm{--h:40px;padding:0 14px;border-radius:10px}
+.btn--ghost{background:none;border-color:transparent;color:var(--t2);box-shadow:none}
+/* головна дія: лице над гранню кольору дії. Обидва шари псевдоелементами під вмістом, тож розмітка кнопки не міняється;
+   грань звисає на --eh нижче коробки кнопки, сусідні кнопки рівняються по лицях */
+.btn--primary{--eh:3px;position:relative;isolation:isolate;padding:0 24px;gap:10px;color:var(--on-action);font:700 20px/1 var(--font-body);letter-spacing:-.01em}
+.btn--primary::before{content:"";position:absolute;z-index:-2;inset:var(--eh) 0 calc(-1*var(--eh));border-radius:inherit;
+  background:linear-gradient(90deg,rgb(0 0 0/.26),transparent 6%,transparent 94%,rgb(0 0 0/.26)),var(--action-edge);box-shadow:var(--sh-vol)}
+.btn--primary::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--action);box-shadow:inset 0 1px 0 rgb(255 255 255/.32),inset 0 -1px 0 rgb(0 0 0/.18);
+  transition:background-color var(--d-fast) var(--ease-out)}
+@media (hover:hover){.btn--primary:not(:disabled,.is-off):hover::after{background-color:color-mix(in oklab,var(--action),#fff 8%)}}
+.btn--primary:not(:disabled,.is-off):active{transform:translateY(1px)}
+.btn--primary:not(:disabled,.is-off):active::before{inset:calc(var(--eh) - 1px) 0 calc(1px - var(--eh))}
+.btn--primary .i{--s:20px}
+.btn--primary.btn--lg{--h:var(--btn-lg);padding:0 28px;border-radius:16px}
+/* вимкнена лягла: без грані й тіні */
+.btn:disabled,.btn.is-off{color:var(--t3);cursor:default}
+.btn--secondary:disabled,.btn--secondary.is-off{background:var(--s1);border-top-color:var(--line);box-shadow:none}
+.btn--secondary:disabled .i,.btn--secondary.is-off .i{color:var(--t3)}
+.btn--primary:disabled::before,.btn--primary.is-off::before{display:none}
+.btn--primary:disabled::after,.btn--primary.is-off::after{background:var(--s2);box-shadow:inset 0 0 0 1px var(--line)}
+.btn--primary:disabled,.btn--primary.is-off{color:var(--t2)}
+@media (max-width:767px){.btn--primary{font-size:17px;padding:0 16px}.btn--primary.btn--lg{border-radius:14px;padding:0 16px}.btn--sm{--h:44px}}
+@media (pointer:coarse){.btn--sm{--h:44px}}   /* ландшафт телефона й планшет отримують розкладку від 768, але палець той самий */
+
+/* ---------- пігулки стану ---------- */
+.chip{height:24px;padding:0 9px;border-radius:var(--r-full);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none;
+  background:var(--s2);border:1px solid var(--line);font:500 13px/1 var(--font-body);color:var(--t2)}
+.chip b{color:var(--t1);font-weight:600}
+.chip .i{--s:14px}
+.chip--a{background:none;border-color:color-mix(in oklab,var(--team-a) 45%,transparent);color:var(--ta-t)}
+.chip--b{background:none;border-color:color-mix(in oklab,var(--team-b) 45%,transparent);color:var(--tb-t)}
+/* команда з міткою: крапка кольору команди й назва */
+.chip--solid-a,.chip--solid-b{color:var(--t1);font-weight:600}
+.chip--solid-a::before,.chip--solid-b::before{content:"";width:8px;height:8px;border-radius:50%;flex:none;background:var(--team-a)}
+.chip--solid-b::before{background:var(--team-b)}
+.pill-me{height:20px;padding:0 7px;border-radius:999px;display:inline-flex;align-items:center;flex:none;background:var(--t1);color:var(--ink);font:600 13px/1 var(--font-body)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.dot--live{width:6px;height:6px;color:var(--ok)}
+
+/* ---------- код кімнати ---------- */
+.code{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--sp-2)}
+.key{height:48px;border-radius:12px;display:grid;place-items:center;position:relative;background:var(--bg);border:1px solid var(--line-2);box-shadow:inset 0 2px 0 rgb(0 0 0/.5),inset 0 -1px 0 rgb(255 255 255/.1);
+  font:600 20px/1 var(--font-body);font-variant-numeric:tabular-nums;color:var(--t1)}
+.key.is-focus{border-color:var(--t1)}
+.key.is-focus::after{content:"";position:absolute;width:2px;height:22px;border-radius:1px;background:var(--t1);animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+.code-inline{font:600 15px/1 var(--font-body);letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--t2)}
+
+/* ---------- поле ---------- */
+.field{height:48px;width:100%;padding:0 16px;border-radius:12px;background:var(--bg);border:1px solid var(--line-2);box-shadow:inset 0 2px 0 rgb(0 0 0/.5),inset 0 -1px 0 rgb(255 255 255/.1);
+  font:600 17px/1 var(--font-body);color:var(--t1);outline:none}
+.field::placeholder{color:var(--t3);font-weight:500}
+.field:focus{border-color:var(--t1)}
+
+/* ---------- бейджі фішки ---------- */
+.av-wrap{--bs:22px;position:relative;display:inline-flex;flex:none}
+/* бейджі: корона того, хто керує (нейтральна, правий верхній кут), око того, хто підказує (колір команди, лівий нижній).
+   --on: поверхня, на якій стоїть фішка, нею вирізано бейдж. Слово «капітан» не пишемо: має рід */
+.host,.capt{position:absolute;z-index:1;width:var(--bs);height:var(--bs);display:grid;place-items:center;box-sizing:content-box;border:2px solid var(--on,var(--bg))}
+.host{right:calc(var(--bs)*-.36);top:calc(var(--bs)*-.36);border-radius:32%;background:var(--t1);color:var(--ink)}
+.host .i{--s:calc(var(--bs)*.62)}
+.capt{left:calc(var(--bs)*-.36);bottom:calc(var(--bs)*-.16);border-radius:50%;background:var(--tc,var(--t1));color:var(--ink)}
+.capt .i{--s:calc(var(--bs)*.72)}
+.capt .i-eye,.capt-btn .i-eye{--i:var(--eye)}   /* суцільне око: читається й на 10 px */
+.capt--sm{--bs:14px}
+
+/* ---------- конструктор профілю ---------- */
+.swatch{width:var(--tap);height:var(--tap);display:grid;place-items:center;border-radius:50%}
+.swatch::before{content:"";width:32px;height:32px;border-radius:50%;background:var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.35)}
+.swatch.is-on::before{outline:2px solid var(--t1);outline-offset:3px}
+.opt{width:var(--tap);height:var(--tap);display:grid;place-items:center;border-radius:10px;background:var(--s2);
+  border:1px solid var(--line);transition:background-color var(--d-fast) var(--ease-out)}
+@media (hover:hover){.opt:hover:not(.is-on){background:var(--s3)}}
+.opt.is-on{background:var(--s3);border-color:var(--t1)}
+/* гліф і латка мають колір, який зараз обрано: вибір показує результат */
+.glyph{width:24px;height:24px;background:var(--av);mask:var(--shape) center/contain no-repeat}
+.patch{width:44px;height:26px;border-radius:8px;background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.35)}
+
+/* конструктор: той самий компонент у вході й у панелі профілю */
+.mk{display:flex;flex-direction:column;gap:16px;min-width:0}
+.mk-row{display:flex;flex-direction:column;gap:8px}
+.mk-row__h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.mk-row__h em{font:500 13px/1 var(--font-body);font-style:normal;color:var(--t3)}
+.mk-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.mk-grid .opt{width:auto;height:48px}
+.mk-grid--sw{gap:0;margin:0 -4px}
+.mk-grid .swatch{width:auto;height:48px}
+.mk-grid .swatch::before{transition:transform var(--d-fast) var(--ease-out)}
+@media (hover:hover){.mk-grid .swatch:hover::before{transform:scale(1.08)}}
+.mk-grid--pat .opt{grid-column:span 2}
+@media (max-width:767px){
+  .mk-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .mk-grid--sw{grid-template-columns:repeat(8,minmax(0,1fr));gap:0;margin:0 -2px}
+  .mk-grid .swatch{height:44px}
+  .mk-grid--pat .opt{grid-column:auto}
+  .mk-grid--pat .patch{width:40px}
+}
+
+/* нік і кубик поруч */
+.namebar{display:flex;gap:8px;min-width:0}
+.namebar .field{flex:1;min-width:0}
+.namebar .btn--icon .i{--s:20px}
+/* 8 кольорів по 44 у ряд не влазять: міряємо сам конструктор, бо на вході за посиланням він у блоці з відступами */
+.mk{container-type:inline-size}
+@container (max-width:351px){.mk-grid--sw{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* ---------- шапка: дії кімнати, склад, «Запросити» з кодом, звук, фішка профілю ---------- */
+.capsule{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.capsule__back,.capsule .live{order:-3}
+.capsule .crown-btn{order:-2}
+.capsule__sep{order:-1;flex:1;min-width:0}                /* розпірка: дії ліворуч біля знака, склад і код праворуч */
+.capsule__sep~.capsule__sep{display:none}
+.capsule:not(:has(.capsule__sep)){justify-content:flex-end}
+.invite{height:40px;border-radius:10px;background:var(--s2);border:1px solid var(--line);border-top-color:var(--line-2);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3);display:inline-flex;align-items:stretch;flex:none;font:600 15px/1 var(--font-body);white-space:nowrap}
+.invite .btn{--h:38px;border:0;border-radius:9px 0 0 9px;background:none;box-shadow:none;padding:0 14px}
+/* відмова буфера: посилання виділеним полем під «Запросити», копіюють руками */
+.invite{position:relative}
+.invite__url{position:absolute;left:0;top:calc(100% + 8px);z-index:30;width:min(320px,calc(100vw - 32px));height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--s1);color:var(--t1);font:500 15px/1 var(--font-body);box-shadow:var(--sh-pop)}
+@media (hover:hover){.invite .btn:hover{background:var(--s3)}}
+.invite .code-inline{display:inline-flex;align-items:center;padding:0 14px;border-left:1px solid var(--line)}
+.me-chip{position:relative;height:40px;flex:none;border-radius:10px;background:var(--s2);border:1px solid var(--line);border-top-color:var(--line-2);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3);display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;
+  font:600 15px/1 var(--font-body);white-space:nowrap;max-width:260px}
+.me-chip .av{--size:28px}
+.me-chip__t{display:flex;align-items:center;gap:6px;min-width:0}
+.me-chip__t b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.me-chip__t .sep{color:var(--t3)}
+.me-chip__t span:not([class]){color:var(--t2);font-weight:500}
+/* уся фішка профілю це кнопка: вона лежить прозорою поверх */
+.me-chip .btn{position:absolute;inset:-1px;width:auto;min-width:0;height:auto;border-radius:inherit;background:none;border:0;box-shadow:none}
+.me-chip .btn .i{display:none}
+@media (hover:hover){.me-chip:hover{background-color:var(--s3)}}
+/* у грі шапка компактна: знак, «← Кімната», корона, звук і фішка профілю з роллю; склад стоїть у рейках команд, меню гравця в короні */
+.app--game .bar>.logo{margin-right:8px}
+.app--game .invite{display:none}
+.app--game:has(.launch,.mk-lobby) .invite{display:inline-flex}   /* у лобі ще кличуть людей */
+@media (min-width:768px) and (max-width:1023px){
+  .capsule__back{width:var(--h);padding:0;gap:0;font-size:0}
+  .invite .btn{font-size:0;gap:0;padding:0 11px}
+  .me-chip{padding:0 6px}
+  .me-chip__t{display:none}
+}
+
+/* ---------- гравці (сцена входу) ---------- */
+.player{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
+.player .av{--size:48px}
+.player__n{margin-top:8px;font:600 15px/1.2 var(--font-body)}
+.player__w{margin-top:6px;display:flex;align-items:center;gap:4px;font:500 13px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
+.player__w .i{--s:14px;color:var(--t3)}
+
+/* ---------- приріст: +1 перемога ---------- */
+.delta{height:20px;min-width:28px;padding:0 6px;border-radius:999px;display:inline-grid;place-items:center;flex:none;
+  font:600 13px/1 var(--font-body);font-variant-numeric:tabular-nums;background:var(--t1);color:var(--ink)}
+
+/* ---------- серія перемог поспіль: вогник з числом (від 2) ---------- */
+.streak{height:20px;padding:0 7px 0 5px;border-radius:999px;display:inline-flex;align-items:center;gap:2px;flex:none;
+  font:600 13px/1 var(--font-body);font-variant-numeric:tabular-nums;color:var(--on-acc);background:var(--acc)}
+.streak .i{--s:12px}
+
+/* ---------- факти гри, картки ігор, стан того, хто керує ---------- */
+/* ---------- сцена обраної гри (кімната до запуску) ---------- */
+.meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 20px;font:500 15px/1 var(--font-body);color:var(--t2)}
+.meta>span{display:inline-flex;align-items:center;gap:8px}
+.meta .i{--s:18px;color:var(--t3)}
+/* ігри: мала картка з артом на все тло; обрана в світлому кільці */
+.switcher{display:flex;gap:16px}
+.switch{width:208px;height:104px;border-radius:var(--r-3);position:relative;overflow:hidden;flex:none;text-align:left;
+  border:1px solid var(--line);background:var(--s1);color:var(--t1)}
+.switch>[class^="art-"]{position:absolute;inset:0}
+.switch.is-on{outline:2px solid var(--t1);outline-offset:3px}
+.switch .art-cn{--u:2.1px;--tx:71%;--ty:66%}
+.switch .art-dc{--u:3.4px;--fx:78%;--fy:58%}
+.switch__l{position:absolute;left:16px;top:14px;z-index:1;display:flex;flex-direction:column;gap:8px}
+.switch__l b{font:600 15px/1.2 var(--font-body)}
+.switch__l span{font:500 13px/1 var(--font-body);color:var(--t2)}
+.is-guest .switch{cursor:default}
+/* гра без екрана: та сама картка, арт тихіший, назва відступає тоном, пігулка «скоро» */
+.switch.is-soon{cursor:default}
+.switch.is-soon>[class^="art-"]{opacity:.78}
+.switch.is-soon .switch__l b{color:var(--t2)}
+.switch__soon{position:absolute;left:16px;bottom:14px;z-index:1;height:24px;padding:0 9px;border-radius:var(--r-full);display:inline-flex;align-items:center;
+  background:var(--s2);border:1px solid var(--line);font:500 13px/1 var(--font-body);color:var(--t2);white-space:nowrap}
+.switch.is-soon .switch__l span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}   /* «скоро» стоїть на місці гравців і хвилин; скрінрідер чує й їх */
+/* гість: на місці «Грати» стан того, хто керує; пласка, бо натиснути не можна */
+.hold{height:48px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:12px;padding:0 18px 0 8px;min-width:0;
+  background:var(--s2);border:1px solid var(--line);font:600 15px/1 var(--font-body);color:var(--t1);white-space:nowrap}
+.hold .av{--size:28px}
+.hold .av-wrap{--bs:14px;--on:var(--s2)}
+@media (max-width:767px){
+  .switcher{gap:8px}
+  .switch{width:calc(50% - 4px);height:88px}
+  .switch__l{left:12px;top:12px;gap:6px}
+  .switch__soon{left:12px;bottom:12px}
+  .switch .art-cn{--u:1.7px;--tx:72%;--ty:68%}
+  .switch .art-mk{--u:2.6px}
+  .switch .art-wh{--u:2.6px}
+}
+
+/* ---------- арт: Кодові імена, поле лежить ---------- */
+/* та сама плитка, що в грі, у перспективі; кілька плиток у тонах ключа, на кожній риска слова. Яскравий помаранчевий лишається за головною дією */
+.art-cn{position:relative;overflow:hidden;font-size:var(--u,16px)}
+/* геометрія в em від --u (16 px = поле 848 × 668 з макета кімнати): рамка з перспективою, у ній дошка лежить.
+   Під переходом між екранами летить рамка (ім’я на самій дошці сплющило б її) */
+.art__vt{position:absolute;left:var(--tx,50%);top:var(--ty,50%);width:53em;height:23.25em;margin:-11.625em 0 0 -26.5em;perspective:100em;perspective-origin:50% 0}
+.board{position:absolute;left:0;right:0;bottom:0;height:41.75em;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:.75em;
+  transform:rotateX(51.65deg);transform-origin:50% 100%}
+.board i{--e:var(--tile-edge);--f:var(--tilt);--dash:rgb(255 255 255/.1);position:relative;min-width:0;border-radius:.875em}
+.board i::before{content:"";position:absolute;inset:.75em 0 0;border-radius:inherit;
+  background:linear-gradient(90deg,rgb(0 0 0/.26),transparent 8%,transparent 92%,rgb(0 0 0/.26)),var(--e);box-shadow:var(--sh-vol)}
+.board i::after{content:"";position:absolute;inset:0 0 .75em;border-radius:inherit;
+  background:linear-gradient(var(--dash),var(--dash)) center/38% max(9%,2px) no-repeat,var(--f);box-shadow:inset 0 1px 0 rgb(255 255 255/.07)}
+.board .a{--e:var(--ta-key-edge);--f:var(--ta-key);--dash:rgb(255 255 255/.5)}
+.board .b{--e:var(--tb-key-edge);--f:var(--tb-key);--dash:rgb(255 255 255/.5)}
+.board .k{--e:#000;--f:var(--cn-black);--dash:rgb(243 241 236/.85)}
+.board .k::after{outline:max(1px,.125em) solid rgb(243 241 236/.9);outline-offset:calc(-1*max(1px,.125em));box-shadow:none}
+
+/* ---------- арт: Детектив клуб, віяло карт з оком; пласкі форми ---------- */
+.art-dc{position:relative;font-size:var(--u,10px);overflow:hidden;background:var(--dc-deep)}
+.fan{position:absolute;left:var(--fx,50%);top:var(--fy,58%);width:0;height:0}
+.fan i{position:absolute;left:-6.6em;top:-11.4em;width:13.2em;height:18.8em;border-radius:1.8em;transform-origin:50% 185%;
+  background:var(--dc-card);border:.27em solid var(--dc-rim)}
+.fan i:nth-child(1){transform:rotate(-30deg)}
+.fan i:nth-child(2){transform:rotate(-15deg)}
+.fan i:nth-child(3){transform:rotate(15deg)}
+.fan i:nth-child(4){transform:rotate(30deg)}
+/* бурштинова карта: грань це сама карта, лице псевдоелементом над нею, око поверх */
+.fan i:nth-child(5){transform:translateY(-2.2em);border:0;background:var(--dc-amber-edge)}
+.fan i:nth-child(5)::after{content:"";position:absolute;inset:0 0 1.1em;border-radius:inherit;background:var(--dc-amber)}
+.fan i:nth-child(5)::before{content:"";position:absolute;z-index:1;left:50%;top:calc(50% - .55em);width:8.4em;height:5em;margin:-2.5em 0 0 -4.2em;background:#1d1005;
+  mask:var(--eye) center/contain no-repeat}
+
+/* ---------- арт: Бал масок, віяло карток з масками на тлі балу; картка це лице над гранню ---------- */
+.art-mk{position:relative;font-size:var(--u,10px);overflow:hidden;background:#1d1433}
+.mkfan{position:absolute;left:var(--fx,50%);top:var(--fy,60%);width:0;height:0}
+.mkfan i{position:absolute;left:-6em;top:-12em;width:12em;height:16em;border-radius:1.6em;transform-origin:50% 160%;display:grid;place-items:center;
+  box-shadow:0 .5em 0 rgb(0 0 0/.45),0 .8em .6em rgb(0 0 0/.3)}
+.mkfan i svg{width:11em;height:11em}
+.mkfan i:nth-child(1){transform:rotate(-34deg)}
+.mkfan i:nth-child(2){transform:rotate(-17deg)}
+.mkfan i:nth-child(3){transform:translateY(-1.4em);z-index:2}
+.mkfan i:nth-child(4){transform:rotate(17deg)}
+.mkfan i:nth-child(5){transform:rotate(34deg)}
+.switch .art-mk{--u:3.2px;--fx:76%;--fy:66%}
+
+/* ---------- арт: Хто я?, віяло з трьох карток, середня сорочкою зі знаком питання (моя) ---------- */
+.art-wh{position:relative;font-size:var(--u,10px);overflow:hidden;background:#22184f}
+.whfan{position:absolute;left:var(--fx,50%);top:var(--fy,58%);width:0;height:0}
+.whfan i{position:absolute;left:-6em;top:-8.2em;width:12em;height:16.4em;border-radius:1.6em;box-shadow:0 .55em 0 rgb(0 0 0/.45)}
+.whfan i:nth-child(1){background:var(--av-6);transform:translateX(-6.4em) rotate(-13deg)}
+.whfan i:nth-child(2){background:var(--av-2);transform:translateX(6.4em) rotate(11deg)}
+.whfan i:nth-child(3){display:grid;place-items:center;background:#24242e;color:#ffc24a;transform:translateY(-1.2em) rotate(-2deg)}
+.whfan i:nth-child(3)::after{content:"?";font:700 9em/1 var(--font-display)}
+.switch .art-wh{--u:3.2px;--fx:76%;--fy:62%}
+
+/* назва гри в лобі з шевроном вибору іншої гри (room/pick.tsx): лише в того, хто керує */
+.gtitle{display:flex;align-items:center;gap:6px;min-width:0}
+.gpick{--h:40px;color:var(--t2)}
+.gpick .i{--s:22px}
+.pm.gpick__m{width:min(456px,calc(100vw - 24px));padding:12px;border-radius:var(--r-4)}
+.pm.gpick__m::backdrop{background:var(--scrim)}
+.gpick__l{display:flex;flex-direction:column;gap:8px}
+.gpick__l .switch{width:100%;height:96px}
+
+/* ---------- док телефону: головна дія під пальцем, суцільне тло ---------- */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:12px var(--page-pad) calc(12px + env(safe-area-inset-bottom));
+  background:var(--bg);pointer-events:none}
+.dock>*{pointer-events:auto}
+.dock__in{max-width:448px;margin:0 auto;display:flex;align-items:flex-start;gap:8px;padding:0 0 4px;border:0;background:none;box-shadow:none}
+.dock__in .btn--primary,.dock__in .hold{flex:1;min-width:0}
+.dock__in .btn,.dock__in .hold{--h:52px;height:52px;border-radius:14px}
+.dock .btn--icon .i{--s:22px}
+
+/* ---------- шар поверх екрана ---------- */
+.backdrop{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;pointer-events:none}
+.scrim{position:fixed;inset:0;background:var(--scrim)}

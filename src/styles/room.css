@@ -1,4 +1,4 @@
-@import "./base.css";
+@import "./room-kit.css";
 @import "./door.css";
 
 /* Кімната /r/:code на токенах v6 (agent/design/v6): шапка, кімната до запуску, меню, панель профілю, перший вхід.

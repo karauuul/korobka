@@ -19,7 +19,30 @@ import { openRules, plainClick, rulesOpen } from '../shared/rules.ts';
 import { chip, googleMark, ic, plateGlyph } from './chips.ts';
 import { dropped, grid, loadLay, saveLay, setupDrag, type BlockId } from './blocks.ts';
 import { layout, type Layout } from './layout.ts';
-import { closeSheet, openSheet, paintSheet, setupSheet, sheetOpen } from './sheet.ts';
+
+type SheetMod = typeof import('./sheet.ts');
+let sheetMod: SheetMod | null = null, sheetLoad: Promise<SheetMod> | null = null;
+const sheetOpen = () => !!sheetMod?.sheetOpen();
+const paintSheet = () => { sheetMod?.paintSheet(); };
+const closeSheet = () => { sheetMod?.closeSheet(); };
+function sheetApi() {
+  return {
+    phone, me, changed,
+    sound: { get: () => !isMuted(), set: (v: boolean) => setMuted(!v) },
+    vibration: () => (phone() && canVibrate() ? { get: () => !isStill(), set: (v: boolean) => setStill(!v) } : null),
+    auth: () => st.auth,
+    room: () => (st.room ? { url: `${location.origin}/r/${st.room.id}`, members: st.room.members.map((m) => m.id) } : null),
+    async signOut() {
+      try { await fetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) }); } catch { /* мережа: перезавантаження покаже, що вийшло */ }
+      location.reload();
+    },
+  };
+}
+function openSheet(from: HTMLElement) {
+  if (sheetMod) return sheetMod.openSheet(from);
+  sheetLoad ??= import('./sheet.ts').then((m) => { m.setupSheet(sheetApi()); return (sheetMod = m); });
+  void sheetLoad.then((m) => m.openSheet(from));
+}
 
 watchHidden();
 
@@ -344,12 +367,20 @@ function slabEl(id: GameId) {
         `<button class="by" type="button" data-act="back" hidden><i class="i i-crown" aria-hidden="true"></i><span>${S.startsBy}</span><b class="by-n"></b></button></div>` +
         `<div class="wcta" hidden><button class="call" type="button" data-act="play-friends" data-g="${id}"><span>${S.playWithFriends}</span></button></div></div>` +
         `<span class="wins" aria-hidden="true"></span>`);
-  if (h?.preview) {
-    const pv = h.preview({ phone, meChip: (size) => chip(me.avatar, size, { me: true }), done: (d) => { if (!soon) previewDone(id, d); } });
-    previews.set(id, pv);
-    $('.sl-f', el).insertBefore(pv.el, $('.gs-b', el));
-  }
   return el;
+}
+/** Прев’ю-хід будуємо лише для гри, яку справді видно на весь блок: приховані ігри не створюють зайвий DOM на старті. */
+function ensurePreview(id: GameId) {
+  if (previews.has(id)) return previews.get(id)!;
+  const g = GAMES[id], h = homeOf(id);
+  if (!h?.preview) return null;
+  const el = $(`.gs[data-g="${id}"]`, gamesBox);
+  if (!el) return null;
+  const soon = g.status === 'soon';
+  const pv = h.preview({ phone, meChip: (size) => chip(me.avatar, size, { me: true }), done: (d) => { if (!soon) previewDone(id, d); } });
+  previews.set(id, pv);
+  $('.sl-f', el).insertBefore(pv.el, $('.gs-b', el));
+  return pv;
 }
 function buildGames() {
   previews.clear();
@@ -503,8 +534,8 @@ function applyLayout() {
     el.classList.toggle('is-tile', !one);
   }
   paintFilm(!one);
-  // спершу віконця прев’ю беруть свою висоту, потім обкладинка підганяється під те, що лишилось
-  for (const pv of previews.values()) pv.fit();
+  // спершу віконце прев’ю видимої гри бере свою висоту, потім обкладинка підганяється під те, що лишилось
+  if (one) ensurePreview(one)?.fit();
   fitFans();
 }
 /** Плівка вечора під плитою гри (прототип zrist-v2, stripesHtml): рядок кольорів переможців на кожну партію вечора, в акаунта зверху
@@ -546,7 +577,7 @@ function settle(ms: number) {
   const end = performance.now() + ms;
   cancelAnimationFrame(settling);
   const step = () => {
-    for (const pv of previews.values()) pv.fit();
+    if (st.game) previews.get(st.game)?.fit();
     fitFans();
     if (performance.now() < end) settling = requestAnimationFrame(step);
   };
@@ -1120,17 +1151,6 @@ addEventListener('pageshow', (e) => {
 
 // ---------- старт ----------
 wakeOnGesture();   // звук з першого тапу (audio.ts); синтез вантажиться лише тоді
-setupSheet({
-  phone, me, changed,
-  sound: { get: () => !isMuted(), set: (v: boolean) => setMuted(!v) },
-  vibration: () => (phone() && canVibrate() ? { get: () => !isStill(), set: (v: boolean) => setStill(!v) } : null),
-  auth: () => st.auth,
-  room: () => (st.room ? { url: `${location.origin}/r/${st.room.id}`, members: st.room.members.map((m) => m.id) } : null),
-  async signOut() {
-    try { await fetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) }); } catch { /* мережа: перезавантаження покаже, що вийшло */ }
-    location.reload();
-  },
-});
 gone();
 buildGames();
 paintAll();
