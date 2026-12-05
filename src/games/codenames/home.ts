@@ -125,8 +125,12 @@ function preview(ctx: PreviewCtx): Preview {
   redoB.addEventListener('click', reset);
 
   /** Два цілі ряди слів: віконце закінчується рівно під другим рядом, нічого не обрізано. */
+  let fitKey = '';
   function fit() {
-    const gap = parseFloat(getComputedStyle(bd).rowGap) || 8, { r, h } = wellSize(el, el.querySelector<HTMLElement>('.clue')!, ctx.phone(), gap);
+    const ph = ctx.phone(), k = `${ph}|${ph && innerWidth < 360}`;
+    if (fitKey === k) return;
+    fitKey = k;
+    const gap = parseFloat(getComputedStyle(bd).rowGap) || 8, { r, h } = wellSize(el, el.querySelector<HTMLElement>('.clue')!, ph, gap);
     el.style.height = `${h - 0.45 * r - gap + parseFloat(getComputedStyle(el).paddingTop)}px`;
     bd.style.setProperty('--rowh', `${r}px`);
   }

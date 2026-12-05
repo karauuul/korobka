@@ -1,4 +1,4 @@
-@import "./base.css";
+@import "./room-kit.css";
 @import "./door.css";
 
 /* Кімната /r/:code на токенах v6 (agent/design/v6): шапка, кімната до запуску, меню, панель профілю, перший вхід.
@@ -29,7 +29,7 @@
 }
 /* те, що смуга накриває, ховається під нею (opacity), а сховане посилання не ловить тап крізь смугу */
 .bar>.logo,.mbar__id>:not(.conn){transition:opacity var(--d-base) var(--ease-out),visibility 0s}
-.bar:has(>.conn.is-on)>.logo,.mbar__id:has(>.conn.is-on)>.logo,.mbar__id:has(>.conn--off.is-on)>:not(.conn){opacity:0;visibility:hidden;transition-delay:0s,var(--d-base)}
+.bar.has-conn>.logo,.mbar__id.has-conn>.logo,.mbar__id.has-conn-off>:not(.conn){opacity:0;visibility:hidden;transition-delay:0s,var(--d-base)}
 [tabindex="-1"]:focus{outline:none}   /* заголовок нового екрана бере фокус програмно (кімната ↔ гра), обвідка там зайва */
 
 /* очікування першого знімка чи чанка гри: знак лише після 300 мс (spec v1 4.7 п. 9); після тапу «Грати» одразу */
@@ -227,23 +227,23 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .mbar .live__l{display:none}
 /* телефон у грі: «←», корона, по центру «Хід …» (його ставить гра), звук і я; знак і «Запросити» лишаються кімнаті */
 .app--game .mbar__id>:not(.conn){display:none}
-.app--game:has(.launch,.mk-lobby) .mbar__id>.invite{display:inline-flex}
+.app--game.app--launch .mbar__id>.invite{display:inline-flex}
 /* поруч з «←», пігулкою живої гри чи короною «Запросити» лише значком, знака немає: шапка влазить і на 375 */
-.app--game .mbar .invite .btn,.mbar:has(.live,.crown-btn) .invite .btn{font-size:0;gap:0;padding:0 13px}
-.mbar:has(.live,.crown-btn) .logo--mark{display:none}
+.app--game .mbar .invite .btn,.mbar.has-act .invite .btn{font-size:0;gap:0;padding:0 13px}
+.mbar.has-act .logo--mark{display:none}
 /* смуга зв’язку в грі на телефоні лягає на місце пігулки ходу: пігулка ховається під нею */
-@media (max-width:767px){.app:has(.conn.is-on) .turn{opacity:0}}
+@media (max-width:767px){.app.has-conn .turn{opacity:0}}
 .mbar .invite{height:44px;border-radius:12px;min-width:0;border:0;box-shadow:inset 0 0 0 1px var(--line),inset 0 -2px 0 rgb(0 0 0/.3)}   /* межа тінню: кнопка всередині лишається 44 px під палець */
 .mbar .invite .btn{--h:44px;min-width:44px;border-radius:12px 0 0 12px;padding:0 12px}
 .mbar .invite .code-inline{padding:0 12px}
 /* у партії на телефоні фішки профілю немає: її місце бере пігулка ходу з відліком; профіль лишається кімнаті */
-@media (max-width:767px){.app--game:has(.turn) .me-btn{display:none}}
+@media (max-width:767px){.app--game.has-turn .me-btn{display:none}}
 @media (max-width:359px){
   .mbar{gap:4px}
   .mbar .invite .btn{font-size:0;gap:0;padding:0 13px}
   .mbar .invite .code-inline{padding:0 9px}
-  .app--game .mbar .invite .code-inline,.mbar:has(.live,.crown-btn) .invite .code-inline{display:none}
-  .mbar:has(.live,.crown-btn) .logo--mark{display:none}   /* лобі: «←», корона, посилання, звук і я в 296 px */
+  .app--game .mbar .invite .code-inline,.mbar.has-act .invite .code-inline{display:none}
+  .mbar.has-act .logo--mark{display:none}   /* лобі: «←», корона, посилання, звук і я в 296 px */
 }
 
 /* Нік з дедуп-хвостом « 2» (ui.tsx Nick): обрізається основа, номер лишається видно; батько тримає ширину й ellipsis для звичайних ніків */

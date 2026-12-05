@@ -92,10 +92,16 @@ function preview(ctx: PreviewCtx): Preview {
   }
   redoB.addEventListener('click', reset);
   build();
+  let fitKey = '';
   return {
     el, reset,
     /** Та сама висота, що й у віконця сусідньої гри: планки й низ віконець стоять на одних лініях. */
-    fit() { el.style.height = `${wellSize(el, el.querySelector<HTMLElement>('.clue')!, ctx.phone(), ctx.phone() ? 7 : 8).h}px`; },
+    fit() {
+      const ph = ctx.phone(), k = `${ph}|${ph && innerWidth < 360}`;
+      if (fitKey === k) return;
+      fitKey = k;
+      el.style.height = `${wellSize(el, el.querySelector<HTMLElement>('.clue')!, ph, ph ? 7 : 8).h}px`;
+    },
     repaintMe() {
       row.querySelector('.is-me')?.remove();
       paint();

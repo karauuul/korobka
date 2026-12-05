@@ -1,7 +1,5 @@
-// Кодові імена: стан, дії, view (spec v1 5.3, v2 4.6). Клієнт імпортує звідси лише типи.
-import { z } from 'zod';
+// Кодові імена: стан, дії, view (spec v1 5.3, v2 4.6). Лише типи й константи, без zod: клієнт не тягне валідатор у бандл.
 import type { PlayerId } from '../types.ts';
-import { ADD_CHARS } from './own.ts';
 
 export type Team = 'a' | 'b';                       // a = Помаранчеві, b = Сині
 export type Key = Team | 'n' | 'x';                 // n нейтральна, x чорна
@@ -69,30 +67,20 @@ export type View = {
   timer: Timer; deadline: number | null;                             // таймер ходу в секундах (0 вимкнено) і кінець відліку фази в годиннику сервера
 };
 
-const team = z.enum(['a', 'b']);
-const role = z.enum(['captain', 'guesser']);
-const card = z.number().int().min(0).max(24);
-const turn = z.number().int().min(0);
-const player = z.string().min(1).max(64);
-
-export const action = z.union([
-  z.object({ type: z.literal('seat'), team: z.null() }),
-  z.object({ type: z.literal('seat'), team, role }),
-  z.object({ type: z.literal('shuffle') }),
-  z.object({ type: z.literal('setRole'), player, team: z.null() }),
-  z.object({ type: z.literal('setRole'), player, team, role }),
-  z.object({ type: z.literal('start') }),
-  z.object({ type: z.literal('timer'), sec: z.union([z.literal(0), z.literal(60), z.literal(90), z.literal(120)]) }),
-  z.object({ type: z.literal('clue'), word: z.string().max(100), number: z.union([z.number().int().min(0).max(9), z.literal('inf')]), targets: z.array(card).max(9) }),
-  z.object({ type: z.literal('mark'), card: card.nullable() }),
-  z.object({ type: z.literal('reveal'), card, turn }),
-  z.object({ type: z.literal('endTurn'), turn }),
-  z.object({ type: z.literal('endGame') }),
-  z.object({ type: z.literal('rematch') }),
-  z.object({ type: z.literal('toSetup') }),
-  // пакетом: вставлений список однією дією, бо дія на слово впиралась у ліміт частоти сокета. Разом до 400 знаків, як поле
-  // панелі: навіть зі знаками, які JSON пише \uXXXX (6 байтів), пакет менший за 16 KB
-  z.object({ type: z.literal('addWords'), words: z.array(z.string().max(32)).min(1).max(200).refine((ws) => ws.join('').length <= ADD_CHARS) }),
-  z.object({ type: z.literal('dropWord'), word: z.string().max(40) }),
-]);
-export type Action = z.infer<typeof action>;
+export type Action =
+  | { type: 'seat'; team: null }
+  | { type: 'seat'; team: Team; role: Role }
+  | { type: 'shuffle' }
+  | { type: 'setRole'; player: string; team: null }
+  | { type: 'setRole'; player: string; team: Team; role: Role }
+  | { type: 'start' }
+  | { type: 'timer'; sec: Timer }
+  | { type: 'clue'; word: string; number: number | 'inf'; targets: number[] }
+  | { type: 'mark'; card: number | null }
+  | { type: 'reveal'; card: number; turn: number }
+  | { type: 'endTurn'; turn: number }
+  | { type: 'endGame' }
+  | { type: 'rematch' }
+  | { type: 'toSetup' }
+  | { type: 'addWords'; words: string[] }
+  | { type: 'dropWord'; word: string };

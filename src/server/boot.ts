@@ -3,11 +3,11 @@ import type { IndexBoot, RoomBoot } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 
 /** JSON у <script> з екрануванням кожного «<», тож вміст не закриє тег. */
-export const bootTag = (data: unknown) =>
-  `<script type="application/json" id="boot">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`;
+export const bootTag = (data: unknown, attrs = '') =>
+  `<script type="application/json" id="boot"${attrs}>${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`;
 
 /** Підставляє boot замість <!--boot-->. Функція-заміна, бо рядок-заміна розгорнув би $& з даних. */
-export const injectBoot = (html: string, data: unknown) => html.replace('<!--boot-->', () => bootTag(data));
+export const injectBoot = (html: string, data: unknown, attrs = '') => html.replace('<!--boot-->', () => bootTag(data, attrs));
 
 /** GET /. Без data (Vite dev віддає HTML сам, cookie тут лише для сумісності виклику) boot не вставляється,
  *  і клієнт бере його з GET /api/boot. */
@@ -27,11 +27,21 @@ export function roomDescription(boot: RoomBoot) {
   return [playing, who].filter(Boolean).join(' · ');
 }
 
-/** GET /r/:code: boot і OG. Ніки задають люди, тож усе в атрибутах екранується. image абсолютний URL або порожній. */
-export function renderRoom(html: string, boot: RoomBoot, image: string) {
+export type Preload = { js: string[]; css: string[] };
+
+/** GET /r/:code: boot і OG. Ніки задають люди, тож усе в атрибутах екранується. image абсолютний URL або порожній.
+ *  preload: чанки обраної гри (JS/CSS) для користувача з профілем, щоб не чекати room.state по сокету. */
+export function renderRoom(html: string, boot: RoomBoot, image: string, preload?: Preload, pick?: string) {
   const description = roomDescription(boot);
   const og = `<meta property="og:site_name" content="коробка"><meta property="og:title" content="${esc(S.ogTitle(boot.code, boot.game))}">` +
     (description ? `<meta property="og:description" content="${esc(description)}">` : '') +
     (image ? `<meta property="og:image" content="${esc(image)}">` : '');
-  return injectBoot(html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(S.roomTitle(boot.code))}</title>`).replace('<!--og-->', () => og), boot);
+  const hints = preload && boot.me
+    ? [
+        ...preload.css.filter((c) => !html.includes(`"${c}"`)).map((c) => `<link rel="preload" href="${c}" as="style">`),
+        ...preload.js.filter((j) => !html.includes(`"${j}"`)).map((j) => `<link rel="modulepreload" crossorigin href="${j}">`),
+      ].join('')
+    : '';
+  const attrs = pick && /^\w+$/.test(pick) ? ` data-pick="${pick}"` : '';
+  return injectBoot(html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(S.roomTitle(boot.code))}</title>`).replace('<!--og-->', () => og + hints), boot, attrs);
 }

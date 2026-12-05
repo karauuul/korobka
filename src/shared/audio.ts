@@ -27,6 +27,7 @@ export const isMuted = () => muted;
 export function setMuted(m: boolean) {
   muted = m;
   try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* сторінка працює і без сховища */ }
+  if (!m) void unlock();
   for (const f of mutedSubs) f();
 }
 const mutedSubs = new Set<() => void>();
@@ -50,25 +51,35 @@ export function buzz(ms: number) { if (!still) navigator.vibrate?.(ms); }
 /** AudioContext уже грає й синтез приїхав: жести більше не потрібні. */
 export const unlocked = () => ctx?.state === 'running' && !!kit;
 
-/** Викликати синхронно в обробнику жесту (тап чи клавіша): створює й розблоковує AudioContext (Safari дозволяє лише з жесту). */
-export function unlock(): Promise<void> {
-  if (!ctx) {
-    // Без Web Audio (старий Safari, вимкнено приватністю) сайт мовчить
-    try {
-      ctx = new AudioContext();
-      out = ctx.createGain();
-      out.gain.value = 0.35;
-      out.connect(ctx.destination);
-    } catch {
-      ctx = null;
-      return Promise.resolve();
-    }
+function ensureCtx(): boolean {
+  if (ctx) return true;
+  // Без Web Audio (старий Safari, вимкнено приватністю) сайт мовчить
+  try {
+    ctx = new AudioContext();
+    out = ctx.createGain();
+    out.gain.value = 0.35;
+    out.connect(ctx.destination);
+    return true;
+  } catch {
+    ctx = null;
+    return false;
   }
+}
+
+/** Створює AudioContext наперед у простої (він стоїть suspended до жесту), щоб перший тап не чекав синхронного запуску аудіосистеми. */
+export function warmAudio() {
+  if (!muted && !ctx) ensureCtx();
+}
+
+/** Викликати синхронно в обробнику жесту (тап чи клавіша): створює, якщо ще немає, і розблоковує AudioContext (Safari дозволяє лише з жесту). */
+export function unlock(): Promise<void> {
+  if (!ensureCtx()) return Promise.resolve();
+  const c = ctx!;
   // синтез окремим чанком: головна до першого жесту його не вантажує
   loading ??= import('./sfx.ts').then((m) => { kit = m; warm(0); }, () => { loading = null; });
-  if (ctx.state !== 'suspended') return Promise.resolve();
+  if (c.state !== 'suspended') return Promise.resolve();
   // resume() у кожному жесті, поки контекст не грає: жест без активації (модифікатор, Safari) лишає попередній завислим
-  const w: Promise<void> = waking = ctx.resume().catch(() => {}).finally(() => { if (waking === w) waking = null; });
+  const w: Promise<void> = waking = c.resume().catch(() => {}).finally(() => { if (waking === w) waking = null; });
   return w;
 }
 

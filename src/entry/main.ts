@@ -18,8 +18,31 @@ import { homeOf, type Preview } from '../games/home.ts';
 import { openRules, plainClick, rulesOpen } from '../shared/rules.ts';
 import { chip, googleMark, ic, plateGlyph } from './chips.ts';
 import { dropped, grid, loadLay, saveLay, setupDrag, type BlockId } from './blocks.ts';
-import { layout, type Layout } from './layout.ts';
-import { closeSheet, openSheet, paintSheet, setupSheet, sheetOpen } from './sheet.ts';
+import { layout, resetSafeX, type Layout } from './layout.ts';
+
+type SheetMod = typeof import('./sheet.ts');
+let sheetMod: SheetMod | null = null, sheetLoad: Promise<SheetMod> | null = null;
+const sheetOpen = () => !!sheetMod?.sheetOpen();
+const paintSheet = () => { sheetMod?.paintSheet(); };
+const closeSheet = () => { sheetMod?.closeSheet(); };
+function sheetApi() {
+  return {
+    phone, me, changed,
+    sound: { get: () => !isMuted(), set: (v: boolean) => setMuted(!v) },
+    vibration: () => (phone() && canVibrate() ? { get: () => !isStill(), set: (v: boolean) => setStill(!v) } : null),
+    auth: () => st.auth,
+    room: () => (st.room ? { url: `${location.origin}/r/${st.room.id}`, members: st.room.members.map((m) => m.id) } : null),
+    async signOut() {
+      try { await fetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) }); } catch { /* мережа: перезавантаження покаже, що вийшло */ }
+      location.reload();
+    },
+  };
+}
+function openSheet(from: HTMLElement) {
+  if (sheetMod) return sheetMod.openSheet(from);
+  sheetLoad ??= import('./sheet.ts').then((m) => { m.setupSheet(sheetApi()); return (sheetMod = m); });
+  void sheetLoad.then((m) => m.openSheet(from));
+}
 
 watchHidden();
 
@@ -344,12 +367,20 @@ function slabEl(id: GameId) {
         `<button class="by" type="button" data-act="back" hidden><i class="i i-crown" aria-hidden="true"></i><span>${S.startsBy}</span><b class="by-n"></b></button></div>` +
         `<div class="wcta" hidden><button class="call" type="button" data-act="play-friends" data-g="${id}"><span>${S.playWithFriends}</span></button></div></div>` +
         `<span class="wins" aria-hidden="true"></span>`);
-  if (h?.preview) {
-    const pv = h.preview({ phone, meChip: (size) => chip(me.avatar, size, { me: true }), done: (d) => { if (!soon) previewDone(id, d); } });
-    previews.set(id, pv);
-    $('.sl-f', el).insertBefore(pv.el, $('.gs-b', el));
-  }
   return el;
+}
+/** Прев’ю-хід будуємо лише для гри, яку справді видно на весь блок: приховані ігри не створюють зайвий DOM на старті. */
+function ensurePreview(id: GameId) {
+  if (previews.has(id)) return previews.get(id)!;
+  const g = GAMES[id], h = homeOf(id);
+  if (!h?.preview) return null;
+  const el = $(`.gs[data-g="${id}"]`, gamesBox);
+  if (!el) return null;
+  const soon = g.status === 'soon';
+  const pv = h.preview({ phone, meChip: (size) => chip(me.avatar, size, { me: true }), done: (d) => { if (!soon) previewDone(id, d); } });
+  previews.set(id, pv);
+  $('.sl-f', el).insertBefore(pv.el, $('.gs-b', el));
+  return pv;
 }
 function buildGames() {
   previews.clear();
@@ -400,7 +431,7 @@ function paintSeats() {
     const by = $('.by', el);
     by.hidden = mine;
     $('.go', el).hidden = !mine;
-    if (!mine && host) {
+    if (!mine && host && !el.hidden) {
       nameInto($('.by-n', by), host.name);
       by.setAttribute('aria-label', `${S.startsBy} ${host.name}`);
       // довгий нік: пігулка бере все місце поруч з фішками, далі кегль меншає (до 12); не влазить і так: два рядки,
@@ -469,22 +500,38 @@ function plan() {
 }
 /** Ширина блоку ігор з розкладки, а не з DOM: посеред руху колонок DOM ще показує стару. */
 const gamesW = () => (L.side ? L.Aw - L.Lw - L.gap : L.Aw);
+const prevRoot = new Map<string, string>();
+let prevGridKey = '', prevPeopleKey = '';
+function setRootVar(k: string, v: string) {
+  if (prevRoot.get(k) === v) return;
+  prevRoot.set(k, v);
+  document.documentElement.style.setProperty(k, v);
+}
 function applyLayout() {
   const wide = L.side;
   const b = document.body;
   if (b.dataset.m !== L.M) b.dataset.m = L.M;
   b.classList.toggle('is-land', !!L.land);
   b.classList.toggle('is-side', wide);
-  const s = document.documentElement.style;
-  for (const [k, v] of Object.entries({ pad: L.pad, gap: L.gap, pg: L.pg, top: L.top, H: L.H, GB: L.GB })) s.setProperty(`--${k}`, `${v}px`);
+  for (const [k, v] of Object.entries({ pad: L.pad, gap: L.gap, pg: L.pg, top: L.top, H: L.H, GB: L.GB })) setRootVar(`--${k}`, `${v}px`);
   // області з розкладки глядача (blocks.ts), розміри з layout.ts
   const g = grid(lay, wide), ss = stage.style, fr = 'minmax(0,1fr)';
-  ss.gridTemplateAreas = g.areas;
-  ss.gridTemplateColumns = g.cols.map((c) => (c === 'left' ? `${L.Lw}px` : fr)).join(' ');
-  ss.gridTemplateRows = g.rows.map((r) => (r === 'invite' ? `${L.SH}px` : wide ? fr : 'auto')).join(' ');
+  const cols = g.cols.map((c) => (c === 'left' ? `${L.Lw}px` : fr)).join(' ');
+  const rows = g.rows.map((r) => (r === 'invite' ? `${L.SH}px` : wide ? fr : 'auto')).join(' ');
+  const gk = `${g.areas}|${cols}|${rows}`;
+  if (gk !== prevGridKey) {
+    prevGridKey = gk;
+    ss.gridTemplateAreas = g.areas;
+    ss.gridTemplateColumns = cols;
+    ss.gridTemplateRows = rows;
+  }
   // картки всі високі й однакові: нік угорі (свій правиться на місці), знак по центру
-  peopleBox.style.setProperty('--H', `${L.th}px`);
-  peopleBox.style.setProperty('--pw', `${L.tw}px`);
+  const pk = `${L.th}|${L.tw}`;
+  if (pk !== prevPeopleKey) {
+    prevPeopleKey = pk;
+    peopleBox.style.setProperty('--H', `${L.th}px`);
+    peopleBox.style.setProperty('--pw', `${L.tw}px`);
+  }
   peopleBox.classList.toggle('is-row1', L.rows === 1);
   for (const el of $$('.ps, .pm', peopleBox)) el.classList.add('is-flat');
   for (const el of $$('.ps:not(.is-gone)', peopleBox)) fitName(el, el.dataset.k === 'me' ? cleanText(me.name) || S.yourNick : $('.ps-name', el).dataset.n ?? '');
@@ -494,6 +541,7 @@ function applyLayout() {
   const slabs = $$('.gs', gamesBox), body = $('.gbody', gamesBox), one = st.game;
   body.classList.toggle('is-one', !!one);
   body.classList.toggle('is-all', !one);
+  body.classList.toggle('is-many', slabs.length >= 4);
   // усі ігри: до трьох плиток стовпчиком, далі у дві чи три колонки, коли блок досить широкий; блок росте вниз разом зі сторінкою
   const gw = gamesW();
   body.style.setProperty('--gc', String(slabs.length > 6 && gw >= 960 ? 3 : slabs.length > 3 && gw >= 600 ? 2 : 1));
@@ -503,8 +551,8 @@ function applyLayout() {
     el.classList.toggle('is-tile', !one);
   }
   paintFilm(!one);
-  // спершу віконця прев’ю беруть свою висоту, потім обкладинка підганяється під те, що лишилось
-  for (const pv of previews.values()) pv.fit();
+  // спершу віконце прев’ю видимої гри бере свою висоту, потім обкладинка підганяється під те, що лишилось
+  if (one) ensurePreview(one)?.fit();
   fitFans();
 }
 /** Плівка вечора під плитою гри (прототип zrist-v2, stripesHtml): рядок кольорів переможців на кожну партію вечора, в акаунта зверху
@@ -531,12 +579,12 @@ function paintFilm(many: boolean) {
   }
 }
 function fitFans() {
-  for (const f of $$('.hfan', gamesBox)) {
-    f.style.scale = '';
-    const w = f.clientWidth, h = f.clientHeight;
-    // обкладинці замало місця (прев’ю-хід у тісній плиті сітки): ховається, а не наїжджає на назву
+  // clientWidth/clientHeight не залежать від CSS scale: читаємо всі видимі обкладинки одним пакетом, потім пишемо стилі
+  const fans = $$('.gs:not([hidden]) .hfan', gamesBox);
+  const dims = fans.map((f) => [f, f.clientWidth, f.clientHeight] as const);
+  for (const [f, w, h] of dims) {
     f.style.visibility = h < 90 ? 'hidden' : '';
-    if (w && h) f.style.scale = Math.min(1.4, w / 320, h / 250).toFixed(3);
+    f.style.scale = w && h ? Math.min(1.4, w / 320, h / 250).toFixed(3) : '';
   }
 }
 
@@ -546,7 +594,7 @@ function settle(ms: number) {
   const end = performance.now() + ms;
   cancelAnimationFrame(settling);
   const step = () => {
-    for (const pv of previews.values()) pv.fit();
+    if (st.game) previews.get(st.game)?.fit();
     fitFans();
     if (performance.now() < end) settling = requestAnimationFrame(step);
   };
@@ -696,6 +744,8 @@ async function createRoom(game?: GameId) {
   creating = true;
   const call = $('#slot .call');
   call.setAttribute('aria-busy', 'true');
+  // профіль і створення кімнати летять паралельно (sid уже в cookie з GET /), а не двома послідовними запитами
+  void push();
   let err: string = S.roomFailed;
   try {
     const r = await fetch('/api/rooms', {
@@ -737,6 +787,7 @@ let copyTimer: ReturnType<typeof setTimeout> | undefined;
  *  Посеред партії вибір не проходить, і кімната просто відкривається на ній. */
 async function play(game: GameId) {
   const room = st.room!;
+  void push();
   try {
     await fetch(`/api/rooms/${room.id}/pick`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game }), signal: AbortSignal.timeout(8000),
@@ -931,7 +982,8 @@ function switchGames(id: GameId | null) {
   const apply = () => {
     const o = id ? origin() : '';
     st.game = id;
-    paintAll();
+    applyLayout();
+    paintSeats();
     const to = id ? $(`.gs[data-g="${id}"] .gall`, gamesBox) : from ? $(`.gs[data-g="${from}"] .gs-open`, gamesBox) : null;
     to?.focus({ preventScroll: true });
     return o || origin();
@@ -1081,7 +1133,7 @@ document.addEventListener('focusout', (e) => {
 });
 
 let rz: ReturnType<typeof setTimeout> | undefined;
-addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintAll(); if (sheetOpen()) paintSheet(); }, 60); });
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { resetSafeX(); paintAll(); if (sheetOpen()) paintSheet(); }, 60); });
 
 // ---------- компанія вечора: сайт рахує, хто зараз у кімнаті (boot кожні 10 с, поки вкладку видно) ----------
 async function refresh(force = false) {
@@ -1117,21 +1169,20 @@ addEventListener('pageshow', (e) => {
 
 // ---------- старт ----------
 wakeOnGesture();   // звук з першого тапу (audio.ts); синтез вантажиться лише тоді
-setupSheet({
-  phone, me, changed,
-  sound: { get: () => !isMuted(), set: (v: boolean) => setMuted(!v) },
-  vibration: () => (phone() && canVibrate() ? { get: () => !isStill(), set: (v: boolean) => setStill(!v) } : null),
-  auth: () => st.auth,
-  room: () => (st.room ? { url: `${location.origin}/r/${st.room.id}`, members: st.room.members.map((m) => m.id) } : null),
-  async signOut() {
-    try { await fetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) }); } catch { /* мережа: перезавантаження покаже, що вийшло */ }
-    location.reload();
-  },
-});
 gone();
 buildGames();
 paintAll();
-void document.fonts?.ready.then(() => paintAll());
+// вхід: плити піднімаються по черзі за 300 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
+const directRulesMatch = location.pathname.match(/^\/rules\/(\w+)$/);
+const directRules: GameId | null = directRulesMatch && isGame(directRulesMatch[1]) ? directRulesMatch[1] : null;
+let seen = false;
+try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
+const afterIntro = seen || directRules || still() ? 0 : 420;
+const refitNames = () => {
+  for (const el of $$('.ps:not(.is-gone)', peopleBox)) fitName(el, el.dataset.k === 'me' ? cleanText(me.name) || S.yourNick : $('.ps-name', el).dataset.n ?? '');
+  if (inRoom() && !iHost()) paintSeats();
+};
+void document.fonts?.ready.then(() => { if (afterIntro) setTimeout(refitNames, afterIntro); else refitNames(); });
 /** Блоки міняються місцями: розкладка перебудовується, блоки доїжджають на нові місця (лише transform). */
 function swapBlocks(a: BlockId, b: BlockId) {
   const was = new Map($$(':scope > [data-b]', stage).map((el) => [el, el.getBoundingClientRect()]));
@@ -1141,8 +1192,6 @@ function swapBlocks(a: BlockId, b: BlockId) {
   flip(was);
 }
 setupDrag(stage, { name: (b) => ({ people: S.friends, invite: S.callFriends, games: S.games })[b], swap: swapBlocks });
-const directRulesMatch = location.pathname.match(/^\/rules\/(\w+)$/);
-const directRules: GameId | null = directRulesMatch && isGame(directRulesMatch[1]) ? directRulesMatch[1] : null;
 if (st.err) shake($('#slot .hkeys'), 1.1);
 else if (!directRules && !inRoom() && matchMedia('(hover: hover) and (pointer: fine)').matches && cleanText(me.name)) {
   $<HTMLInputElement>('#code').focus({ preventScroll: true });   // десктоп з ніком: каретка вже в першій вільній клавіші
@@ -1153,9 +1202,6 @@ if (directRules) {
     document.title = 'коробка';
   });
 }
-// вхід: плити піднімаються по черзі за 300 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
-let seen = false;
-try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
 if (!seen && !directRules) {
   const parts = [...$$('.ps, .pm', peopleBox), $('#slot'), ...$$('.gbody > :not([hidden])', gamesBox)];
   parts.forEach((p, i) => A(p, [{ transform: 'translateY(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: EO, delay: i * 40 }));

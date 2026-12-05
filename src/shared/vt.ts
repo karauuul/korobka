@@ -79,9 +79,11 @@ export function transition(update: () => void, e: Env = env()): boolean {
 
 /* ---------- DOM: лише в браузері ---------- */
 
+type Clip = { x: boolean; y: boolean; fixed: boolean; r: DOMRect | null };
+
 /** Аватар з ім’ям, якого на екрані не видно (поза вікном, за краєм свого блока з overflow, під доком, схований), лишається
  *  без імені: інакше він вилітав би з місця, якого людина не бачить. Половина площі на виду, тоді летить. Хіт-тест під час
- *  переходу Chromium вимикає, тож лише геометрія. */
+ *  переходу Chromium вимикає, тож лише геометрія. Спершу всі заміри (зі спільним кешем предків), потім усі записи атрибута. */
 function unseen() {
   for (const el of document.querySelectorAll('[data-vt-off]')) el.removeAttribute('data-vt-off');
   let bottom = innerHeight;
@@ -89,29 +91,36 @@ function unseen() {
     const r = (k.firstElementChild ?? k).getBoundingClientRect();
     if (r.height > 0 && r.top < bottom) bottom = r.top;
   }
+  const cache = new Map<Element, Clip>();
+  const off: HTMLElement[] = [];
   for (const el of document.querySelectorAll<HTMLElement>('[data-vt]')) {
-    if (!seen(el, bottom)) el.setAttribute('data-vt-off', '');
+    if (!seen(el, bottom, cache)) off.push(el);
   }
+  for (const el of off) el.setAttribute('data-vt-off', '');
 }
 
 /** Аватар на виду, коли половина його рамки (getBoundingClientRect) у вікні вище за bottom і в межах кожного предка з overflow;
  *  fixed-предок теж ріже своїм краєм (прокручені підсумки), далі вгору не йдемо. Менше половини на виду: без імені.
  *  Прозорість: схований лише цілком прозорий (opacity 0 на ньому чи предку, checkVisibility), тож аватар, що саме сідає
  *  (.is-new, перші кадри з opacity 0), летіти не буде, а той, що вже напівпроявився, летить. */
-export function seen(el: HTMLElement, bottom: number) {
+export function seen(el: HTMLElement, bottom: number, cache?: Map<Element, Clip>) {
   if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
   const r = el.getBoundingClientRect(), area = r.width * r.height;
   if (!area) return false;
   let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rr = Math.min(r.right, innerWidth), b = Math.min(r.bottom, bottom);
   for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
-    const s = getComputedStyle(p);
-    const x = s.overflowX !== 'visible', y = s.overflowY !== 'visible';
-    if (x || y) {
-      const q = p.getBoundingClientRect();
-      if (x) { l = Math.max(l, q.left); rr = Math.min(rr, q.right); }
-      if (y) { t = Math.max(t, q.top); b = Math.min(b, q.bottom); }
+    let c = cache?.get(p);
+    if (!c) {
+      const s = getComputedStyle(p);
+      const x = s.overflowX !== 'visible', y = s.overflowY !== 'visible';
+      c = { x, y, fixed: s.position === 'fixed', r: x || y ? p.getBoundingClientRect() : null };
+      cache?.set(p, c);
     }
-    if (s.position === 'fixed') break;
+    if (c.r) {
+      if (c.x) { l = Math.max(l, c.r.left); rr = Math.min(rr, c.r.right); }
+      if (c.y) { t = Math.max(t, c.r.top); b = Math.min(b, c.r.bottom); }
+    }
+    if (c.fixed) break;
   }
   return rr > l && b > t && (rr - l) * (b - t) >= area / 2;
 }

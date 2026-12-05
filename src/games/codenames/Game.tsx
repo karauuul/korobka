@@ -1,6 +1,6 @@
 // Кодові імена, клієнт (05 запуск, 06 гра, 08 підсумки; agent/design/v2). Оболонка кімнати монтує це під капсулою.
 // Телефон і десктоп мають різне дерево (06-codenames-m), тож вибір робить matchMedia, а не CSS.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as KeyEv, type ReactNode, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as KeyEv, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import { streaks } from '../../shared/evening.ts';
 import { upperEm } from '../../shared/fit.ts';
@@ -21,7 +21,7 @@ import { clueError, similarOnBoard } from './clue.ts';
 import { ADD_CHARS, ownCheck } from './own.ts';
 import { blockers } from './ready.ts';
 import { TIMERS, type Action, type Blocker, type Team, type View } from './types.ts';
-import type { Beat } from './ui.ts';
+import type { Beat, Past } from './ui.ts';
 import {
   MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, beatAt, beatStep, blockerTeam, callClass, captainOf, clueNumber, currentClue, decisive, flipOn, gridStep, history, lastReveal, marksOn,
   matchOf, needs, news, other, revealNews, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
@@ -184,7 +184,7 @@ type Snap = { sig: string; at: Map<string, [number, number]>; caps: (UserId | un
  * Розсадка змінилась: картки перелітають зі старих місць на нові, око капітана підстрибує, моє місце й моя роль
  * коротко відгукуються. Команди в різних списках, тож React перестворює картку, яка змінила команду: шукаємо за data-fly.
  */
-function useSeatFlight(root: RefObject<HTMLElement | null>, v: View) {
+function useSeatFlight(root: RefObject<HTMLElement | null>, v: View, phone: boolean) {
   const sig = v.order.map((p) => `${p}${v.seats[p] ? v.seats[p].team + v.seats[p].role[0] : ''}`).join();
   const last = useRef<Snap | null>(null);
   const flight = useRef(0);
@@ -248,7 +248,7 @@ function useSeatFlight(root: RefObject<HTMLElement | null>, v: View) {
       pop(meEl?.querySelector('.place'), [{ opacity: 1, scale: '1' }, { opacity: 0, scale: '1.08' }], 900, '::after');
       pop(el.querySelector('.lob-dock .role'), [{ scale: '1' }, { scale: '1.05' }, { scale: '1' }], 420);
     }
-  });
+  }, [sig, phone, (v.words?.length ?? 0) > 0, v.timer]);
 }
 
 function Lobby(c: Ctx) {
@@ -278,7 +278,7 @@ function Lobby(c: Ctx) {
   );
   const mine = room.members.find((m) => m.id === me);
   const root = useRef<HTMLElement>(null);
-  useSeatFlight(root, v);
+  useSeatFlight(root, v, phone);
   const [panel, setPanel] = useState(false);
   const own = v.words ?? [];
   const words = isHost && !ro && (
@@ -304,8 +304,9 @@ function Lobby(c: Ctx) {
     <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', team: null })}>{S.cnWatch}</button>
   </>;
 
+  const showGames = !phone && SOON.length > 0;
   return (
-    <main className="launch" data-game="codenames" data-phase={ro ? 'peek' : 'setup'} ref={root}>
+    <main className={`launch${watchers.length ? '' : ' no-watch'}${showGames ? '' : ' no-games'}`} data-game="codenames" data-phase={ro ? 'peek' : 'setup'} ref={root}>
       <section className="band" aria-labelledby="cn-title">
         <div className="gtitle"><h1 className="band__title" id="cn-title" tabIndex={-1}>{GAMES.codenames.title}</h1><GamePick game="codenames" host={isHost && !ro} /></div>
         <div className="meta">
@@ -320,7 +321,7 @@ function Lobby(c: Ctx) {
         {(err ?? c.notice) && <p className="cn-err" role="status">{err ?? c.notice}</p>}
       </section>
       {/* ігри, що будуть: видно, що вибір є; обрана гра це сама кімната */}
-      {!phone && SOON.length > 0 && <div className="band__games">{SOON.map((id) => <SoonTile key={id} game={id} />)}</div>}
+      {showGames && <div className="band__games">{SOON.map((id) => <SoonTile key={id} game={id} />)}</div>}
       <Art />
 
       {TEAMS.map((t) => <TeamSeats key={t} t={t} blocks={blocks} {...c} />)}
@@ -446,6 +447,13 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
   const canPick = (p: UserId) => !!pick && (!ro || menuable(room, me, p));
   // той, хто підказує, першим: його місце читається як перше в команді
   const sorted = [...ids].sort((x, y) => Number(v.seats[y]?.role === 'captain') - Number(v.seats[x]?.role === 'captain'));
+  const members = sorted.flatMap((p) => {
+    const m = who(p);
+    return m ? [{ p, m }] : [];
+  });
+  const showNeedCap = !ro && need.captain && captainOf(v, t) === undefined;
+  const showJoin = !ro && ids.length < TEAM_MAX && !v.me && !tableFull;
+  const placeCount = members.length + Number(showNeedCap) + Number(showJoin);
 
   return (
     <section className={`team team--${t}`} aria-labelledby={`cn-${t}`}>
@@ -453,11 +461,10 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
         <h2 className="team__name" id={`cn-${t}`}>{S.cnTeam[t]}</h2>
         <span className="team__info"><span className="team__meta"><b>{words}</b> {S.cnWordsOf(words)}</span>{v.first === t && <span className={`chip chip--${t}`}>{S.cnFirst.toLocaleLowerCase('uk')}</span>}</span>
       </div>
-      <ul className="places">
-        {sorted.map((p) => {
-          const m = who(p);
-          if (!m) return null;
+      <ul className={`places${placeCount >= 4 ? ' is-n4' : ''}${placeCount >= 5 ? ' is-n5' : ''}${placeCount >= 6 ? ' is-n6' : ''}`}>
+        {members.map(({ p, m }) => {
           const capt = v.seats[p]?.role === 'captain';
+          const clsPlace = m.online ? 'place' : 'place is-away';
           const body = <>
             <Badged m={m} me={p === me} host={p === room.hostId} capt={capt} vt />
             <span className="place__h"><span className="place__n"><Nick name={m.name} /></span>{p === me && <span className="pill-me">{S.you}</span>}{canPick(p) && <i className="i i-more place__more" aria-hidden="true" />}</span>
@@ -471,23 +478,23 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
           // той, хто керує: тап по місцю відкриває меню гравця (хто підказуватиме, до іншої команди, у глядачі, передати керування, прибрати)
           return (
             <li key={p} data-fly={p} data-me={p === me || undefined} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>{pick && canPick(p)
-              ? <button className="place" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>
+              ? <button className={clsPlace} type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>
                   {body}
                 </button>
-              : <div className="place">{body}</div>}
+              : <div className={clsPlace}>{body}</div>}
             </li>
           );
         })}
         {/* бракує того, хто підказує: порожнє місце з оком; сісти може будь-хто з команди («Підказувати» в доці) чи з глядачів */}
         {/* лише коли місце справді вільне: той, хто підказує, не на зв’язку тримає його за собою (сервер відмовив би SEAT_TAKEN); глядачу при повному столі теж ні (TABLE_FULL) */}
-        {!ro && need.captain && captainOf(v, t) === undefined && (
+        {showNeedCap && (
           <li data-fly={`capt:${t}`}>{v.me?.team === t || (!v.me && !tableFull)
             ? <button className="place place--free is-need" type="button" onClick={() => act({ type: 'seat', team: t, role: 'captain' })}>
                 <span className="place__slot"><i className="i i-eye" /></span><span className="place__n">{S.cnBeCaptain}</span>
               </button>
             : <div className="place place--free is-need"><span className="place__slot"><i className="i i-eye" /></span><span className="place__n">{S.cnNeedCaptain}</span></div>}
           </li>)}
-        {!ro && ids.length < TEAM_MAX && !v.me && !tableFull && (
+        {showJoin && (
           <li data-fly={`free:${t}`}><button className={`place place--free place--join${need.guesser ? ' is-need' : ''}`} type="button" aria-label={`${S.cnJoin} ${S.cnToTeam[t]}`}
             onClick={() => act({ type: 'seat', team: t, role: 'guesser' })}>
             <span className="place__slot"><i className="i i-plus" /></span><span className="place__n">{S.cnJoin}</span>
@@ -614,7 +621,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     setClueErr(null);
     setWarned(false);
   }, [v.turn]);
-  const unrevealed = v.board.filter((t) => t.by === null).map((t) => t.word);
+  const unrevealed = useMemo(() => v.board.filter((t) => t.by === null).map((t) => t.word), [v.board]);
   const local = word.trim() ? clueError(word, unrevealed) : null;
   const similar = word.trim() && !local ? similarOnBoard(word, unrevealed) : null;
   const n = clueNumber(manual, targets);
@@ -671,7 +678,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   // розбір: після кінця партії підказка в історії підсвічує на полі слова, які задумував той, хто її дав (targets відкриті всім лише в over)
   const [spot, setSpot] = useState<number | null>(null);
   useEffect(() => { if (!over) setSpot(null); }, [over]);
-  const toggleSpot = (i: number) => setSpot((x) => (x === i ? null : i));
+  const toggleSpot = useCallback((i: number) => setSpot((x) => (x === i ? null : i)), []);
   const spotted = over && spot !== null ? v.clues[spot]?.targets ?? [] : [];
 
   const onTile = (i: number) => {
@@ -698,17 +705,27 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   const docked = phone && !over;   // док телефона несе підказку завжди, дії ходу лише в того, чий хід
   useLayoutEffect(() => {
     if (!docked) return setRow(null);
+    let dead = false, lastDock = '';
     const fit = () => {
+      if (dead) return;
       // клавіатура Android зменшує innerHeight і піднімає док: тримаємо останній вимір, інакше дошка стискалась би на кожен фокус поля
       if (document.activeElement?.matches('input, textarea')) return;
       const b = boardRef.current, dock = dockRef.current?.firstElementChild, m = mainRef.current;
       if (!b || !dock || !m) return;
       // дошка сама плита: її відступи й грань знизу теж стоять між верхом дошки й доком
-      const cs = getComputedStyle(b), gap = parseFloat(cs.rowGap) || 0, br = b.getBoundingClientRect(), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const cs = getComputedStyle(b), gap = parseFloat(cs.rowGap) || 0, pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const br = b.getBoundingClientRect(), dr = dock.getBoundingClientRect();
       // що стоїть під дошкою в потоці (стрічка попередніх підказок, рядок стану) від висоти рядків не залежить
-      const below = [...m.children].filter((x) => x !== dockRef.current && x.getClientRects().length).reduce((y, x) => Math.max(y, x.getBoundingClientRect().bottom), br.bottom) - br.bottom;
-      const free = dock.getBoundingClientRect().top - (br.top + scrollY) - 4 * gap - pad - below - 12;
-      m.style.setProperty('--cn-dock', `${Math.ceil(dock.getBoundingClientRect().height)}px`);
+      let maxB = br.bottom;
+      for (const x of m.children) {
+        if (x === dockRef.current || x === b) continue;
+        const xr = x.getBoundingClientRect();
+        if ((xr.width || xr.height) && xr.bottom > maxB) maxB = xr.bottom;
+      }
+      const below = maxB - br.bottom;
+      const free = dr.top - (br.top + scrollY) - 4 * gap - pad - below - 12;
+      const dh = `${Math.ceil(dr.height)}px`;
+      if (dh !== lastDock) { lastDock = dh; m.style.setProperty('--cn-dock', dh); }
       setRow(Math.max(ROW_FLOOR, Math.floor(free / 5)));
     };
     fit();
@@ -719,7 +736,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     if (mainRef.current) ro.observe(mainRef.current);
     if (dockRef.current) ro.observe(dockRef.current);
     addEventListener('resize', fit);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', fit); };
+    return () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', fit); };
   }, [docked]);
 
   // смуга десктопа одна для композера й читання: чип · слово · число · хто · спроби. Хто підказує й «Спроби», що не влізли поруч
@@ -732,7 +749,10 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     const el = clueRef.current, side = el?.querySelector<HTMLElement>('.clue__side'), first = el?.firstElementChild as HTMLElement | null;
     setWrap(!!side && !!first && side.offsetTop >= first.offsetTop + first.offsetHeight);
   };
-  useLayoutEffect(() => fitWrap.current());
+  useLayoutEffect(() => {
+    if (phone || over || composing || !clue) return setWrap(false);
+    fitWrap.current();
+  }, [phone, over, composing, clue?.word, clue?.number, clue?.similar, d.guessesLeft, d.guessesMade, noGuesser, capAway, capM?.name, !!promote, !!fill]);
   useLayoutEffect(() => {
     if (!clueRef.current) return;
     const ro = new ResizeObserver(() => fitWrap.current());
@@ -741,16 +761,19 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   }, [phone, over]);   // у підсумках смуги немає, «Ще раз» ставить нову
 
   // чип перелітає на нову плитку, коли гравець передумав: React ставить новий вузол в іншу плитку, тож FLIP від колишнього прямокутника
+  const marksKey = Object.entries(v.marks).sort().map(([k, x]) => `${k}:${x}`).join(',');
   const chips = useRef(new Map<string, { i: number; r: DOMRect }>());
   useLayoutEffect(() => {
     const next = new Map<string, { i: number; r: DOMRect }>();
+    const moves: [HTMLElement, DOMRect][] = [];
     for (const el of boardRef.current?.querySelectorAll<HTMLElement>('.marks .av[data-id]') ?? []) {
       const i = Number(el.closest<HTMLElement>('.tile')?.dataset.i), r = el.getBoundingClientRect(), was = chips.current.get(el.dataset.id!);
-      if (was && was.i !== i) flipFrom(el, was.r, 420);
+      if (was && was.i !== i) moves.push([el, was.r]);
       next.set(el.dataset.id!, { i, r });
     }
     chips.current = next;
-  });
+    for (const [el, from] of moves) flipFrom(el, from, 420);
+  }, [marksKey, phone, row]);
 
   // відкриття як подія: плитка перевертається (CSS, .is-flip), на десктопі очко летить у панель команди. Доки плитка не лягла
   // (і очко не долетіло), обидві команди показують рахунок і точки до відкриття, тож колір ключа не видно наперед; далі новий
@@ -862,9 +885,13 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   };
 
   // десктоп: слова великими в Unbounded, тож найширше слово рахуємо його метриками (з запасом на цілі пікселі гліфів)
-  const maxEmD = Math.ceil(Math.max(...v.board.map((t) => upperEm(t.word) + [...t.word].length * 0.25 / 14)) * 1000) / 1000;
+  const maxEmD = useMemo(
+    () => (phone ? 0 : Math.ceil(Math.max(...v.board.map((t) => upperEm(t.word) + [...t.word].length * 0.25 / 14)) * 1000) / 1000),
+    [v.board, phone],
+  );
+  const hasKeyA = useMemo(() => v.board.some((t) => t.by === null && t.key === 'a'), [v.board]);
   const board = (
-    <div className={`cn-board is-${team}${row !== null && row < ROW_TIGHT ? ' is-tight' : ''}`} role="group" aria-label={S.cnBoard} ref={boardRef}
+    <div className={`cn-board is-${team}${row !== null && row < ROW_TIGHT ? ' is-tight' : ''}${hasKeyA ? ' has-key' : ''}`} role="group" aria-label={S.cnBoard} ref={boardRef}
       style={{ '--max-em': String(v.maxEm || 1), ...(!phone && { '--max-em-d': String(maxEmD) }), ...(row !== null && { '--row-fit': `${row}px` }), ...(wave.length > 0 && { '--wave-at': `${wv.at}ms` }) } as CSSProperties} onKeyDown={onBoardKey}>
       {v.board.map((t, i) => {
         const marks = marksOn(v, i, me).map(who).filter((m) => m !== undefined);
@@ -937,7 +964,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
       {mine !== null ? <>{!phone && stack}{S.cnReveal} {upper(v.board[mine].word)}</> : S.cnReveal}
     </button>
   );
-  const sendBtn = <button className="btn btn--primary" type="button" disabled={!ready} onClick={send}>{!similar && <i className="i i-send" />}{similar ? S.cnSendAnyway : S.cnSend}</button>;
+  const sendBtn = <button className={`btn btn--primary${!similar ? ' is-send' : ''}`} type="button" disabled={!ready} onClick={send}>{!similar && <i className="i i-send" />}{similar ? S.cnSendAnyway : S.cnSend}</button>;
 
   const wordInput = (
     <input className="field cmp__word" value={word} placeholder={S.cnClueWord} aria-label={S.cnClueWord} maxLength={24} autoComplete="off" spellCheck={false}
@@ -983,7 +1010,10 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   // відлік стоїть на часі знімка, який видно (d): поки плитка перевертається, це ще старий хід
   const chip = !over && <span className={`chip chip--solid-${team} turn`}><b>{S.cnTurn[team]}</b>{d.deadline !== null && <Countdown deadline={d.deadline} skew={c.skew} />}</span>;
   const sim = clue && <Sim w={clue.similar} />;
-  const past = history(d);
+  const past = useMemo(() => history(d), [d]);
+  const pastA = useMemo(() => past.filter((p) => p.team === 'a'), [past]);
+  const pastB = useMemo(() => past.filter((p) => p.team === 'b'), [past]);
+  const call = callClass(c.glow);
 
   const score = (t: Team) => (
     <span className="score__n" role="img" aria-label={S.cnLeftOf(v.total[t] - found[t], v.total[t])}><small>{S.cnLeft}</small><span className="score__d">{v.total[t] - found[t]}</span></span>
@@ -1026,12 +1056,12 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
                 : <>{p.word}<b>{num(p.number)}</b><Sim w={p.similar} /></>}</li>)}
             </ol>
           )}
-          <p className="m-log">{line}</p>
+          <p className={`m-log${text ? '' : ' is-empty'}`}>{line}</p>
           {sayEl}
           {!over && <div className="dock cn-dock" ref={dockRef}><div className="cn-dock__in">
-            <section className={`m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${callClass(c.glow)}`} aria-label={S.cnClues} aria-live="polite">
+            <section className={`m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${call}`} aria-label={S.cnClues} aria-live="polite">
               {composing ? <><span className="m-clue__main">{wordInput}</span>{stepper}{msg}{fill}</>
-                : clue ? <><span className="m-clue__main">{from(false)}{clueWord}{clueN}{lack || triesEl}</span>{sim}{fill}</>
+                : clue ? <><span className="m-clue__main has-word">{from(false)}{clueWord}{clueN}{lack || triesEl}</span>{sim}{fill}</>
                 : <span className="m-clue__main">{from(true)}{lack}{promote}{fill}</span>}
             </section>
             {acts && <div className="cn-acts">{acts}</div>}
@@ -1048,12 +1078,12 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
         <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
         {sayEl}
         {chip}
-        <Panel t="a" {...c} v={d} score={score('a')} spot={spot} onSpot={over ? toggleSpot : undefined} />
+        <Panel t="a" v={d} me={me} room={room} left={v.total.a - found.a} total={v.total.a} pick={c.pick} spot={spot} onSpot={over ? toggleSpot : undefined} past={pastA} />
         <section className="table">
           {board}
           {/* док під полем: тут той, хто підказує, пише підказку, решта її читає; праворуч дії ходу */}
-          <div className="cn-bar">
-            {!over && <div className={`clue is-${team}${wrap ? ' is-wrap' : ''}${callClass(c.glow)}`} aria-live="polite" ref={clueRef}>
+          <div className={`cn-bar${!over && composing ? ' is-cmp' : ''}`}>
+            {!over && <div className={`clue is-${team}${wrap ? ' is-wrap' : ''}${composing ? ' is-cmp' : ''}${!composing && clue ? ' has-word' : ''}${!composing && clue?.similar ? ' has-sim' : ''}${call}`} aria-live="polite" ref={clueRef}>
               {composing ? <>{wordInput}{stepper}{coarse && msg}{fill}</>
                 : clue ? <>{clueWord}{clueN}{sim}<span className="clue__side">{from(false)}{lack || triesEl}</span>{fill}</>
                 : <>{from(true)}{promote}{lack}{fill}</>}
@@ -1064,31 +1094,34 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
             </div>
           </div>
         </section>
-        <Panel t="b" {...c} v={d} score={score('b')} spot={spot} onSpot={over ? toggleSpot : undefined} />
+        <Panel t="b" v={d} me={me} room={room} left={v.total.b - found.b} total={v.total.b} pick={c.pick} spot={spot} onSpot={over ? toggleSpot : undefined} past={pastB} />
       </main>
       {over && <Results {...c} live={ending} rise={ending && !wv.vt} at={wv.vt ? 0 : wv.at + SHEET_AT} />}
     </>
   );
 }
 
-function Panel({ t, v, me, room, who, score, pick, spot, onSpot }: Ctx & { t: Team; score: ReactNode; spot: number | null; onSpot?: (i: number) => void }) {
+const Panel = memo(function Panel({ t, v, me, room, left, total, pick, spot, onSpot, past }: { t: Team; v: View; me: UserId; room: RoomView; left: number; total: number; pick?: (id: UserId, at: Anchor) => void; spot: number | null; onSpot?: (i: number) => void; past: Past[] }) {
   const ids = teamOf(v, t);
-  const past = history(v).filter((p) => p.team === t);
+  const byId = new Map(room.members.map((m) => [m.id, m]));
   return (
     <aside className={`team team--${t}${v.phase !== 'over' && v.team === t ? ' is-turn' : ''}`} aria-label={S.cnTeam[t]}>
       <div className="team__head"><span className="team__name">{S.cnTeam[t]}</span></div>
-      <div className="score">{score}</div>
+      <div className="score">
+        <span className="score__n" role="img" aria-label={S.cnLeftOf(left, total)}><small>{S.cnLeft}</small><span className="score__d">{left}</span></span>
+      </div>
       <ul className="roster" aria-label={S.cnRoster}>
         {ids.map((p) => {
-          const m = who(p);
+          const m = byId.get(p);
           const inner = <><Badged m={m!} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={v.phase !== 'over'} /><span className="roster__n">{m && <Nick name={m.name} />}</span></>;
+          const liCls = `${p === me ? 'is-me' : ''}${m && !m.online ? ' is-away' : ''}`.trim() || undefined;
           // той, хто керує: меню гравця (передати керування, прибрати) від його місця в рейці
-          return m && <li key={p} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>{pick && menuable(room, me, p)
+          return m && <li key={p} className={liCls} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>{pick && menuable(room, me, p)
             ? <button className="roster__b" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>{inner}</button>
             : inner}</li>;
         })}
       </ul>
-      <div className="history">
+      <div className={past.length ? 'history' : 'history is-empty'}>
         <ol aria-label={S.cnClues}>
           {past.map((p) => (
             <li key={p.i} className={spot === p.i ? 'is-spot' : undefined}>
@@ -1103,7 +1136,7 @@ function Panel({ t, v, me, room, who, score, pick, spot, onSpot }: Ctx & { t: Te
       </div>
     </aside>
   );
-}
+});
 
 /** Підсумки (08) аркушем знизу над живою дошкою: не модальні, тож дошку з ключем видно й читається; ручка згортає аркуш до рядка
  *  «Перемога · Сині · 9 з 9» і розгортає назад. Дії лише в того, хто керує (spec 2.7): «Ще раз» головна, «У кімнату» закриває
@@ -1167,7 +1200,7 @@ function Results({ v, room, me, act, who, sealed, err, notice, endSession, live,
               {winners.map((p, i) => {
                 const m = whom(p);
                 return m && (
-                  <li key={p} style={{ '--i': i } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
+                  <li key={p} className={p === me ? 'is-me' : undefined} style={{ '--i': i } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
                     {(streak[p] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[p])}><i className="i i-flame" />{streak[p]}</span>}
                     <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt />
                     <span className="res__n"><Nick name={m.name} /></span>

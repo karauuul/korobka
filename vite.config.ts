@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { renderIndex } from './src/server/boot.ts';
@@ -46,17 +48,78 @@ const strings = (): Plugin => ({
 // <!--vt--> у <head> до CSS: згода на перехід між сторінками і скрипт, що глушить проміси пропущеного переходу (src/server/vt-hush.ts)
 const vtHush = (): Plugin => ({ name: 'korobka-vt-hush', transformIndexHtml: (html) => html.replace('<!--vt-->', `<style>${VT_OPT_IN}</style><script>${VT_HUSH}</script>`) });
 
-// Той самий BUILD для клієнта (__BUILD__) і сервера (dist/build.txt).
-const buildId = (): Plugin => ({
-  name: 'korobka-build-id',
+// Той самий BUILD для клієнта (__BUILD__) і сервера (dist/build.txt), маніфест прогріву чанків ігор (dist/preload.json),
+// і попередньо стиснуті .br/.gz для всіх текстових ассетів, щоб сервер віддавав їх з пам’яті без стиснення на льоту.
+const COMPRESS = /\.(js|css|svg|json|txt|webmanifest)$/;
+const buildArtifacts = (): Plugin => ({
+  name: 'korobka-build-artifacts',
   apply: 'build',
-  generateBundle() {
+  enforce: 'post',
+  // 1) Спільний base.css має йти ПЕРШИМ у каскаді перед page-specific index.css / room.css
+  // 2) Preload шрифтів (80 KB) переносимо після CSS і JS, щоб критичні 15 KB CSS не стояли в черзі за шрифтами
+  transformIndexHtml: {
+    order: 'post',
+    handler(html) {
+      let out = html;
+      const base = out.match(/[ \t]*<link rel="stylesheet"[^>]*href="\/assets\/base-[^"]+\.css"[^>]*>\n?/);
+      if (base) {
+        const first = out.indexOf('<link rel="stylesheet"');
+        if (first >= 0 && out.indexOf(base[0]) > first) {
+          out = out.replace(base[0], '');
+          const at = out.indexOf('<link rel="stylesheet"');
+          out = out.slice(0, at) + base[0] + out.slice(at);
+        }
+      }
+      const fonts = out.match(/[ \t]*<link rel="preload"[^>]*as="font"[^>]*>\n?/g);
+      if (fonts) {
+        for (const f of fonts) out = out.replace(f, '');
+        out = out.replace('</head>', () => fonts.join('') + '</head>');
+      }
+      return out;
+    },
+  },
+  generateBundle(_, bundle) {
     this.emitFile({ type: 'asset', fileName: 'build.txt', source: BUILD });
+    // Карта чанків кожної гри (JS + CSS): сервер додає modulepreload/preload у HTML /r/:id до сокета
+    const games: Record<string, { js: string[]; css: string[] }> = {};
+    const collect = (file: string, js: Set<string>, css: Set<string>, seen: Set<string>) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const item = bundle[file];
+      if (!item || item.type !== 'chunk') return;
+      js.add('/' + item.fileName);
+      const meta = (item as { viteMetadata?: { importedCss?: Set<string> } }).viteMetadata;
+      if (meta?.importedCss) for (const c of meta.importedCss) css.add('/' + c);
+      for (const imp of item.imports) collect(imp, js, css, seen);
+    };
+    for (const item of Object.values(bundle)) {
+      if (item.type !== 'chunk' || !item.facadeModuleId) continue;
+      const m = item.facadeModuleId.replaceAll('\\', '/').match(/\/src\/games\/(\w+)\/Game\.tsx$/);
+      if (!m) continue;
+      const js = new Set<string>(), css = new Set<string>();
+      collect(item.fileName, js, css, new Set());
+      games[m[1]] = { js: [...js], css: [...css] };
+    }
+    this.emitFile({ type: 'asset', fileName: 'preload.json', source: JSON.stringify({ games }) });
+  },
+  // writeBundle: після всіх post-плагінів Vite (зокрема підстановки __VITE_PRELOAD__), стискаємо фінальні файли на диску
+  writeBundle(options, bundle) {
+    const dir = options.dir ?? 'dist';
+    for (const item of Object.values(bundle)) {
+      if (!COMPRESS.test(item.fileName) || item.fileName === 'preload.json') continue;
+      const full = join(dir, item.fileName);
+      const raw = readFileSync(full);
+      if (raw.length < 256) continue;
+      const br = brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT } });
+      if (br.length < raw.length) writeFileSync(`${full}.br`, br);
+      const gz = gzipSync(raw, { level: 9 });
+      if (gz.length < raw.length) writeFileSync(`${full}.gz`, gz);
+    }
   },
 });
 
 export default defineConfig({
-  plugins: [react(), strings(), vtHush(), devPages(), buildId()],
+  plugins: [react(), strings(), vtHush(), devPages(), buildArtifacts()],
   define: { __BUILD__: JSON.stringify(BUILD) },
   server: {
     // Об’єктна форма зберігає Host (рядкова вмикає changeOrigin), тож перевірка Origin бачить той самий origin, що й браузер.
@@ -67,6 +130,18 @@ export default defineConfig({
     assetsInlineLimit: (file) => (/src\/assets\/logo(-mark)?\.svg$/.test(file) ? true : undefined),
     rolldownOptions: {
       input: ['index.html', 'room.html'],
+      output: {
+        // Дрібні спільні модулі й Vite helpers в один кешований чанк shared, щоб не створювати зайвих HTTP-запитів на 300–1100 байт
+        codeSplitting: {
+          groups: [
+            {
+              name: 'shared',
+              test: /(\/src\/(shared\/(avatar|audio|glyph|hidden|keys|me|motion|fly|text|rules\.ts|strings\/)|games\/meta\.ts)|vite\/(preload-helper|modulepreload-polyfill))/,
+              priority: 10,
+            },
+          ],
+        },
+      },
     },
   },
 });

@@ -27,16 +27,20 @@ export const MAX_W = 2000;
 /** Найвужча смуга коду в один ряд: код, «Повернутися», посилання й вихід без обрізання (виміряно на найтіснішому стані). */
 export const STRIP = 560;
 
-/** Відступ під виріз телефона боком (viewport-fit=cover): env() читається лише з CSS, тож пробою. */
+/** Відступ під виріз телефона боком (viewport-fit=cover): env() читається лише з CSS, тож пробою.
+ *  Лише в ландшафті телефона (у портреті й на десктопі горизонтальний виріз 0, інакше проба форсувала б зайвий layout на старті). */
 let probe: HTMLElement | null = null;
+let cachedSafe: number | null = null;
+export function resetSafeX() { cachedSafe = null; }
 function safeX() {
+  if (cachedSafe !== null) return cachedSafe;
   if (!probe) {
     probe = Object.assign(document.createElement('div'), { ariaHidden: 'true' });
     probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)';
     document.body.append(probe);
   }
   const cs = getComputedStyle(probe);
-  return Math.max(parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0);
+  return (cachedSafe = Math.max(parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0));
 }
 
 export function layout(n: number, room: boolean): Layout {
@@ -44,7 +48,7 @@ export function layout(n: number, room: boolean): Layout {
   // телефон боком (низький і широкий): планшетна розкладка, вибрана гра на екран заввишки
   const land = W < 1024 && W >= 568 && Hv <= 500 && W > Hv * 1.3;
   const M: Layout['M'] = W >= 1180 ? 'row' : W >= 768 || land ? 'tab' : 'phone';
-  const pad = Math.max(land ? 16 : M === 'row' ? (W >= 1360 ? 40 : 28) : M === 'tab' ? 24 : 12, Math.ceil(safeX()));
+  const pad = Math.max(land ? 16 : M === 'row' ? (W >= 1360 ? 40 : 28) : M === 'tab' ? 24 : 12, land ? Math.ceil(safeX()) : 0);
   const gap = land ? 10 : M === 'row' ? (W >= 1360 ? 16 : 12) : M === 'tab' ? 12 : 8;
   const pg = M === 'phone' || n > 6 ? 8 : 10;
   const top = land ? 60 : M === 'phone' ? 64 : M === 'tab' ? 76 : 84;

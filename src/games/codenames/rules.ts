@@ -1,13 +1,42 @@
 // Кодові імена: правила, стани, проєкція (spec v1 5.2–5.7, 5.10; v2 1.5, 4.6). Лише сервер.
 // Коди відмов: тип Code у types.ts. Хост-дії перевіряються через ctx.hostId.
+import { z } from 'zod';
 import { GameError, type Ctx, type GameDef, type Memory, type PlayerId } from '../types.ts';
 import { GAMES } from '../meta.ts';
 import { ownEm, wordEm } from '../../shared/fit.ts';
 import { cleanText } from '../../shared/text.ts';
 import { clueError, similarOnBoard } from './clue.ts';
+import { ADD_CHARS } from './own.ts';
 import { blockers } from './ready.ts';
 import { TWINS, WORDS, ownWord } from './words.ts';
-import { action, type Action, type Code, type Key, type LogEvent, type Over, type Seat, type State, type Team, type View } from './types.ts';
+import type { Action, Code, Key, LogEvent, Over, Seat, State, Team, View } from './types.ts';
+
+const zTeam = z.enum(['a', 'b']);
+const zRole = z.enum(['captain', 'guesser']);
+const zCard = z.number().int().min(0).max(24);
+const zTurn = z.number().int().min(0);
+const zPlayer = z.string().min(1).max(64);
+
+const action: z.ZodType<Action> = z.union([
+  z.object({ type: z.literal('seat'), team: z.null() }),
+  z.object({ type: z.literal('seat'), team: zTeam, role: zRole }),
+  z.object({ type: z.literal('shuffle') }),
+  z.object({ type: z.literal('setRole'), player: zPlayer, team: z.null() }),
+  z.object({ type: z.literal('setRole'), player: zPlayer, team: zTeam, role: zRole }),
+  z.object({ type: z.literal('start') }),
+  z.object({ type: z.literal('timer'), sec: z.union([z.literal(0), z.literal(60), z.literal(90), z.literal(120)]) }),
+  z.object({ type: z.literal('clue'), word: z.string().max(100), number: z.union([z.number().int().min(0).max(9), z.literal('inf')]), targets: z.array(zCard).max(9) }),
+  z.object({ type: z.literal('mark'), card: zCard.nullable() }),
+  z.object({ type: z.literal('reveal'), card: zCard, turn: zTurn }),
+  z.object({ type: z.literal('endTurn'), turn: zTurn }),
+  z.object({ type: z.literal('endGame') }),
+  z.object({ type: z.literal('rematch') }),
+  z.object({ type: z.literal('toSetup') }),
+  // пакетом: вставлений список однією дією, бо дія на слово впиралась у ліміт частоти сокета. Разом до 400 знаків, як поле
+  // панелі: навіть зі знаками, які JSON пише \uXXXX (6 байтів), пакет менший за 16 KB
+  z.object({ type: z.literal('addWords'), words: z.array(z.string().max(32)).min(1).max(200).refine((ws) => ws.join('').length <= ADD_CHARS) }),
+  z.object({ type: z.literal('dropWord'), word: z.string().max(40) }),
+]);
 
 export { blockers, WORDS };
 
