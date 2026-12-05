@@ -9,8 +9,10 @@ test.afterEach(closeContexts);
 /** sfx: що просили зіграти (шпигун на вході play); src: що справді заграло (джерело стартувало з буфером цього сигналу). */
 type Ear = { page: Page; sfx: string[]; src: string[] };
 /** Сторінка з вухами: сигнали play() і запущені джерела звуку, через навігації між головною й кімнатою. */
+// свій IP: спільний сервер пускає 10 нових кімнат на хвилину з IP, а повний прогін їх створює більше (тоді «Грати» отримує 429)
+let ip = 0;
 async function ear(browser: Browser, muted = false): Promise<Ear> {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'x-real-ip': `10.78.0.${++ip}` } });
   const sfx: string[] = [];
   const src: string[] = [];
   await ctx.exposeBinding('sfxLog', (_s, sig: string) => void sfx.push(sig));

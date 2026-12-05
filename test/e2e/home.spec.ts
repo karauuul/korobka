@@ -205,7 +205,7 @@ for (const w of [1440, 390] as const) {
 // інакше WebKit (Safari) не дає click, і кімната не відкривається (рев’ю WebKit)
 test('1440: поле коду у фокусі не глушить «Покликати друзів»', async ({ browser }) => {
   // своя адреса: кімната цього тесту не з’їдає ліміт створення (10 за хвилину) у решти паралельних тестів
-  const p = await (await browser.newContext({ viewport: VP[1440], extraHTTPHeaders: { 'x-real-ip': '10.77.0.1' } })).newPage();
+  const p = await (await browser.newContext({ viewport: VP[1440], extraHTTPHeaders: { 'x-real-ip': '10.79.0.1' } })).newPage();
   await p.goto('/');
   await p.locator('#nick').fill('Іван');
   await p.locator('#code').focus();
