@@ -1,7 +1,9 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { closeContexts } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 // Головна «Друзі на весь зріст» (home-final): ігри з маніфесту, хід у шматочку Кодових імен, код кімнати, «Повернутися».
 const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 } } as const;
@@ -17,6 +19,8 @@ const inside = async (a: Locator, b: Locator) => {
   const [x, y] = [await box(a), await box(b)];
   return x.x >= y.x - 0.5 && x.y >= y.y - 0.5 && x.x + x.width <= y.x + y.width + 0.5 && x.y + x.height <= y.y + y.height + 0.5;
 };
+/** Safari за замовчуванням Tab водить лише по полях; по кнопках і посиланнях Option+Tab (як із «Tab по всіх елементах» у налаштуваннях). */
+const tab = (browserName: string) => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
 const noSideScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 for (const w of [1440, 390] as const) {
@@ -184,7 +188,9 @@ for (const w of [1440, 390] as const) {
     const was = await sound.getAttribute('aria-checked');
     await sound.click();
     await expect(sound).not.toHaveAttribute('aria-checked', was!);
-    await expect(sheet.getByRole('switch', { name: 'Вібрація' })).toHaveCount(w === 390 ? 1 : 0);
+    // перемикач лише там, де вібрація є: телефон з navigator.vibrate (на iPhone і в WebKit її немає, тож і перемикача)
+    const vib = w === 390 && (await p.evaluate(() => 'vibrate' in navigator));
+    await expect(sheet.getByRole('switch', { name: 'Вібрація' })).toHaveCount(vib ? 1 : 0);
     await p.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
     // профіль збережено на сервері: після перезавантаження той самий
@@ -195,9 +201,21 @@ for (const w of [1440, 390] as const) {
   });
 }
 
+// Поле коду у фокусі: натиск «Покликати друзів» знімає фокус, і смуга перемальовується. Текст кнопки той самий, тож вузол лишається,
+// інакше WebKit (Safari) не дає click, і кімната не відкривається (рев’ю WebKit)
+test('1440: поле коду у фокусі не глушить «Покликати друзів»', async ({ browser }) => {
+  // своя адреса: кімната цього тесту не з’їдає ліміт створення (10 за хвилину) у решти паралельних тестів
+  const p = await (await browser.newContext({ viewport: VP[1440], extraHTTPHeaders: { 'x-real-ip': '10.79.0.1' } })).newPage();
+  await p.goto('/');
+  await p.locator('#nick').fill('Іван');
+  await p.locator('#code').focus();
+  await p.getByRole('button', { name: 'Покликати друзів' }).click();
+  await p.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
+});
+
 // Аудит фокуса (merged 10.2): Tab по головній, кільце кожної цілі контрастне до тла під ним (≥ 3:1, WCAG 1.4.11), і на світлих плитах людей
 for (const w of [1440, 390] as const) {
-  test(`${w}: кільце фокуса видно на кожній цілі головної`, async ({ browser }) => {
+  test(`${w}: кільце фокуса видно на кожній цілі головної`, async ({ browser, browserName }) => {
     const ctx = await browser.newContext({ viewport: w === 1440 ? { width: 1440, height: 900 } : { width: 390, height: 844 } });
     await ctx.addInitScript(() => sessionStorage.setItem('kb-in', '1'));
     const page = await ctx.newPage();
@@ -205,7 +223,7 @@ for (const w of [1440, 390] as const) {
     await page.locator('.ps').first().waitFor();
     const seen = new Set<string>(), bad: string[] = [];
     for (let i = 0; i < 40; i++) {
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(tab(browserName));
       const f = await page.evaluate(() => {
         const e = document.activeElement as HTMLElement | null;
         if (!e || e === document.body) return null;

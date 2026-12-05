@@ -43,6 +43,30 @@ export function pending(id: GameId): Promise<unknown> | null {
   return load(id).then(() => {}, () => {});
 }
 
+/** Перезавантаження після чанка, що не завантажився. WebKit (Safari, а на iPhone усі браузери) тримає такий модуль у кеші пам’яті:
+ *  після reload і навіть переходу між сторінками він файла не просить, а одразу падає, і повтор нічого не дає, поки вкладку не закрито.
+ *  Перезапит з cache: 'reload' міняє запис у кеші. Адреси чанків ігор лише в тексті завантажувачів glob (`() => import("./Game-….js")`):
+ *  обірваний запит запису в resource timing не лишає. Так само статичні залежності чанка гри, яких сторінка сама не вантажила (з його тексту);
+ *  що вже завантажилось (resource timing), не просимо. Стилі сторінки (і гри) теж з resource timing */
+export async function reload(auto = false) {
+  if (!auto) leaving = false;   // повтор натиснули тут і зараз: сторінку не покидають
+  refreshing = true;            // вихід стежимо до самого перезавантаження, а не лише поки чанк ще вантажився
+  watchLeave();
+  const games = Object.values(MODULES).flatMap((f) => [...String(f).matchAll(/import\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => new URL(m[1], import.meta.url).href));
+  const loaded = performance.getEntriesByType('resource').map((e) => e.name);
+  const css = loaded.filter((u) => /^\/assets\/[^/]+\.css$/.test(new URL(u).pathname));
+  const seen = new Set(loaded.filter((u) => u.endsWith('.js')));
+  const js = async (u: string): Promise<unknown> => {
+    if (seen.has(u)) return;
+    seen.add(u);
+    const r = await fetch(u, { cache: 'reload', signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const deps = r?.ok ? [...(await r.text().catch(() => '')).matchAll(/from\s*["'](\.\/[^"']+\.js)["']/g)].map((m) => new URL(m[1], u).href) : [];
+    return Promise.all(deps.map(js));
+  };
+  await Promise.all([...games.map(js), ...css.map((u) => fetch(u, { cache: 'reload', signal: AbortSignal.timeout(3000) }).catch(() => {}))]);
+  if (!leaving) location.reload();   // поки перезапитували, сторінку почали покидати: перехід не перебиваємо
+}
+
 /** Перезавантаження раз на збірку: чанк, що не вантажиться й після нього, сторінку не зациклює. */
 let reloading = false;
 function reloadOnce() {
@@ -50,14 +74,36 @@ function reloadOnce() {
     if (sessionStorage.getItem('kb_reload') === __BUILD__) return false;
     sessionStorage.setItem('kb_reload', __BUILD__);
   } catch { return false; }
-  location.reload();
+  void reload(true);
   return (reloading = true);
 }
 const never = () => new Promise<never>(() => {});
 
+/** Сторінку покидають: WebKit на початку нової навігації одразу скасовує завантаження старої, і скасований чанк приходить як
+ *  vite:preloadError. Перезавантаження тоді перебило б перехід (вийшов з кімнати, а вона відкрилась знову). Слухач лише поки чанк
+ *  потрібен екрану, інакше beforeunload завжди висів би на сторінці */
+let leaving = false;
+const onLeave = () => { leaving = true; };
+// iOS Safari beforeunload не шле: там вихід видно з кліку по посиланню (лого шапки), якого обробник не скасував
+const onLink = (e: MouseEvent) => {
+  const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+  if (a && !e.defaultPrevented && !a.getAttribute('target') && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaving = true;
+};
+
+let refreshing = false;
+function watchLeave() {
+  addEventListener('beforeunload', onLeave);
+  addEventListener('click', onLink);
+}
+function unwatchLeave() {
+  if (NEED.size || refreshing) return;
+  removeEventListener('beforeunload', onLeave);
+  removeEventListener('click', onLink);
+}
+
 /** vite:preloadError (чанк старої збірки зник після деплою, обрив): невдалий прогрів мовчить, а коли чанк потрібен екрану, перезавантаження. */
 export function onPreloadError(e: Event) {
-  if (NEED.size) return void reloadOnce();
+  if (NEED.size) return void (leaving || reloadOnce());
   spoiled = true;
   e.preventDefault();
 }
@@ -73,7 +119,11 @@ export function gameView(id: GameId): GameView | null {
       // без автоматичного перезавантаження невдача доходить до Guard (Room.tsx): знак і повтор, а не гра без стилів чи вічне очікування
       if (spoiled) return reloadOnce() ? never() : Promise.reject(new Error(id));
       NEED.add(id);
-      return load(id).finally(() => NEED.delete(id)).catch((e) => (reloading ? never() : Promise.reject(e)));
+      watchLeave();
+      return load(id).finally(() => {
+        NEED.delete(id);
+        unwatchLeave();
+      }).catch((e) => (reloading ? never() : Promise.reject(e)));
     }));
   }
   return LAZY.get(id)!;

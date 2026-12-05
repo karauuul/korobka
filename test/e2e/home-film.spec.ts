@@ -5,9 +5,11 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { start } from '../../src/server/main.ts';
 import { openDb } from '../../src/server/db.ts';
+import { closeContexts } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 // Плівка вечора й цеглинки (прототип zrist-v2): партії вечора кладемо прямо в БД власного сервера, до першого входу в кімнату.
 let srv: Awaited<ReturnType<typeof start>>, dataDir = '', base = '';

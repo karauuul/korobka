@@ -86,7 +86,8 @@ async function tapNick(p: Page, mid = true) {
 const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 } } as const;
 
 for (const w of [1440, 390] as const) {
-  test(`${w}: кімната → головна, перехід не обривається, натиск посеред нього доходить`, async ({ browser }) => {
+  test(`${w}: кімната → головна, перехід не обривається, натиск посеред нього доходить`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'уповільнення анімацій і мережі лише через CDP (Chromium)');
     const host = await enter(browser, { viewport: VP[w] });
     expect(await swapped(host)).toBe('true');
     await painted(host);
@@ -103,7 +104,8 @@ for (const w of [1440, 390] as const) {
 
   // Рев’ю PR #16: з профілем кімната до першого room.state без стола, тож на знімку лише старе коло; воно мало б 420 мс
   // гаснути привидом над кімнатою, поруч зі справжнім столом. Тепер зникає одразу
-  test(`${w}: з профілем у кімнату: старе коло без пари не гасне привидом`, async ({ browser }) => {
+  test(`${w}: з профілем у кімнату: старе коло без пари не гасне привидом`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'уповільнення анімацій і мережі лише через CDP (Chromium)');
     const host = await enter(browser, { viewport: VP[w] });
     const url = host.url();
     await host.goto('/');
@@ -123,7 +125,8 @@ for (const w of [1440, 390] as const) {
     await happened(host);
   });
 
-  test(`${w}: гість за посиланням, коло перелітає в крок профілю, натиск посеред переходу доходить`, async ({ browser }) => {
+  test(`${w}: гість за посиланням, коло перелітає в крок профілю, натиск посеред переходу доходить`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'уповільнення анімацій і мережі лише через CDP (Chromium)');
     const host = await enter(browser, { viewport: VP[w] });
     const guest = await page(browser, { viewport: VP[w] });
     await guest.addInitScript(SWAP);
@@ -148,7 +151,8 @@ for (const w of [1440, 390] as const) {
 
   // Рев’ю PR #16: на холодному вході Chromium оновлював стиль ще до зовнішнього CSS, бачив згоду none й обривав перехід;
   // згода тепер вбудована в <head>. Обрив перевіряємо самим переходом, бо його помилку вбудований скрипт глушить
-  test(`${w}: холодний вхід за посиланням (400 кб/с, RTT 400 мс, CPU ×6), перехід є, помилок немає`, async ({ browser }) => {
+  test(`${w}: холодний вхід за посиланням (400 кб/с, RTT 400 мс, CPU ×6), перехід є, помилок немає`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'уповільнення анімацій і мережі лише через CDP (Chromium)');
     test.setTimeout(90_000);
     const host = await enter(browser, { viewport: VP[w] });
     const guest = await page(browser, { viewport: VP[w] });

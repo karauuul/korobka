@@ -5,9 +5,11 @@ import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
 import { openDb } from '../../src/server/db.ts';
 import { fakeGoogle, type FakeGoogle } from '../fake-google.ts';
+import { clipboard, closeContexts, copied } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 // Вхід через Google з підставним провайдером (test/fake-google.ts): гість входить, лишається собою, друзі після спільної партії,
 // чемпіон на плитці, вихід. Справжній сервер на окремому порту з тимчасовою БД.
@@ -114,7 +116,7 @@ test('без налаштованого Google кнопки входу нема�
 
 test('профіль акаунта: історія партій, друг «на сайті» й «Покликати» посиланням кімнати; кубок біля числа чемпіона', async ({ browser }) => {
   const a = await guest(browser, 1440, 'Аня'), b = await guest(browser, 390, 'Богдан');
-  await a.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await clipboard(a.context());
   await signIn(a, 'sub-a');
   await signIn(b, 'sub-b');
   const [ia, ib] = [await meId(a), await meId(b)];
@@ -140,7 +142,7 @@ test('профіль акаунта: історія партій, друг «н�
   await expect(row.locator('small')).toHaveText('на сайті');
   await row.getByRole('button', { name: 'Покликати в кімнату: Богдан' }).click();
   await expect(row.locator('.inv')).toHaveClass(/is-done/);
-  expect(await a.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  expect(await copied(a)).toBe(link);
   // історія: лише своя участь, від найсвіжішої
   await expect(sheet.locator('.ac-t', { hasText: 'Партії' })).toContainText('2');
   await expect(sheet.locator('.hi-r')).toHaveCount(2);

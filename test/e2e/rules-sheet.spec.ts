@@ -46,7 +46,7 @@ async function createAndFillLobby(browser: Browser, hostOpts: BrowserContextOpti
   return { host, peers };
 }
 
-test('головна (десктоп): шторка правил, фокус-пастка, Esc і тап поза межами', async ({ browser }) => {
+test('головна (десктоп): шторка правил, фокус-пастка, Esc і тап поза межами', async ({ browser, browserName }) => {
   const p = await openPage(browser, { viewport: { width: 1440, height: 900 } });
   await p.goto('/');
 
@@ -60,6 +60,18 @@ test('головна (десктоп): шторка правил, фокус-п�
   await expect(sheet.locator('.rs__lead')).toContainText('25');
   await expect(sheet.locator('.rs__ex')).toBeVisible();
   expect(new URL(p.url()).pathname).toBe('/');
+  // головна не вантажить room-kit.css: кнопка закриття й хрестик мають стилі з base.css, а не білий квадрат без рамки
+  const x = sheet.locator('.rs__close');
+  expect((await x.boundingBox())!.width).toBe(40);
+  await expect(x).not.toHaveCSS('border-top-width', '0px');
+  await expect(x.locator('.i-close')).not.toHaveCSS('mask-image', 'none');
+  // знак очікування чанка шторки теж зі стилями головної
+  expect(await p.evaluate(() => {
+    const i = document.body.appendChild(Object.assign(document.createElement('i'), { className: 'spark spark--load' }));
+    const c = getComputedStyle(i), r = [c.width, c.animationName];
+    i.remove();
+    return r;
+  })).toEqual(['28px', 'spark-tick']);
 
   // бічна панель праворуч на десктопі
   const box = (await sheet.boundingBox())!;
@@ -69,15 +81,17 @@ test('головна (десктоп): шторка правил, фокус-п�
 
   // фокус-пастка: Tab не виходить за межі шторки
   // фокус на самій шторці (без кільця на хрестику), перший Tab веде на хрестик
+  // Safari за замовчуванням Tab водить лише по полях, по кнопках і посиланнях Option+Tab: пастка ловить і його
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   const closeBtn = sheet.getByRole('button', { name: 'Закрити' });
   await expect(sheet).toBeFocused();
-  await p.keyboard.press('Tab');
+  await p.keyboard.press(tab);
   await expect(closeBtn).toBeFocused();
-  await p.keyboard.press('Tab');
+  await p.keyboard.press(tab);
   expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
-  await p.keyboard.press('Tab');
+  await p.keyboard.press(tab);
   await expect(closeBtn).toBeFocused();
-  await p.keyboard.press('Shift+Tab');
+  await p.keyboard.press(`Shift+${tab}`);
   expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
 
   // Esc закриває й повертає фокус на кнопку

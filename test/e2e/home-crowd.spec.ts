@@ -1,8 +1,10 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import WebSocket from 'ws';
+import { clipboard, closeContexts, copied } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 // Повна кімната на головній (home-final polish): 24 людини, довгі й однакові ніки, корона, «+N», копіювання, 3+ ігор.
 const WIDTHS = { 1440: { width: 1440, height: 900 }, 768: { width: 768, height: 1024 }, 390: { width: 390, height: 844 }, 320: { width: 320, height: 640 } } as const;
@@ -29,7 +31,8 @@ const ctxAt = (w: keyof typeof WIDTHS, state: BrowserContextOptions['storageStat
 async function crowd(browser: Browser, baseURL: string) {
   // своя адреса й для хоста: кімнати цих тестів не з’їдають ліміт створення (10 за хвилину) у решти паралельних тестів
   const ip = `10.${Math.floor(Math.random() * 250)}.250.1`;
-  const ctx = await browser.newContext({ viewport: WIDTHS[1440], permissions: ['clipboard-read', 'clipboard-write'], extraHTTPHeaders: { 'x-real-ip': ip } });
+  const ctx = await browser.newContext({ viewport: WIDTHS[1440], extraHTTPHeaders: { 'x-real-ip': ip } });
+  await clipboard(ctx);
   const host = await ctx.newPage();
   await host.goto('/');
   await host.fill('#nick', 'Я-керую-тут-усім');
@@ -125,7 +128,7 @@ test('копіювання: «Скопійовано» лише після ус�
     const copy = c.host.locator('#slot .copy');
     await copy.click();
     await expect(copy).toHaveClass(/is-done/);
-    expect(await c.host.evaluate(() => navigator.clipboard.readText())).toBe(url);
+    expect(await copied(c.host)).toBe(url);
 
     // буфер недоступний: «Скопійовано» не з’являється, посилання стоїть виділеним полем, код поруч
     const bad = await (await browser.newContext(ctxAt(1440, await c.ctx.storageState()))).newPage();

@@ -9,8 +9,10 @@ import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
 import { S } from '../../src/shared/strings/index.ts';
 import type { Mask } from '../../src/games/masks/types.ts';
+import { closeContexts } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 const SHOTS = process.env.E2E_SHOTS;
 type P = { name: string; ctx: BrowserContext; page: Page; id?: string };

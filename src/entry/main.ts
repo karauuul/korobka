@@ -222,7 +222,7 @@ function paintPlate(el: HTMLElement, p: Person) {
   if (p.me) {
     const inp = $<HTMLInputElement>('.nick', el);
     if (document.activeElement !== inp && inp.value !== me.name) inp.value = me.name;
-    $('.nick-l', el).textContent = cleanText(me.name);
+    text($('.nick-l', el), cleanText(me.name));
     fitName(el, cleanText(me.name) || S.yourNick);
     el.classList.toggle('is-ask', st.ask);
   } else {
@@ -240,7 +240,7 @@ function paintPlate(el: HTMLElement, p: Person) {
   paintBricks(el, p.won);
   el.classList.toggle('has-w', w > 0);
   const n = $('.ps-n', el);
-  n.textContent = w ? String(w) : '';
+  text(n, w ? String(w) : '');
   n.setAttribute('aria-label', S.winsAria(w));
 }
 
@@ -270,13 +270,19 @@ function moreEl() {
   return el;
 }
 function paintMore(el: HTMLElement, rest: Person[]) {
-  $('b', el).textContent = `+${rest.length}`;
+  text($('b', el), `+${rest.length}`);
   const sig = rest.slice(0, 3).map((p) => p.key).join();
   const c = $('.pm-c', el);
   if (c.dataset.sig !== sig) { c.dataset.sig = sig; c.innerHTML = rest.slice(0, 3).map((p) => chip(p.avatar, 26)).join(''); }
   el.setAttribute('aria-label', S.moreAria(rest.length));
 }
 
+/** Текст лише коли він інший. Запис того самого міняє текстовий вузол, а WebKit (Safari, усі браузери iPhone), у якого вузол
+ *  під натиском зник до відпускання, click не дає: так поле коду, що втрачало фокус на натиску «Покликати друзів», перемальовувало
+ *  смугу, і кнопка мовчала. */
+function text(el: Element, s: string) {
+  if (el.textContent !== s) el.textContent = s;
+}
 function paintSlot() {
   const el = document.getElementById('slot');
   if (!el) return;
@@ -288,7 +294,7 @@ function paintSlot() {
   else if (!fresh && wasAsk !== st.leaveAsk) A($('.racts', el), [{ transform: 'scale(.97)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: T.tap, easing: EO });
   el.classList.toggle('is-room', r);
   el.classList.toggle('is-err', !!st.err);
-  $('.code-l', el).textContent = st.err || (r ? S.roomLabel : S.codeLabel);
+  text($('.code-l', el), st.err || (r ? S.roomLabel : S.codeLabel));
   const d = r ? code : st.digits, input = $<HTMLInputElement>('#code', el), focused = document.activeElement === input;
   input.readOnly = r;
   input.tabIndex = r ? -1 : 0;
@@ -296,12 +302,12 @@ function paintSlot() {
   $$('.hkey', el).forEach((k, i) => {
     k.classList.toggle('is-on', !!d[i]);
     k.classList.toggle('is-cur', !r && focused && i === d.length && !st.err);
-    if (d[i]) $('b', k).textContent = d[i];   // стерта цифра гасне зі своїм знаком, а не порожньою клавішею
+    if (d[i]) text($('b', k), d[i]);   // стерта цифра гасне зі своїм знаком, а не порожньою клавішею
   });
   $('.hkeys', el).setAttribute('aria-label', r ? S.roomAria(code) : '');
   const call = $('.call', el);
   const label = r ? S.goBack : st.join ? S.joinRoom : S.callFriends;
-  $('span', call).textContent = label;
+  text($('span', call), label);
   call.setAttribute('aria-label', r ? S.backRoomAria(code) : label);
   $('.hcode', el).toggleAttribute('aria-busy', !!pendingCode);
   $('.copy', el).classList.toggle('is-done', st.copied);
@@ -454,7 +460,7 @@ function paintSeats() {
     let badge = go.querySelector('.need');
     if (off) {
       if (!badge) $('span', go).append(badge = Object.assign(document.createElement('i'), { className: 'need num' }));
-      badge.textContent = S.need(need);
+      text(badge, S.need(need));
       go.setAttribute('aria-label', `${S.play}, ${S.needAria(need)}`);
     } else {
       badge?.remove();
@@ -673,7 +679,7 @@ function paintChamps() {
     const fresh = !b.dataset.sig;
     b.dataset.sig = sig;
     $('.cc', b).innerHTML = c.slice(0, 2).map((x) => chip(x.avatar, size, { me: x.me })).join('') + (c.length > 2 ? `<em class="num">+${c.length - 2}</em>` : '');
-    $('b', b).textContent = String(c[0].wins);
+    text($('b', b), String(c[0].wins));
     b.setAttribute('aria-label', S.champAria(GAMES[id].title, c[0].wins));
     if (fresh) pop(b);
   }

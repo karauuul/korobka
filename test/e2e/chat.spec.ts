@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
+import { offlineable, setOffline } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 
@@ -17,6 +18,7 @@ async function player(browser: Browser, name: string, size: [number, number]): P
   const phone = size[0] < 768;
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.addInitScript(() => { (window as { __sfx?: string[] }).__sfx = []; });   // шпигун звуків столу (audio.ts play)
+  await offlineable(ctx);   // у WebKit setOffline сокета не рве
   return { name, ctx, page: await ctx.newPage() };
 }
 async function shot(p: P, name: string) {
@@ -220,12 +222,12 @@ test('чат і реакції столу: лобі й партія, 4 конт�
 
     // перепідключення: Марко без мережі пропускає повідомлення, після повернення історія з ним і лічильник
     await marko.page.keyboard.press('Escape');
-    await marko.ctx.setOffline(true);
+    await setOffline(marko.ctx, true);
     await expect(marko.page.locator('.conn.is-on')).toBeVisible();
     await host.page.locator('.chat__in').fill('поки тебе не було');
     await host.page.keyboard.press('Enter');
     await expect(olia.page.locator('.chat-btn__n')).toHaveText('1');
-    await marko.ctx.setOffline(false);
+    await setOffline(marko.ctx, false);
     await expect(marko.page.locator('.chat-btn__n')).toHaveText('1', { timeout: 15_000 });
     await open(marko);
     await expect(marko.page.locator('.chat__t')).toHaveText(['Привіт <b>усім</b>', 'я дивлюсь', 'поки тебе не було']);

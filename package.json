@@ -13,7 +13,8 @@
     "lint:text": "node scripts/lint-text.ts",
     "lint:css": "node scripts/lint-css.ts",
     "lint:words": "node scripts/lint-words.ts",
-    "e2e": "vite build && playwright test"
+    "e2e": "vite build && playwright test",
+    "e2e:webkit": "vite build && playwright test --browser=webkit"
   },
   "dependencies": {
     "react": "19.3.0",
