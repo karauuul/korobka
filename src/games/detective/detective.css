@@ -166,8 +166,12 @@ button.dc-place--free .dc-place__slot{border-color:var(--dc-amb);color:var(--dc-
 .dc-dos.is-left{opacity:.5}
 .dc-dos[data-me] .dc-dos__n::after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 2px 6px;border-radius:50%;background:var(--t1)}
 /* голосування: досьє це кнопка; обране піднімається в бурштиновому кільці */
-button.dc-dos__in{cursor:pointer}
-@media (hover:hover){button.dc-dos__in:hover{transform:translateY(-2px)}}
+.dc-dos__pick{position:absolute;z-index:2;inset:0;border-radius:inherit;cursor:pointer}
+.dc-dos.is-chosen .dc-dos__pick{z-index:0}
+.dc-dos.is-chosen .dc-dos__cards{position:relative;z-index:1}
+@media (hover:hover){.dc-dos__in:has(>.dc-dos__pick):hover{transform:translateY(-2px)}}
+.dc-dos__in:has(>.dc-dos__pick:focus-visible){outline-color:var(--t1)}
+.dc-dos__pick:focus-visible{outline:0}
 .dc-dos.is-chosen .dc-dos__in{outline-color:var(--dc-amb);transform:translateY(-3px)}
 .dc-dos__tokens{position:absolute;left:10px;bottom:calc(14px + var(--pe));display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 20px)}
 .dc-token{width:18px;height:18px;border-radius:50%;background:var(--av,var(--t2));border:2px solid var(--dc-dos);box-shadow:var(--sh-vol);animation:dc-drop var(--d-slow) var(--ease-pop) backwards}

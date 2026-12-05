@@ -190,8 +190,17 @@ async function round(all: P[], ri: number, shots: boolean) {
   // таємне голосування: кожен детектив обирає досьє; до кінця жодна сторінка не бачить чужих голосів
   const voters = all.filter((_, i) => roles[i] !== 'ap');
   for (const [k, v] of voters.entries()) {
-    const target = v.page.locator('button.dc-dos__in').nth(k % 2);
+    const target = v.page.locator('button.dc-dos__pick').nth(k % 2);
     await target.click();
+    if (k === 0) {
+      // в обраному досьє тап по картці відкриває її на весь екран і не міняє, кого звинувачуєш
+      const accuse = await v.page.getByRole('button', { name: /^Звинуватити: / }).innerText();
+      await v.page.locator('.dc-dos.is-chosen button.dc-card').first().click();
+      await expect(v.page.locator('dialog.dc-zoom')).toBeVisible();
+      await v.page.keyboard.press('Escape');
+      await expect(v.page.locator('dialog.dc-zoom')).toHaveCount(0);
+      await expect(v.page.getByRole('button', { name: /^Звинуватити: / })).toHaveText(accuse);
+    }
     if (shots && k === 0) await shot(v, 'vote');
     await v.page.getByRole('button', { name: /^Звинуватити: / }).click();
     if (k === voters.length - 1) break;   // останній голос одразу дає вердикт

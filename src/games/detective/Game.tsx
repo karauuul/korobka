@@ -515,7 +515,7 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
   const mine = v.phase === 'vote' && v.myVote === p;
   const left = !v.seats.includes(p);
   const card = (pv: PlayView | undefined, k: number) => (pv
-    ? <span key={k} data-card={pv.card ?? undefined} className="dc-dos__slot"><Card id={pv.card} className="dc-dos__c" onOpen={pv.card ? zoomOf(pv.card, p, round) : undefined} label={pv.card ? `${S.dcCard} ${k}` : S.dcFaceDown} /></span>
+    ? <span key={k} data-card={pv.card ?? undefined} className="dc-dos__slot"><Card id={pv.card} className="dc-dos__c" onOpen={pv.card && (!pick || chosen) ? zoomOf(pv.card, p, round) : undefined} label={pv.card ? `${S.dcCard} ${k}` : S.dcFaceDown} /></span>
     : <span key={k} className="dc-dos__slot"><Slot className="dc-dos__c" /></span>);
   const body = <>
     <span className="dc-dos__h">
@@ -532,7 +532,9 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
   </>;
   return (
     <li className={`dc-dos${p === cur ? ' is-cur' : ''}${x ? ' is-x' : ''}${chosen ? ' is-chosen' : ''}${left ? ' is-left' : ''}`} data-me={p === me || undefined}>
-      {pick ? <button type="button" className="dc-dos__in" aria-pressed={chosen} aria-label={m?.name} onClick={pick}>{body}</button> : <div className="dc-dos__in">{body}</div>}
+      {/* голосування: вибір це окрема кнопка поверх досьє (не обгортка: картки самі кнопки перегляду). Перший тап обирає,
+          в обраному досьє кнопка йде під картки, і тап по картці відкриває її на весь екран */}
+      <div className="dc-dos__in">{pick && <button type="button" className="dc-dos__pick" aria-pressed={chosen} aria-label={m?.name} onClick={pick} />}{body}</div>
     </li>
   );
 }
