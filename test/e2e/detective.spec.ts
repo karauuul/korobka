@@ -7,6 +7,9 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
+import { closeContexts } from './support.ts';
+
+test.afterEach(closeContexts);
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 
