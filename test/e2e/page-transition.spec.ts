@@ -201,11 +201,19 @@ test('з профілем з головної в кімнату: плита ст
   await host.goto('/');
   await expect(host.getByRole('button', { name: 'Повернутися' })).toBeVisible();
   await painted(host);
+  // плиту-заступника ставить вбудований скрипт ще до першого кадру кімнати: стежимо від самого початку документа
+  await host.addInitScript(() => {
+    new MutationObserver(() => {
+      const g = document.querySelector<HTMLElement>('.fly-ghost');
+      if (g) (self as unknown as { kbGhost?: string }).kbGhost ??= g.style.background;
+    }).observe(document, { childList: true, subtree: true });
+  });
   await host.getByRole('button', { name: 'Повернутися' }).click();
   await host.waitForURL(url);
   await expect(host.locator('.launch .band__art .art__vt')).toBeVisible();
-  // дошка вилітає: її рух іде (translate/scale), запис польоту прибрано, плита-заступник розтає й зникає
-  expect(await host.evaluate(() => [sessionStorage.getItem('kb-fly'), document.querySelector('.art__vt')!.getAnimations().length > 0 || document.querySelectorAll('.fly-ghost').length === 0])).toEqual([null, true]);
+  // плита була, кольору плити гри; дошка вилітає з неї (рух translate/scale), запис польоту прибрано
+  expect(await host.evaluate(() => (self as unknown as { kbGhost?: string }).kbGhost)).toMatch(/^rgb/);
+  expect(await host.evaluate(() => sessionStorage.getItem('kb-fly'))).toBeNull();
   await expect(host.locator('.fly-ghost')).toHaveCount(0, { timeout: 5000 });
   await settled(host);
   expect(await names(host)).toEqual([]);
