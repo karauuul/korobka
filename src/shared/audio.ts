@@ -64,7 +64,7 @@ export function unlock(): Promise<void> {
     }
   }
   // синтез окремим чанком: головна до першого жесту його не вантажує
-  loading ??= import('./sfx.ts').then((m) => { kit = m; }, () => { loading = null; });
+  loading ??= import('./sfx.ts').then((m) => { kit = m; warm(0); }, () => { loading = null; });
   if (ctx.state !== 'suspended') return Promise.resolve();
   return waking ??= ctx.resume().catch(() => {}).finally(() => { waking = null; });
 }
@@ -86,7 +86,7 @@ const bufs = new Map<Signal, AudioBuffer>();
 let last = -1e9;
 const now = () => performance.now();
 
-function fire(sig: Signal, vol: number) {
+function bufOf(sig: Signal): AudioBuffer {
   const c = ctx!;
   let buf = bufs.get(sig);
   if (!buf) {
@@ -95,6 +95,15 @@ function fire(sig: Signal, vol: number) {
     buf.getChannelData(0).set(s);
     bufs.set(sig, buf);
   }
+  return buf;
+}
+/** Буфери наперед, по одному між кадрами: синтез не стоїть посеред обробника події чи перевороту плитки. */
+function warm(i: number) {
+  if (i < SIGNALS.length) setTimeout(() => { bufOf(SIGNALS[i]); warm(i + 1); }, 16);
+}
+
+function fire(sig: Signal, vol: number) {
+  const c = ctx!, buf = bufOf(sig);
   const src = c.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = 1 + (Math.random() * 2 - 1) * 0.04;   // ±4%: той самий звук двічі не однаковий

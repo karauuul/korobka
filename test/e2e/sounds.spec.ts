@@ -21,12 +21,19 @@ async function ear(browser: Browser, muted = false): Promise<Ear> {
   }, muted);
   return { page: await ctx.newPage(), sfx, src: () => src };
 }
+/** Нейтральний довірений жест (Shift) розблоковує звук; чекаємо чанк синтезу, щоб перший звучний тап не залежав від вікна 300 мс. */
+async function warm(p: Page) {
+  const chunk = p.waitForResponse(/\/assets\/sfx-[\w-]+\.js$/);
+  await p.keyboard.press('Shift');
+  await chunk;
+}
 const code = async (p: Page) => (await p.title()).match(/\d{4}/)![0];
 
 test('головна, шторки й кімната звучать на своїх подіях', async ({ browser }) => {
   const a = await ear(browser);
   await a.page.goto('/');
-  // шторка правил: аркуш виїхав і ліг назад; перший тап і розблоковує звук
+  await warm(a.page);
+  // шторка правил: аркуш виїхав і ліг назад
   await a.page.locator('.gs[data-g="codenames"] .hrules').click();
   await expect(a.page.locator('dialog.rs')).toBeVisible();
   await a.page.keyboard.press('Escape');
@@ -48,6 +55,7 @@ test('головна, шторки й кімната звучать на сво�
   // друг вводить код: штамп у нього; він прийшов: тихий стук у кімнаті
   const b = await ear(browser);
   await b.page.goto('/');
+  await warm(b.page);
   await b.page.fill('#nick', 'Оля');
   await b.page.locator('#code').click();
   await b.page.keyboard.type(await code(a.page));

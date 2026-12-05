@@ -96,7 +96,7 @@ test('звук з першого тапу грає, щойно контекст 
 });
 
 test('синтез: без кліку на краях, без DC, пік у межах, без NaN', () => {
-  for (const sig of SIGNALS) for (const sr of [44100, 48000]) {
+  for (const sig of SIGNALS) for (const sr of [8000, 16000, 44100, 48000]) {
     const s = synth(sig, sr);
     let peak = 0, sum = 0;
     for (const x of s) { assert.ok(Number.isFinite(x), sig); peak = Math.max(peak, Math.abs(x)); sum += x; }

@@ -6,6 +6,7 @@ type Voice = (b: Float32Array, at: number) => void;
 let SR = 48000;
 /** Затухаючий тон (мода тіла): атака a с, спад tau с, висота з’їжджає з f·(1+drop) до f за ~15 мс (удар пружить). */
 const ring = (f: number, tau: number, amp: number, drop = 0, a = 0.0015): Voice => (b, at) => {
+  if (f * (1 + drop) > 0.45 * SR) return;   // вище Найквіста (гарнітура на 8–16 кГц) лише спотворення
   let ph = 0;
   const n = Math.min(b.length - at | 0, tau * 7 * SR | 0);
   for (let i = 0; i < n; i++) {
@@ -23,7 +24,7 @@ const hiss = (f: (t: number) => number, q: number, tau: number, amp: number, a =
   for (let i = 0; i < n; i++) {
     const t = i / SR;
     if (i % 32 === 0) {
-      const w = 2 * Math.PI * f(t) / SR, al = Math.sin(w) / (2 * q), a0 = 1 + al;
+      const w = 2 * Math.PI * Math.min(f(t), 0.45 * SR) / SR, al = Math.sin(w) / (2 * q), a0 = 1 + al;
       b0 = al / a0; a1 = -2 * Math.cos(w) / a0; a2 = (1 - al) / a0;
       if (i % 256 === 0) gt = 1 - grain * Math.random();
     }
@@ -38,8 +39,8 @@ const hiss = (f: (t: number) => number, q: number, tau: number, amp: number, a =
 };
 const at = (s: number, ...vs: Voice[]): Voice => (b, o) => { for (const v of vs) v(b, o + s * SR); };
 /** Дерев’яний удар: моди бруска 1 : 2.76 : 5.4 (верхні гаснуть швидше) і тіло стола; торкання це 3 мс шуму. */
-const knock = (f: number, amp: number, tau = 0.03): Voice => at(0, ring(f, tau, amp, 0.04), ring(f * 2.76, tau / 3, amp * 0.3, 0.02),
-  ring(f * 5.4, tau / 6, amp * 0.12), ring(f / 3.1, tau * 0.7, amp * 0.6, 0.3), hiss(() => f * 3, 0.9, 0.003, amp * 0.9));
+const knock = (f: number, amp: number, tau = 0.03): Voice => at(0, ring(f, tau, amp, 0.04, 4e-4), ring(f * 2.76, tau / 3, amp * 0.45, 0.02, 3e-4),
+  ring(f * 5.4, tau / 6, amp * 0.2, 0, 2e-4), ring(f / 3.1, tau * 0.7, amp * 0.6, 0.3), hiss(() => f * 2, 0.6, 0.004, amp * 3, 3e-4));
 
 /** Рецепти: [тривалість с, пік, голоси]. Пік вирівнює гучність на слух: шум голосніший за тон того самого піку. */
 const RECIPES: Record<Signal, [number, number, Voice[]]> = {
@@ -49,16 +50,16 @@ const RECIPES: Record<Signal, [number, number, Voice[]]> = {
   ]],
   thup: [0.16, 0.6, [ring(115, 0.03, 0.18, 0.5), ring(380, 0.012, 0.2, 0.1), hiss(() => 520, 0.6, 0.022, 3, 0.002)]],
   snap: [0.08, 0.7, [hiss(() => 2300, 0.8, 0.005, 1, 0.0005), at(0.016, hiss(() => 1100, 0.7, 0.008, 0.6, 0.0008), ring(420, 0.008, 0.08))]],
-  wood: [0.12, 0.7, [knock(1250, 1, 0.014)]],
-  tick: [0.06, 0.35, [knock(1900, 1, 0.008)]],
+  wood: [0.12, 0.9, [knock(1250, 1, 0.014)]],
+  tick: [0.06, 0.6, [knock(1900, 1, 0.008)]],
   stamp: [0.2, 0.9, [ring(82, 0.03, 0.2, 0.9), ring(480, 0.018, 0.5, 0.15), hiss(() => 380, 0.7, 0.025, 3.5, 0.0015), hiss(() => 2600, 1, 0.002, 1, 0.0004)]],
   knock: [0.26, 0.9, [knock(660, 1, 0.03), at(0.12, knock(880, 1, 0.03))]],
-  tuk: [0.14, 0.5, [knock(520, 1, 0.025)]],
+  tuk: [0.14, 0.6, [knock(520, 1, 0.025)]],
   shuffle: [0.38, 0.6, [
     hiss((t) => 800 + 700 * t / 0.25, 0.9, 0.12, 3, 0.03, 0.75, 0.25),
     at(0.24, ring(150, 0.03, 0.15, 0.4), hiss(() => 600, 0.7, 0.02, 2.5, 0.002)),
   ]],
-  end: [0.5, 0.65, [knock(784, 1, 0.035), at(0.11, knock(988, 1, 0.035)), at(0.22, knock(1175, 1, 0.045))]],
+  end: [0.5, 0.7, [knock(740, 1, 0.035), at(0.11, knock(860, 1, 0.035)), at(0.22, knock(1080, 1, 0.045))]],
 };
 
 /** Семпли сигналу з частотою sr: без DC (фільтр 30 Гц), м’який вхід і хвіст, пік рецепта. */
