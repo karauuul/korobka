@@ -1,4 +1,4 @@
-// Правила Змовника (docs/spec.md 6.2, decisions-log 2026-12-05) і подяки художникам колоди (deck/v1/manifest.json).
+// Правила Змовника (docs/spec.md 6.2, decisions-log 2026-12-05) і подяки художникам колоди (docs/deck-v1.json).
 import type { GameGuide } from '../guide.ts';
 
 export const guide: GameGuide = {
