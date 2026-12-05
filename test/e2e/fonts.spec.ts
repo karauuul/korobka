@@ -2,9 +2,11 @@
 // а коли шрифт приходить, нічого не стрибає: кегль плиток з таблиць метрик той самий, дошка й плити на місці, слова в плитках.
 import { expect, test, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
+import { closeContexts } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 let server: ViteDevServer;
 let fx = '';
@@ -56,7 +58,8 @@ const tiles = (page: Page) => page.evaluate(() => {
 });
 
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
-  test(`дошка ${width}: текст видно до шрифту, кегль і дошка ті самі після`, async ({ browser }) => {
+  test(`дошка ${width}: текст видно до шрифту, кегль і дошка ті самі після`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'знімок області до шрифтів лише через CDP (Chromium)');
     const phone = width < 768;
     const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
     const page = await ctx.newPage();
@@ -79,7 +82,8 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
 }
 
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
-  test(`головна ${width}: текст видно до шрифту, плити й рядки не стрибають`, async ({ browser }) => {
+  test(`головна ${width}: текст видно до шрифту, плити й рядки не стрибають`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'знімок області до шрифтів лише через CDP (Chromium)');
     const phone = width < 768;
     const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
     await ctx.addInitScript(() => sessionStorage.setItem('kb-in', '1'));

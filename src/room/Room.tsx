@@ -12,7 +12,7 @@ import { Bar, HostMenu, MBar, PlayerMenu } from './Capsule.tsx';
 import { ChatPanel, TableFx } from './Chat.tsx';
 import type { HostAction } from './game-props.ts';
 import { endKey, latch } from './end-notice.ts';
-import { endScope, gameView, hostActionsOf, playerActionsOf, sinceTap, statusOf, turnOf } from './games.ts';
+import { endScope, gameView, hostActionsOf, playerActionsOf, reload, sinceTap, statusOf, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { drop } from '../shared/fly.ts';
@@ -74,7 +74,7 @@ function Retry() {
   return (
     <div className="wait wait--now wait--retry">
       <i className="spark spark--load" aria-hidden="true" />
-      <button className="btn btn--secondary btn--icon" type="button" aria-label={S.retry} ref={ref} onClick={() => location.reload()}><i className="i i-retry" /></button>
+      <button className="btn btn--secondary btn--icon" type="button" aria-label={S.retry} ref={ref} onClick={() => void reload()}><i className="i i-retry" /></button>
     </div>
   );
 }

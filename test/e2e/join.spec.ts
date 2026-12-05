@@ -1,8 +1,10 @@
 import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
 import WebSocket from 'ws';
+import { closeContexts } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 // Вхід за посиланням (ідея 03): нік, Enter, і ти за столом. Справжній сервер і сокети.
 /** Аудіо «твій хід» з цієї сторінки: скільки AudioContext створено і чи він грає (play() мовчить без running). */

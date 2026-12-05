@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { start } from '../../src/server/main.ts';
+import { closeContexts } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 // Перетягування блоків головної (blocks.ts): картки людей, смуга коду, ігри. Розкладка глядача живе в localStorage (kb-lay).
 let srv: Awaited<ReturnType<typeof start>>, dataDir = '', base = '';
@@ -135,8 +137,9 @@ test('Ctrl і тягти мишкою: значок клавіші, пігулк
   await p.locator('.gs[data-g="codenames"] .gs-open').click();
   await expect(p.locator('.gs:visible')).toHaveCount(1);
 
-  // з клавішею: значок унизу, пігулка з назвою блока їде за курсором, ціль вдавлена
-  await p.keyboard.down('Control');
+  // з клавішею: значок унизу, пігулка з назвою блока їде за курсором, ціль вдавлена. На Mac клавіша ⌘, як у застосунку (blocks.ts)
+  const key = (await p.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))) ? 'Meta' : 'Control';
+  await p.keyboard.down(key);
   await expect(p.locator('.kbd-b')).toBeVisible();
   await p.mouse.move(...mid(b0.people));
   await p.mouse.down();
@@ -145,7 +148,7 @@ test('Ctrl і тягти мишкою: значок клавіші, пігулк
   await expect(p.locator('.drag-p')).toHaveText('Друзі');
   await expect(p.locator('#games')).toHaveClass(/is-target/);
   await p.mouse.up();
-  await p.keyboard.up('Control');
+  await p.keyboard.up(key);
   await expect(p.locator('.kbd-b')).toBeHidden();
   await expect(p.locator('.drag-p')).toBeHidden();
   await expect.poll(async () => { const b = await blocks(p); return b.games.l < b.people.l; }).toBe(true);
@@ -154,13 +157,13 @@ test('Ctrl і тягти мишкою: значок клавіші, пігулк
 
   // кинули картки на смугу коду: міняються між собою; перезавантаження лишає все як є
   const b1 = await blocks(p);
-  await p.keyboard.down('Control');
+  await p.keyboard.down(key);
   // смугу беремо за її поле над кодом: саме поле вводу коду лишається полем вводу й блок не тягне
   await p.mouse.move(b1.invite.l + 70, b1.invite.t + 9);
   await p.mouse.down();
   await p.mouse.move(...mid(b1.people), { steps: 8 });
   await p.mouse.up();
-  await p.keyboard.up('Control');
+  await p.keyboard.up(key);
   await expect.poll(async () => { const b = await blocks(p); return b.invite.t < b.people.t; }).toBe(true);
   await p.reload();
   await expect(p.locator('.ps')).toHaveCount(1);
@@ -168,18 +171,19 @@ test('Ctrl і тягти мишкою: значок клавіші, пігулк
   expect(b2.games.l < b2.people.l && b2.invite.t < b2.people.t).toBe(true);
 
   // Escape під час перетягування скасовує
-  await p.keyboard.down('Control');
+  await p.keyboard.down(key);
   await p.mouse.move(...mid(b2.games));
   await p.mouse.down();
   await p.mouse.move(...mid(b2.people), { steps: 8 });
   await p.keyboard.press('Escape');
   await p.mouse.up();
-  await p.keyboard.up('Control');
+  await p.keyboard.up(key);
   expect(await blocks(p)).toEqual(b2);
   await ctx.close();
 });
 
-test('телефон: довге натискання тягне блок, короткий дотик лишається звичайним', async ({ browser }) => {
+test('телефон: довге натискання тягне блок, короткий дотик лишається звичайним', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'дотик з утриманням лише через CDP (Chromium)');
   const ctx = await browser.newContext({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const p = await ctx.newPage();
   await p.goto('/');

@@ -5,14 +5,18 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { start } from '../../src/server/main.ts';
 import { S } from '../../src/shared/strings/index.ts';
+import { clipboard, closeContexts, copied, offlineable, setOffline } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 // Кімната (spec v2 етап 3): створити, другий контекст за посиланням, обидва бачать одне одного,
 // зміна профілю наживо, той, хто керує, обирає гру, гість не запускає, передача керування. Справжній сервер і сокети.
 test('кімната на двох: посилання, живий профіль, вибір гри', async ({ browser }) => {
-  const host = await (await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })).newPage();
+  const hctx = await browser.newContext();
+  await clipboard(hctx);
+  const host = await hctx.newPage();
   await host.goto('/');
   await host.fill('#nick', 'Іван');
   await host.getByRole('button', { name: 'Покликати друзів' }).click();
@@ -61,11 +65,11 @@ test('кімната на двох: посилання, живий профіл�
   await expect(host.locator('.lob-dock .btn--primary')).toHaveText('Ще 2 гравці');
   // «Запросити» в шапці копіює посилання на кімнату
   const invite = host.locator('.bar .invite .btn');
-  await host.evaluate(() => navigator.clipboard.writeText(''));
+  await copied(host, true);
   await invite.click();
   await expect(invite.locator('.i-check')).toHaveCount(1);
   await expect(host.locator('.bar .invite [role="status"]')).toHaveText('Скопійовано');
-  expect(await host.evaluate(() => navigator.clipboard.readText())).toBe(url);
+  expect(await copied(host)).toBe(url);
 
   // меню гравця з його місця: той, хто керує, передає керування; запуск переходить до гостя
   await host.locator('button.place', { hasText: 'Ольга' }).click();
@@ -144,7 +148,9 @@ async function bot(baseURL: string, room: string, name: string) {
 }
 
 async function hostRoom(browser: Browser, opts: BrowserContextOptions, clock = false) {
-  const page = await (await browser.newContext(opts)).newPage();
+  const ctx = await browser.newContext(opts);
+  await offlineable(ctx);
+  const page = await ctx.newPage();
   await page.goto('/');
   await page.fill('#nick', 'Іван');
   await page.getByRole('button', { name: 'Покликати друзів' }).first().click();
@@ -390,7 +396,8 @@ test('підсумки аркушем: «Вирішує» за короною, �
     await handle.click();
     await expect(handle).toHaveAttribute('aria-expanded', 'false');
     await expect(guest.locator('.res__in')).toHaveAttribute('inert', '');
-    await expect.poll(async () => Math.round((await box()).top)).toBe(553 - 56);
+    // WebKit ставить згорнутий аркуш на цілий піксель (497.5 замість 497): ручка 55.5 px, щілини під ним немає
+    await expect.poll(async () => Math.abs((await box()).top - (553 - 56))).toBeLessThanOrEqual(0.5);
     await expect(guest.locator('.res__line')).toBeVisible();
     await handle.click();
     await expect(handle).toHaveAttribute('aria-expanded', 'true');
@@ -447,7 +454,8 @@ test('шапка телефону того, хто керує, на 320 і 375: 
     for (const width of [320, 375]) {
       await page.setViewportSize({ width, height: 640 });
       await expect.poll(() => page.locator('.mbar button, .mbar a').count()).toBe(n);
-      const r = await page.evaluate(() => {
+      // poll: місця тих, хто щойно сів, ще летять у свої команди (translate), і на мить виходять за край
+      await expect.poll(() => page.evaluate(() => {
         const els = [...document.querySelectorAll<HTMLElement>('.mbar button, .mbar a, .mbar .code-inline, .mbar .logo')]
           .filter((e) => e.getBoundingClientRect().width > 0);
         const box = (e: HTMLElement) => e.getBoundingClientRect();
@@ -460,8 +468,7 @@ test('шапка телефону того, хто керує, на 320 і 375: 
         const small = [...document.querySelectorAll<HTMLElement>('.mbar button, .mbar a')].filter((e) => box(e).width > 0 && (box(e).width < 44 || box(e).height < 44)).map((e) => e.className);
         const out = els.filter((e) => box(e).left < 0 || box(e).right > innerWidth).map((e) => e.className);
         return { hit, small, out, scroll: document.documentElement.scrollWidth - innerWidth };
-      });
-      expect(r, `${step}, ${width}`).toEqual({ hit: [], small: [], out: [], scroll: 0 });
+      }), { message: `${step}, ${width}` }).toEqual({ hit: [], small: [], out: [], scroll: 0 });
     }
     await page.setViewportSize({ width: 375, height: 640 });
   };
@@ -652,6 +659,31 @@ test('меню корони й меню гравця в партії: вікно
   }
 });
 
+// Вийшли з кімнати, поки чанк гри ще в дорозі: WebKit на початку навігації скасовує завантаження старої сторінки, і скасований чанк
+// приходить як vite:preloadError. Автоматичне перезавантаження тоді перебивало вихід, і кімната відкривалась знову
+test('вихід з кімнати, поки чанк гри в дорозі, не повертає в кімнату', async ({ browser }) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-leave-'));
+  const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
+  const ctx = await browser.newContext({ baseURL: base });
+  try {
+    await ctx.route(/\/assets\/Game-[^/]*\.js$/, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue().catch(() => {}); });
+    const page = await ctx.newPage();
+    await page.goto('/');
+    await page.fill('#nick', 'Іван');
+    const asked = page.waitForRequest(/\/assets\/Game-[^/]*\.js$/);
+    await page.getByRole('button', { name: 'Покликати друзів' }).click();
+    await page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
+    await asked;
+    await page.goto('/');
+    await page.waitForTimeout(2500);   // чанк, що мав прийти, уже пройшов би
+    expect(new URL(page.url()).pathname).toBe('/');
+  } finally {
+    await ctx.close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 // Чанк гри тепер двері кімнати (кімната це підготовка гри): не завантажився й після автоматичного перезавантаження, тож знак
 // з повтором під шапкою; повтор жестом людини відкриває кімнату
 test('чанк гри не вантажиться: знак з повтором, повтор відкриває кімнату', async ({ browser }) => {
@@ -740,7 +772,7 @@ test.describe('смуга зв’язку', () => {
       expect(await opacity(conn)()).toBe('0');
 
       await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
-      await page.context().setOffline(true);
+      await setOffline(page, true);
       await page.clock.runFor(1400);
       await expect(conn).not.toHaveClass(/\bis-on\b/);   // швидкий обрив не блимає
       await page.clock.runFor(200);
@@ -758,7 +790,7 @@ test.describe('смуга зв’язку', () => {
       expect(strip.y + strip.height).toBeLessThanOrEqual(bar.y + bar.height);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
-      await page.context().setOffline(false);
+      await setOffline(page, false);
       await expect(conn).toHaveClass(/\bis-on\b.*\bconn--back\b/);
       await expect(conn.getByRole('img', { name: S.online })).toBeVisible();
       await expect(conn).toHaveText('');
@@ -788,7 +820,7 @@ test.describe('смуга зв’язку', () => {
     const before = await boxes(page, qs);
     await cta.focus();
 
-    await page.context().setOffline(true);
+    await setOffline(page, true);
     await expect(conn).toHaveText(S.offline);
     await expect(room).toHaveAttribute('inert', '');
     await expect.poll(opacity(page.locator('main.launch'))).toBe('0.7');
@@ -796,7 +828,7 @@ test.describe('смуга зв’язку', () => {
     expect(await covered(page), 'смуга на видимому').toEqual([]);
     const [strip, bar] = (await boxes(page, ['.conn', '.bar'])) as Box[];
     expect(strip.y + strip.height).toBeLessThanOrEqual(bar.y + bar.height);
-    await page.context().setOffline(false);
+    await setOffline(page, false);
     await expect(conn).toHaveClass(/\bis-on\b.*\bconn--back\b/);
     expect(await covered(page), 'м’ятна смуга на видимому').toEqual([]);
     await expect(room).not.toHaveAttribute('inert', '');
@@ -827,14 +859,14 @@ test.describe('смуга зв’язку', () => {
     const conn = page.locator('.conn'), room = page.locator('.play');
     await expect(page.locator('main.launch')).toBeVisible();
     await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
-    await page.context().setOffline(true);
+    await setOffline(page, true);
     await page.clock.runFor(1600);
     await expect(conn).toHaveClass(/\bis-on\b.*\bconn--off\b/);
-    await page.context().setOffline(false);
+    await setOffline(page, false);
     await expect(conn).toHaveClass(/\bis-on\b.*\bconn--back\b/);
     await expect(room).not.toHaveAttribute('inert', '');
     await page.clock.runFor(500);
-    await page.context().setOffline(true);
+    await setOffline(page, true);
     await expect(conn).not.toHaveClass(/\bis-on\b/);
     await page.clock.runFor(1400);
     await expect(conn).not.toHaveClass(/\bis-on\b/);

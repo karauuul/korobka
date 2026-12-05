@@ -7,9 +7,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { start } from '../../src/server/main.ts';
+import { closeContexts } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 type Rec = { old: Record<string, number>; new: Record<string, number> | null; ready: string; finished: string; wait: number; render: number; groups: number; wide: number };
 
@@ -118,7 +120,8 @@ function names(m: Record<string, number> | null, avs: number) {
 }
 
 for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
-  test(`екрани кімнати переходом, ${label}: імена унікальні, натиск посеред переходу доходить`, async ({ browser }) => {
+  test(`екрани кімнати переходом, ${label}: імена унікальні, натиск посеред переходу доходить`, async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'уповільнення анімацій лише через CDP (Chromium)');
     test.setTimeout(90_000);
     const phone = label === '390';
     const { page, close } = await table(browser, opts);
@@ -211,7 +214,8 @@ test('reduced motion і прихована вкладка: екран міняє
   }
 });
 
-test('reduced motion посеред переходу: перехід обривається до кінцевого кадру', async ({ browser }) => {
+test('reduced motion посеред переходу: перехід обривається до кінцевого кадру', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'уповільнення анімацій лише через CDP (Chromium)');
   test.setTimeout(60_000);
   const { page, close } = await table(browser, DESK);
   try {

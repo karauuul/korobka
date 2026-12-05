@@ -7,8 +7,10 @@ import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
 import { similarOnBoard } from '../../src/games/codenames/clue.ts';
 import { ownWord } from '../../src/games/codenames/words.ts';
+import { closeContexts } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 type P = { name: string; ctx: BrowserContext; page: Page; phone: boolean };
 type Team = 'a' | 'b';

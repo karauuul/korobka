@@ -8,9 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
 import { S } from '../../src/shared/strings/index.ts';
+import { closeContexts, offlineable, setOffline } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
 
 const SHOTS = process.env.E2E_SHOTS;
 const SIZES = [[1440, 900], [390, 844]] as const;
@@ -35,6 +37,7 @@ async function shot(p: P, name: string) {
 
 async function player(browser: Browser, name: string, phone: boolean): Promise<P> {
   const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
+  await offlineable(ctx);
   // сигнал «твій хід» рахуємо за вібрацією: стук іде з тим самим викликом, але без жесту AudioContext мовчить
   await ctx.addInitScript(() => {
     (window as { __sfx?: string[] }).__sfx = [];   // шпигун звуків столу (audio.ts play)
@@ -266,7 +269,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     expect(f1[1][1], 'переворот на всю тривалість --d-hero').toBeGreaterThanOrEqual(600);
 
     // обрив: сокет падає одразу, рядок зв’язку за 1.5 с, гра під inert; хід іде без нього
-    await g2.ctx.setOffline(true);
+    await setOffline(g2.ctx, true);
     await expect(g2.page.locator('.conn')).toHaveText(OFFLINE);
     await expect(g2.page.locator('.play')).toHaveAttribute('inert', '');
     await guessByKeys(g1, cap1, t1[1], [g1, cap1, cap2]);
@@ -274,7 +277,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // скрінрідер чує, чия плитка: прихований текст у рядку статусу
     await expect(g1.page.locator('.cn-say')).toContainText(`: ${first === 'a' ? 'помаранчеві' : 'сині'}`);
     await shot(g2, '07-offline');
-    await g2.ctx.setOffline(false);
+    await setOffline(g2.ctx, false);
     await expect(g2.page.locator('.conn')).toHaveText('');
     await expect(tile(g2, t1[1])).toHaveClass(REVEALED);
     await expect(g2.page.locator('.play')).not.toHaveAttribute('inert', '');
@@ -315,14 +318,14 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     const t2 = (await keys(cap2)).flatMap((k, i) => (k === second ? [i] : []));
     expect(t2).toHaveLength(8);
     // хід g2 настав, поки його не було на зв’язку: перший знімок нового сокета не стукає
-    await g2.ctx.setOffline(true);
+    await setOffline(g2.ctx, true);
     await expect(g2.page.locator('.conn')).toHaveText(OFFLINE);
     await giveClue(cap2, t2, 'велосипедист', [], '08-clue-captain-2');   // без g2 смуга каже «Нікому відгадувати», «Спроб» немає
     // нова підказка: подій для скрінрідера немає, але останнє відкриття з ключем лишається читабельним рядком логу (рев’ю #10)
     await expect(g1.page.locator('.cn-say')).toHaveText('');
     await expect(g1.page.locator('.log')).not.toHaveAttribute('aria-hidden', 'true');
     await expect(g1.page.locator('.log')).toContainText(`, ${first === 'a' ? 'помаранчеві' : 'сині'}`);
-    await g2.ctx.setOffline(false);
+    await setOffline(g2.ctx, false);
     await expect(g2.page.locator('.conn')).toHaveText('');
     for (const p of all) await clueFits(p, 'велосипедист');
     expect(await buzz(g2)).toBe(0);

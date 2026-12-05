@@ -43,6 +43,17 @@ export function pending(id: GameId): Promise<unknown> | null {
   return load(id).then(() => {}, () => {});
 }
 
+/** Перезавантаження після чанка, що не завантажився. WebKit (Safari, а на iPhone усі браузери) тримає такий модуль у кеші пам’яті:
+ *  після reload і навіть переходу між сторінками він файла не просить, а одразу падає, і повтор нічого не дає, поки вкладку не закрито.
+ *  Перезапит з cache: 'reload' міняє запис у кеші. Адреси чанків ігор лише в тексті завантажувачів glob (`() => import("./Game-….js")`):
+ *  обірваний запит запису в resource timing не лишає. Звідти ж решта /assets/ сторінки (стилі гри, спільні чанки). Це лише шлях невдачі */
+export async function reload(auto = false) {
+  const games = Object.values(MODULES).flatMap((f) => [...String(f).matchAll(/import\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => new URL(m[1], import.meta.url).href));
+  const seen = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /^\/assets\/[^/]+\.(?:js|css)$/.test(new URL(u).pathname));
+  await Promise.all([...new Set([...games, ...seen])].map((u) => fetch(u, { cache: 'reload', signal: AbortSignal.timeout(8000) }).catch(() => {})));
+  if (!(auto && leaving)) location.reload();   // поки перезапитували, сторінку почали покидати: перехід не перебиваємо
+}
+
 /** Перезавантаження раз на збірку: чанк, що не вантажиться й після нього, сторінку не зациклює. */
 let reloading = false;
 function reloadOnce() {
@@ -50,14 +61,20 @@ function reloadOnce() {
     if (sessionStorage.getItem('kb_reload') === __BUILD__) return false;
     sessionStorage.setItem('kb_reload', __BUILD__);
   } catch { return false; }
-  location.reload();
+  void reload(true);
   return (reloading = true);
 }
 const never = () => new Promise<never>(() => {});
 
+/** Сторінку покидають: WebKit на початку нової навігації одразу скасовує завантаження старої, і скасований чанк приходить як
+ *  vite:preloadError. Перезавантаження тоді перебило б перехід (вийшов з кімнати, а вона відкрилась знову). Слухач лише поки чанк
+ *  потрібен екрану, інакше beforeunload завжди висів би на сторінці */
+let leaving = false;
+const onLeave = () => { leaving = true; };
+
 /** vite:preloadError (чанк старої збірки зник після деплою, обрив): невдалий прогрів мовчить, а коли чанк потрібен екрану, перезавантаження. */
 export function onPreloadError(e: Event) {
-  if (NEED.size) return void reloadOnce();
+  if (NEED.size) return void (leaving || reloadOnce());
   spoiled = true;
   e.preventDefault();
 }
@@ -73,7 +90,11 @@ export function gameView(id: GameId): GameView | null {
       // без автоматичного перезавантаження невдача доходить до Guard (Room.tsx): знак і повтор, а не гра без стилів чи вічне очікування
       if (spoiled) return reloadOnce() ? never() : Promise.reject(new Error(id));
       NEED.add(id);
-      return load(id).finally(() => NEED.delete(id)).catch((e) => (reloading ? never() : Promise.reject(e)));
+      addEventListener('beforeunload', onLeave);
+      return load(id).finally(() => {
+        NEED.delete(id);
+        if (!NEED.size) removeEventListener('beforeunload', onLeave);
+      }).catch((e) => (reloading ? never() : Promise.reject(e)));
     }));
   }
   return LAZY.get(id)!;
