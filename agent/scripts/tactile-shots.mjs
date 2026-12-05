@@ -1,6 +1,6 @@
 // Знімки головної, кімнати й гри для брифу home-tactile. Свій сервер на вільному порту з тимчасовою БД; dist має бути
 // зібраний (npm run build). Запуск: node agent/scripts/tactile-shots.mjs <OUT> [фільтр]
-// Головна: 6 розмірів × (без кімнати, 0, 1, 3, 5, 8, 12 друзів), «Усі ігри», кожна розкладка блоків з localStorage (kb-lay),
+// Головна: 6 розмірів × (без кімнати, 0, 1, 2, 3, 5, 8, 12 друзів), довгі ніки, гість (вхід Google увімкнено), «Усі ігри», кожна розкладка блоків з localStorage (kb-lay),
 // зіпсований запис, профіль, новачок. Далі кімната (1 і 4 людини), склад команд і дошка Кодових імен.
 import { chromium } from '@playwright/test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -84,7 +84,7 @@ try {
     await f.page.goto(`${base}/r/${id}`);
     await f.page.waitForSelector('main');
     friends.push(f);
-    if ([1, 3, 5, 8, 12].includes(i + 1)) await homes(i + 1);
+    if ([1, 2, 3, 5, 8, 12].includes(i + 1)) await homes(i + 1);
     if (i + 1 === 3) {
       // три друзі: усі ігри плитками, кожна розкладка блоків, кімната й гра
       for (const w of [1440, 390]) {
@@ -129,6 +129,40 @@ try {
     await shot(ph, 'game-390-board', true);
     await ph.context().close();
   } catch (e) { log.push(`гра: ${e.message.split('\n')[0]}`); }
+  // 4. довгі ніки: мій і чотирьох друзів, на 1440, 1024 і 390
+  try {
+    const LONG = ['Олександра-Вікторія Ж', 'Найдовшийнікбезпробілу', 'Maximilian_the_Great', 'Ян'];
+    const boss = await person({ name: 'Володимир Великий 2', avatar: { c: 5, s: 'arch', p: 'dots' } });
+    const id3 = await boss.page.evaluate(async () => (await (await fetch('/api/rooms', { method: 'POST' })).json()).id);
+    await boss.page.goto(`${base}/r/${id3}`);
+    await boss.page.waitForSelector('main');
+    for (let i = 0; i < LONG.length; i++) {
+      const f = await person({ name: LONG[i], avatar: { c: CL[i], s: SH[i], p: PT[i] } });
+      await f.page.goto(`${base}/r/${id3}`);
+      await f.page.waitForSelector('main');
+    }
+    for (const w of [1440, 1024, 390]) { const p = await view(boss, w); await shot(p, `home-${w}-long`, full(w)); await p.context().close(); }
+  } catch (e) { log.push(`довгі ніки: ${e.message.split('\n')[0]}`); }
+  // 5. гість: окремий сервер з увімкненим входом Google (кнопка в шапці й у профілі)
+  try {
+    const dir2 = mkdtempSync(join(tmpdir(), 'korobka-tactile-g-'));
+    const srv2 = await start({ port: 0, dataDir: dir2, google: { clientId: 'x', clientSecret: 'y', authUrl: 'http://127.0.0.1:9/a', tokenUrl: 'http://127.0.0.1:9/t', issuers: ['x'] } });
+    const b2 = `http://127.0.0.1:${srv2.port}`;
+    for (const w of [1440, 390]) {
+      const ctx = await ctxOf(w);
+      const page = await ctx.newPage();
+      await page.goto(b2 + '/');
+      await page.evaluate(async (b) => { localStorage.setItem('kb_profile', JSON.stringify(b)); await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); }, IVAN);
+      await page.goto(b2 + '/');
+      await page.waitForSelector('.gs');
+      await shot(page, `home-${w}-guest`, full(w));
+      await page.locator('[data-act="acct"]').click();
+      await shot(page, `profile-${w}-guest`);
+      await ctx.close();
+    }
+    await srv2.close?.();
+    rmSync(dir2, { recursive: true, force: true });
+  } catch (e) { log.push(`гість: ${e.message.split('\n')[0]}`); }
 } finally {
   await browser.close();
   await srv.close?.();

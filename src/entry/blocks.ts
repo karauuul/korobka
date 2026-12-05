@@ -30,7 +30,7 @@ export function dropped(s: Lay, a: BlockId, b: BlockId): Lay {
 
 /** Сітка з розкладки: області (grid-template-areas), колонки й ряди назвами, розміри яких ставить сторінка.
  *  wide: картки людей і смуга коду одна над одною (left), ігри на весь зріст з другого боку. Вужче все рядами (one).
- *  Сам на сам розкладка та сама: у ряду одна картка. */
+ *  Сам на сам розкладка та сама: у ряду одна моя картка завширшки зі смугу коду. */
 export function grid(s: Lay, wide: boolean) {
   const pi = s.top ? ['invite', 'people'] : ['people', 'invite'], gl = s.side === 'l';
   const cols = wide ? (gl ? ['games', 'left'] : ['left', 'games']) : ['one'];
