@@ -1,7 +1,8 @@
-// Головна (/): «Друзі на весь зріст» (home-final, порт прототипу home-pitch/zrist-v2). Зліва плити людей: моя з ніком і
-// кольором, далі друзі чинної кімнати, у кінці місце для друга з кодом кімнати й «Покликати друзів». Справа ігри з маніфесту:
-// плита на весь зріст, у Кодових іменах прев’ю-хід. Повна гра лише в кімнаті (/r/:id); головна сама кімнати не тримає й
-// сокета не відкриває: «Покликати друзів», «Грати» і код ведуть туди, а повернення того самого вечора бере кімнату з boot.
+// Головна (/): три блоки одного зросту, які глядач переставляє сам (blocks.ts). «Ти»: моя плита з ніком і кольором, поруч
+// друзі чинної кімнати окремими плитами. «Компанія»: місця під друзів, великий код кімнати, «Покликати друзів» і посилання.
+// «Ігри»: одна вибрана гра з маніфесту на весь блок (прев’ю-хід, учасники, «Грати») і перемикач ігор у її шапці; він же відкриває всі ігри плитками. Повна гра лише в кімнаті (/r/:id); головна сама
+// кімнати не тримає й сокета не відкриває: «Покликати друзів», «Грати» і код ведуть туди, а повернення того самого вечора бере
+// кімнату з boot.
 import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
 import { canVibrate, isMuted, isStill, setMuted, setStill } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
@@ -14,6 +15,7 @@ import { cleanText, clipNick, isCode, nickParts, roomCode, roomLink } from '../s
 import { GAMES, GAME_IDS, type GameId, type GameMeta } from '../games/meta.ts';
 import { homeOf, type Preview } from '../games/home.ts';
 import { chip, googleMark, ic, plateGlyph } from './chips.ts';
+import { grid, loadOrder, saveOrder, setupDrag, swapped, type BlockId } from './blocks.ts';
 import { layout, type Layout } from './layout.ts';
 import { closeSheet, openSheet, paintSheet, setupSheet, sheetOpen } from './sheet.ts';
 
@@ -46,8 +48,12 @@ const st = {
   /** Живий код, що чекає ніка: помаранчева кнопка тоді «Зайти» в неї, а не нова кімната (council fable 11). */
   join: '', joinId: '',
   done: false,                   // прев’ю-хід зіграно: плита пропонує грати з друзями
+  /** Блок ігор: вибрана гра на весь блок; null показує всі плитками. */
+  game: null as GameId | null,
 };
 let L: Layout;
+/** Порядок блоків цього глядача (blocks.ts). */
+let order = loadOrder();
 const phone = () => L?.M === 'phone';
 const inRoom = () => !!st.room;
 
@@ -103,7 +109,7 @@ async function go(url: string) {
 }
 
 // ---------- плити людей ----------
-const peopleBox = $('#people'), gamesBox = $('#games');
+const stage = $('#stage'), peopleBox = $('#people'), inviteBox = $('#invite'), gamesBox = $('#games');
 
 function plateEl(p: Person) {
   const el = document.createElement('div');
@@ -180,14 +186,22 @@ function slotEl() {
   const el = document.createElement('div');
   el.className = 'slot';
   el.id = 'slot';
-  el.innerHTML = `<div class="slot-top"><span class="hole">${PLUS}</span></div>` +
-    `<label class="hcode"><span class="code-l" id="code-l" aria-live="polite"></span><span class="hkeys">${'<i class="hkey"><b></b></i>'.repeat(4)}` +
+  el.innerHTML = `<span class="cseats"></span><label class="hcode"><span class="code-l" id="code-l" aria-live="polite"></span><span class="hkeys">${'<i class="hkey"><b></b></i>'.repeat(4)}` +
     `<input class="code-in" id="code" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="go" aria-labelledby="code-l"></span></label>` +
     `<button class="call" type="button" data-act="call"><span></span></button>` +
     `<span class="racts"><button class="copy" type="button" data-act="copy" aria-label="${S.copyLink}"><span class="cp-a">${ic('link', 20)}<em class="cp-l">${S.copyLink}</em><em class="cp-s">${S.linkShort}</em></span>` +
     `<span class="cp-b">${ic('check', 20, 2.6)}<em>${S.copied}</em></span></button>` +
     `<input class="slot-url" readonly aria-label="${S.copyLink}" hidden>` +
     `<button class="leave" type="button" data-act="leave" aria-label="${S.leave}">${EXIT}<em>${S.leaveShort}</em><em class="lv-s">${S.leaveSure}</em></button></span>`;
+  return el;
+}
+/** Місце під друга, якого ще бракує до гри: маленьке вдавлене гніздо під фішку в блоці «Компанія»; тап кличе друзів. */
+function seatEl() {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'seat';
+  el.dataset.act = 'seat';
+  el.innerHTML = PLUS;
   return el;
 }
 /** Плита «+N»: ті, хто не вліз у ряд; відкриває список усіх у кімнаті. */
@@ -230,7 +244,6 @@ function paintSlot() {
   $('span', call).textContent = label;
   call.setAttribute('aria-label', r ? S.backRoomAria(code) : label);
   $('.hcode', el).toggleAttribute('aria-busy', !!pendingCode);
-  el.classList.toggle('is-row', !!L?.row);
   $('.copy', el).classList.toggle('is-done', st.copied);
   el.classList.toggle('is-manual', !!st.manual);
   el.classList.toggle('is-leave', st.leaveAsk);
@@ -260,9 +273,12 @@ function syncPeople(anim = false) {
     if (at !== el) peopleBox.insertBefore(el, at ?? null);
     if (p) paintPlate(el, p); else paintMore(el, rest);
   });
-  let slot = document.getElementById('slot');
-  if (!slot) slot = slotEl();
-  if (peopleBox.lastElementChild !== slot) peopleBox.appendChild(slot);
+  if (!document.getElementById('slot')) inviteBox.appendChild(slotEl());
+  // місця під друзів, яких бракує до гри (щонайменше одне): друг заходить окремою плитою, місць стає менше
+  const box = $('.cseats', inviteBox), want = Math.max(1, NEED - all.length);
+  while (box.childElementCount > want) box.lastElementChild!.remove();
+  while (box.childElementCount < want) box.appendChild(seatEl());
+  for (const s of $$('.seat', box)) s.setAttribute('aria-label', inRoom() ? S.copyLink : S.callFriends);
   paintSlot();
   // друг заходить: плита опускається згори й сідає (460 мс), іде вгору за 240 мс
   if (anim) for (const el of fresh) A(el, [{ transform: 'translateY(-32px)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: EO });
@@ -272,6 +288,15 @@ function syncPeople(anim = false) {
 // ---------- ігри: плита на весь зріст ----------
 const ORDER = [...GAME_IDS].sort((a, b) => Number(GAMES[a].status === 'soon') - Number(GAMES[b].status === 'soon'));
 const previews = new Map<GameId, Preview>();
+st.game = ORDER[0] ?? null;
+/** Скільки людей треба, щоб почати хоч якусь гру: стільки місць разом з присутніми показує «Компанія». */
+const NEED = Math.min(...ORDER.filter((id) => GAMES[id].status !== 'soon').map((id) => GAMES[id].min), 4);
+const GRID = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>';
+/** Перемикач ігор у шапці плити: значок кожної гри (вибрана піднята), гніздо під майбутню й кнопка «усі ігри». */
+const switcher = (on: GameId) => `<span class="gsw">${ORDER.map((x) => `<button class="gsw-b${x === on ? ' is-on' : ''}" type="button" data-act="open" data-g="${x}" ` +
+  `aria-label="${GAMES[x].title}" aria-pressed="${x === on}" style="--ga:${GAMES[x].paint.accent}"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
+  `stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${homeOf(x)?.icon ?? ''}</svg></button>`).join('')}` +
+  `<i class="gsw-h" aria-hidden="true"></i><button class="gsw-a" type="button" data-act="games" aria-label="${S.allGames}">${GRID}</button></span>`;
 
 const meta = (id: GameId, rules: boolean) => {
   const g: GameMeta = GAMES[id];
@@ -287,9 +312,9 @@ function slabEl(id: GameId) {
   el.setAttribute('aria-labelledby', `g-${id}`);
   el.style.cssText = `--f:${g.paint.face};--g:${g.paint.edge};--ga:${g.paint.accent}`;
   const words = g.title.split(' '), title = words.length > 1 ? `${words.slice(0, -1).join(' ')}<br> ${words.at(-1)}` : g.title;
-  el.innerHTML = `<div class="sl-f"><div class="gs-h"><div><h3 class="gs-n" id="g-${id}">${title}</h3>${meta(id, !soon)}</div>` +
-    `<i class="ik" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${h?.icon ?? ''}</svg></i>` +
-    `<button class="champ" type="button" data-act="rate" data-g="${id}" aria-haspopup="dialog" hidden><span class="cc"></span><i class="i i-cup" aria-hidden="true"></i><b class="num"></b></button></div>` +
+  el.innerHTML = `<div class="sl-f"><button class="gs-open" type="button" data-act="open" data-g="${id}" aria-label="${g.title}"></button><div class="gs-h"><div><h3 class="gs-n" id="g-${id}">${title}</h3>${meta(id, !soon)}</div>` +
+    `<div class="gs-r">${switcher(id)}` +
+    `<button class="champ" type="button" data-act="rate" data-g="${id}" aria-haspopup="dialog" hidden><span class="cc"></span><i class="i i-cup" aria-hidden="true"></i><b class="num"></b></button></div></div>` +
     `<div class="hfan" aria-hidden="true">${h?.cover() ?? ''}</div>` +
     // гра «скоро»: ті самі місця й той самий низ, але на місці «Грати» вдавлена «Скоро»
     (soon ? `<div class="gs-b"><span class="seats"></span><i class="tag" data-act="soon">${S.soonTag}</i></div></div>`
@@ -306,12 +331,12 @@ function slabEl(id: GameId) {
 }
 function buildGames() {
   previews.clear();
-  gamesBox.innerHTML = `<div class="gh"><h2 id="games-t">${S.games}</h2><i class="num" aria-label="${S.gamesN(ORDER.length)}">${ORDER.length}</i></div><div class="gbody"></div>`;
+  gamesBox.innerHTML = `<h2 class="sr-only" id="games-t">${S.games}</h2><div class="gbody"></div>`;
   const body = $('.gbody', gamesBox);
   for (const id of ORDER) body.appendChild(slabEl(id));
 }
-/** Вдавлений слот під майбутню гру (layout.ts hole): обрис плити гри без жодного слова, зі знаком у гнізді обкладинки.
- *  Не .gs: розкладка й лічильник «Ігри» рахують лише справжні ігри. */
+/** Вдавлене місце під майбутню гру серед плиток: обрис плитки без жодного слова, зі знаком у гнізді обкладинки.
+ *  Не .gs: лічильник «Ігри» рахує лише справжні ігри. */
 function holeEl() {
   const el = document.createElement('div');
   el.className = 'gph';
@@ -337,11 +362,11 @@ function paintSeats() {
   const size = phone() ? 30 : 36, ppl = people().filter((p) => p.online);
   const host = st.room?.members.find((m) => m.host), mine = !inRoom() || iHost();
   for (const el of $$('.gs', gamesBox)) {
-    const id = el.dataset.g as GameId, box = $('.seats', el), cn = el === $('.gs', gamesBox);
+    const id = el.dataset.g as GameId, box = $('.seats', el), gw = el.clientWidth || L.Aw;
     // поруч з пігулкою «Запускає <нік>» місць менше: пігулка не наїжджає на фішки
-    const maxSeats = (phone() ? (L.W < 360 ? 4 : 5) : ((cn ? L.cn : L.det) < 420 ? 5 : 6)) - (mine ? 0 : phone() ? 3 : 2);
+    const maxSeats = (phone() ? (L.W < 360 ? 4 : 5) : (gw < 420 ? 5 : 6)) - (mine ? 0 : phone() ? 3 : 2);
     // гра «скоро»: місць стільки, скільки влазить поруч зі «Скоро», без «+N» (сідати ще нікуди)
-    const soon = el.classList.contains('is-soon'), fitN = Math.floor(((cn ? L.cn : L.det) - 2 * (phone() ? 18 : 24) - (phone() ? 96 : 112) + 7) / (size + 7));
+    const soon = el.classList.contains('is-soon'), fitN = Math.floor((gw - 2 * (phone() ? 18 : 24) - (phone() ? 96 : 112) + 7) / (size + 7));
     const k = Math.max(GAMES[id].min, ppl.length), shown = Math.max(0, Math.min(k, soon ? Math.min(maxSeats, fitN) : maxSeats)), rest = !soon && ppl.length > shown ? 1 : 0;
     const lim = shown - rest;
     let h = '';
@@ -408,10 +433,10 @@ function repaintMe(spin = false) {
 // ---------- розкладка ----------
 /** Розкладка й стеля плит: усі люди, якщо влазять не вужчими за мінімум, інакше стільки, скільки влазить, і плита «+N». */
 function plan() {
-  const n = people().length, k = $$('.gs', gamesBox).length || ORDER.length;
-  L = layout(n, inRoom(), k);
+  const n = people().length;
+  L = layout(n);
   shown = n;
-  for (let v = n - 1; !L.fit && v >= 1; v--) { L = layout(v + 1, inRoom(), k); shown = v; }
+  for (let v = n - 1; !L.fit && v >= 1; v--) { L = layout(v + 1); shown = v; }
 }
 function applyLayout() {
   const n = $$('.ps:not(.is-gone), .pm:not(.is-gone)', peopleBox).length;
@@ -419,38 +444,33 @@ function applyLayout() {
   if (b.dataset.m !== L.M) b.dataset.m = L.M;
   b.classList.toggle('is-land', !!L.land);
   const s = document.documentElement.style;
-  for (const [k, v] of Object.entries({ pw: L.pw, pad: L.pad, gap: L.gap, pg: L.pg, top: L.top, H: L.H, GH: L.GH, GB: L.GB, ph: L.ph ?? 0 })) s.setProperty(`--${k}`, `${v}px`);
+  for (const [k, v] of Object.entries({ pw: L.pw, pad: L.pad, gap: L.gap, pg: L.pg, top: L.top, H: L.H, GB: L.GB, ph: L.ph ?? 0 })) s.setProperty(`--${k}`, `${v}px`);
   peopleBox.classList.toggle('is-2r', !!L.two);
   for (const el of $$('.ps, .pm', peopleBox)) {
     el.style.width = `${L.pw}px`;
     el.classList.toggle('is-flat', n > 1);
     el.classList.toggle('is-wide', n === 1 && L.M !== 'phone' && L.pw >= 240);
   }
-  const slot = document.getElementById('slot');
-  if (slot) {
-    slot.style.width = `${L.slot}px`;
-    slot.classList.toggle('k-mini', n > 1);
-    slot.classList.toggle('k-big', n === 1);
-    slot.classList.toggle('is-thin', L.slot < 170);
+  // блоки стають за порядком глядача: у ряду три колонки одного зросту, вужче стовпцем
+  const wide = L.M === 'row', ss = stage.style;
+  const pair = !wide && n === 1;
+  ss.gridTemplateAreas = grid(order, wide ? 'row' : pair ? 'pair' : 'stack');
+  ss.gridTemplateColumns = wide ? order.map((x) => (x === 'people' ? `${L.R}px` : x === 'invite' ? `${L.cw}px` : 'minmax(0,1fr)')).join(' ')
+    : pair ? (order.indexOf('people') < order.indexOf('invite') ? `${L.R}px minmax(0,1fr)` : `minmax(0,1fr) ${L.R}px`) : 'minmax(0,1fr)';
+  // ігри: одна вибрана на весь блок; з її перемикача відкриваються всі плитками (рядками, від чотирьох у дві колонки) з вдавленим місцем під майбутню
+  const slabs = $$('.gs', gamesBox), body = $('.gbody', gamesBox), one = st.game;
+  body.classList.toggle('is-one', !!one);
+  body.classList.toggle('is-all', !one);
+  const cols = slabs.length > 3 && L.M !== 'phone' ? 2 : 1;
+  body.style.setProperty('--gc', String(cols));
+  for (const el of slabs) {
+    el.hidden = !!one && el.dataset.g !== one;
+    el.classList.toggle('is-tile', !one);
   }
-  gamesBox.style.width = `${L.M === 'row' ? L.Aw - L.R - L.gap : L.Aw}px`;
-  const slabs = $$('.gs', gamesBox), many = slabs.length > 2 && L.M !== 'phone';
-  // одна гра на всю ширину, дві поруч (перша ширша), три й більше сіткою рівних плит
-  $('.gbody', gamesBox).classList.toggle('is-many', many);
-  $('.gbody', gamesBox).classList.toggle('is-one', slabs.length === 1);
-  slabs.forEach((el, i) => {
-    const w = many ? 0 : slabs.length === 1 ? L.Aw : i === 0 ? L.cn : L.det;
-    el.style.width = many ? '' : `${w}px`;
-    el.classList.toggle('is-narrow', !many && w < 250);
-  });
-  // слот під майбутню гру: лише в ряду й лише коли місця більше, ніж людей і ігор
-  const body = $('.gbody', gamesBox), old = body.querySelector<HTMLElement>('.gph');
-  if (L.hole && !many) {
-    const h = old ?? body.appendChild(holeEl());
-    h.style.width = `${L.hole}px`;
-    h.classList.toggle('is-narrow', L.hole < 220);
-  } else if (old) body.removeChild(old);
-  paintFilm(many);
+  const holes = $$('.gph', body), want = one ? 0 : cols * Math.ceil((slabs.length + 1) / cols) - slabs.length;
+  holes.slice(want).forEach((h) => h.remove());
+  for (let i = holes.length; i < want; i++) body.appendChild(holeEl());
+  paintFilm(!one);
   // спершу віконця прев’ю беруть свою висоту, потім обкладинка підганяється під те, що лишилось
   for (const pv of previews.values()) pv.fit();
   fitFans();
@@ -506,9 +526,7 @@ function paintChamps() {
   for (const el of $$('.gs', gamesBox)) {
     const id = el.dataset.g as GameId, c = st.champs[id], b = el.querySelector<HTMLElement>('.champ');
     if (!b) continue;
-    const ik = el.querySelector<HTMLElement>('.ik')!;
     b.hidden = !c?.length;
-    ik.hidden = !b.hidden;
     if (!c?.length) continue;
     const size = phone() ? 30 : 36, sig = JSON.stringify([c, size]);
     if (b.dataset.sig === sig) continue;
@@ -824,6 +842,20 @@ document.addEventListener('click', (e) => {
     if (st.pop === id) closePop(); else void openPop(id, a);
   }
   else if (act === 'soon') bump(a, 8);
+  else if (act === 'seat') {
+    // порожнє місце кличе друга: поза кімнатою відкриває її, у кімнаті дає посилання
+    if (inRoom()) void copyLink();
+    else if (st.join) join(st.join, st.joinId);
+    else needNick(() => void createRoom());
+  } else if (act === 'open' || act === 'games') {
+    const id = act === 'open' ? a.dataset.g as GameId : null, from = st.game;
+    st.game = id;
+    paintAll();
+    const to = id ? $(`.gs[data-g="${id}"] .gsw-b.is-on`, gamesBox) : from ? $(`.gs[data-g="${from}"] .gs-open`, gamesBox) : null;
+    to?.focus({ preventScroll: true });
+    const slab = id ? $(`.gs[data-g="${id}"]`, gamesBox) : null;
+    if (slab) A(slab, [{ transform: 'scale(.97)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO });
+  }
   else if (act === 'shuf') {
     // інша фішка: наступний колір, знак і візерунок, як кубик, але без повтору щойно бачених
     const c = COLORS[(COLORS.indexOf(me.avatar.c) + 3) % COLORS.length], s = SHAPES[(SHAPES.indexOf(me.avatar.s) + 3) % SHAPES.length];
@@ -956,6 +988,18 @@ setupSheet({
 gone();
 buildGames();
 paintAll();
+/** Блоки міняються місцями: розкладка перебудовується, блоки доїжджають на нові місця (лише transform). */
+function swapBlocks(a: BlockId, b: BlockId) {
+  const els = $$(':scope > [data-b]', stage), was = els.map((el) => el.getBoundingClientRect());
+  order = swapped(order, a, b);
+  saveOrder(order);
+  paintAll();
+  els.forEach((el, i) => {
+    const r = el.getBoundingClientRect(), dx = was[i].left - r.left, dy = was[i].top - r.top;
+    if (dx || dy) A(el, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 380, easing: EO });
+  });
+}
+setupDrag(stage, { name: (b) => ({ people: S.friends, invite: S.callFriends, games: S.games })[b], swap: swapBlocks });
 if (st.err) shake($('#slot .hkeys'), 1.1);
 else if (!inRoom() && matchMedia('(hover: hover) and (pointer: fine)').matches && cleanText(me.name)) {
   $<HTMLInputElement>('#code').focus({ preventScroll: true });   // десктоп з ніком: каретка вже в першій вільній клавіші
@@ -964,6 +1008,6 @@ else if (!inRoom() && matchMedia('(hover: hover) and (pointer: fine)').matches &
 let seen = false;
 try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
 if (!seen) {
-  const parts = [...$$(':scope > *', peopleBox), $('.gh', gamesBox), ...$$('.gbody > *', gamesBox)];
+  const parts = [...$$(':scope > *', peopleBox), $('#slot'), ...$$('.gbody > :not([hidden])', gamesBox)];
   parts.forEach((p, i) => A(p, [{ transform: 'translateY(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: EO, delay: i * 40 }));
 }
