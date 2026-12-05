@@ -99,16 +99,18 @@ button.place{cursor:pointer}
 .places.is-n5>li[data-c]>.place{padding-block:3px}
 .places.is-n6{--ps:40px;--pg:8px}
 .launch .team--b .places>li[data-c]>.place{padding:8px 8px 8px 14px}
-.places>li[data-c] .av{--eh:0px}
+/* у картці знак лежить просто на кольорі, тож коробка аватара не видна: вужча за --ps, а знак тієї ж величини, і ніку лишається місце */
+.places>li[data-c] .av{--eh:0px;--size:min(var(--ps),52px)}
 .places>li[data-c] .av::before{display:none}
-.places>li[data-c] .av::after{inset:0;background:var(--shape,none) center/64% 64% no-repeat;box-shadow:none}
+.places>li[data-c] .av::after{inset:0;background:var(--shape,none) center/calc(var(--ps)*.64) calc(var(--ps)*.64) no-repeat;box-shadow:none}
 .places>li[data-c] .av.is-me{outline:0}
 .places>li[data-me]>.place{outline:2px solid var(--t1);outline-offset:3px}
 .places>li[data-c] .place__s{color:rgb(16 17 20/.66)}
 .places>li[data-c] .place__r{color:var(--ink);font-weight:600}
 .places>li[data-c] .place__w .i,.places>li[data-c] .place__more{color:rgb(16 17 20/.5)}
 @media (hover:hover){.places>li[data-c]>button.place:hover .place__more{color:var(--ink)}}
-.places>li[data-c] .pill-me{background:var(--ink);color:var(--t1)}
+/* у картці «я» вже каже світле кільце навколо неї: пігулка «ти» повторювала б його й забирала місце в ніка */
+.places>li[data-c] .pill-me{display:none}
 .places>li[data-c]>.place.is-away{border-bottom-color:transparent;background-color:color-mix(in oklab,var(--av) 22%,#1c1c24);box-shadow:none;color:var(--t2)}
 .places>li[data-c]>.place.is-away .av::after{opacity:.55}
 .places>li[data-c]>.place.is-away :is(.place__s,.place__more){color:var(--t3)}
