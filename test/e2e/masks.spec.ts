@@ -73,6 +73,13 @@ test('Бал масок: повна партія на 4, обмін під ст�
       await expect(p.page.locator('.mk-places .mk-place:not(.mk-place--free)')).toHaveCount(4);
     }
     await expect(all[2].page.getByRole('button', { name: S.mkStart })).toHaveCount(0);
+    // правила шторкою поверх лобі: сила кожної маски там, сокет живий
+    await host.page.locator('.mk-lobby a[href="/rules/masks"]').click();
+    const sheet = host.page.locator('dialog.rs[open]');
+    await expect(sheet.locator('.rs__title')).toHaveText('Бал масок');
+    await expect(sheet).toContainText(`${S.mkMask.owl}:`);
+    await host.page.keyboard.press('Escape');
+    await expect(host.page.locator('dialog.rs')).toHaveCount(0);
     await host.page.getByRole('radio', { name: '22:00' }).click();
     await expect(all[1].page.locator('.mk-band .meta')).toContainText('22:00');
     await shot(host, '01-lobby-host');

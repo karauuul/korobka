@@ -6,6 +6,7 @@ import { GamePick } from '../../room/pick.tsx';
 import { SOON } from '../../room/games.ts';
 import { Live, Nick, SoonTile, anchorOf, menuable, vtAv } from '../../room/ui.tsx';
 import { pickup } from '../../shared/fly.ts';
+import { openRules, plainClick } from '../../shared/rules.ts';
 import { A, EO, SPR, still } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { S } from '../../shared/strings/index.ts';
@@ -107,7 +108,12 @@ const clockOf = (v: View) => {
   const start = v.clock * 60, len = (24 - v.clock) * 60, m = Math.min(len, Math.floor((v.step / Math.max(1, v.limit)) * len / 5) * 5) + start;
   return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
-const Rules = () => <a className="btn btn--secondary btn--sm" href="/rules/masks" target="_blank" rel="noopener" aria-label={S.rulesAria('masks')}><i className="i i-rules" />{S.rules}</a>;
+const Rules = () => (
+  <a className="btn btn--secondary btn--sm" href="/rules/masks" aria-label={S.rulesAria('masks')}
+    onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules('masks', e.currentTarget); }}>
+    <i className="i i-rules" />{S.rules}
+  </a>
+);
 
 /* ---------- лобі: кімната з підготовкою ---------- */
 
