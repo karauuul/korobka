@@ -468,7 +468,7 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
           </>;
           // той, хто керує: тап по місцю відкриває меню гравця (хто підказуватиме, до іншої команди, у глядачі, передати керування, прибрати)
           return (
-            <li key={p} data-fly={p} data-me={p === me || undefined}>{pick && canPick(p)
+            <li key={p} data-fly={p} data-me={p === me || undefined} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>{pick && canPick(p)
               ? <button className="place" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => pick(p, anchorOf(e.currentTarget))}>
                   {body}
                 </button>
@@ -1149,7 +1149,7 @@ function Results({ v, room, me, act, who, sealed, err, notice, endSession, live,
               {winners.map((p, i) => {
                 const m = whom(p);
                 return m && (
-                  <li key={p} style={{ '--i': i } as CSSProperties}>
+                  <li key={p} style={{ '--i': i } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
                     {(streak[p] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[p])}><i className="i i-flame" />{streak[p]}</span>}
                     <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt />
                     <span className="res__n"><Nick name={m.name} /></span>
