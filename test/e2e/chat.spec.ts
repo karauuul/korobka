@@ -16,6 +16,7 @@ type P = { name: string; ctx: BrowserContext; page: Page };
 async function player(browser: Browser, name: string, size: [number, number]): Promise<P> {
   const phone = size[0] < 768;
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
+  await ctx.addInitScript(() => { (window as { __sfx?: string[] }).__sfx = []; });   // шпигун звуків столу (audio.ts play)
   return { name, ctx, page: await ctx.newPage() };
 }
 async function shot(p: P, name: string) {
@@ -25,6 +26,8 @@ async function shot(p: P, name: string) {
   const { width, height } = p.page.viewportSize()!;
   await p.page.screenshot({ path: join(SHOTS, `${name}-${width}x${height}.png`) });
 }
+const sfx = (p: P) => p.page.evaluate(() => (window as { __sfx?: string[] }).__sfx ?? []);
+const hush = (ps: P[]) => Promise.all(ps.map((p) => p.page.evaluate(() => { (window as { __sfx?: string[] }).__sfx = []; })));
 const btn = (p: P) => p.page.locator('.chat-btn');
 const panel = (p: P) => p.page.locator('#chat');
 const open = async (p: P) => {
@@ -69,7 +72,10 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     // реакція: Оля з телефона, інші бачать емодзі над її фішкою, і злітає воно саме з неї
     await open(olia);
     await shot(olia, 'chat-01-lobby-sheet');
+    await hush(all);
     await olia.page.getByRole('button', { name: 'Реакція 🔥' }).click();
+    // реакція на слух (audio.ts tick): у того, хто тапнув, одразу; в інших з приходом; луна власної не дублює
+    for (const p of all) await expect.poll(() => sfx(p), p.name).toEqual(['tick']);
     await Promise.all([host, marko].map(async (p) => {
       const pop = p.page.locator('.tfx__r', { hasText: '🔥' });
       // реакція живе 1.5 с, на завантаженій машині може згаснути між кроками: місце й фішку міряємо одним знімком
@@ -87,7 +93,8 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     // кілька поспіль розходяться, не лягають одна на одну
     await olia.page.evaluate(() => { for (const b of [...document.querySelectorAll<HTMLButtonElement>('.chat__e')].slice(0, 3)) b.click(); });   // три тапи поспіль
     await expect(host.page.locator('.tfx__r')).toHaveCount(3);
-    const xs = await host.page.locator('.tfx__r').evaluateAll((es) => es.map((e) => e.getBoundingClientRect().left));
+    // центр, а не лівий край: емодзі посеред анімації масштабу, і край зсувається від scale, а центр лише від зсуву віяла
+    const xs = await host.page.locator('.tfx__r').evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }));
     expect(new Set(xs.map(Math.round)).size, 'реакції поспіль розходяться віялом').toBe(3);
     await shot(host, 'chat-02-lobby-reactions');
 
@@ -95,7 +102,11 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     await open(host);
     await expect(host.page.locator('.chat__in')).toBeFocused();
     await host.page.locator('.chat__in').fill('Привіт <b>усім</b>');
+    await hush(all);
     await host.page.keyboard.press('Enter');
+    // повідомлення на слух (audio.ts tuk): в усіх, крім автора
+    for (const p of [olia, marko, denys]) await expect.poll(() => sfx(p), p.name).toEqual(['tuk']);
+    expect(await sfx(host)).toEqual([]);
     await expect(host.page.locator('.chat__in')).toHaveValue('');
     await expect(olia.page.locator('.chat__t').last()).toHaveText('Привіт <b>усім</b>');
     await expect(olia.page.locator('.chat__t b')).toHaveCount(0);
