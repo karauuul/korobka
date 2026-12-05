@@ -323,6 +323,36 @@ test('вихід посеред партії: стілець з маскою, х
   assert.deepEqual(s.over?.players, ['b', 'c']);
 });
 
+test('вихід після вікна заперечення не повторює силу, штрафи й не знімає чужої сили', () => {
+  // Заєць без заперечення вже взяв 2 дукати і стоїть під столом: вихід стороннього не повертає вибір цілі
+  const s = table(5, ['lion', 'hare', 'cat', 'raven', 'fox', 'owl']);
+  openRound(s);
+  act(s, 'a', { type: 'peek', turn: s.turn });
+  act(s, 'b', { type: 'claim', turn: s.turn, mask: 'hare' });
+  for (const p of ['c', 'd', 'e', 'a']) act(s, p, { type: 'answer', turn: s.turn, contest: false });
+  act(s, 'b', { type: 'power', turn: s.turn, target: 'c', guess: null });
+  assert.equal(s.phase, 'under');
+  masks.leave!(s, 'e', cx(s));
+  assert.equal(s.phase, 'under');
+  assert.equal(s.coins.b, START + 2);
+  // заперечене оголошення: Ворон у d, самозванець a платить раз і йде; сила d лишається за ним
+  const r = table(5, ['lion', 'sun', 'cat', 'raven', 'fox', 'owl']);
+  openRound(r);
+  act(r, 'a', { type: 'claim', turn: r.turn, mask: 'raven' });
+  act(r, 'd', { type: 'answer', turn: r.turn, contest: true });
+  for (const p of ['b', 'c', 'e']) act(r, p, { type: 'answer', turn: r.turn, contest: false });
+  assert.equal(r.phase, 'power');
+  assert.equal(r.power?.owner, 'd');
+  const pot = r.pot;
+  masks.leave!(r, 'a', cx(r));
+  masks.leave!(r, 'e', cx(r));
+  assert.equal(r.phase, 'power');
+  assert.equal(r.power?.owner, 'd');
+  assert.equal(r.pot, pot);
+  act(r, 'd', { type: 'power', turn: r.turn, target: 'b', guess: null });
+  assert.deepEqual([r.coins.d, r.coins.b], [START + 2, START - 2]);
+});
+
 test('той, хто керує, знімає хід, що завис; глядач посеред партії не сідає', () => {
   const s = table(4, ['lion', 'sun', 'cat', 'raven', 'fox', 'owl']);
   act(s, 'a', { type: 'under', turn: s.turn, target: 'b' });

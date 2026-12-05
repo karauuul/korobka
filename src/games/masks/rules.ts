@@ -440,8 +440,10 @@ export const masks: GameDef<State, Action, View> = {
       if (s.seats.every((x) => s.ready.includes(x))) begin(s);
       return;
     }
-    if ((s.phase === 'turn' && mine) || s.under?.by === p || s.claim?.by === p || s.power?.owner === p) return nextTurn(s);
-    if (s.claim) {
+    // оголошення живе до кінця ходу, але розв’язується лише у вікні заперечення: після нього вихід не повторює силу й штрафи
+    const open = s.phase === 'claim';
+    if ((s.phase === 'turn' && mine) || s.under?.by === p || (open && s.claim?.by === p) || s.power?.owner === p) return nextTurn(s);
+    if (open && s.claim) {
       delete s.claim.answers[p];
       const c = s.claim;
       if (s.seats.every((x) => x === c.by || c.answers[x] !== undefined)) resolve(s);
