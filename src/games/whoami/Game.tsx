@@ -13,6 +13,7 @@ import { openRules, plainClick } from '../../shared/rules.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { fresh, lastN } from './events.ts';
+import * as sfx from './sfx.ts';
 import { ANSWERS, DECKS, OWN_MAX, OWN_RE, type Action, type Answer, type CardView, type Out, type View } from './types.ts';
 import './whoami.css';
 
@@ -240,6 +241,7 @@ function useNews(v: View, root: RefObject<HTMLElement | null>) {
     const news = fresh(v.log, seen.current);
     seen.current = lastN(v.log, seen.current);
     for (const e of news) {
+      sfx.news(e);
       const seat = root.current?.querySelector<HTMLElement>(`.wh-seat[data-id="${CSS.escape(e.kind === 'over' ? '' : e.by)}"]`);
       if (e.kind === 'answer') setStamp({ by: e.by, out: e.out, n: e.n });
       if (e.kind === 'open' && seat) {
@@ -248,6 +250,12 @@ function useNews(v: View, root: RefObject<HTMLElement | null>) {
       }
     }
   }, [v.log]);
+  // новий голос на тому самому питанні: дотик фішкою (перший знімок і нове питання мовчать)
+  const votes = Object.keys(v.votes).length, was = useRef({ q: v.q, votes });
+  useEffect(() => {
+    if (v.q === was.current.q && votes > was.current.votes) sfx.vote();
+    was.current = { q: v.q, votes };
+  }, [v.q, votes]);
   useEffect(() => {
     if (!stamp) return;
     const t = setTimeout(() => setStamp(null), still() ? 900 : 1500);
