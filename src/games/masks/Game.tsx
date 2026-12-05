@@ -311,6 +311,7 @@ function Table({ c }: { c: Ctx }) {
         case 'swap': sfx.swap(); return;
         case 'reveal': sfx.reveal(); wait = 420; return;
         case 'polonaise': setDance(now); return;
+        case 'over': sfx.end(); return;
         case 'coins': {
           const fl: Fly[] = [];
           for (const m of e.moves) {
