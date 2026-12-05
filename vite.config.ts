@@ -55,17 +55,27 @@ const buildArtifacts = (): Plugin => ({
   name: 'korobka-build-artifacts',
   apply: 'build',
   enforce: 'post',
-  // Спільний base.css має йти ПЕРШИМ у каскаді перед page-specific index.css / room.css
+  // 1) Спільний base.css має йти ПЕРШИМ у каскаді перед page-specific index.css / room.css
+  // 2) Preload шрифтів (80 KB) переносимо після CSS і JS, щоб критичні 15 KB CSS не стояли в черзі за шрифтами
   transformIndexHtml: {
     order: 'post',
     handler(html) {
-      const m = html.match(/[ \t]*<link rel="stylesheet"[^>]*href="\/assets\/base-[^"]+\.css"[^>]*>\n?/);
-      if (!m) return html;
-      const first = html.indexOf('<link rel="stylesheet"');
-      if (first < 0 || html.indexOf(m[0]) <= first) return html;
-      const without = html.replace(m[0], '');
-      const at = without.indexOf('<link rel="stylesheet"');
-      return without.slice(0, at) + m[0] + without.slice(at);
+      let out = html;
+      const base = out.match(/[ \t]*<link rel="stylesheet"[^>]*href="\/assets\/base-[^"]+\.css"[^>]*>\n?/);
+      if (base) {
+        const first = out.indexOf('<link rel="stylesheet"');
+        if (first >= 0 && out.indexOf(base[0]) > first) {
+          out = out.replace(base[0], '');
+          const at = out.indexOf('<link rel="stylesheet"');
+          out = out.slice(0, at) + base[0] + out.slice(at);
+        }
+      }
+      const fonts = out.match(/[ \t]*<link rel="preload"[^>]*as="font"[^>]*>\n?/g);
+      if (fonts) {
+        for (const f of fonts) out = out.replace(f, '');
+        out = out.replace('</head>', () => fonts.join('') + '</head>');
+      }
+      return out;
     },
   },
   generateBundle(_, bundle) {
@@ -121,13 +131,12 @@ export default defineConfig({
     rolldownOptions: {
       input: ['index.html', 'room.html'],
       output: {
-        // Дрібні спільні модулі (avatar, hidden, strings, audio, text, keys, motion, fly) в один кешований чанк shared,
-        // щоб не плодити мікрочанки по 140 байт на холодній головній і при переході в кімнату
+        // Дрібні спільні модулі й Vite helpers в один кешований чанк shared, щоб не створювати зайвих HTTP-запитів на 300–1100 байт
         codeSplitting: {
           groups: [
             {
               name: 'shared',
-              test: /\/src\/(shared\/(avatar|audio|glyph|hidden|keys|me|motion|fly|text|rules\.ts|strings\/)|games\/meta\.ts)/,
+              test: /(\/src\/(shared\/(avatar|audio|glyph|hidden|keys|me|motion|fly|text|rules\.ts|strings\/)|games\/meta\.ts)|vite\/(preload-helper|modulepreload-polyfill))/,
               priority: 10,
             },
           ],

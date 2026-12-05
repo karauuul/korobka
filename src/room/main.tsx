@@ -1,7 +1,7 @@
 // Вхід сторінки кімнати /r/:code (spec v2 етап 3): boot, стор, сокет-синглтон, React.
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { wakeOnGesture } from '../shared/audio.ts';
+import { wakeOnGesture, warmAudio } from '../shared/audio.ts';
 import { drop, hold } from '../shared/fly.ts';
 import { watchHidden } from '../shared/hidden.ts';
 import { isGame, type GameId } from '../games/meta.ts';
@@ -35,7 +35,8 @@ else {
   } else {
     drop();
   }
-  // Safari дає AudioContext лише з жесту. Гість може ввійти самою клавіатурою (автофокус ніка, Enter), тож і keydown (audio.ts)
+  // Safari дає AudioContext лише з жесту. Гість може ввійти самою клавіатурою (автофокус ніка, Enter), тож і keydown (audio.ts);
+  // сам контекст створюємо наперед у простої, жест лише робить resume()
   wakeOnGesture();
   addEventListener('vite:preloadError', onPreloadError);
   watchHidden();
@@ -44,4 +45,8 @@ else {
   flushSync(() => root.render(<App />));
   // Гість на кроці профілю: спершу відмалювали форму, потім тихо гріємо чанк гри, поки людина вводить нік
   if (!boot.me && pre) setTimeout(() => preloadGame(pre), 50);
+  // AudioContext створюємо в простої, коли екран уже інтерактивний
+  const idle = (self as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  if (idle) idle(warmAudio, { timeout: 1500 });
+  else setTimeout(warmAudio, 800);
 }

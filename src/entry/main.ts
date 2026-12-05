@@ -18,7 +18,7 @@ import { homeOf, type Preview } from '../games/home.ts';
 import { openRules, plainClick, rulesOpen } from '../shared/rules.ts';
 import { chip, googleMark, ic, plateGlyph } from './chips.ts';
 import { dropped, grid, loadLay, saveLay, setupDrag, type BlockId } from './blocks.ts';
-import { layout, type Layout } from './layout.ts';
+import { layout, resetSafeX, type Layout } from './layout.ts';
 
 type SheetMod = typeof import('./sheet.ts');
 let sheetMod: SheetMod | null = null, sheetLoad: Promise<SheetMod> | null = null;
@@ -431,7 +431,7 @@ function paintSeats() {
     const by = $('.by', el);
     by.hidden = mine;
     $('.go', el).hidden = !mine;
-    if (!mine && host) {
+    if (!mine && host && !el.hidden) {
       nameInto($('.by-n', by), host.name);
       by.setAttribute('aria-label', `${S.startsBy} ${host.name}`);
       // довгий нік: пігулка бере все місце поруч з фішками, далі кегль меншає (до 12); не влазить і так: два рядки,
@@ -500,22 +500,38 @@ function plan() {
 }
 /** Ширина блоку ігор з розкладки, а не з DOM: посеред руху колонок DOM ще показує стару. */
 const gamesW = () => (L.side ? L.Aw - L.Lw - L.gap : L.Aw);
+const prevRoot = new Map<string, string>();
+let prevGridKey = '', prevPeopleKey = '';
+function setRootVar(k: string, v: string) {
+  if (prevRoot.get(k) === v) return;
+  prevRoot.set(k, v);
+  document.documentElement.style.setProperty(k, v);
+}
 function applyLayout() {
   const wide = L.side;
   const b = document.body;
   if (b.dataset.m !== L.M) b.dataset.m = L.M;
   b.classList.toggle('is-land', !!L.land);
   b.classList.toggle('is-side', wide);
-  const s = document.documentElement.style;
-  for (const [k, v] of Object.entries({ pad: L.pad, gap: L.gap, pg: L.pg, top: L.top, H: L.H, GB: L.GB })) s.setProperty(`--${k}`, `${v}px`);
+  for (const [k, v] of Object.entries({ pad: L.pad, gap: L.gap, pg: L.pg, top: L.top, H: L.H, GB: L.GB })) setRootVar(`--${k}`, `${v}px`);
   // області з розкладки глядача (blocks.ts), розміри з layout.ts
   const g = grid(lay, wide), ss = stage.style, fr = 'minmax(0,1fr)';
-  ss.gridTemplateAreas = g.areas;
-  ss.gridTemplateColumns = g.cols.map((c) => (c === 'left' ? `${L.Lw}px` : fr)).join(' ');
-  ss.gridTemplateRows = g.rows.map((r) => (r === 'invite' ? `${L.SH}px` : wide ? fr : 'auto')).join(' ');
+  const cols = g.cols.map((c) => (c === 'left' ? `${L.Lw}px` : fr)).join(' ');
+  const rows = g.rows.map((r) => (r === 'invite' ? `${L.SH}px` : wide ? fr : 'auto')).join(' ');
+  const gk = `${g.areas}|${cols}|${rows}`;
+  if (gk !== prevGridKey) {
+    prevGridKey = gk;
+    ss.gridTemplateAreas = g.areas;
+    ss.gridTemplateColumns = cols;
+    ss.gridTemplateRows = rows;
+  }
   // картки всі високі й однакові: нік угорі (свій правиться на місці), знак по центру
-  peopleBox.style.setProperty('--H', `${L.th}px`);
-  peopleBox.style.setProperty('--pw', `${L.tw}px`);
+  const pk = `${L.th}|${L.tw}`;
+  if (pk !== prevPeopleKey) {
+    prevPeopleKey = pk;
+    peopleBox.style.setProperty('--H', `${L.th}px`);
+    peopleBox.style.setProperty('--pw', `${L.tw}px`);
+  }
   peopleBox.classList.toggle('is-row1', L.rows === 1);
   for (const el of $$('.ps, .pm', peopleBox)) el.classList.add('is-flat');
   for (const el of $$('.ps:not(.is-gone)', peopleBox)) fitName(el, el.dataset.k === 'me' ? cleanText(me.name) || S.yourNick : $('.ps-name', el).dataset.n ?? '');
@@ -525,6 +541,7 @@ function applyLayout() {
   const slabs = $$('.gs', gamesBox), body = $('.gbody', gamesBox), one = st.game;
   body.classList.toggle('is-one', !!one);
   body.classList.toggle('is-all', !one);
+  body.classList.toggle('is-many', slabs.length >= 4);
   // усі ігри: до трьох плиток стовпчиком, далі у дві чи три колонки, коли блок досить широкий; блок росте вниз разом зі сторінкою
   const gw = gamesW();
   body.style.setProperty('--gc', String(slabs.length > 6 && gw >= 960 ? 3 : slabs.length > 3 && gw >= 600 ? 2 : 1));
@@ -562,12 +579,12 @@ function paintFilm(many: boolean) {
   }
 }
 function fitFans() {
-  for (const f of $$('.hfan', gamesBox)) {
-    f.style.scale = '';
-    const w = f.clientWidth, h = f.clientHeight;
-    // обкладинці замало місця (прев’ю-хід у тісній плиті сітки): ховається, а не наїжджає на назву
+  // clientWidth/clientHeight не залежать від CSS scale: читаємо всі видимі обкладинки одним пакетом, потім пишемо стилі
+  const fans = $$('.gs:not([hidden]) .hfan', gamesBox);
+  const dims = fans.map((f) => [f, f.clientWidth, f.clientHeight] as const);
+  for (const [f, w, h] of dims) {
     f.style.visibility = h < 90 ? 'hidden' : '';
-    if (w && h) f.style.scale = Math.min(1.4, w / 320, h / 250).toFixed(3);
+    f.style.scale = w && h ? Math.min(1.4, w / 320, h / 250).toFixed(3) : '';
   }
 }
 
@@ -965,7 +982,8 @@ function switchGames(id: GameId | null) {
   const apply = () => {
     const o = id ? origin() : '';
     st.game = id;
-    paintAll();
+    applyLayout();
+    paintSeats();
     const to = id ? $(`.gs[data-g="${id}"] .gall`, gamesBox) : from ? $(`.gs[data-g="${from}"] .gs-open`, gamesBox) : null;
     to?.focus({ preventScroll: true });
     return o || origin();
@@ -1115,7 +1133,7 @@ document.addEventListener('focusout', (e) => {
 });
 
 let rz: ReturnType<typeof setTimeout> | undefined;
-addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { paintAll(); if (sheetOpen()) paintSheet(); }, 60); });
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { resetSafeX(); paintAll(); if (sheetOpen()) paintSheet(); }, 60); });
 
 // ---------- компанія вечора: сайт рахує, хто зараз у кімнаті (boot кожні 10 с, поки вкладку видно) ----------
 async function refresh(force = false) {
@@ -1154,7 +1172,15 @@ wakeOnGesture();   // звук з першого тапу (audio.ts); синте
 gone();
 buildGames();
 paintAll();
-void document.fonts?.ready.then(() => paintAll());
+// вхід: плити піднімаються по черзі за 300 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
+let seen = false;
+try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
+const afterIntro = seen || still() ? 0 : 420;
+const refitNames = () => {
+  for (const el of $$('.ps:not(.is-gone)', peopleBox)) fitName(el, el.dataset.k === 'me' ? cleanText(me.name) || S.yourNick : $('.ps-name', el).dataset.n ?? '');
+  if (inRoom() && !iHost()) paintSeats();
+};
+void document.fonts?.ready.then(() => { if (afterIntro) setTimeout(refitNames, afterIntro); else refitNames(); });
 /** Блоки міняються місцями: розкладка перебудовується, блоки доїжджають на нові місця (лише transform). */
 function swapBlocks(a: BlockId, b: BlockId) {
   const was = new Map($$(':scope > [data-b]', stage).map((el) => [el, el.getBoundingClientRect()]));
@@ -1163,7 +1189,7 @@ function swapBlocks(a: BlockId, b: BlockId) {
   paintAll();
   flip(was);
 }
-setupDrag(stage, { name: (b) => ({ people: S.friends, invite: S.callFriends, games: S.games })[b], swap: swapBlocks });
+setTimeout(() => setupDrag(stage, { name: (b) => ({ people: S.friends, invite: S.callFriends, games: S.games })[b], swap: swapBlocks }), afterIntro);
 const directRulesMatch = location.pathname.match(/^\/rules\/(\w+)$/);
 const directRules: GameId | null = directRulesMatch && isGame(directRulesMatch[1]) ? directRulesMatch[1] : null;
 if (st.err) shake($('#slot .hkeys'), 1.1);
@@ -1176,10 +1202,17 @@ if (directRules) {
     document.title = 'коробка';
   });
 }
+<<<<<<< HEAD
 // вхід: плити піднімаються по черзі за 300 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
 let seen = false;
 try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
 if (!seen && !directRules) {
+=======
+type Act = { activation?: { entry?: { url?: string }; from?: { url?: string } | null } | null };
+toRules((self as unknown as { navigation?: Act }).navigation?.activation?.from?.url);
+addEventListener('pageswap', (e) => toRules((e as unknown as Act).activation?.entry?.url));
+if (!seen) {
+>>>>>>> 1f5d09a (Пріоритет CSS/JS перед шрифтами, AudioContext у простої й без примусових layout на головній)
   const parts = [...$$('.ps, .pm', peopleBox), $('#slot'), ...$$('.gbody > :not([hidden])', gamesBox)];
   parts.forEach((p, i) => A(p, [{ transform: 'translateY(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: EO, delay: i * 40 }));
 }
