@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
-import { CHAT_KEEP, CHAT_MAX, REACTIONS, cleanChat } from '../src/shared/chat.ts';
+import { CHAT_KEEP, CHAT_MAX, REACTIONS, cleanChat, clipChat } from '../src/shared/chat.ts';
 import type { ChatLine, ServerMsg } from '../src/shared/protocol.ts';
 import { start } from '../src/server/main.ts';
 
@@ -184,4 +184,12 @@ test('історія: останні CHAT_KEEP рядків тому, хто з�
   assert.equal(code(await A.say('після')), 'ok');
   await A.waitFor(() => (A.lines().length === seen + 1 ? true : undefined), 'своє');
   assert.ok(!K.lines().some((l) => l.text === 'після'));
+});
+
+test('чернетка в полі: межа в графемах, 👍 рахується одним (maxLength рахував би двома)', () => {
+  const thumbs = '👍'.repeat(CHAT_MAX);
+  assert.equal(clipChat(thumbs), thumbs);
+  assert.equal(clipChat(thumbs + '👍'), thumbs);
+  assert.equal(clipChat('а'.repeat(CHAT_MAX + 5)), 'а'.repeat(CHAT_MAX));
+  assert.equal(clipChat('привіт'), 'привіт');
 });

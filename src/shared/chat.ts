@@ -13,6 +13,13 @@ export const RATE = { react: { n: 5, ms: 3000 }, say: { n: 5, ms: 5000 } } as co
 const graphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('uk', { granularity: 'grapheme' }) : null;
 const split = (s: string) => (graphemes ? [...graphemes.segment(s)].map((x) => x.segment) : [...s]);
 
+/** Чернетка в полі: не довша за CHAT_MAX графем (maxLength рахує UTF-16, і 👍 там важить два). */
+export function clipChat(s: string): string {
+  if (s.length <= CHAT_MAX) return s;
+  const parts = split(s);
+  return parts.length <= CHAT_MAX ? s : parts.slice(0, CHAT_MAX).join('');
+}
+
 /** Текст повідомлення: cleanText (control, bidi, zero-width, zalgo, пробіли й рядки в один пробіл), далі до CHAT_MAX графем. */
 export function cleanChat(s: string): string {
   const t = cleanText(s), parts = split(t);

@@ -3,7 +3,7 @@
 // кинув, повідомлення коротко спливає бульбашкою біля неї. Текст лише вузлами React, жодного innerHTML.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import type { GameId } from '../games/meta.ts';
-import { CHAT_MAX, REACTIONS } from '../shared/chat.ts';
+import { CHAT_RAW, REACTIONS, clipChat } from '../shared/chat.ts';
 import { keyAction } from '../shared/keys.ts';
 import { A, EO, shake, still } from '../shared/motion.ts';
 import type { Avatar } from '../shared/avatar.ts';
@@ -108,7 +108,8 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
     setBusy(true);
     const r = await say(t);
     setBusy(false);
-    if (r === 'ok') setText('');
+    // поки чекали відповіді, людина могла писати далі: чистимо лише те, що пішло
+    if (r === 'ok') setText((cur) => (cur.trim() === t ? '' : cur));
     else setMsg(r === 'slow' ? S.chatSlow : navigator.onLine === false ? S.offline : S.tryAgain);
   };
   const tapReact = (i: number, el: HTMLElement) => { if (!sendReact(i)) shake(el); };
@@ -131,7 +132,7 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
         {lines.map((l, i) => <Line key={l.n} l={l} cont={lines[i - 1]?.by === l.by && l.at - lines[i - 1].at < 120_000} me={l.by === me} watch={watcher(l.by)} />)}
       </ol>
       <form className="chat__form" onSubmit={submit}>
-        <input ref={field} className="field chat__in" value={text} onChange={(e) => setText(e.target.value)} maxLength={CHAT_MAX} placeholder={S.chatPlaceholder}
+        <input ref={field} className="field chat__in" value={text} onChange={(e) => setText(clipChat(e.target.value))} maxLength={CHAT_RAW} placeholder={S.chatPlaceholder}
           aria-label={S.chatPlaceholder} enterKeyHint="send" autoComplete="off" />
         <button className="btn btn--secondary btn--icon chat__send" type="submit" aria-label={S.chatSend} disabled={!text.trim()} aria-busy={busy || undefined}>
           <i className="i i-send" />
