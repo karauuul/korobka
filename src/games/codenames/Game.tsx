@@ -13,6 +13,7 @@ import { SOON } from '../../room/games.ts';
 import { GamePick } from '../../room/pick.tsx';
 import { Live, Nick, SoonTile, anchorOf, lightDismiss, menuable, softCancel, vtAv, type Anchor } from '../../room/ui.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
+import { play } from '../../shared/audio.ts';
 import { openRules, plainClick } from '../../shared/rules.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
@@ -539,6 +540,12 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     wv = { n: endBeat.n, tiles: over ? v.board.flatMap((t, i) => (t.by === null && t.key && !was.board[i]?.key ? [i] : [])) : [], at: flipLive ? WAVE_AT : 0, vt: inVt() };
     setWaveRun(wv);
   }
+  // кінець партії на слух (audio.ts): після штампа чорної плитки, коли та лягла, інакше одразу
+  useEffect(() => {
+    if (!over || !endBeat.on) return;
+    const t = setTimeout(() => play('end'), wv.at ? wv.at + 240 : 0);
+    return () => clearTimeout(t);
+  }, [endBeat.n]);
   const ending = over && endBeat.on && !calm();
   const wave = ending ? wv.tiles : [];
   const unflip = (n?: number) => setFlipRun((x) => (x.done || (n !== undefined && x.n !== n) ? x : { ...x, done: true, upto: tailRef.current }));
@@ -556,7 +563,9 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   const guessers = guessersOf(team);
   const noGuesser = !over && guessers.length === 0;
   // рух від подій: хід перейшов (смуга заливається кольором нової команди, рейка тих, чий хід, світлішає), нова підказка падає на смугу
-  const fx = `${beat(useBeat(team, era, PASS_MS), 'is-pass')}${beat(useBeat(d.clues.length, era, DROP_MS), 'is-drop')}`;
+  const passBeat = useBeat(team, era, PASS_MS), dropBeat = useBeat(d.clues.length, era, DROP_MS);
+  const fx = `${beat(passBeat, 'is-pass')}${beat(dropBeat, 'is-drop')}`;
+  useEffect(() => { if (dropBeat.on) play('whff'); }, [dropBeat.n]);   // підказка лягла на смугу аркушем
 
   // мій чип одразу, до знімка з сервера; живе, доки знімок його не наздожене (знімок попереднього тапу чип не скидає)
   const [pend, setPend] = useState<number | null | undefined>(undefined);
@@ -666,6 +675,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
 
   const onTile = (i: number) => {
     if (v.board[i].by !== null || flipLive) return;
+    if (composing || guessing) play('tick');   // своя мітка: легкий дотик фішкою
     if (composing) {
       setTargets((ts) => (ts.includes(i) ? ts.filter((x) => x !== i) : ts.length < MAX_TARGETS ? [...ts, i] : ts));
     } else if (guessing) {
@@ -781,14 +791,20 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     setLanded(null);
     const key = v.board[last].key, tileEl = tileAt(last);
     // без руху (reduced motion) плитка не перевертається: ключ і рахунок одразу
-    if (!tileEl || reduce || !motion(1)) return settle();
+    if (!tileEl || reduce || !motion(1)) {
+      play(key === 'x' ? 'stamp' : 'snap');
+      return settle();
+    }
     const r = flight.current;
+    const LAND = 560, FLY = 520;   // LAND: плитка лягла (.is-flip у codenames.css)
+    // звук (audio.ts): плитка клацає, щойно перевертається; чорна б’є штампом, коли лягла, бо раніше звук видав би її колір
+    play('snap');
+    if (key === 'x') r.timers.push(setTimeout(() => play('stamp'), LAND));
     // запобіжник: кінець перевороту приходить подією animationend (прихована вкладка її затримує), а ключ у тексті й хід чекають на нього
     const hero = cssMs(cssVar('--d-hero')) ?? 640;
     r.timers.push(setTimeout(() => unflip(flipBeat), hero + 200));
     if (key !== 'a' && key !== 'b') return setHeld(null);
     setHeld(was.found);
-    const LAND = 560, FLY = 520;   // LAND: плитка лягла (.is-flip у codenames.css)
     const at = phone ? LAND : LAND + FLY;
     r.timers.push(setTimeout(() => {
       setHeld(null);

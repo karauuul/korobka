@@ -2,7 +2,7 @@
 // перший вхід за посиланням (крок профілю перед сокетом) і панель профілю з чіпа (живі зміни, debounce 400 мс).
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
-import { isMuted, setMuted } from '../shared/audio.ts';
+import { isMuted, play, setMuted } from '../shared/audio.ts';
 import { drop } from '../shared/fly.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import type { Profile, ProfileUpdate } from '../shared/protocol.ts';
@@ -217,12 +217,13 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     ref.current?.showModal();
+    play('whff');
     return flush;   // закрили раніше за 400 мс: зміна однаково йде на сервер
   }, []);
   const leave = () => tapLeave(() => void send({ t: 'room.leave' }));   // далі сервер закриває 4003, net веде на /
 
   return (
-    <dialog className="pf glass" ref={ref} onClose={onClose} onCancel={softCancel} onClick={lightDismiss} aria-labelledby="pf-t">
+    <dialog className="pf glass" ref={ref} onClose={() => { play('thup'); onClose(); }} onCancel={softCancel} onClick={lightDismiss} aria-labelledby="pf-t">
       <i className="pf__grab" aria-hidden="true" />
       <header className="pf__head">
         <span className="t-label" id="pf-t">{S.profile}</span>

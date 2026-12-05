@@ -13,7 +13,7 @@
 //   knock    твій хід (єдиний, що грає в прихованій вкладці)
 //   tuk      хтось прийшов, нове повідомлення в чаті
 //   shuffle  картон: кришка коробки, запуск гри
-//   win      кінець партії: три дерев’яні удари вгору
+//   end      кінець партії, усім однаково: три дерев’яні удари вгору
 // Сигнали однакові для всіх ролей. Виклик: play('snap'); тихіше: play('tick', .5). Жодних звуків на hover і звичайних кнопках.
 const KEY = 'kb_sound';
 let ctx: AudioContext | null = null;
@@ -80,7 +80,7 @@ export function wakeOnGesture() {
 }
 
 // ---------- відтворення ----------
-export const SIGNALS = ['whff', 'thup', 'snap', 'wood', 'tick', 'stamp', 'knock', 'tuk', 'shuffle', 'win'] as const;
+export const SIGNALS = ['whff', 'thup', 'snap', 'wood', 'tick', 'stamp', 'knock', 'tuk', 'shuffle', 'end'] as const;
 export type Signal = typeof SIGNALS[number];
 const bufs = new Map<Signal, AudioBuffer>();
 let last = -1e9;

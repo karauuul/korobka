@@ -1,6 +1,7 @@
 // Сокет кімнати (spec v2 2.9, 4.2; v1 3.4, 3.5): /ws?room=CODE, welcome, room.state, ack, hb, bye,
 // send() з id і обіцянкою ack, перепідключення з backoff, watchdog, visibilitychange, online, pageshow, перевірка build.
 import { rebase } from '../shared/attention.ts';
+import { play } from '../shared/audio.ts';
 import { isCode } from '../shared/text.ts';
 import { CLOSE, type ClientMsg, type RoomView, type ServerMsg } from '../shared/protocol.ts';
 import { skewClock } from './clock.ts';
@@ -25,6 +26,8 @@ const LIMIT_RETRY = 60_000;   // 4430: вікно ліміту кодів сер
 const FINAL: number[] = [CLOSE.NO_PROFILE, CLOSE.KICKED, CLOSE.NO_ROOM, CLOSE.BAD_MSG, CLOSE.FULL, CLOSE.FLOOD];
 
 let ws: WebSocket | null = null;
+/** Сесія в підготовці (екран кімнати). */
+const setupOf = (s: NonNullable<RoomView['session']>) => (s.view as { phase?: unknown }).phase === 'setup';
 let tries = 0, seq = 0, heard = 0, stopped = true, stale = false, first = true;
 const clock = skewClock();   // зсув годинника від серверного, найменший зразок сокета (clock.ts)
 let fresh = false;   // welcome (новий сокет або злиття гостя з акаунтом, тоді й новий me): перший знімок після нього «твій хід» не сигналить
@@ -110,11 +113,13 @@ function onMessage(m: ServerMsg) {
       void merge();
       break;
     case 'room.state': {
+      const live = !fresh && !first;   // знімок того самого сокета: його зміна це подія, яку чути
       if (fresh) rebase();
       fresh = false;
       backOnline();
       // хто прийшов, тримається 1.5 с: наступний знімок (зміна профілю, вибір гри) не обриває рух посередині,
       // а після паузи «← Кімната» поверх сесії не повторює його
+      const was = get().room?.session, now = m.room.session;
       const still = first, came = first ? [] : arrivals(get().room, m.room), renew = first || came.length > 0;
       if (renew) clearTimeout(calm);
       if (came.length) calm = setTimeout(() => set({ arrived: [] }), 1500);
@@ -128,6 +133,9 @@ function onMessage(m: ServerMsg) {
       }
       // перший знімок нового сокета міняє екран без переходу (гра скінчилась, поки зв’язку не було)
       set({ ...track(get().room, m.room), room: m.room, offline: false, ...(back ? { back } : {}), ...(renew ? { arrived } : {}) }, still);
+      // звуки столу (audio.ts): партія почалась (з підготовки чи «Ще раз») це кришка коробки, хтось прийшов це тихий стук
+      if (live && now && !setupOf(now) && (!was || was.id !== now.id || setupOf(was) || was.match !== now.match)) play('shuffle');
+      else if (live && came.length) play('tuk');
       for (let i = afterRev.length - 1; i >= 0; i--) if (m.room.rev >= afterRev[i].rev) afterRev.splice(i, 1)[0].done({ ok: true });
       maybeReload();
       break;
