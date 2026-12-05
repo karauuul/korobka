@@ -431,7 +431,7 @@ function Table(c: Ctx & { endSession: () => void }) {
       <h1 className="sr-only" tabIndex={-1}>{GAMES.detective.title}</h1>
       <header className="dc-strip">
         <div className="dc-strip__l">
-          <b className="dc-strip__r">{v.phase === 'over' ? S.dcResults : S.dcRound(Math.min(round + 1, v.rounds), v.rounds)}{pass && <span className="dc-strip__p"> · {S.dcPass(pass)}</span>}</b>
+          <b className="dc-strip__r">{v.phase === 'over' ? S.dcRounds(v.history.length) : S.dcRound(Math.min(round + 1, v.rounds), v.rounds)}{pass && <span className="dc-strip__p"> · {S.dcPass(pass)}</span>}</b>
           <span className="dc-strip__s" role="status">{err ?? c.notice ?? `${status}${away}`}</span>
         </div>
         {v.phase !== 'over' && <Envelope v={v} />}
@@ -563,7 +563,7 @@ function Final({ v, room, me, act, who, open, endSession }: Ctx & { endSession: 
               <b className="dc-gallery__w" style={{ fontSize: `${envelopeFont(h.word, 18, 150)}px` }}>{upper(h.word)}</b>
               <span className="dc-gallery__set">{zo(a1, h.ap)}{zo(a2, h.ap)}<span className="dc-gallery__by">{name(h.ap)}</span></span>
               <span className="dc-gallery__set is-x">{zo(x1, h.conspirator)}{zo(x2, h.conspirator)}<span className="dc-gallery__by">{name(h.conspirator)}</span></span>
-              <span className="dc-gallery__v"><span className="num">{n}</span> <span className="dc-gallery__res">{h.caught ? S.dcGot : S.dcMiss}</span></span>
+              <span className="dc-gallery__v"><span className="num">{S.dcVotedN(n, Object.keys(h.votes).length)}</span> · <span className="dc-gallery__res">{h.caught ? S.dcGot : S.dcMiss}</span></span>
             </li>
           );
         })}
