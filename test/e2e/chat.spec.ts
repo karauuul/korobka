@@ -82,28 +82,39 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     await open(olia);
     await shot(olia, 'chat-01-lobby-sheet');
     await hush(all);
+    // реакція живе 1.5 с, а між тапом і заміром ще й перевірка звуку: на завантаженій машині вона встигає згаснути.
+    // Тож місце реакції й фішки Олі записує спостерігач у мить появи
+    await Promise.all([host, marko].map((p) => p.page.evaluate(() => {
+      const w = window as unknown as { pops: { t: string; x: number; l: number; r: number }[] };
+      w.pops = [];
+      new MutationObserver((ms) => {
+        for (const m of ms) for (const n of m.addedNodes) {
+          if (!(n instanceof HTMLElement) || !n.matches('.tfx__r')) continue;
+          const av = [...document.querySelectorAll('.place')].find((x) => x.textContent?.includes('Оля'))?.querySelector('[data-who]')?.getBoundingClientRect();
+          w.pops.push({ t: n.textContent ?? '', x: parseFloat(n.style.left), l: av?.left ?? NaN, r: av?.right ?? NaN });
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    })));
     await olia.page.getByRole('button', { name: 'Реакція 🔥' }).click();
     // реакція на слух (audio.ts tick): у того, хто тапнув, одразу; в інших з приходом; луна власної не дублює
     for (const p of all) await expect.poll(() => sfx(p), p.name).toEqual(['tick']);
     await Promise.all([host, marko].map(async (p) => {
       const pop = p.page.locator('.tfx__r', { hasText: '🔥' });
-      // реакція живе 1.5 с, на завантаженій машині може згаснути між кроками: місце й фішку міряємо одним знімком
-      const at = await (await p.page.waitForFunction(() => {
-        const e = [...document.querySelectorAll<HTMLElement>('.tfx__r')].find((x) => x.textContent?.includes('🔥'));
-        const av = [...document.querySelectorAll('.place')].find((x) => x.textContent?.includes('Оля'))?.querySelector('[data-who]');
-        if (!e || !av) return null;
-        const r = av.getBoundingClientRect();
-        return { x: parseFloat(e.style.left), l: r.left, r: r.right };
-      })).jsonValue() as { x: number; l: number; r: number };
+      const at = await (await p.page.waitForFunction(() => (window as unknown as { pops: { t: string; x: number; l: number; r: number }[] }).pops
+        .find((x) => x.t.includes('🔥')), undefined, { timeout: 10_000 })).jsonValue() as { x: number; l: number; r: number };
       expect(at.x, `${p.name}: реакція над фішкою Олі`).toBeGreaterThanOrEqual(at.l);
       expect(at.x).toBeLessThanOrEqual(at.r);
       await expect(pop).toHaveCount(0, { timeout: 3000 });   // тане за 1.5 с
     }));
     // кілька поспіль розходяться, не лягають одна на одну
     await olia.page.evaluate(() => { for (const b of [...document.querySelectorAll<HTMLButtonElement>('.chat__e')].slice(0, 3)) b.click(); });   // три тапи поспіль
-    await expect(host.page.locator('.tfx__r')).toHaveCount(3);
-    // центр, а не лівий край: емодзі посеред анімації масштабу, і край зсувається від scale, а центр лише від зсуву віяла
-    const xs = await host.page.locator('.tfx__r').evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }));
+    // центр, а не лівий край: емодзі посеред анімації масштабу, і край зсувається від scale, а центр лише від зсуву віяла.
+    // Усі три одним знімком, щойно з’явились, і з межею часу: живуть 1.5 с
+    const xs = await (await host.page.waitForFunction(() => {
+      const es = [...document.querySelectorAll('.tfx__r')];
+      const going = es.every((e) => e.getAnimations().some((a) => Number(a.currentTime) > 80));   // віяло вже розкрилось
+      return es.length === 3 && going ? es.map((e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }) : null;
+    }, undefined, { polling: 'raf', timeout: 10_000 })).jsonValue() as number[];
     expect(new Set(xs.map(Math.round)).size, 'реакції поспіль розходяться віялом').toBe(3);
     await shot(host, 'chat-02-lobby-reactions');
 
