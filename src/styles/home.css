@@ -284,6 +284,31 @@ button.ps-g{cursor:pointer}
 .mkc.is-out .mkc-by{opacity:.42}
 .well.is-done .mkc{pointer-events:none}
 
+/* Хто я?: друг питає про себе, його картку бачиш ти; три відповіді, штамп підсумку на картці. Віконце тієї ж висоти */
+.well-wh{background:color-mix(in oklab,var(--f) 52%,#000);padding-bottom:14px}
+.well-wh .clue-w{font:700 clamp(14px,4.6cqi,19px)/1.1 var(--fb);letter-spacing:-.01em;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.well-wh .clue-s i.is-on{background:#6fd8ae;border-bottom:3px solid #2f7a5c}
+.whp{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.whp-c{position:relative;isolation:isolate;margin-bottom:var(--eb);border-radius:12px;color:var(--ink);display:grid;place-items:center}
+.whp-c::before,.whp-c::after{content:"";position:absolute;border-radius:inherit}
+.whp-c::before{z-index:-2;inset:var(--eb) 0 calc(-1*var(--eb));background:color-mix(in oklab,var(--av) 54%,#000);box-shadow:var(--sh-vol)}
+.whp-c::after{z-index:-1;inset:0;background:var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.45)}
+.whp-w{font:700 clamp(15px,5.4cqi,22px)/1 var(--fd);letter-spacing:-.02em;text-transform:uppercase;white-space:nowrap}
+.whp-st{position:absolute;right:10px;top:50%;margin-top:-14px;height:28px;padding:0 10px;border-radius:8px;display:grid;place-items:center;
+  font:700 13px/1 var(--fd);text-transform:uppercase;background:var(--ink);color:var(--t1);pointer-events:none;opacity:0}
+.whp-st.is-yes{color:#6fd8ae}.whp-st.is-no{color:#ff8a73}.whp-st.is-got{background:#ffc24a;color:var(--ink)}
+.whp-a{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:0}
+.whp-b{--k:var(--s3);--ke:#0b0b0f;position:relative;min-width:0;border-radius:12px;padding-bottom:var(--eb);color:var(--t1);font:700 15px/1 var(--fb)}
+.whp-b::before{content:"";position:absolute;inset:var(--eb) 0 0;border-radius:inherit;background:var(--ke);box-shadow:var(--sh-vol)}
+.whp-b>span{position:absolute;inset:0 0 var(--eb);border-radius:inherit;display:grid;place-items:center;background:var(--k);box-shadow:inset 0 1px 0 rgb(255 255 255/.2);transition:transform 90ms var(--ease-out)}
+.whp-b.is-yes{--k:#6fd8ae;--ke:#2f7a5c;color:var(--ink)}
+.whp-b.is-no{--k:#ff8a73;--ke:#a24a37;color:var(--ink)}
+.whp-b.is-got{--k:#ffc24a;--ke:#a8761a;color:var(--ink)}
+.whp-b:active>span{transform:translateY(2px)}
+.well.is-done .whp-b{pointer-events:none;opacity:.5}
+body[data-m="phone"] .well-wh{padding-bottom:10px}
+body[data-m="phone"] .whp,body[data-m="phone"] .whp-a{gap:7px}
+
 /* місце під майбутню гру серед плиток: обрис плитки, усе вдавлене; знак у гнізді обкладинки */
 /* плитка гри серед усіх: назва й місця ліворуч, обкладинка праворуч; уся плитка це кнопка, що відкриває гру */
 .gs-open{display:none}

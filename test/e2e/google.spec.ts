@@ -102,7 +102,7 @@ test('без налаштованого Google кнопки входу нема�
   try {
     const p = await (await browser.newContext()).newPage();
     await p.goto(`http://127.0.0.1:${off.port}/`);
-    await expect(p.locator('.gs')).toHaveCount(3);
+    await expect(p.locator('.gs')).toHaveCount(4);
     await expect(p.locator('a[href^="/auth/google"]')).toHaveCount(0);
     await p.locator('.meb').click();
     await expect(p.getByRole('dialog').locator('a.gbtn')).toHaveCount(0);

@@ -8,7 +8,7 @@ const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 
 const open = async (browser: Browser, w: 1440 | 390, path = '/') => {
   const p = await (await browser.newContext({ viewport: VP[w], isMobile: w === 390, hasTouch: w === 390 })).newPage();
   await p.goto(path);
-  await expect(p.locator('.gs')).toHaveCount(3);
+  await expect(p.locator('.gs')).toHaveCount(4);
   return p;
 };
 const box = async (l: Locator) => (await l.boundingBox())!;
@@ -20,15 +20,15 @@ const inside = async (a: Locator, b: Locator) => {
 const noSideScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 for (const w of [1440, 390] as const) {
-  test(`${w}: три гри з маніфесту, хід у шматочку дошки, «Грати з друзями» просить нік і відкриває кімнату`, async ({ browser }) => {
+  test(`${w}: ігри з маніфесту, хід у шматочку дошки, «Грати з друзями» просить нік і відкриває кімнату`, async ({ browser }) => {
     const p = await open(browser, w);
     // блок ігор: одна вибрана гра на весь блок, кнопка з числом ігор відкриває всі плитками; дві гри поруч не стоять ніколи
     const vis = p.locator('.gs:visible'), det = p.locator('.gs[data-g="detective"]');
     await expect(vis).toHaveCount(1);
     await expect(vis.locator('.gs-n')).toHaveText('Кодові імена');
-    await expect(vis.locator('.gall b')).toHaveText('3');
+    await expect(vis.locator('.gall b')).toHaveText('4');
     await p.getByRole('button', { name: 'Усі ігри' }).click();
-    await expect(vis).toHaveCount(3);
+    await expect(vis).toHaveCount(4);
     await expect(p.locator('.gs .well:visible, .gs .go:visible')).toHaveCount(0);
     await expect(det.locator('.tag')).toHaveText('Скоро');
     expect(await noSideScroll(p)).toBe(true);

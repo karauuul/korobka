@@ -1,0 +1,264 @@
+/* «Хто я?» (docs/spec-whoami.md 4): темна «Іскра», agent/design/v6. Класи з префіксом wh-: чанк живе поруч із codenames.css.
+   Об’єм: лице над гранню того самого кольору (псевдоелементи), коротка нейтральна тінь. Рух лише transform і opacity. */
+
+/* у лобі ще кличуть людей: «Запросити» в шапці й під час підгляду посеред партії */
+.app--game:has(.wh-lobby) .invite{display:inline-flex}
+.app--game:has(.wh-lobby) .mbar__id>.invite{display:inline-flex}
+
+.wh{--eh:5px;--pad:10px;--wmax:30px;--gap:16px;flex:1;min-width:0;display:flex;flex-direction:column;gap:20px;width:100%;max-width:1200px;margin:0 auto}
+.wh-err{min-height:18px;margin:-8px 0;font:500 var(--fs-small)/1.3 var(--font-body);color:var(--danger)}
+.wh-err:empty{visibility:hidden}
+
+/* кольори відповідей: так м’ята, ні корал, не знаю крейда, вгадано сонце; грань глибшим тоном */
+.is-yes{--k:var(--av-6);--kt:var(--av-6)}
+.is-no{--k:var(--av-2);--kt:var(--av-2)}
+.is-idk{--k:#3a3a48;--kt:var(--t2)}
+.is-got{--k:var(--av-1);--kt:var(--av-1)}
+.is-split{--k:#3a3a48;--kt:var(--t2)}
+
+/* ---------- картка на лобі ---------- */
+.wh-card{position:relative;aspect-ratio:16/11;border-radius:var(--r-tile);perspective:700px}
+.wh-card::before{content:"";position:absolute;inset:var(--eh) 0 0;border-radius:inherit;background:color-mix(in oklab,var(--av,var(--av-8)) 54%,#000);box-shadow:var(--sh-vol)}
+.wh-card__f{position:absolute;inset:0 0 var(--eh);border-radius:inherit;display:grid;place-items:center;padding:0 9%;container-type:inline-size;
+  background:var(--av,var(--av-8));color:var(--ink);box-shadow:inset 0 1px 0 rgb(255 255 255/.45),inset 0 -1px 0 rgb(0 0 0/.16);
+  transition:transform var(--d-base) var(--ease-out),background-color var(--d-base) var(--ease-out)}
+.wh-word{font:600 clamp(10px,calc(100cqi / (var(--em) * 1.06)),var(--wmax))/1.12 var(--font-display);letter-spacing:0;text-align:center;
+  white-space:normal;hyphens:none;word-break:keep-all;overflow-wrap:normal}
+.wh-q{font:700 clamp(28px,38cqi,64px)/1 var(--font-display)}
+/* сорочка: моя картка (і всі в підготовці); знак питання кольором власника */
+.wh-card.is-back::before{background:#060608}
+.wh-card.is-back .wh-card__f{background:var(--s3);color:var(--av,var(--t2));box-shadow:inset 0 1px 0 rgb(255 255 255/.1),inset 0 0 0 1.5px rgb(255 255 255/.05)}
+/* відкрита без вгадування: лягла, кольору майже немає */
+.wh-card.st-out::before,.wh-card.st-gave::before{display:none}
+.wh-card.st-out .wh-card__f,.wh-card.st-gave .wh-card__f{inset:var(--eh) 0 0;background:color-mix(in oklab,var(--av) 22%,var(--s2));color:var(--t1);box-shadow:none}
+.wh-got,.wh-miss,.wh-place{position:absolute;z-index:2;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;
+  font:700 13px/1 var(--font-body);white-space:nowrap;pointer-events:none}
+.wh-got{right:6px;top:6px;background:var(--ink);color:var(--av-1)}
+.wh-got .i{--s:14px}
+.wh-miss{left:50%;bottom:calc(var(--eh) + 6px);translate:-50% 0;background:rgb(0 0 0/.35);color:var(--t2);font-weight:500}
+.wh-place{left:6px;top:6px;min-width:24px;justify-content:center;background:var(--t1);color:var(--ink);font-family:var(--font-display);font-weight:600}
+/* голос гравця: значок на його фішці, там само, де корона того, хто керує */
+.wh-vb{position:absolute;z-index:1;right:calc(var(--bs) * -.4);top:calc(var(--bs) * -.4);width:var(--bs);height:var(--bs);display:grid;place-items:center;box-sizing:content-box;
+  border:2px solid var(--bg);border-radius:32%;background:var(--k);color:var(--ink);font:700 calc(var(--bs) * .7)/1 var(--font-display)}
+.wh-vb .i{--s:calc(var(--bs) * .7)}
+.wh-vb.is-idk{color:var(--t1)}
+.wh-who .av-wrap:has(.wh-vb){--bs:20px;margin-right:calc(var(--bs) * .4)}
+.wh-stamp{position:absolute;z-index:3;left:50%;top:calc(50% - var(--eh) / 2);height:36px;padding:0 14px;border-radius:10px;display:grid;place-items:center;
+  font:700 17px/1 var(--font-display);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;background:var(--ink);color:var(--kt);
+  translate:-50% -50%;rotate:-7deg;pointer-events:none;animation:wh-stamp 1500ms var(--ease-out) both}
+.wh-stamp.is-got{background:var(--av-1);color:var(--ink)}
+@keyframes wh-stamp{0%{scale:1.6;opacity:0}14%{scale:1;opacity:1}80%{scale:1;opacity:1}100%{scale:1;opacity:0}}
+.wh-spark{position:absolute;z-index:3;left:50%;top:50%;--s:16px;color:var(--av-1);pointer-events:none}
+
+/* місце: картка, під нею фішка, нік і лічильник */
+.wh-seat{min-width:0;--av-s:32px}
+.wh-seat__b{width:100%;display:flex;flex-direction:column;gap:10px;text-align:left;border-radius:var(--r-tile);color:inherit;font:inherit}
+button.wh-seat__b{cursor:pointer}
+@media (hover:hover){button.wh-seat__b:hover .wh-card__f{transform:translateY(-2px)}}
+.wh-who{display:flex;align-items:center;gap:8px;min-width:0;height:var(--av-s);font:600 15px/1 var(--font-body)}
+.wh-who .av{--size:var(--av-s)}
+.wh-who .av-wrap{--bs:16px}
+.wh-who .av-wrap:has(.host){margin-right:calc(var(--bs)*.36)}
+.wh-nick{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.wh-n{flex:none;font:500 13px/1 var(--font-body);color:var(--t2)}
+.wh-seat.is-away .wh-card__f{opacity:.55}
+.wh-seat.is-away .wh-nick{color:var(--t3)}
+/* той, хто питає: картка піднята, кільце */
+.wh-seat.is-asker .wh-card__f{transform:translateY(-4px)}
+.wh-seat.is-asker .wh-card::after{content:"";position:absolute;inset:-6px -6px calc(-6px + 0px);border-radius:calc(var(--r-tile) + 6px);border:2px solid var(--t1);pointer-events:none}
+.wh-seat.is-asker .wh-nick{color:var(--t1)}
+
+.wh-table{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:28px 16px;align-content:start;width:100%}
+/* десктоп: колонки й ширина столу від числа гравців; рядок над столом і док тієї самої ширини */
+@media (min-width:768px){
+  .wh-play,.wh-write{--cols:3;max-width:880px}
+  .wh-play:has(.wh-table:is([data-n="4"],[data-n="7"],[data-n="8"])){--cols:4;max-width:1120px}
+  .wh-play:has(.wh-table:is([data-n="9"],[data-n="10"])){--cols:5;max-width:1200px}
+}
+
+/* ---------- голоси: тактильні клавіші, лице над гранню ---------- */
+.wh-ans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:1;min-width:0}
+.wh-a{--h:56px;position:relative;height:calc(var(--h) + 4px);padding-bottom:4px;border-radius:14px;min-width:0;color:var(--ink);font:700 17px/1 var(--font-body)}
+.wh-a::before{content:"";position:absolute;inset:4px 0 0;border-radius:inherit;background:color-mix(in oklab,var(--k) 50%,#000);box-shadow:var(--sh-vol)}
+.wh-a__f{position:absolute;inset:0 0 4px;border-radius:inherit;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--k);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.35),inset 0 -1px 0 rgb(0 0 0/.16);transition:transform var(--d-press) var(--ease-out)}
+.wh-a.is-idk{color:var(--t1)}
+button.wh-a:active .wh-a__f,.wh-a.is-on .wh-a__f{transform:translateY(3px)}
+.wh-a.is-on::after{content:"";position:absolute;inset:-5px -5px -2px;border-radius:18px;border:2px solid var(--t1);pointer-events:none}
+@media (hover:hover){button.wh-a:not(.is-on):hover .wh-a__f{transform:translateY(-1px)}}
+.wh-a__n{min-width:22px;height:22px;padding:0 6px;border-radius:7px;display:inline-grid;place-items:center;background:var(--ink);color:var(--t1);font:600 13px/1 var(--font-body);font-style:normal}
+/* підсумок для того, хто питає, і глядача: пласкі клітинки, колір лише там, де є голоси */
+.wh-a.is-ro{--h:44px;font-size:15px;color:var(--t2)}
+.wh-a.is-ro::before{display:none}
+.wh-a.is-ro .wh-a__f{inset:4px 0 0;background:var(--s2);box-shadow:inset 0 0 0 1px var(--line)}
+.wh-a.is-ro:not(.is-has) .wh-a__n{background:none;color:var(--t3)}
+.wh-a.is-ro.is-has{color:var(--ink)}
+.wh-a.is-ro.is-has.is-idk{color:var(--t1)}
+.wh-a.is-ro.is-has .wh-a__f{background:var(--k);box-shadow:none}
+.wh-row{display:flex;gap:10px}
+.wh-row .btn{flex:1}
+.btn.is-armed{color:var(--danger)}
+
+/* ---------- рядок над столом ---------- */
+.wh-head{display:flex;align-items:center;gap:12px;min-width:0;height:48px;font:500 20px/1 var(--font-body);color:var(--t2)}
+.wh-head .av{--size:40px}
+.wh-head b{color:var(--t1);font-weight:600}
+.wh-head__t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wh-head__l{font:600 13px/1 var(--font-body);letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--t2)}
+.wh-head__n{margin-left:auto;flex:none;font:600 15px/1 var(--font-body);color:var(--t2);height:32px;padding:0 12px;border-radius:10px;display:grid;place-items:center;background:var(--s2)}
+.wh-stack{display:flex}
+.wh-stack .av{--size:32px}
+.wh-stack .av+.av{margin-left:-8px}
+
+/* ---------- док: на десктопі панель під столом, на телефоні прилипає знизу ---------- */
+.wh-dock{margin-top:auto;padding-top:8px}
+.wh-dock__in{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:14px 16px;border-radius:var(--r-4);background:var(--s1);border:1px solid var(--line);min-height:84px}
+.wh-dock.is-asker .wh-dock__in{flex-wrap:nowrap}
+.wh-dock.is-asker .wh-ans{flex:1.6}
+.wh-dock.is-asker .wh-row{flex:1}
+.wh-dock .btn{--h:52px;height:52px;border-radius:14px}
+.wh-dock .hold{height:52px}
+
+/* ---------- підготовка ---------- */
+.wh-lobby{gap:28px}
+.wh-band{grid-area:band;display:flex;flex-direction:column;gap:18px;min-width:0}
+.wh-title{font:600 32px/40px var(--font-display);letter-spacing:var(--ls-display)}
+.wh-band .meta .btn{margin-left:-8px}
+.wh-decks{display:flex;flex-wrap:wrap;gap:8px}
+.wh-deck{height:44px;padding:0 16px;border-radius:12px;background:var(--s2);border:1px solid var(--line);border-top-color:var(--line-2);color:var(--t2);
+  font:600 15px/1 var(--font-body);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3);transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
+.wh-deck.is-on{background:var(--t1);color:var(--ink);border-color:transparent;box-shadow:inset 0 -2px 0 rgb(0 0 0/.18)}
+.wh-deck:disabled{cursor:default}
+.wh-deck:disabled:not(.is-on){opacity:.6;box-shadow:none}
+button.wh-deck:not(:disabled):active{transform:translateY(1px)}
+@media (hover:hover){button.wh-deck:not(:disabled,.is-on):hover{background:var(--s3);color:var(--t1)}}
+/* стіл підготовки: віяло посередині, гравці картками з обох боків (як команди навколо поля Кодових імен) */
+.wh-stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:32px;min-height:340px}
+.wh-pls{--ps:52px;--pg:14px;display:flex;flex-direction:column;justify-content:center;gap:var(--pg);min-width:0}
+.wh-lobby[data-n="9"] .wh-pls,.wh-lobby[data-n="10"] .wh-pls{--ps:40px;--pg:10px}
+.wh-pl{display:flex;min-width:0}
+/* гравець: лице його кольору з візерунком над гранню (грань нижньою межею), знак великий без власної плашки */
+.wh-pc{--pe:5px;position:relative;flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;
+  column-gap:14px;row-gap:7px;padding:10px 14px 10px 10px;border-radius:var(--r-tile);text-align:left;color:var(--ink);font:inherit;
+  background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av);border-bottom:var(--pe) solid color-mix(in oklab,var(--av) 54%,#000);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.5),var(--sh-vol);transition:transform var(--d-press) var(--ease-out)}
+.wh-pl[data-pat="dots"]>.wh-pc{--pat-size:14px 14px}
+button.wh-pc{cursor:pointer}
+button.wh-pc:active{transform:translateY(2px)}
+.wh-pc>.av-wrap{grid-row:1/3;--bs:20px;--on:var(--av)}
+.wh-pc .av{--size:var(--ps);--eh:0px}
+.wh-pc .av::before{display:none}
+.wh-pc .av::after{inset:0;background:var(--shape,none) center/70% 70% no-repeat;box-shadow:none}
+.wh-pc .av.is-me{outline:0}
+.wh-pc__h{align-self:end;display:flex;align-items:center;gap:8px;min-width:0;font:600 18px/1 var(--font-body);letter-spacing:-.01em;white-space:nowrap}
+.wh-pc__n{min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.2;margin:-2px 0}
+.wh-pc .pill-me{background:var(--ink);color:var(--t1)}
+.wh-pc__s{align-self:start;display:flex;align-items:center;gap:10px;font:500 13px/1 var(--font-body);color:rgb(16 17 20/.66);white-space:nowrap}
+.wh-pc__w{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.wh-pc__w .i{--s:14px;color:rgb(16 17 20/.5)}
+.wh-pl[data-me]>.wh-pc{outline:2px solid var(--t1);outline-offset:3px}
+.wh-pl.is-away>.wh-pc{--pe:2px;transform:translateY(3px);opacity:.5}
+.wh-lobby .wh-dock__in{justify-content:space-between}
+.wh-lobby .wh-dock .wh-decks{flex-wrap:nowrap}
+.wh-watch{display:flex;flex-wrap:wrap;gap:8px}
+.wh-watch li{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:10px;background:var(--s1);border:1px solid var(--line);font:600 15px/1 var(--font-body);max-width:220px}
+.wh-watch .av{--size:28px}
+.wh-watch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* обкладинка: віяло з трьох карток */
+.wh-art{position:relative;height:320px;display:grid;place-items:center}
+.wh-fan{--w:172px;position:absolute;left:50%;top:50%;width:var(--w);height:calc(var(--w) * 1.36);margin:calc(var(--w) * -.68) 0 0 calc(var(--w) * -.5);border-radius:14px;
+  background:color-mix(in oklab,var(--av) 54%,#000);box-shadow:var(--sh-vol)}
+.wh-fan b{position:absolute;inset:0 0 7px;border-radius:inherit;display:grid;place-items:center;background:var(--av);color:var(--ink);font:700 19px/1 var(--font-display);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.45)}
+.wh-fan:nth-child(1){transform:translateX(-68%) rotate(-13deg)}
+.wh-fan:nth-child(2){transform:translateX(68%) rotate(11deg)}
+.wh-fan:not(.is-back) b{align-content:start;padding-top:22%;font-size:20px}
+.wh-fan:nth-child(1) b{justify-items:start;padding-left:12%}
+.wh-fan:nth-child(2) b{justify-items:end;padding-right:6%}
+.wh-fan.is-back{background:#060608;transform:translateY(-6%) rotate(-2deg)}
+.wh-fan.is-back b{background:var(--s3);color:var(--av-1);font-size:84px;box-shadow:inset 0 1px 0 rgb(255 255 255/.1)}
+
+/* ---------- свої картки ---------- */
+.wh-write{max-width:560px;align-items:stretch}
+.wh-pen{display:flex;flex-direction:column;gap:16px;padding:20px;border-radius:var(--r-4);background:var(--s1);border:1px solid var(--line)}
+.wh-pen__to{display:flex;align-items:center;gap:12px;font:600 20px/1 var(--font-body);min-width:0}
+.wh-pen__to .av{--size:40px}
+.wh-pen__to b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wh-pen__l{font:500 15px/1 var(--font-body);color:var(--t2)}
+.wh-pen .wh-card{width:min(100%,320px);margin:0 auto;--wmax:34px}
+.wh-pen__f{display:flex;gap:10px}
+.wh-pen__f .btn{flex:none}
+.wh-wrote{display:flex;flex-wrap:wrap;gap:8px}
+.wh-wrote li{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px 0 6px;border-radius:10px;background:var(--s1);border:1px solid var(--line);font:600 15px/1 var(--font-body);color:var(--t3)}
+.wh-wrote li.is-done{color:var(--t1)}
+.wh-wrote .av{--size:28px}
+.wh-wrote .i{--s:14px;color:var(--ok)}
+
+/* ---------- десктоп ---------- */
+@media (min-width:768px){
+  .wh-play .wh-card{--wmax:28px}
+  .wh-table[data-n="9"] .wh-card,.wh-table[data-n="10"] .wh-card{--wmax:22px}
+}
+
+/* ---------- телефон ---------- */
+@media (max-width:767px){
+  .wh{--eh:4px;--pad:8px;gap:14px;padding-bottom:calc(132px + env(safe-area-inset-bottom))}
+  .wh-lobby{display:flex;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .wh-write{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .wh-play:has(.wh-dock.is-asker){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+  .wh-play:has(.wh-dock.is-over){padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .wh-title{font:600 28px/32px var(--font-display)}
+  .wh-band{gap:12px}
+  .wh-band .meta{gap:8px 14px}
+  .wh-band .meta .i{--s:16px}
+  .wh-band .meta .btn{--h:44px;margin:-12px -8px;background:none;border:0;box-shadow:none;padding:0 8px;color:var(--t1)}
+  .wh-deck{height:40px;padding:0 13px;font-size:15px}
+  .wh-stage{display:flex;flex-direction:column;gap:18px;min-height:0}
+  .wh-art{height:150px;width:100%}
+  .wh-fan{--w:88px}
+  .wh-fan b{inset:0 0 4px}
+  .wh-fan:not(.is-back) b{font-size:13px}
+  .wh-fan.is-back b{font-size:40px}
+  .wh-lobby:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-art{height:112px}
+  .wh-lobby:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-fan{--w:66px}
+  .wh-lobby:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-fan:not(.is-back) b{font-size:10px}
+  .wh-pls{--ps:36px;--pg:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;width:100%}
+  .wh-pc{--pe:4px;column-gap:10px;row-gap:5px;padding:8px 10px 8px 8px}
+  .wh-pc>.av-wrap{--bs:16px}
+  .wh-pc__h{font-size:15px;gap:6px}
+  .wh-pc__s{font-size:12px}
+  .wh-pc .pill-me{height:18px;padding:0 6px;font-size:12px}
+  .wh-table{gap:18px 10px;--cols:2}
+  .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]){--cols:3;gap:14px 8px}
+  .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-seat{--av-s:24px}
+  .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-who{gap:6px;font-size:13px}
+  .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-n{display:none}
+  .wh-seat__b{gap:8px}
+  .wh-play .wh-card{--wmax:22px}
+  .wh-got,.wh-miss,.wh-place{height:20px;padding:0 6px;border-radius:6px;font-size:12px}
+  .wh-stamp{height:30px;padding:0 10px;font-size:14px}
+  .wh-head{height:40px;font-size:17px;gap:10px}
+  .wh-head .av{--size:32px}
+  .wh-dock{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;padding:10px var(--page-pad) calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+  .wh-dock__in{max-width:448px;margin:0 auto;padding:0;border:0;background:none;min-height:0;justify-content:stretch;gap:8px}
+  .wh-dock__in>.btn,.wh-dock__in>.hold{flex:1;min-width:0}
+  .wh-dock.is-voter .wh-ans{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 8px}
+  .wh-dock.is-voter .wh-a{--h:52px}
+  .wh-dock.is-asker .wh-dock__in{flex-direction:column;align-items:stretch}
+  .wh-dock.is-asker .wh-ans{gap:6px}
+  .wh-a.is-ro{--h:38px;font-size:13px;gap:4px}
+  .wh-a.is-ro .wh-a__f{gap:5px}
+  .wh-pen{padding:16px}
+  .wh-pen__to{font-size:17px}
+}
+@media (max-width:359px){
+  .wh-a.is-ro .wh-a__f{flex-direction:column;gap:2px}
+  .wh-deck{padding:0 10px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .wh-stamp{animation-name:wh-fade}
+  @keyframes wh-fade{0%{opacity:0}10%{opacity:1}85%{opacity:1}100%{opacity:0}}
+  .wh-card__f,.wh-a__f{transition:none}
+}

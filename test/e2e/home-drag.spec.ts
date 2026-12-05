@@ -131,7 +131,7 @@ test('Ctrl і тягти мишкою: значок клавіші, пігулк
   await p.mouse.up();
   expect(await blocks(p)).toEqual(b0);
   await p.getByRole('button', { name: 'Усі ігри' }).click();
-  await expect(p.locator('.gs:visible')).toHaveCount(3);
+  await expect(p.locator('.gs:visible')).toHaveCount(4);
   await p.locator('.gs[data-g="codenames"] .gs-open').click();
   await expect(p.locator('.gs:visible')).toHaveCount(1);
 
@@ -198,7 +198,7 @@ test('телефон: довге натискання тягне блок, ко�
   await sound(p, 'телефон після перетягування');
   // короткий дотик по кнопці «Усі ігри» працює як завжди
   await p.getByRole('button', { name: 'Усі ігри' }).tap();
-  await expect(p.locator('.gs:visible')).toHaveCount(3);
+  await expect(p.locator('.gs:visible')).toHaveCount(4);
   await ctx.close();
 });
 

@@ -173,11 +173,11 @@ test('3–20 ігор: «Усі ігри» показує сітку рівни�
   for (const w of [1440, 768, 390] as const) {
     const p = await (await browser.newContext({ viewport: WIDTHS[w], isMobile: w < 500 })).newPage();
     await p.goto('/');
-    await expect(p.locator('.gs')).toHaveCount(3);
-    // маніфест поки має три гри: копії плит перевіряють розкладку на 20
+    await expect(p.locator('.gs')).toHaveCount(4);
+    // маніфест поки має чотири гри: копії плит перевіряють розкладку на 20
     await p.evaluate(() => {
       const body = document.querySelector('.gbody')!, src = [...body.children];
-      for (let i = 0; i < 17; i++) body.append(src[i % src.length].cloneNode(true));
+      for (let i = 0; i < 16; i++) body.append(src[i % src.length].cloneNode(true));
     });
     await p.setViewportSize({ width: WIDTHS[w].width + 1, height: WIDTHS[w].height });   // resize перераховує розкладку з копіями
     await expect(p.locator('.gs')).toHaveCount(20);
