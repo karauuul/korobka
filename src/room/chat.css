@@ -96,3 +96,16 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 @media (max-width:359px){.app--game .mbar:has(.chat-btn) .snd{display:none}}
 /* кімната на 320–359: знак, «Запросити» з кодом, чат, звук і я не влазять; знак іде, як поруч з короною (код потрібен друзям) */
 @media (max-width:359px){.mbar:has(.chat-btn) .logo--mark{display:none}}
+/* партія з колонкою на 1024–1279: гра вужча (768–939), ніж її брейкпойнт від вікна, тож шапка компактна, як на 768–1023
+   (base.css), інакше довга фішка профілю зсуває чат під пігулку ходу */
+@media (min-width:1024px) and (max-width:1279px){
+  html.chat-side .app:has(.cn) .capsule__back{width:var(--h);padding:0;gap:0;font-size:0}
+  html.chat-side .app:has(.cn) .me-chip{padding:0 6px}
+  html.chat-side .app:has(.cn) .me-chip__t{display:none}
+}
+/* лобі з колонкою на 1340–1619: гра 1000–1279, тож рейки й смуга «Почати» як на 768–1279 (codenames.css), а не за вікном */
+@media (min-width:1340px) and (max-width:1619px){
+  html.chat-side .launch{--rail:192px;column-gap:20px}
+  html.chat-side .lob-dock .btn--secondary:not(.btn--icon){padding:0 12px}
+  html.chat-side .launch .role{font-size:15px;margin-right:8px}
+}
