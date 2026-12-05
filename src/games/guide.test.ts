@@ -27,6 +27,6 @@ test('головна не тягне React і вантажить тексти п
   const entry = readFileSync(new URL(`../../dist${script}`, import.meta.url), 'utf8');
   assert.doesNotMatch(entry, /react-dom|__SECRET_INTERNALS|REACT_ELEMENT_TYPE|react\.transitional\.element|react\.element/, 'головна без React');
   assert.doesNotMatch(entry, /Чорної картки торкатись не можна/, 'текст правил Кодових імен не в стартовому бандлі');
-  assert.doesNotMatch(entry, /Детективи шукають змовника/, 'текст правил Детектив клубу не в стартовому бандлі');
+  assert.doesNotMatch(entry, /Детективи шукають змовника/, 'текст правил Змовника не в стартовому бандлі');
   assert.doesNotMatch(entry, /маски мінялись під столом/, 'текст правил Балу масок не в стартовому бандлі');
 });

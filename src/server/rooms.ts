@@ -136,10 +136,11 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     return out;
   }
 
-  /** Новий вечір (В18): усі офлайн 6 год, тож скидаються usedWords, captained і сесія. updatedAt рухають вхід, commit і вихід останнього. */
+  /** Новий вечір (В18): усі офлайн 6 год, тож скидаються usedWords, seenCards, captained і сесія. updatedAt рухають вхід, commit і вихід останнього. */
   function evening(r: Room, now: number) {
     if (r.clients.size || now - r.updatedAt < EVENING) return;
     r.memory.usedWords = [];
+    r.memory.seenCards = [];
     r.memory.captained = [];
     r.session = null;
     r.kicked.clear();
