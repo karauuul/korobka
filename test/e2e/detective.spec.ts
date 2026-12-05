@@ -94,7 +94,8 @@ const WORDS = ['Маяк', 'Туман', 'Відлуння', 'Пором', 'Ка
 async function round(all: P[], ri: number, shots: boolean) {
   const word = WORDS[ri % WORDS.length];
   const ap = await turnOf(all, /^Твій хід: слово/);
-  for (const p of all) if (p !== ap) await expect(p.page.locator('.dc-env__t')).toHaveText('Ведучий думає');
+  // поки новий ведучий думає, на місці конверта лежить слово минулого раунду (вердикт), тож закритий конверт лише в першому
+  if (ri === 0) for (const p of all) if (p !== ap) await expect(p.page.locator('.dc-env__t')).toHaveText('Ведучий думає');
   // ведучий: картка з руки, слово, «Роздати конверти»
   await ap.page.locator('.dc-hand button.dc-hand__pick').first().click();
   await ap.page.locator('.dc-compose__f').fill(word);
