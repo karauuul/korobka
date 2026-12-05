@@ -109,7 +109,8 @@ button.place{cursor:pointer}
 .places>li[data-c] .place__r{color:var(--ink);font-weight:600}
 .places>li[data-c] .place__w .i,.places>li[data-c] .place__more{color:rgb(16 17 20/.5)}
 @media (hover:hover){.places>li[data-c]>button.place:hover .place__more{color:var(--ink)}}
-.places>li[data-c] .pill-me{background:var(--ink);color:var(--t1)}
+/* у картці «я» вже каже світле кільце навколо неї: пігулка «ти» повторювала б його й забирала місце в ніка */
+.places>li[data-c] .pill-me{display:none}
 .places>li[data-c]>.place.is-away{border-bottom-color:transparent;background-color:color-mix(in oklab,var(--av) 22%,#1c1c24);box-shadow:none;color:var(--t2)}
 .places>li[data-c]>.place.is-away .av::after{opacity:.55}
 .places>li[data-c]>.place.is-away :is(.place__s,.place__more){color:var(--t3)}
