@@ -79,18 +79,18 @@ function preview(ctx: PreviewCtx): Preview {
     });
     redoB.hidden = !st.done;
     el.classList.toggle('is-done', st.done);
-    if (changed || flip) A(clueF, [{ transform: 'rotateX(80deg)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: SPR });
+    if (changed || flip) A(clueF, [{ transform: 'rotateX(80deg)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: SPR });
   }
   function paintBoard(flip = false) {
     bd.querySelectorAll<HTMLElement>('.w').forEach((b, i) => {
       paintWord(b);
-      if (flip) A(b.querySelector('.w-f'), [{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0)' }], { duration: 420, easing: EO, delay: (i % COLS) * 40 + Math.floor(i / COLS) * 45 });
+      if (flip) A(b.querySelector('.w-f'), [{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0)' }], { duration: 280, easing: EO, delay: (i % COLS) * 40 + Math.floor(i / COLS) * 45 });
     });
     paintClue();
   }
   function wave() {
     bd.querySelectorAll('.w').forEach((b, i) => A(b, [{ transform: 'none' }, { transform: 'translateY(-7px)', offset: 0.35 }, { transform: 'none' }],
-      { duration: 520, easing: SOFT, delay: (i % COLS) * 50 + Math.floor(i / COLS) * 50 }));
+      { duration: 300, easing: SOFT, delay: (i % COLS) * 50 + Math.floor(i / COLS) * 50 }));
   }
   function tap(b: HTMLElement) {
     const t = b.dataset.w!;
@@ -106,7 +106,7 @@ function preview(ctx: PreviewCtx): Preview {
     paintClue();
     if (!st.done) return;
     if (all) wave(); else shake(clueF, 0.6);
-    if (st.done) A(redoB, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: SPR, delay: 500 });
+    if (st.done) A(redoB, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: SPR, delay: 300 });
     setTimeout(() => ctx.done(true), all ? 520 : 380);
   }
   function reset() {

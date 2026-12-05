@@ -25,11 +25,11 @@ const ctxOf = (w, extra = {}) => {
   const [width, height] = SIZES[w];
   return browser.newContext({ viewport: { width, height }, deviceScaleFactor: w === 390 ? 2 : 1, isMobile: w === 390, hasTouch: w === 390, reducedMotion: 'reduce', ...extra });
 };
-async function person(profile, w = 1440) {
+async function person(profile, w = 1440, at = base) {
   const ctx = await ctxOf(w);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => log.push(`[${profile.name}] ${e.message}`));
-  await page.goto(base + '/');
+  await page.goto(at + '/');
   await page.evaluate(async (b) => {
     localStorage.setItem('kb_profile', JSON.stringify(b));
     await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
@@ -43,11 +43,11 @@ const shot = async (page, name, full = false) => {
   await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: full });
 };
 /** Сторінка Івана потрібного розміру з його сесією (і розкладкою блоків, якщо задана). */
-async function view(ivan, w, lay) {
+async function view(ivan, w, lay, at = base) {
   const ctx = await ctxOf(w, { storageState: await ivan.ctx.storageState() });
   if (lay !== undefined) await ctx.addInitScript((s) => localStorage.setItem('kb-lay', s), lay);
   const page = await ctx.newPage();
-  await page.goto(base + '/');
+  await page.goto(at + '/');
   await page.waitForSelector('.gs');
   return page;
 }
@@ -131,17 +131,23 @@ try {
   } catch (e) { log.push(`гра: ${e.message.split('\n')[0]}`); }
   // 4. довгі ніки: мій і чотирьох друзів, на 1440, 1024 і 390
   try {
-    const LONG = ['Олександра-Вікторія Ж', 'Найдовшийнікбезпробілу', 'Maximilian_the_Great', 'Ян'];
-    const boss = await person({ name: 'Володимир Великий 2', avatar: { c: 5, s: 'arch', p: 'dots' } });
+    const LONG = ['Олександра-Марія', 'Нікбезпробілів16', 'Maximilian_Great', 'Ян'];   // межа ніка 16 знаків
+    // свій сервер: ліміт нових кімнат з однієї адреси на першому вже вибрано
+    const dir3 = mkdtempSync(join(tmpdir(), 'korobka-tactile-l-'));
+    const srv3 = await start({ port: 0, dataDir: dir3 });
+    const b3 = `http://127.0.0.1:${srv3.port}`;
+    const boss = await person({ name: 'Максим Найдовший', avatar: { c: 5, s: 'arch', p: 'dots' } }, 1440, b3);
     const id3 = await boss.page.evaluate(async () => (await (await fetch('/api/rooms', { method: 'POST' })).json()).id);
-    await boss.page.goto(`${base}/r/${id3}`);
+    await boss.page.goto(`${b3}/r/${id3}`);
     await boss.page.waitForSelector('main');
     for (let i = 0; i < LONG.length; i++) {
-      const f = await person({ name: LONG[i], avatar: { c: CL[i], s: SH[i], p: PT[i] } });
-      await f.page.goto(`${base}/r/${id3}`);
+      const f = await person({ name: LONG[i], avatar: { c: CL[i], s: SH[i], p: PT[i] } }, 1440, b3);
+      await f.page.goto(`${b3}/r/${id3}`);
       await f.page.waitForSelector('main');
     }
-    for (const w of [1440, 1024, 390]) { const p = await view(boss, w); await shot(p, `home-${w}-long`, full(w)); await p.context().close(); }
+    for (const w of [1440, 1024, 390]) { const p = await view(boss, w, undefined, b3); await shot(p, `home-${w}-long`, full(w)); await p.context().close(); }
+    await srv3.close?.();
+    rmSync(dir3, { recursive: true, force: true });
   } catch (e) { log.push(`довгі ніки: ${e.message.split('\n')[0]}`); }
   // 5. гість: окремий сервер з увімкненим входом Google (кнопка в шапці й у профілі)
   try {

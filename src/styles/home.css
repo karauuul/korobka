@@ -25,12 +25,16 @@ body.is-lock{overflow:hidden}
 /* сцена */
 .top,.stage{max-width:2000px;margin-inline:auto}
 /* «Друзі на весь зріст» (blocks.ts): картки людей у ряд, під ними смуга коду із запрошенням, поруч ігри на весь зріст. Області,
-   колонки й ряди ставить main.ts з розкладки глядача й layout.ts. Сам на сам екран той самий, у ряду одна картка. Вужче блоки
-   рядами. Верх і низ блоків на одній лінії, шапка на тих самих полях */
+   колонки й ряди ставить main.ts з розкладки глядача й layout.ts. Сам на сам екран той самий: моя картка завширшки зі смугу
+   коду в один ряд. Вужче блоки рядами. Верх і низ блоків на одній лінії, шапка на тих самих полях */
 .stage{display:grid;gap:var(--gap);padding:0 var(--pad) 40px;align-items:stretch}
 .stage>[data-b]{position:relative;min-width:0;min-height:0;-webkit-touch-callout:none}
 .people{grid-area:people;z-index:2;display:flex;flex-wrap:wrap;gap:var(--pg)}
 .people>.sl{flex:1 1 var(--pw);min-width:0;height:var(--H)}
+/* один ряд: картки ділять його порівну, тож нова виростає з нуля, а сусіди посуваються (main.ts movePeople) */
+.people.is-row1{flex-wrap:nowrap}
+.people.is-row1>.sl{flex:1 1 0}
+.people>.sl.is-gone{pointer-events:none}
 body[data-m="row"] .people>.sl{height:auto}
 .invb{grid-area:invite;z-index:2;container-type:size}
 .games{grid-area:games;z-index:1;display:flex;flex-direction:column}
@@ -51,7 +55,7 @@ body[data-m="phone"] .stage{padding-bottom:calc(40px + env(safe-area-inset-botto
 .sl-f{position:absolute;inset:0 0 var(--e);border-radius:var(--r);background:var(--f);overflow:hidden;box-shadow:inset 0 1px 0 rgb(255 255 255/.24),inset 0 -1px 0 rgb(0 0 0/.2)}
 
 /* людина */
-.ps{--c:var(--av);--f:var(--c);--g:color-mix(in oklab,var(--c) 52%,#000);color:var(--ink);transition:--c .5s var(--ease-out)}
+.ps{--c:var(--av);--f:var(--c);--g:color-mix(in oklab,var(--c) 52%,#000);color:var(--ink);transition:--c .3s var(--ease-out)}
 .ps .sl-f{display:flex;flex-direction:column;align-items:center;container-type:inline-size;box-shadow:inset 0 1px 0 rgb(255 255 255/.5)}
 .pat{position:absolute;inset:0;pointer-events:none}
 .ps[data-pat="stripes"] .pat{background:repeating-linear-gradient(-45deg,rgb(16 17 20/.1) 0 22px,transparent 0 44px)}
@@ -69,7 +73,8 @@ button.ps-g{cursor:pointer}
 .nick::placeholder{color:#8f8e9a;font-weight:500}
 .nick:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .ps.is-ask .nick{outline:3px solid var(--acc);outline-offset:3px}
-.ps.is-flat .nick{order:2;height:auto;margin:clamp(8px,6cqi,16px) 0 0;padding:3px 4px;border-radius:8px;background:transparent;color:var(--ink);text-align:center;font:600 clamp(11px,13cqi,18px)/1.15 var(--fb);box-shadow:none;width:100%}
+.ps.is-flat .nick{order:2;height:1.3em;margin:clamp(8px,6cqi,16px) 0 0;padding:0 4px;border-radius:8px;background:transparent;color:var(--ink);text-align:center;font:600 clamp(11px,13cqi,18px)/1.3 var(--fb);box-shadow:none;width:100%}
+.ps.is-flat .ps-name{font-size:clamp(11px,13cqi,18px)}
 .ps.is-flat .nick{text-overflow:ellipsis}
 .ps.is-flat .nick:focus{background:rgb(16 17 20/.12)}
 .ps.is-flat .nick::placeholder{color:rgb(16 17 20/.5)}
@@ -79,14 +84,15 @@ button.ps-g{cursor:pointer}
 .ps.is-flat .shuf{display:none}
 .ps.is-flat .ps-name,.ps.is-flat .nick{order:-1;margin-top:clamp(10px,12cqi,20px)}
 /* знак завжди цілком у плиті */
-.ps.is-flat .ps-g{--gw:min(140px,calc(var(--pw) - 2*clamp(8px,calc(var(--pw)*.14),26px)),calc(var(--H)*.42));flex:none;width:var(--gw);height:var(--gw);padding:0}
+.ps.is-flat .ps-g{--gw:min(140px,calc(100cqi - 2*clamp(8px,14cqi,26px)),calc(var(--H)*.42));flex:none;width:var(--gw);height:var(--gw);padding:0}
 .ps.is-flat .sp1{flex-grow:.8}
-.ps.is-flat.has-w .ps-g{--gw:min(140px,calc(var(--pw) - 2*clamp(8px,calc(var(--pw)*.14),26px)),calc(var(--H)*.3))}
+.ps.is-flat.has-w .ps-g{--gw:min(140px,calc(100cqi - 2*clamp(8px,14cqi,26px)),calc(var(--H)*.3))}
 .ps-w{position:relative;order:7;flex:none;display:flex;flex-direction:column;align-items:center;gap:clamp(6px,5cqi,14px);width:100%;padding:0 clamp(6px,9cqi,26px) clamp(10px,8cqi,22px)}
 .ps:not(.has-w) .ps-w{display:none}
 .ps.is-off{opacity:.42}
-/* корона того, хто керує: під ніком, у потоці плити */
+/* корона того, хто керує: під ніком. На високій картці поза потоком, щоб знак стояв на одній лінії зі знаками сусідів */
 .ps-k{position:relative;order:-1;flex:none;margin-top:clamp(4px,4cqi,10px);--s:clamp(16px,16cqi,26px);color:var(--ink)}
+.ps.is-flat .ps-k{position:absolute;left:50%;translate:-50% 0;margin:0;top:calc(clamp(10px,12cqi,20px) + clamp(11px,13cqi,18px)*1.3 + clamp(4px,4cqi,10px))}
 .ps:not(.is-flat) .ps-k{margin-top:clamp(12px,8cqi,22px)}
 .ps-k[hidden]{display:none}
 .ps-hit{position:absolute;inset:0;z-index:3;border-radius:var(--r);cursor:pointer}
@@ -115,6 +121,8 @@ button.ps-g{cursor:pointer}
 .hkey.is-cur{box-shadow:inset 0 2px 0 rgb(0 0 0/.62),inset 0 0 0 2px rgb(243 241 236)}
 .hkey b{position:absolute;inset:0;border-radius:inherit;background:var(--t1);border-bottom:var(--eb) solid #9d968a;color:var(--ink);display:grid;place-items:center;font:600 22px/1 var(--fd);box-shadow:inset 0 1px 0 #fff,0 1px 3px rgb(0 0 0/.3);opacity:0;transform-origin:50% 100%;backface-visibility:hidden}
 .hkey.is-on::after{display:none}
+.hkey b{transition:opacity 120ms var(--ease-out),transform 120ms var(--ease-out)}
+.hkey:not(.is-on) b{transform:translateY(4px) scale(.9)}
 .hkey.is-on b{opacity:1}
 .slot.is-err .hkey b{background-color:var(--err);border-bottom-color:#8f2a22}
 .code-in{position:absolute;inset:0;opacity:0;width:100%;height:100%;caret-color:transparent;cursor:text;border:0;font-size:16px}
@@ -128,7 +136,7 @@ button.ps-g{cursor:pointer}
 .call[aria-busy] span{opacity:.7}
 .slot:not(.is-room) .racts{display:none}
 .copy{position:relative;flex:none;min-width:0;height:var(--ctl);padding:0 18px var(--es);border-radius:var(--r4);background:var(--s3);box-shadow:var(--up);display:grid;grid-template-columns:minmax(0,1fr);font:600 15px/1 var(--fb);color:var(--t1);overflow:hidden}
-.copy>span{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;min-width:0;transition:transform .35s var(--ease-out),opacity .25s}
+.copy>span{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;min-width:0;transition:transform .28s var(--ease-out),opacity .2s}
 .copy .cp-b{transform:translateY(100%);opacity:0;color:var(--ok)}
 .copy.is-done .cp-a{transform:translateY(-100%);opacity:0}
 .copy.is-done .cp-b{transform:none;opacity:1}
@@ -257,15 +265,23 @@ button.ps-g{cursor:pointer}
 /* перетягування блоків (blocks.ts): значок модифікатора внизу, пігулка з назвою їде за курсором, ціль стає вдавленим місцем */
 .kbd-b{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:60;min-width:48px;height:48px;padding:0 14px 2px;border-radius:var(--r4);background:var(--s3);box-shadow:var(--up),var(--sh-pop);display:grid;place-items:center;font:600 20px/1 var(--fb);color:var(--t1);pointer-events:none}
 .drag-p{position:fixed;left:0;top:0;z-index:61;margin:16px 0 0 14px;height:34px;padding:0 13px 2px;border-radius:11px;background:var(--s3);box-shadow:var(--up),var(--sh-pop);font:600 14px/32px var(--fb);color:var(--t1);white-space:nowrap;pointer-events:none}
-.kbd-b[hidden],.drag-p[hidden]{display:none}
+/* значок і пігулка з’являються й зникають тим самим коротким рухом (hidden лишається для читачів екрана й тестів) */
+.kbd-b,.drag-p{transition:opacity 150ms var(--ease-out),scale 150ms var(--ease-out),visibility 0s}
+.kbd-b[hidden]{display:grid}
+.drag-p[hidden]{display:block}
+.kbd-b[hidden],.drag-p[hidden]{opacity:0;scale:.9;visibility:hidden;transition:opacity 150ms var(--ease-out),scale 150ms var(--ease-out),visibility 0s 150ms}
 body.is-mod .stage>[data-b],body.is-mod .stage>[data-b] *{cursor:grab}
 body.is-drag,body.is-drag *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+.stage>[data-b]{transition:opacity 150ms var(--ease-out)}
 .stage>[data-b].is-src{opacity:.5}
-.stage>[data-b].is-target::after{content:"";position:absolute;inset:-6px;z-index:9;border-radius:calc(var(--r) + 6px);background:rgb(0 0 0/.55);box-shadow:var(--lo),inset 0 0 0 2px rgb(255 255 255/.22);pointer-events:none}
+/* ціль: вдавлене місце проступає й гасне, а не блимає */
+.stage>[data-b]::after{content:"";position:absolute;inset:-6px;z-index:9;border-radius:calc(var(--r) + 6px);background:rgb(0 0 0/.55);box-shadow:var(--lo),inset 0 0 0 2px rgb(255 255 255/.22);pointer-events:none;opacity:0;transition:opacity 150ms var(--ease-out)}
+.stage>[data-b].is-target::after{opacity:1}
 @media (pointer:coarse){.stage>[data-b]{-webkit-user-select:none;user-select:none}}
 
 /* перехід між сторінками: плита першої гри перелітає в стіл кімнати (vt-hush.ts, base.css) */
-.is-nav-vt .gs[data-g="codenames"]{view-transition-name:table}
+/* у стіл кімнати летить та гра, яку видно: вибрана на весь блок, а серед плиток усіх ігор перша */
+.is-nav-vt .gbody.is-one .gs:not([hidden]),.is-nav-vt .gbody.is-all .gs[data-g="codenames"]{view-transition-name:table}
 
 /* шар над сторінкою: профіль */
 .hscrim{position:fixed;inset:0;z-index:50;background:rgb(4 4 6/.62)}
@@ -320,12 +336,13 @@ body[data-m="phone"] .gs.is-tile .gs-n{font-size:20px}
 body[data-m="phone"] .gs.is-tile .seats{display:none}
 body[data-m="phone"] .gs.is-tile .tag{height:32px;font-size:13px;padding:1px 12px 0;border-radius:10px}
 body[data-m="phone"] .nick{margin:0 9px 9px;padding:2px 12px 0;font-size:16px}
-body[data-m="phone"] .ps.is-flat .nick{margin:6px 0 0;height:auto;padding:2px;font-size:clamp(10px,15cqi,13px)}
+body[data-m="phone"] .ps.is-flat .nick{margin:6px 0 0;height:1.3em;padding:0 2px;font-size:clamp(10px,15cqi,13px)}
+body[data-m="phone"] .ps.is-flat .ps-k{top:calc(8px + clamp(10px,15cqi,13px)*1.3 + 3px)}
 body[data-m="phone"] .ps-name,body[data-m="phone"] .ps.is-flat .ps-name{font-size:clamp(10px,15cqi,13px);margin-top:8px}
 body[data-m="phone"] .shuf{right:9px;top:9px;width:34px;height:34px;border-radius:10px}
 body[data-m="phone"] .shuf svg{width:16px;height:16px}
 body[data-m="phone"] .ps-g{height:min(84px,calc(100cqi - 28px));padding:0 10px}
-body[data-m="phone"] .ps.is-flat .ps-g,body[data-m="phone"] .ps.is-flat.has-w .ps-g{--gw:min(96px,calc(var(--pw) - 18px),calc(var(--H)*.42))}
+body[data-m="phone"] .ps.is-flat .ps-g,body[data-m="phone"] .ps.is-flat.has-w .ps-g{--gw:min(96px,calc(100cqi - 18px),calc(var(--H)*.42))}
 body[data-m="phone"] .ps.is-flat .ps-name,body[data-m="phone"] .ps.is-flat .nick{margin-top:8px}
 body[data-m="phone"] .ps-n{font-size:clamp(18px,34cqi,30px)}
 body[data-m="phone"] .ps-w{gap:4px;padding:0 7px 8px}
@@ -449,7 +466,7 @@ body[data-m="phone"] .champ .i-cup{--s:17px}
 .fr-r small.is-on{color:var(--ok)}
 .fr-r small.is-on+.bt{margin-left:12px}
 .inv{position:relative;overflow:hidden;min-width:112px}
-.inv span{transition:transform var(--t-state,320ms) var(--ease-out),opacity var(--t-state,320ms) var(--ease-out)}
+.inv span{transition:transform var(--t-state,280ms) var(--ease-out),opacity var(--t-state,280ms) var(--ease-out)}
 .inv span+span{position:absolute;inset:0;display:grid;place-items:center;transform:translateY(100%);opacity:0;color:var(--ok)}
 .inv.is-done span:first-child{transform:translateY(-100%);opacity:0}
 .inv.is-done span+span{transform:none;opacity:1}
@@ -482,23 +499,23 @@ body[data-m="row"] .stage{height:calc(var(--H) + 28px);padding-bottom:28px}
 body[data-m="row"].is-allg .stage{height:auto;min-height:calc(var(--H) + 28px)}
 /* смуга коду із запрошенням: нейтральна плита тієї самої поверхні, що лого й кнопка профілю (--s2). Код у вдавлених клітинках
    завжди рядком, поруч «Покликати друзів» чи «Повернутися», посилання й вихід. Блок знає свою ширину (container size) */
-.slot{position:relative;height:100%;border-radius:var(--r);background:var(--s2);--pit:var(--bg);box-shadow:inset 0 1px 0 rgb(255 255 255/.08),inset 0 -3px 0 rgb(0 0 0/.4);display:flex;align-items:flex-end;gap:10px;padding:16px 20px 28px}
+.slot{--sg:clamp(8px,calc(8px + (100cqw - 560px)*.015),10px);position:relative;height:100%;border-radius:var(--r);background:var(--s2);--pit:var(--bg);box-shadow:inset 0 1px 0 rgb(255 255 255/.08),inset 0 -3px 0 rgb(0 0 0/.4);display:flex;align-items:flex-end;gap:var(--sg);padding:16px 20px 28px}
 .hcode{position:relative;flex:none;display:flex;flex-direction:column;gap:8px;cursor:text}
-.hkeys{position:relative;display:grid;grid-template-columns:repeat(4,54px);gap:8px;white-space:nowrap}
+/* клавіші й проміжки ростуть разом зі смугою без порогів (560: 46 px, від 700: 54 px): колонка їде плавно, і вони з нею */
+.hkeys{position:relative;display:grid;grid-template-columns:repeat(4,clamp(46px,calc(46px + (100cqw - 560px)*.06),54px));gap:clamp(6px,calc(6px + (100cqw - 560px)*.015),8px);white-space:nowrap}
 .hkey{position:relative;display:block;height:var(--ctl);border-radius:var(--r4);background:var(--pit);box-shadow:var(--lo);perspective:500px;font-style:normal;min-width:0;min-height:0}
-.sacts{flex:1;min-width:0;display:flex;gap:10px}
+.sacts{flex:1;min-width:0;display:flex;gap:var(--sg)}
 .slot .call{flex:1 1 0}
-.racts{display:flex;gap:10px;flex:none;min-width:0}
+.racts{display:flex;gap:var(--sg);flex:none;min-width:0}
 .racts .leave em:not(.lv-s),.copy .cp-l{display:none}
-.copy .cp-s{display:inline}
+/* напис на кнопці посилання (main.ts ставить is-lbl на широкій смузі): виїжджає з-за значка й так само ховається, кнопка росте за ним */
+.racts .copy{padding-inline:20px}
+.racts .copy>span{gap:0}
+.copy .cp-s,.copy .cp-b em{display:block;max-width:0;margin-left:0;opacity:0;overflow:hidden;transition:max-width 280ms var(--ease-out),margin-left 280ms var(--ease-out),opacity 200ms var(--ease-out)}
+.slot.is-lbl .copy .cp-s,.slot.is-lbl .copy .cp-b em{max-width:120px;margin-left:9px;opacity:1}
 .slot.is-leave .leave,.racts .slot-url{min-width:150px}
-@container (max-width:699px){
-  .copy .cp-a em,.copy .cp-b em{display:none}
-  .racts .copy{padding-inline:0;width:var(--ctl)}
-  .slot.is-leave .leave,.racts .slot-url{min-width:120px}
-}
-@container (max-width:599px){.hkeys{grid-template-columns:repeat(4,46px);gap:6px}.slot,.sacts,.racts{gap:8px}}
-/* вузька смуга (сам на сам під однією карткою, телефон): стовпчик. Код рядком на всю ширину, під ним кнопка, під нею посилання й вихід */
+@container (max-width:699px){.slot.is-leave .leave,.racts .slot-url{min-width:120px}}
+/* вузька смуга (телефон): стовпчик. Код рядком на всю ширину, під ним кнопка, під нею посилання й вихід */
 @container (max-width:479px){
   .slot{flex-direction:column;align-items:stretch}
   .hcode{flex:none}
@@ -506,7 +523,6 @@ body[data-m="row"].is-allg .stage{height:auto;min-height:calc(var(--H) + 28px)}
   .sacts{flex:none;flex-wrap:wrap}
   .slot .call,.racts{flex:1 0 100%}
   .racts .copy,.racts .slot-url{flex:1;width:auto;padding-inline:12px}
-  .copy .cp-a .cp-s,.copy .cp-b em{display:inline}
 }
 body[data-m="phone"] .slot{padding:12px 12px 15px}
 body[data-m="phone"] .slot,body[data-m="phone"] .sacts,body[data-m="phone"] .racts{gap:8px}
@@ -519,3 +535,16 @@ body[data-m="phone"] .slot,body[data-m="phone"] .sacts,body[data-m="phone"] .rac
 @media (hover:hover){.gall:hover{background-color:color-mix(in oklab,var(--f) 48%,#000)}}
 body[data-m="phone"] .gall{height:calc(48px + var(--eb));padding-inline:12px;gap:7px;border-radius:14px}
 body[data-m="phone"] .gall svg{width:20px;height:20px}
+
+/* нік на високій картці (main.ts fitName): поза потоком, тож другий рядок довгого ніка не зсуває знак і знаки всіх карток стоять
+   на одній лінії. Кегль (--nf), верх (--ht) і кількість рядків (--nl) рахує fitName від ширини картки: нік завжди цілий, без трьох
+   крапок. Моє поле лежить поверх свого напису: поза фокусом видно напис (він уміє два рядки), у фокусі саме поле */
+#people .ps.is-flat .sl-f{padding-top:calc(var(--ht,16px) + var(--nb,16px)*1.3)}
+#people .ps.is-flat .ps-name,#people .ps.is-flat .nick{position:absolute;left:0;right:0;top:var(--ht,16px);order:0;margin:0;width:auto;font:600 var(--nf,16px)/1.3 var(--fb)}
+#people .ps.is-flat .ps-name{display:block;max-width:none;padding:0 5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:clip}
+#people .ps.is-flat[data-nl="2"] .ps-name{white-space:normal;overflow-wrap:anywhere;max-height:2.6em}
+#people .ps.is-flat .ps-name>span{display:inline;overflow:visible;white-space:inherit}
+#people .ps.is-flat .nick{z-index:1;height:calc(1.3em*var(--nl,1));padding:0 5px;color:transparent;caret-color:var(--ink)}
+#people .ps.is-flat .nick:focus{color:var(--ink)}
+#people .ps.is-flat .nick:focus~.nick-l{visibility:hidden}
+#people .ps.is-flat .ps-k{top:calc(var(--ht,16px) + var(--nf,16px)*1.3*var(--nl,1) + clamp(3px,4cqi,10px))}

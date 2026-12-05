@@ -37,8 +37,8 @@ const blocks = (p: Page) => p.evaluate(() => Object.fromEntries([...document.que
 }))) as Promise<Record<'people' | 'invite' | 'games', Box>>;
 /** Блоки не перетинаються, не виходять за екран, а кнопки смуги коду лежать цілком у ній. */
 async function sound(p: Page, note: string) {
-  // перестановка їде 380 мс (transform): міряємо, коли блоки стали на місце
-  await p.evaluate(() => Promise.all([...document.querySelectorAll('#stage > [data-b]')].flatMap((e) => e.getAnimations().map((a) => a.finished.catch(() => null)))));
+  // блоки й картки їдуть до 280 мс: міряємо, коли все стало на місце
+  await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime))).map((a) => a.finished.catch(() => null))));
   const b = await blocks(p), ids = ['people', 'invite', 'games'] as const;
   for (const x of ids) for (const y of ids) if (x < y) {
     const hit = b[x].l < b[y].r && b[y].l < b[x].r && b[x].t < b[y].b && b[y].t < b[x].b;
@@ -89,6 +89,11 @@ test('кожна розкладка з localStorage: сам на сам і з т
       await expect(p.locator('.gs:visible'), note).toHaveCount(1);
       const ys = await p.locator('#slot .hkey').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(new Set(ys).size, `${note}: код рядком`).toBe(1);
+      // поза телефоном смуга в один ряд: кнопка запрошення стоїть поруч з кодом, а не під ним
+      if (width >= 500) {
+        const [k, c] = await p.evaluate(() => ['#slot .hkey', '#slot .call'].map((s) => Math.round(document.querySelector(s)!.getBoundingClientRect().bottom)));
+        expect(c, `${note}: кнопка в ряду з кодом`).toBe(k);
+      }
       await ctx.close();
     }
   } finally {
@@ -195,4 +200,112 @@ test('телефон: довге натискання тягне блок, ко�
   await p.getByRole('button', { name: 'Усі ігри' }).tap();
   await expect(p.locator('.gs:visible')).toHaveCount(2);
   await ctx.close();
+});
+
+test('компанія росте й меншає наживо з увімкненим рухом: картка виростає, колонки їдуть, а після руху екран той самий, що й з холодного завантаження', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ppl = [await person('Іван', 1), await person('Оля', 2), await person('Марко', 3), await person('Катя', 4)];
+  const { id } = await (await fetch(`${base}/api/rooms`, { method: 'POST', headers: { origin: base, cookie: ppl[0].cookie } })).json() as { id: string };
+  const socks = [await sock(id, ppl[0].cookie)];
+  const ctx = await browser.newContext({ baseURL: base, viewport: { width: 1440, height: 900 } });
+  await ctx.addCookies([{ name: 'sid', value: ppl[0].cookie.split('=')[1], url: base }]);
+  await ctx.addInitScript(() => sessionStorage.setItem('kb-in', '1'));
+  const geo = (q: Page) => q.evaluate(() => {
+    const box = (e: Element) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(' '); };
+    return {
+      blocks: [...document.querySelectorAll('#stage > [data-b]')].map(box),
+      cards: [...document.querySelectorAll('#people > .sl')].map(box),
+      glyphs: [...document.querySelectorAll('#people .ps-g svg')].map(box),
+      slot: [...document.querySelectorAll<HTMLElement>('#slot .hkey, #slot button')].filter((e) => e.offsetWidth > 0).map(box),
+      seats: document.querySelectorAll('.gs:not([hidden]) .seats > *').length,
+      fan: document.querySelector<HTMLElement>('.gs:not([hidden]) .hfan')!.style.scale,
+      well: box(document.querySelector('.gs:not([hidden]) .well')!),
+    };
+  });
+  /** Той самий стан з холодного завантаження в сусідній вкладці. */
+  const cold = async (n: number) => {
+    const q = await ctx.newPage();
+    await q.goto('/');
+    await expect(q.locator('.ps')).toHaveCount(n);
+    await q.evaluate(() => document.fonts.ready);
+    const g = await geo(q);
+    await q.close();
+    return g;
+  };
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await expect(p.locator('.ps')).toHaveCount(1);
+  await p.evaluate(() => document.fonts.ready);
+  try {
+    /** Головна сама питає сервер раз на 10 с і коли вкладка повертається: будимо її одразу й ловимо рух посеред дороги. */
+    const live = async (n: number, note: string, layout = true) => {
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      // рух справді йде: колонки сцени їдуть (не стрибок), а картка, що заходить чи йде, міняє ширину
+      if (layout) await p.waitForFunction(() => document.querySelector('#stage')!.getAnimations().length > 0, null, { timeout: 5000 });
+      await expect(p.locator('.ps:not(.is-gone)'), note).toHaveCount(n);
+      await sound(p, note);
+      await expect(p.locator('.is-gone'), `${note}: ті, що пішли, прибрані`).toHaveCount(0);
+      expect(await geo(p), `${note}: як з холодного завантаження`).toEqual(await cold(n));
+    };
+    // сам у кімнаті: смуга в один ряд, колонка 560
+    const b0 = await sound(p, 'сам');
+    expect(b0.people.r - b0.people.l, 'сам: колонка завширшки зі смугу коду').toBe(560);
+    socks.push(await sock(id, ppl[1].cookie));
+    await live(2, 'зайшов один друг');
+    socks.push(await sock(id, ppl[2].cookie), await sock(id, ppl[3].cookie));
+    await live(4, 'зайшли ще двоє разом');
+    // один пішов з кімнати зовсім: його картка згортається, колонки їдуть назад
+    socks[1].close();
+    expect((await fetch(`${base}/api/rooms/${id}/leave`, { method: 'POST', headers: { origin: base, cookie: ppl[1].cookie } })).status).toBe(204);
+    await live(3, 'один друг пішов', false);
+    // я виходжу з кімнати: друзі зникають, екран той самий, що й без кімнати
+    await p.locator('#slot .leave').click();
+    await p.locator('#slot .leave').click();
+    await expect(p.locator('.ps:not(.is-gone)')).toHaveCount(1);
+    await sound(p, 'вийшов з кімнати');
+    await expect(p.locator('.is-gone')).toHaveCount(0);
+    await expect(p.locator('#slot')).not.toHaveClass(/is-room/);
+    expect(await geo(p), 'вийшов з кімнати: як з холодного завантаження').toEqual(await cold(1));
+  } finally {
+    socks.forEach((s) => s.close());
+    await ctx.close();
+  }
+});
+
+test('довгі ніки на картках цілі (дрібніший кегль чи два рядки, без трьох крапок), а знаки всіх карток ряду на одній лінії', async ({ browser }) => {
+  const names = ['Максим Найдовший', 'Олександра-Марія', 'Нікбезпробілів16', 'Maximilian_Great', 'Ян'];
+  const ppl = [];
+  for (const [i, n] of names.entries()) ppl.push(await person(n, i + 1));
+  const { id } = await (await fetch(`${base}/api/rooms`, { method: 'POST', headers: { origin: base, cookie: ppl[0].cookie } })).json() as { id: string };
+  const socks = await Promise.all(ppl.map((x) => sock(id, x.cookie)));
+  try {
+    for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
+      const ctx = await browser.newContext({ baseURL: base, viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
+      await ctx.addCookies([{ name: 'sid', value: ppl[0].cookie.split('=')[1], url: base }]);
+      await ctx.addInitScript(() => sessionStorage.setItem('kb-in', '1'));
+      const p = await ctx.newPage();
+      await p.goto('/');
+      await expect(p.locator('.ps')).toHaveCount(5);
+      await p.evaluate(() => document.fonts.ready);
+      await sound(p, `${width} довгі ніки`);
+      const cards = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('#people > .ps')].map((c) => {
+        const n = c.querySelector<HTMLElement>('.ps-name')!, cr = c.getBoundingClientRect(), g = c.querySelector('.ps-g svg')!.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const t = range.getBoundingClientRect();
+        return { name: n.textContent, cut: n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1, out: t.left < cr.left - 0.5 || t.right > cr.right + 0.5, over: t.bottom > g.top, glyph: Math.round(g.top + g.height / 2), top: Math.round(cr.top) };
+      }));
+      expect(cards.map((c) => c.name), `${width}: ніки повні`).toEqual(names);
+      for (const c of cards) {
+        expect(c.cut, `${width}: «${c.name}» обрізано`).toBe(false);
+        expect(c.out, `${width}: «${c.name}» виходить за картку`).toBe(false);
+        expect(c.over, `${width}: «${c.name}» наїжджає на знак`).toBe(false);
+      }
+      // знаки одного ряду карток на одній лінії, хоч у когось нік у два рядки, а в мене ще й корона
+      for (const row of new Set(cards.map((c) => c.top))) expect(new Set(cards.filter((c) => c.top === row).map((c) => c.glyph)).size, `${width}: знаки ряду на одній лінії`).toBe(1);
+      await ctx.close();
+    }
+  } finally {
+    socks.forEach((s) => s.close());
+  }
 });

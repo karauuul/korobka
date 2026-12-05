@@ -11,7 +11,7 @@ import { cleanText, clipNick } from '../shared/text.ts';
 import { PLAYABLE, SOON } from './games.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
-import { Art, Av, Nick, PHONE, Ring, SoonTile, Who, cls, lightDismiss, useMedia, useMinutes } from './ui.tsx';
+import { Art, Av, Nick, PHONE, Ring, SoonTile, Who, cls, lightDismiss, shut, softCancel, useMedia, useMinutes } from './ui.tsx';
 
 /** POST /api/profile (В17): один шлях для створення і зміни. */
 async function save(p: ProfileUpdate): Promise<Profile> {
@@ -220,12 +220,12 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
   const leave = () => tapLeave(() => void send({ t: 'room.leave' }));   // далі сервер закриває 4003, net веде на /
 
   return (
-    <dialog className="pf glass" ref={ref} onClose={onClose} onClick={lightDismiss} aria-labelledby="pf-t">
+    <dialog className="pf glass" ref={ref} onClose={onClose} onCancel={softCancel} onClick={lightDismiss} aria-labelledby="pf-t">
       <i className="pf__grab" aria-hidden="true" />
       <header className="pf__head">
         <span className="t-label" id="pf-t">{S.profile}</span>
         <span className="pf__msg" role="status">{err}</span>
-        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.close} onClick={() => ref.current?.close()}><i className="i i-close" /></button>
+        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.close} onClick={() => shut(ref.current)}><i className="i i-close" /></button>
       </header>
       <div className="pf-card">
         <div className="pf-stage" data-c={avatar.c}><Av a={avatar} /><b className="pf-name">{cleanText(name) || me!.name}</b></div>

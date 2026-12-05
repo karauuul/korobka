@@ -118,7 +118,7 @@ export function openSheet(from: HTMLElement) {
   if (api.phone()) document.body.classList.add('is-lock');
   A(scrim, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
   A(panel, api.phone() ? [{ transform: 'translateY(100%)' }, { transform: 'none' }] : [{ transform: 'translateY(-12px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-    { duration: api.phone() ? 520 : 360, easing: api.phone() ? SPR : EO });
+    { duration: api.phone() ? 300 : 280, easing: api.phone() ? SPR : EO });
   scrim.addEventListener('click', closeSheet);
   panel.addEventListener('click', onClick);
   if (api.auth() === 'account') { paintFriends(); void loadFriends(); }
@@ -172,7 +172,7 @@ function onClick(e: MouseEvent) {
   const v = b.dataset.v!;
   api.me.avatar = { ...api.me.avatar, [k]: k === 'c' ? Number(v) : v };
   api.changed(k === 's');
-  A(document.querySelector('.panel .ac-h .av'), [{ transform: 'scale(.7) rotate(-12deg)' }, { transform: 'none' }], { duration: 520, easing: SPR });
+  A(document.querySelector('.panel .ac-h .av'), [{ transform: 'scale(.7) rotate(-12deg)' }, { transform: 'none' }], { duration: 300, easing: SPR });
 }
 
 /** Профіль змінився (тут, на плиті чи в шапці): фішка й позначки обраного. Поле ніка, у якому людина пише, не чіпаємо. */
@@ -199,7 +199,7 @@ export function closeSheet() {
   opener?.focus({ preventScroll: true });
   const ph = api.phone();
   const a = A(panel, ph ? [{ transform: 'none' }, { transform: 'translateY(105%)' }] : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-10px) scale(.98)', opacity: 0 }],
-    { duration: ph ? 320 : 220, easing: EIN, fill: 'forwards' });
+    { duration: ph ? 240 : 200, easing: EIN, fill: 'forwards' });
   A(scrim, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
   const done = () => { if (root.contains(panel)) root.innerHTML = ''; };
   if (!a || still()) done();

@@ -50,8 +50,8 @@ function preview(ctx: PreviewCtx): Preview {
       `<svg viewBox="0 0 60 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${c.art}</svg></span><span class="av dcc-by" ${WHO[i]} aria-hidden="true"></span></button>`).join('');
     paint();
     if (flip) {
-      A(clueF, [{ transform: 'rotateX(80deg)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: SPR });
-      row.querySelectorAll('.dcc-f').forEach((f, i) => A(f, [{ transform: 'rotateY(90deg)' }, { transform: 'none' }], { duration: 420, easing: EO, delay: i * 60 }));
+      A(clueF, [{ transform: 'rotateX(80deg)', opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: SPR });
+      row.querySelectorAll('.dcc-f').forEach((f, i) => A(f, [{ transform: 'rotateY(90deg)' }, { transform: 'none' }], { duration: 280, easing: EO, delay: i * 60 }));
     }
   }
   function paint() {
@@ -77,9 +77,9 @@ function preview(ctx: PreviewCtx): Preview {
     paint();
     drop(b.querySelector('.is-me'), 60);
     const x = row.querySelectorAll('.dcc')[ROUNDS[st.round].x];
-    if (st.pick === ROUNDS[st.round].x) A(x, [{ transform: 'none' }, { transform: 'translateY(-7px)', offset: 0.35 }, { transform: 'none' }], { duration: 520, easing: SOFT });
+    if (st.pick === ROUNDS[st.round].x) A(x, [{ transform: 'none' }, { transform: 'translateY(-7px)', offset: 0.35 }, { transform: 'none' }], { duration: 300, easing: SOFT });
     else shake(clueF, 0.6);
-    A(redoB, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: SPR, delay: 300 });
+    A(redoB, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: SPR, delay: 300 });
   }
   row.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('.dcc');
