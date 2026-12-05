@@ -503,6 +503,12 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .m-clue__msg.is-bad,.foot__log.is-bad,.m-log.is-bad{color:var(--danger)}
 .clue .m-clue__msg{position:absolute;left:0;bottom:calc(100% + 2px);color:rgb(255 255 255/.75)}
 .clue .cn-lack,.m-clue .cn-lack{color:var(--acc-edge)}
+/* кандидати на кремовій табличці: лунки тушшю замість темних пігулок */
+:is(.clue,.m-clue) .cands .capt-btn{background:rgb(16 17 20/.08);border-color:transparent;color:var(--ink);box-shadow:inset 0 2px 0 rgb(16 17 20/.1)}
+@media (hover:hover){:is(.clue,.m-clue) .cands button.capt-btn:hover{background:rgb(16 17 20/.14)}}
+:is(.clue,.m-clue) .cands__n{color:var(--ink)}
+/* підказки ще немає: хто підказує, читається більшим */
+.clue:not(:has(.clue__word,.cmp__word)) .clue__from{font-size:17px}
 
 /* вужче за 1280 рейки не влазять поруч з полем: команди рядком над полем (рахунок і склад), історія лишається на широкому */
 @media (min-width:768px) and (max-width:1279px){
@@ -567,7 +573,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .m-clue .cmp__num button{flex:1 1 0;min-width:0;width:auto;height:44px}
 .m-clue .cmp__num button.is-on{width:auto;height:44px}
 .m-clue .cmp__gap{width:4px}
-.m-clue .cands{margin:0 -12px;padding:0 12px}
+.m-clue .cands{margin:0 -10px;padding:0 10px}
 .cn-acts{display:flex;gap:8px;align-items:flex-start;padding-bottom:4px}
 .cn-acts .btn{--h:52px;border-radius:14px;padding:0 16px;min-width:0}
 .cn-acts .btn--primary{flex:1}
