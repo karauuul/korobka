@@ -1,6 +1,6 @@
 // Стенд Балу масок (лише Vite dev): справжні правила локально, решта гравців боти. /src/games/masks/fixture.html?f=turn&n=5
 // ?f=lobby | show | turn | turn-other | under | under-other | claim | claim-mine | reveal | power | over
-// ?n=4..8 гравців, ?me=ivan, ?seed=1, ?still: боти не ходять самі (кадр для знімка). window.bot(): один хід бота.
+// ?n=4..8 гравців, ?m=hare: маска для f=power, ?me=ivan, ?seed=1, ?still: боти не ходять самі (кадр для знімка). window.bot(): один хід бота.
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
@@ -107,7 +107,7 @@ function build() {
   if (preset === 'claim-mine') { until(() => mine() && late()); act(me, { type: 'claim', turn: s.turn, mask: 'cat' }); return; }
   if (preset === 'power') {
     until(() => mine() && late());
-    const m: Mask = s.masks.includes('owl') ? 'owl' : 'raven';
+    const want = q.get('m') as Mask | null, m: Mask = want && s.masks.includes(want) ? want : s.masks.includes('owl') ? 'owl' : 'raven';
     give(me, m);
     act(me, { type: 'claim', turn: s.turn, mask: m });
     for (const p of s.seats) if (p !== me && s.phase === 'claim') act(p, { type: 'answer', turn: s.turn, contest: false });

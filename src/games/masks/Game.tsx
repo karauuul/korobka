@@ -339,7 +339,12 @@ function Table({ c }: { c: Ctx }) {
     if (v.deadline === null || (v.phase !== 'claim' && v.phase !== 'show')) return;
     const first = v.phase === 'claim' ? v.claim?.by === me : room.hostId === me;
     const ms = v.deadline + skew - Date.now() + (first ? 150 : 1500 + Math.random() * 1000);
-    const t = setTimeout(() => act(v.phase === 'claim' ? { type: 'close', turn: v.turn } : { type: 'flip', turn: v.turn }, true), Math.max(0, ms));
+    // годинник клієнта трохи розійшовся з сервером: TOO_EARLY, тоді ще раз за мить (до п’яти спроб); STALE означає, що вже закрив хтось інший
+    let t: ReturnType<typeof setTimeout>, tries = 0;
+    const fire = () => void act(v.phase === 'claim' ? { type: 'close', turn: v.turn } : { type: 'flip', turn: v.turn }, true).then((code) => {
+      if (code === 'TOO_EARLY' && ++tries < 5) t = setTimeout(fire, 700);
+    });
+    t = setTimeout(fire, Math.max(0, ms));
     return () => clearTimeout(t);
   }, [v.phase, v.turn, v.deadline, skew]);
 
@@ -366,7 +371,7 @@ function Table({ c }: { c: Ctx }) {
           const u = under && (under.by === x || under.target === x);
           // під стіл: обидві маски з’їжджають до центру столу й кружляють; рух однаковий у всіх, хоч би що вирішив той, хто міняє
           const dx = u ? cxy.x + (under!.by === x ? -cardW * 0.55 : cardW * 0.55) - (p.x + box.sw / 2) : 0;
-          const dy = u ? cxy.y - (p.y + box.sh * 0.32) : 0;
+          const dy = u ? cxy.y + cardW * 1.25 - (p.y + box.sh * 0.32) : 0;   // нижче центру: годинник і скарбничка лишаються видні
           const r = v.reveal?.shown.find((s) => s.spot === x);
           const st: CSSProperties = { transform: `translate(${p.x}px,${p.y}px)`, '--ux': `${dx}px`, '--uy': `${dy}px` } as CSSProperties;
           const can = choosing === 'spot' ? x !== me : choosing === 'player' ? !isChair(x) && x !== me : false;
