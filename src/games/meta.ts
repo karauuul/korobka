@@ -35,7 +35,7 @@ export const GAMES = {
     paint: { face: '#5b3cc4', edge: '#2c1d66', accent: '#ffc24a' },
   },
   detective: {
-    title: 'Детектив клуб', min: 4, max: 8, minutes: 45, status: 'soon', format: 'table', result: 'winners', device: 'any', spectators: true,
+    title: 'Змовник', min: 4, max: 8, minutes: 45, status: 'soon', format: 'table', result: 'winners', device: 'any', spectators: true,
     paint: { face: '#5a1a2f', edge: '#2d0c17', accent: '#ffb547' },
   },
   masks: {

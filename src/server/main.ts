@@ -10,6 +10,7 @@ import { GAMES, GAME_IDS, READY, isGame, type GameId } from '../games/meta.ts';
 import { codenames } from '../games/codenames/rules.ts';
 import { masks } from '../games/masks/rules.ts';
 import { whoami } from '../games/whoami/rules.ts';
+import { makeDetective } from '../games/detective/rules.ts';
 import { CLOSE, type Champ, type Film, type Friends, type IndexBoot, type Person, type ProfileUpdate, type RateRow, type RoomBoot, type UserId } from '../shared/protocol.ts';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { S } from '../shared/strings/index.ts';
@@ -20,6 +21,7 @@ import { injectBoot, renderRoom, type Preload } from './boot.ts';
 import { openDb } from './db.ts';
 import { VT_HUSH_CSP } from './vt-hush.ts';
 import { createHub, type Clock, type Defs } from './rooms.ts';
+import { CARD_PATH, cardsDir, devCard, listCards } from './cards.ts';
 
 const DIST = resolve(import.meta.dirname, '../../dist');
 // Живих кімнат у пам’яті одного процесу; на більшому сервері власник піднімає змінною (council fable 5.1)
@@ -30,8 +32,8 @@ const ORIGIN = process.env.PUBLIC_URL?.replace(/\/+$/, '') || undefined;
 if (process.env.NODE_ENV === 'production' && !ORIGIN) throw new Error('PUBLIC_URL обов’язковий у проді, див. .env.example');
 // Сокет на тому самому хості, що й сторінка: connect-src з PUBLIC_URL, тож переїзд на інший домен не ламає /ws (council N F)
 const WS_ORIGIN = ORIGIN ? ORIGIN.replace(/^http/, 'ws') : '';
-// Серверний реєстр правил; тести передають власний через start({ games }).
-const GAME_DEFS: Defs = { codenames, masks, whoami };
+// Серверний реєстр правил; тести передають власний через start({ games }). Колода Змовника з теки в dataDir.
+const defsFor = (dataDir: string): Defs => ({ codenames, masks, whoami, detective: makeDetective(() => listCards(cardsDir(dataDir))) });
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -215,6 +217,24 @@ export function createStaticCache(root: string) {
 const staticCache = createStaticCache(DIST);
 export const staticCacheSize = () => staticCache.size();
 
+/** Картка колоди: /cards/v1/0001.webp з теки (cards.ts), /cards/dev/001.svg заглушка поза продом. Імена незмінні, тож кеш довгий. */
+function serveCard(req: IncomingMessage, res: ServerResponse, p: string, dataDir: string) {
+  const rel = p.slice('/cards/'.length);
+  if (!CARD_PATH.test(rel)) return notFound(res);
+  if (rel.startsWith('dev/')) {
+    if (process.env.NODE_ENV === 'production') return notFound(res);
+    const n = Number(rel.slice(4, 7));
+    if (n < 1 || n > 120) return notFound(res);
+    return send(res, 200, devCard(n), TYPES['.svg'], IMMUTABLE);
+  }
+  const file = join(cardsDir(dataDir), rel.slice(3));
+  let size: number;
+  try { const st = statSync(file); if (!st.isFile()) return notFound(res); size = st.size; } catch { return notFound(res); }
+  res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES['.webp'], 'Cache-Control': IMMUTABLE, 'Content-Length': size });
+  if (req.method === 'HEAD') return res.end();
+  pipeline(createReadStream(file), res, () => {});
+}
+
 function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
   const a = staticCache.get(pathname);
   if (!a) return notFound(res);
@@ -229,7 +249,7 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string
 
 /** Сервер на port (0 = будь-який вільний) з БД у dataDir. close() шле bye і 1012 сокетам і закриває БД (SIGTERM, тести).
  *  clock: час кімнат (тести рухають його явно), hub: кімнати для перевірок у тестах. */
-export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = GAME_DEFS, hostGrace = undefined as number | undefined, resume = undefined as number | undefined, touchEvery = undefined as number | undefined, clock = undefined as Clock | undefined,
+export async function start({ port = Number(process.env.PORT ?? 3000), dataDir = process.env.DATA_DIR ?? 'data', games = defsFor(dataDir), hostGrace = undefined as number | undefined, resume = undefined as number | undefined, touchEvery = undefined as number | undefined, clock = undefined as Clock | undefined,
   /** Генератор кодів кімнат: тести перевидають той самий код. */
   codes = undefined as (() => string) | undefined,
   /** Вхід Google: з env (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PUBLIC_URL) або null без входу. Тести дають підставного провайдера;
@@ -554,6 +574,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       return html(req, res, rendered);
     }
     if (p.startsWith('/api/')) return json(res, 404, { error: 'not_found' });
+    if (get && p.startsWith('/cards/')) return serveCard(req, res, p, dataDir);
     if (get) return serveStatic(req, res, p);
     send(res, 405, '', TYPES['.txt'], 'no-store', { Allow: 'GET, HEAD' });
   }
