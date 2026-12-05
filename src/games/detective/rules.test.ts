@@ -165,13 +165,14 @@ test('порядок: картка слова, p1..pk, ведучий, p1..pk; �
   cardsOnce(g.s);
 });
 
+const MOD = String.fromCodePoint(0x2bc);   // модифікатор-апостроф ʼ
 test('слово: краї, пробіли, апостроф, межа 32 графеми', () => {
-  assert.equal(cleanWord('  пʼять   хвилин '), 'п’ять хвилин');
-  assert.equal(cleanWord('пʼять'), cleanWord('п’ять'));
+  assert.equal(cleanWord(`  п${MOD}ять   хвилин `), 'п’ять хвилин');
+  assert.equal(cleanWord(`п${MOD}ять`), cleanWord('п’ять'));
   assert.equal(cleanWord('НЕДОВИКОРИСТАНИЙ'), 'НЕДОВИКОРИСТАНИЙ');
   assert.equal(cleanWord('а'.repeat(32)), 'а'.repeat(32));
   assert.equal(cleanWord('а'.repeat(33)), null);
-  assert.equal(cleanWord('​'), null);
+  assert.equal(cleanWord(String.fromCodePoint(0x200b)), null);
 });
 
 test('обговорення: мовця ставить ведучий, поточний мовець чи той, хто керує; до голосування ведучий чи той, хто керує', () => {

@@ -143,7 +143,7 @@ test('прямі посилання /rules/codenames і /rules/detective від�
   await p.goto('/rules/detective');
   const sheet = p.locator('dialog.rs[open]');
   await expect(sheet).toBeVisible();
-  await expect(sheet.locator('.rs__title')).toHaveText('Детектив клуб');
+  await expect(sheet.locator('.rs__title')).toHaveText('Змовник');
   await expect(sheet.locator('.rs__lead')).toContainText('змовника');
   await expect(sheet.locator('.rs__facts')).toContainText('+5');
 

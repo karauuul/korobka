@@ -1,7 +1,8 @@
 // HTTP-сервер (spec v2 4.3, v1 3.8, 3.10): static з dist, boot і OG, кімнати, профіль, ліміти, WebSocket, SIGTERM.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { readdirSync, readFileSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { extname, join, resolve, sep } from 'node:path';
 import { randomInt } from 'node:crypto';
 import { brotliCompressSync, constants as zc, gzipSync } from 'node:zlib';
@@ -33,7 +34,11 @@ if (process.env.NODE_ENV === 'production' && !ORIGIN) throw new Error('PUBLIC_UR
 // Сокет на тому самому хості, що й сторінка: connect-src з PUBLIC_URL, тож переїзд на інший домен не ламає /ws (council N F)
 const WS_ORIGIN = ORIGIN ? ORIGIN.replace(/^http/, 'ws') : '';
 // Серверний реєстр правил; тести передають власний через start({ games }). Колода Змовника з теки в dataDir.
-const defsFor = (dataDir: string): Defs => ({ codenames, masks, whoami, detective: makeDetective(() => listCards(cardsDir(dataDir))) });
+// Лише ігри зі статусом ready: гра «скоро» з правилами в реєстрі однаково не обирається (room.pick відмовляє грі поза реєстром).
+const defsFor = (dataDir: string): Defs => {
+  const all: Defs = { codenames, masks, whoami, detective: makeDetective(() => listCards(cardsDir(dataDir))) };
+  return Object.fromEntries(Object.entries(all).filter(([id]) => READY.includes(id as GameId)));
+};
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',

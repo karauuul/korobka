@@ -34,7 +34,7 @@ for (const w of [1440, 390] as const) {
     expect(await noSideScroll(p)).toBe(true);
     await det.locator('.gs-open').click();
     await expect(vis).toHaveCount(1);
-    await expect(vis.locator('.gs-n')).toHaveText('Детектив клуб');
+    await expect(vis.locator('.gs-n')).toHaveText('Змовник');
     await expect(det.locator('.go')).toHaveCount(0);
     // Бал масок: три маски лягають і міняються під столом, коли віконце видно; тап відкриває всі, рівно одна шукана
     await det.locator('.gall').click();

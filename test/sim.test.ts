@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +14,9 @@ import type { Avatar } from '../src/shared/avatar.ts';
 import { CLOSE, type RoomView, type ServerMsg } from '../src/shared/protocol.ts';
 import type { View as CnView } from '../src/games/codenames/types.ts';
 import type { View as WhView } from '../src/games/whoami/types.ts';
+import type { View as DcView } from '../src/games/detective/types.ts';
+import { makeDetective } from '../src/games/detective/rules.ts';
+import { listCards } from '../src/server/cards.ts';
 import { start } from '../src/server/main.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { MIGRATIONS, openDb } from '../src/server/db.ts';
@@ -73,6 +76,8 @@ class Bot {
   merges = 0;
   closed: number | null = null;
   acks = new Map<string, Ack>();
+  /** Сирі повідомлення сервера: перевірка витоків на рівні payload. */
+  raws: string[] = [];
   waiters = new Set<() => void>();
   n = 0;
   constructor(name: string) { this.name = name; }
@@ -93,6 +98,7 @@ class Bot {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?room=${id}`, { headers: { cookie: this.cookie }, origin });
     this.ws = ws;
     ws.on('message', (d) => {
+      this.raws.push(String(d));
       const m = JSON.parse(String(d)) as ServerMsg;
       if (m.t === 'room.state') this.room = m.room;
       if (m.t === 'welcome') { this.me = m.me.id; this.pending = !!m.pending; }
@@ -1917,6 +1923,101 @@ test('керування з головної: передати й прибрат
     assert.equal(await C.closeCode(), CLOSE.KICKED);
   } finally {
     [O, B, C].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('Змовник через рушій: колода з теки, слово змовникові лише з обговорення, таємні голоси переживають рестарт, картки віддає сервер', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const dir = join(dataDir, 'cards', 'v1');
+  mkdirSync(dir, { recursive: true });
+  for (let i = 1; i <= 121; i++) writeFileSync(join(dir, `${String(i).padStart(4, '0')}.webp`), `RIFF${i}`);
+  writeFileSync(join(dir, 'notes.txt'), 'не картка');
+  const games = { detective: makeDetective(() => listCards(dir)) };
+  let srv = await start({ port: 0, dataDir, games });
+  port = srv.port;
+  const bots = ['Аня', 'Богдан', 'Віра', 'Гліб', 'Дана', 'Єва'].map((n) => new Bot(n));
+  const dc = (b: Bot) => b.room!.session!.view as unknown as DcView;
+  const all = (pred: (v: DcView) => boolean, who = bots) => Promise.all(who.map((b) => b.until((x) => x.session?.game === 'detective' && pred(x.session.view as unknown as DcView))));
+  const by = (id: string) => bots.find((b) => b.me === id)!;
+  const act = (b: Bot, a: Record<string, unknown>) => b.send({ t: 'game.action', a });
+  try {
+    for (const b of bots) assert.equal((await b.profile()).status, 200);
+    ({ id: room, code } = (await bots[0].http('POST', '/api/rooms')).body);
+    for (const b of bots) await b.connect();
+    await bots[0].until((x) => x.members.filter((m) => m.online).length === 6);
+    ok(await bots[0].send({ t: 'room.pick', game: 'detective' }));
+    await all((v) => v.phase === 'setup' && v.seats.length === 6 && v.cards === 121);
+    const watcher = bots[5];
+    ok(await act(watcher, { type: 'seat', on: false }));
+    ok(await act(bots[0], { type: 'start' }));
+    const table = bots.slice(0, 5);
+    await all((v) => v.phase === 'word');
+    for (const b of table) assert.equal(dc(b).hand!.length, 6);
+    assert.equal(dc(watcher).hand, null);
+    const hands = new Set(table.flatMap((b) => dc(b).hand!));
+    assert.equal(hands.size, 30, 'жодна картка у двох руках');
+    for (const b of bots) for (const other of table) if (other !== b) for (const c of dc(other).hand!) assert.ok(!b.raws.at(-1)!.includes(c) || dc(b).plays.some((p) => p.card === c), `${b.name} бачить руку ${other.name}`);
+    const ap = by(dc(bots[0]).ap!);
+    for (const b of bots) b.raws = [];
+    ok(await act(ap, { type: 'chooseWord', card: dc(ap).hand![0], word: 'МАЯК' }));
+    await all((v) => v.phase === 'play');
+    const x = bots.find((b) => dc(b).role === 'conspirator')!;
+    assert.ok(x && x !== ap);
+    assert.deepEqual(table.map((b) => dc(b).role).sort(), ['ap', 'conspirator', 'detective', 'detective', 'detective']);
+    // play: кожен кладе першу картку з руки
+    while (dc(bots[0]).phase === 'play') {
+      const v = dc(bots[0]), p = by(v.queue[v.qi]);
+      const turn = v.turn;
+      ok(await act(p, { type: 'playCard', card: dc(p).hand![0], turn }));
+      await all((w) => w.turn > turn);
+    }
+    // до обговорення: змовник і глядач не отримали жодного байта слова, ніхто не бачив, хто змовник
+    const before = (b: Bot) => b.raws.filter((r) => !/"phase":"(discuss|vote)"/.test(r));
+    for (const b of [x, watcher]) assert.ok(!before(b).some((r) => /МАЯК/i.test(r)), `${b.name}: слово до обговорення`);
+    for (const b of bots) assert.ok(!b.raws.some((r) => r.includes('"conspirator":')), `${b.name}: змовник у payload`);
+    for (const b of bots) if (b !== x) assert.ok(!b.raws.some((r) => r.includes('"role":"conspirator"')));
+    await all((v) => v.phase === 'discuss' && v.word === 'МАЯК' && v.plays.every((p) => p.card !== null));
+    ok(await act(ap, { type: 'toVote' }));
+    await all((v) => v.phase === 'vote');
+    const voters = dc(bots[0]).voters.map(by), turn = dc(bots[0]).turn;
+    for (const b of bots) b.raws = [];
+    ok(await act(voters[0], { type: 'vote', target: x === voters[0] ? voters[1].me : x.me, turn }));
+    await all((v) => v.voted.length === 1);
+    // рестарт у фазі vote: голос збережено, таємність теж
+    bots.forEach((b) => b.ws?.close());
+    await srv.close();
+    srv = await start({ port, dataDir, games });
+    for (const b of bots) await b.connect();
+    await all((v) => v.phase === 'vote' && v.voted.length === 1);
+    assert.ok(dc(voters[0]).myVote);
+    for (const b of bots) if (b !== voters[0]) assert.equal(dc(b).myVote, null);
+    for (const v of voters.slice(1)) ok(await act(v, { type: 'vote', target: v === x ? voters.find((w) => w !== x && w !== v)!.me : x.me, turn }));
+    await all((v) => v.phase === 'word' && v.last?.conspirator === x.me);
+    for (const b of bots) for (const r of b.raws) {
+      const m = JSON.parse(r) as ServerMsg;
+      if (m.t !== 'room.state' || !m.room.session) continue;
+      const v = m.room.session.view as unknown as DcView;
+      if (v.phase === 'vote') assert.ok(!r.includes('"conspirator":'), `${b.name}: голоси до вердикту`);
+    }
+    const last = dc(bots[0]).last!;
+    assert.equal(last.caught, true);
+    assert.equal(last.deltas[x.me], 0);
+    // свій рахунок бачить кожен, чужі ні
+    for (const b of table) assert.deepEqual(Object.keys(dc(b).scores), [b.me]);
+    assert.deepEqual(dc(watcher).scores, {});
+    // картки: статика з теки з довгим кешем; лише імена 0000.webp і dev-заглушки, без виходу за теку
+    const card = await fetch(base() + `/cards/${last.plays[0].card}`);
+    assert.equal(card.status, 200);
+    assert.equal(card.headers.get('content-type'), 'image/webp');
+    assert.match(card.headers.get('cache-control')!, /immutable/);
+    for (const bad of ['/cards/v1/notes.txt', '/cards/v1/..%2F..%2Fdetective.db', '/cards/v1/9999.webp', '/cards/dev/999.svg', '/cards/x']) assert.equal((await fetch(base() + bad)).status, 404, bad);
+    const dev = await fetch(base() + '/cards/dev/007.svg');
+    assert.equal(dev.status, 200);
+    assert.match(await dev.text(), /^<svg/);
+  } finally {
+    bots.forEach((b) => b.ws?.close());
     await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }
