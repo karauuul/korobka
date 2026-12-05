@@ -4,7 +4,7 @@
 // Головна кімнати не тримає й сокета не відкриває: «Покликати друзів», «Грати» і код ведуть туди, а повернення того самого
 // вечора бере кімнату з boot.
 import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
-import { canVibrate, isMuted, isStill, setMuted, setStill } from '../shared/audio.ts';
+import { canVibrate, isMuted, isStill, play as sfx, setMuted, setStill, wakeOnGesture } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import { A, bump, EIN, EO, pop, shake, still, T } from '../shared/motion.ts';
 import { stash } from '../shared/fly.ts';
@@ -869,6 +869,7 @@ async function openLink(id: string) {
   let b: { code?: string } | null = null, status = 0;
   try { const r = await fetch(`/api/boot?room=${id}`, { signal: AbortSignal.timeout(8000) }); status = r.status; b = r.ok ? await r.json() : null; } catch { /* мережа */ }
   if (b?.code) {
+    sfx('stamp');
     st.digits = b.code;
     $<HTMLInputElement>('#code').value = b.code;
     $<HTMLInputElement>('#code').blur();
@@ -893,6 +894,7 @@ async function check(v: string) {
   paintSlot();
   if (st.digits !== v) return;   // поки чекали, цифри змінилися
   if (found && !found.full) {
+    sfx('stamp');   // пробивач у квитку: код правильний
     $<HTMLInputElement>('#code').blur();
     return join(v, found.id);
   }
@@ -961,6 +963,7 @@ document.addEventListener('click', (e) => {
   if (st.pop && !(e.target as Element).closest('#pop') && a?.dataset.act !== 'rate') closePop();
   if (!a || a.closest('.panel')) return;
   const act = a.dataset.act;
+  if (act === 'go' || act === 'open' || act === 'play-friends') sfx('wood');   // натиск на плиту гри
   if (act !== 'leave' && st.leaveAsk) { st.leaveAsk = false; paintSlot(); }
   if (act === 'call') {
     if (inRoom()) void go(`/r/${st.room!.id}`);
@@ -1113,6 +1116,7 @@ addEventListener('pageshow', (e) => {
 });
 
 // ---------- старт ----------
+wakeOnGesture();   // звук з першого тапу (audio.ts); синтез вантажиться лише тоді
 setupSheet({
   phone, me, changed,
   sound: { get: () => !isMuted(), set: (v: boolean) => setMuted(!v) },

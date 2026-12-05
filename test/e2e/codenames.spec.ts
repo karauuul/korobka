@@ -37,6 +37,7 @@ async function player(browser: Browser, name: string, phone: boolean): Promise<P
   const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
   // сигнал «твій хід» рахуємо за вібрацією: стук іде з тим самим викликом, але без жесту AudioContext мовчить
   await ctx.addInitScript(() => {
+    (window as { __sfx?: string[] }).__sfx = [];   // шпигун звуків столу (audio.ts play)
     Object.defineProperty(Navigator.prototype, 'vibrate', { configurable: true, value: () => { (window as { buzz?: number }).buzz = ((window as { buzz?: number }).buzz ?? 0) + 1; return true; } });
     // переворот плитки: початок, кінець і обрив анімації cn-flip з її власним часом (elapsedTime, мс), а не часом обробки події
     const w = window as { flips?: [string, number][] };
@@ -49,6 +50,7 @@ async function player(browser: Browser, name: string, phone: boolean): Promise<P
   });
   return { name, ctx, page: await ctx.newPage() };
 }
+const sfx = (p: P) => p.page.evaluate(() => (window as { __sfx?: string[] }).__sfx ?? []);
 const buzz = (p: P) => p.page.evaluate(() => (window as { buzz?: number }).buzz ?? 0);
 /** Перевороти плиток на сторінці від минулого виклику: подія (start, end, cancel) і скільки мілісекунд анімація вже йшла. */
 const flips = (p: P) => p.page.evaluate(() => {
@@ -235,6 +237,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect.poll(() => flying(host, '[data-fly]')).toBe(false);
     await host.page.getByRole('button', { name: 'Почати' }).click();
     for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);
+    for (const p of all) await expect.poll(() => sfx(p), p.name).toContain('shuffle');   // партія почалась: кришка коробки
 
     // ---------- хто де сидить: лише з DOM кожної сторінки ----------
     const seats = await Promise.all(all.map(seat));
@@ -252,8 +255,11 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     expect(key1.filter((k) => k === first)).toHaveLength(9);
     const t1 = key1.flatMap((k, i) => (k === first ? [i] : [])).slice(0, 2);
     await giveClue(cap1, t1, 'кобзар', all, '05-clue-captain');
+    await expect.poll(() => sfx(g1)).toContain('whff');   // підказка лягла аркушем
     await flips(g1);
     await guess(g1, cap1, t1[0], all, '06-guess');
+    expect(await sfx(g1)).toEqual(expect.arrayContaining(['tick', 'snap']));   // своя мітка й переворот
+    await expect.poll(() => sfx(cap2)).toContain('snap');
     // прод-збірка пише --d-hero як `.64s`: запобіжник перевороту не обриває його раніше, переворот іде всю тривалість
     const f1 = await flips(g1);
     expect(f1.map(([t]) => t), 'переворот без обриву').toEqual(['start', 'end']);
@@ -389,6 +395,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
       expect((await keys(p)).every((k) => k !== null), p.name).toBe(true);
     }
     await expect(host.page.getByRole('button', { name: 'Ще раз' })).toBeVisible();
+    await expect.poll(() => sfx(g2)).toContain('end');   // кінець партії: три удари
     // кінець у прихованій вкладці: мітка без стуку
     await expect(g1.page).toHaveTitle('● Кінець · коробка');
     await expect(den.page).toHaveTitle('● Кінець · коробка');
