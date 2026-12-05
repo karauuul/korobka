@@ -93,7 +93,8 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     // кілька поспіль розходяться, не лягають одна на одну
     await olia.page.evaluate(() => { for (const b of [...document.querySelectorAll<HTMLButtonElement>('.chat__e')].slice(0, 3)) b.click(); });   // три тапи поспіль
     await expect(host.page.locator('.tfx__r')).toHaveCount(3);
-    const xs = await host.page.locator('.tfx__r').evaluateAll((es) => es.map((e) => e.getBoundingClientRect().left));
+    // центр, а не лівий край: емодзі посеред анімації масштабу, і край зсувається від scale, а центр лише від зсуву віяла
+    const xs = await host.page.locator('.tfx__r').evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }));
     expect(new Set(xs.map(Math.round)).size, 'реакції поспіль розходяться віялом').toBe(3);
     await shot(host, 'chat-02-lobby-reactions');
 
