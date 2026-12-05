@@ -540,10 +540,11 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     wv = { n: endBeat.n, tiles: over ? v.board.flatMap((t, i) => (t.by === null && t.key && !was.board[i]?.key ? [i] : [])) : [], at: flipLive ? WAVE_AT : 0, vt: inVt() };
     setWaveRun(wv);
   }
-  // кінець партії на слух (audio.ts): після штампа чорної плитки, коли та лягла, інакше одразу
+  // кінець партії на слух (audio.ts): після штампа чорної плитки, коли та лягла; без перевороту (reduced motion) за 160 мс,
+  // поза вікном тротлінгу 120 мс після snap чи stamp вирішальної плитки, інакше end глушиться
   useEffect(() => {
     if (!over || !endBeat.on) return;
-    const t = setTimeout(() => play('end'), wv.at ? wv.at + 240 : 0);
+    const t = setTimeout(() => play('end'), wv.at ? wv.at + 240 : 160);
     return () => clearTimeout(t);
   }, [endBeat.n]);
   const ending = over && endBeat.on && !calm();
