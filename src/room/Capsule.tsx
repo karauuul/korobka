@@ -2,7 +2,7 @@
 // телефон = [←] знак · код · посилання · [корона] · мій аватар. У грі першим «← Кімната», поверх кімнати під час сесії на його
 // місці пігулка живої гри (тап повертає в гру). Смуга зв’язку поверх знака.
 // Корона (меню «Керування») лише в того, хто керує, поки йде сесія: завершити партію й дії гри (host.ts гри).
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import type { View as CnView } from '../games/codenames/types.ts';
 import type { GameId } from '../games/meta.ts';
 import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
@@ -51,9 +51,26 @@ function sub(room: RoomView, me: Profile, inGame: boolean) {
   return <b>{me.name}</b>;
 }
 
-export function Bar({ room, me, inGame, offline, restarting, regained, back, openProfile, crown, live, ret }: Props) {
+/** Ключ підпису чіпа в Bar: команда й роль змінюються рідко, тож memo не перемальовує шапку на кожен хід чи мітку. */
+function subKey(room: RoomView, inGame: boolean) {
+  if (!inGame || room.session?.game !== 'codenames') return '';
+  const view = room.session.view as unknown as CnView;
+  return view.me && view.phase !== 'setup' ? `${view.me.team}:${view.me.role}` : '';
+}
+
+function sameBar(a: Props, b: Props) {
+  return a.room.id === b.room.id && a.room.code === b.room.code
+    && a.me.name === b.me.name && a.me.avatar.c === b.me.avatar.c && a.me.avatar.s === b.me.avatar.s && a.me.avatar.p === b.me.avatar.p
+    && a.inGame === b.inGame && a.offline === b.offline && a.restarting === b.restarting && a.regained === b.regained
+    && a.back === b.back && a.openProfile === b.openProfile && a.crown === b.crown && a.ret === b.ret
+    && a.live?.tone === b.live?.tone && a.live?.text === b.live?.text
+    && subKey(a.room, a.inGame) === subKey(b.room, b.inGame);
+}
+
+export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, regained, back, openProfile, crown, live, ret }: Props) {
+  const connOn = offline || restarting || regained;
   return (
-    <header className="bar">
+    <header className={cls('bar', connOn && 'has-conn')}>
       <span className="logo" role="img" aria-label="коробка" />
       <div className="capsule" role="group" aria-label={S.roomAria(room.code)}>
         {inGame && <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>}
@@ -71,16 +88,17 @@ export function Bar({ room, me, inGame, offline, restarting, regained, back, ope
       <Conn offline={offline} restarting={restarting} back={regained} />
     </header>
   );
-}
+}, sameBar);
 
-export function MBar({ room, me, inGame, offline, restarting, regained, back, openProfile, crown, live, ret }: Props) {
+export const MBar = memo(function MBar({ room, me, inGame, offline, restarting, regained, back, openProfile, crown, live, ret }: Props) {
+  const connOn = offline || restarting || regained;
   return (
-    <header className="bar mbar">
+    <header className={cls('bar mbar', (live || crown) && 'has-act')}>
       {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /></button>}
       {live && <Live status={live} onClick={ret} />}
       {crown && <Crown open={crown} />}
       {/* знак · «Запросити» з кодом: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
-      <span className="mbar__id">
+      <span className={cls('mbar__id', connOn && 'has-conn', offline && 'has-conn-off')}>
         <span className="logo logo--mark" role="img" aria-label="коробка" />
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
@@ -89,7 +107,7 @@ export function MBar({ room, me, inGame, offline, restarting, regained, back, op
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>
     </header>
   );
-}
+}, sameBar);
 
 /** Меню гравця (v1 4.4, v2 3.1) для того, хто керує: передати керування (лише власник), прибрати з кімнати з підтвердженням тут само. */
 export function PlayerMenu({ m, room, me, acts, crown, at, onClose }: { m: MemberView; room: RoomView; me: UserId; acts: PlayerAction[]; crown: boolean; at?: Anchor; onClose: () => void }) {

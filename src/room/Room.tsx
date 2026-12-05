@@ -1,7 +1,7 @@
 // Оболонка кімнати (spec v2 1.5, 2.6–2.9, 3.1): шапка з капсулою завжди, під нею кімната або гра поточної сесії.
 // Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії
 // (у кожного, і в того, хто керує), а нова сесія, нова партія чи вихід з підсумків повертають у гру (store.ts unpeek).
-import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { UserId } from '../shared/protocol.ts';
 import { useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
@@ -48,7 +48,7 @@ function useEndNotice(): [string | null, (msg: HostAction['msg']) => void] {
     const t = setTimeout(() => { setText(null); cur.current = null; }, 3000);
     return () => clearTimeout(t);
   }, [text]);
-  const end = async (msg: HostAction['msg']) => {
+  const end = useCallback(async (msg: HostAction['msg']) => {
     const k = keyOf(get());
     if (!k) return;
     const l = (cur.current = latch(k));
@@ -57,7 +57,7 @@ function useEndNotice(): [string | null, (msg: HostAction['msg']) => void] {
     if (cur.current !== l || !l.open) return;
     if (a.ok || a.code === 'PHASE' || a.code === 'STALE') return void (cur.current = null);
     setText(a.code === 'OFFLINE' ? S.offline : S.tryAgain);   // засувка лишається: зміна контексту погасить і показану відмову
-  };
+  }, []);
   return [text, end];
 }
 
@@ -151,6 +151,11 @@ export function App() {
     return () => removeEventListener('keydown', key);
   }, []);
 
+  const openProfile = useCallback(() => setProfile(true), []);
+  const endGame = useCallback(() => endSession({ t: 'game.end' }), [endSession]);
+  const host = !!me && room?.hostId === me.id;
+  const pick = useMemo(() => (host ? (id: UserId, at: Anchor) => setMenu({ id, at }) : undefined), [host]);   // меню гравця лише в того, хто керує
+
   if (s.full) {
     return (
       <div className="app">
@@ -161,35 +166,36 @@ export function App() {
   }
   if (!me || s.landing) return <ProfileStep />;
   // 4430 до першого знімка: шапки зі смугою зв’язку ще немає, тож причина тут, а net пробує знову за хвилину
-  if (!room) return <div className="app"><header className="bar"><Logo />{s.limited && <p className="conn conn--off is-on" role="status">{S.codeTooMany}</p>}</header>{!s.limited && <Wait />}</div>;
+  if (!room) return <div className="app"><header className={cls('bar', s.limited && 'has-conn')}><Logo />{s.limited && <p className="conn conn--off is-on" role="status">{S.codeTooMany}</p>}</header>{!s.limited && <Wait />}</div>;
 
   // сервер тримає підготовку обраної гри завжди; до першого знімка з нею (чи для гри без екрана) знак очікування
   if (!session) return <div className="app"><header className="bar"><Logo /></header><Wait /></div>;
 
   const online = room.members.filter((m) => m.online);
-  const host = room.hostId === me.id;
   const phase = (session.view as { phase?: unknown }).phase;
   const peeking = s.peek === session.id && phase !== 'setup';   // підготовка й так кімната: підглядати нічого
   const playing = phase !== 'setup' && !peeking;                // екран партії чи підсумків: шапка компактна
-  const pick = host ? (id: UserId, at: Anchor) => setMenu({ id, at }) : undefined;   // меню гравця лише в того, хто керує
+  const over = phase === 'over';
   const picked = menu ? room.members.find((m) => m.id === menu.id) : undefined;
   // хвилини партії: від її старту (годинник сервера, зведений до клієнта); після кінця стоять на тривалості (matchEndedAt)
   // старт партії невідомий (сесія старої збірки до наступного старту) чи підсумки без кінця: без хвилин, а не число з лобі чи що росте
-  const unknownEnd = session.matchEndedAt == null && phase === 'over';
+  const unknownEnd = session.matchEndedAt == null && over;
   const since = peeking && !unknownEnd && session.matchStartedAt != null ? session.matchStartedAt + s.skew : undefined;
   const until = peeking && session.matchEndedAt != null ? session.matchEndedAt + s.skew : undefined;
   const live = peeking ? statusOf(session.game, session.view, room) : undefined;
   const acts = host ? hostActionsOf(session.game, session.view) : [];
-  const bar = { room, me, online, inGame: playing, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile: () => setProfile(true),
-    crown: playing && acts.length > 0 ? setCrown : undefined, fresh: s.arrived, live, ret: toGame };
+  const hasCrown = playing && acts.length > 0;
+  const connOn = s.offline || s.restarting || s.back;
+  const bar = { room, me, online, inGame: playing, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile,
+    crown: hasCrown ? setCrown : undefined, fresh: s.arrived, live, ret: toGame };
   const G = gameView(session.game);
 
   return (
     <>
-      <div className={cls('app', playing ? 'app--game' : 'app--room', s.offline && 'is-offline')} data-game={session.game}>
+      <div className={cls('app', playing ? 'app--game app--play' : 'app--room app--launch', over && 'is-over', playing && !over && 'has-turn', hasCrown && 'has-crown', connOn && 'has-conn', s.offline && 'is-offline')} data-game={session.game}>
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session.id}><Suspense fallback={<Loading />}>
-          <G view={session.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} endSession={() => endSession({ t: 'game.end' })} sealed={s.offline || s.restarting} notice={ended} skew={s.skew}
+          <G view={session.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} endSession={endGame} sealed={s.offline || s.restarting} notice={ended} skew={s.skew}
             peek={live && { status: live, since, until, ret: toGame }} pick={pick} />
         </Suspense></Guard> : <Wait />}</div>
       </div>
