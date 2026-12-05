@@ -19,10 +19,10 @@
 /* ---------- картка на лобі ---------- */
 .wh-card{position:relative;aspect-ratio:16/11;border-radius:var(--r-tile);perspective:700px}
 .wh-card::before{content:"";position:absolute;inset:var(--eh) 0 0;border-radius:inherit;background:color-mix(in oklab,var(--av,var(--av-8)) 54%,#000);box-shadow:var(--sh-vol)}
-.wh-card__f{position:absolute;inset:0 0 var(--eh);border-radius:inherit;display:grid;place-items:center;padding:0 var(--pad);container-type:inline-size;
+.wh-card__f{position:absolute;inset:0 0 var(--eh);border-radius:inherit;display:grid;place-items:center;padding:0 9%;container-type:inline-size;
   background:var(--av,var(--av-8));color:var(--ink);box-shadow:inset 0 1px 0 rgb(255 255 255/.45),inset 0 -1px 0 rgb(0 0 0/.16);
   transition:transform var(--d-base) var(--ease-out),background-color var(--d-base) var(--ease-out)}
-.wh-word{font:600 clamp(10px,calc(100cqi / var(--em)),var(--wmax))/1.12 var(--font-display);letter-spacing:0;text-align:center;
+.wh-word{font:600 clamp(10px,calc(100cqi / (var(--em) * 1.06)),var(--wmax))/1.12 var(--font-display);letter-spacing:0;text-align:center;
   white-space:normal;hyphens:none;word-break:keep-all;overflow-wrap:normal}
 .wh-q{font:700 clamp(28px,38cqi,64px)/1 var(--font-display)}
 /* сорочка: моя картка (і всі в підготовці); знак питання кольором власника */
@@ -31,13 +31,18 @@
 /* відкрита без вгадування: лягла, кольору майже немає */
 .wh-card.st-out::before,.wh-card.st-gave::before{display:none}
 .wh-card.st-out .wh-card__f,.wh-card.st-gave .wh-card__f{inset:var(--eh) 0 0;background:color-mix(in oklab,var(--av) 22%,var(--s2));color:var(--t1);box-shadow:none}
-.wh-got,.wh-miss,.wh-place,.wh-vote{position:absolute;z-index:2;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;
+.wh-got,.wh-miss,.wh-place{position:absolute;z-index:2;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;
   font:700 13px/1 var(--font-body);white-space:nowrap;pointer-events:none}
 .wh-got{right:6px;top:6px;background:var(--ink);color:var(--av-1)}
 .wh-got .i{--s:14px}
 .wh-miss{left:50%;bottom:calc(var(--eh) + 6px);translate:-50% 0;background:rgb(0 0 0/.35);color:var(--t2);font-weight:500}
 .wh-place{left:6px;top:6px;min-width:24px;justify-content:center;background:var(--t1);color:var(--ink);font-family:var(--font-display);font-weight:600}
-.wh-vote{left:-6px;top:-9px;background:var(--ink);color:var(--kt);outline:2px solid var(--bg)}
+/* голос гравця: значок на його фішці, там само, де корона того, хто керує */
+.wh-vb{position:absolute;z-index:1;right:calc(var(--bs) * -.4);top:calc(var(--bs) * -.4);width:var(--bs);height:var(--bs);display:grid;place-items:center;box-sizing:content-box;
+  border:2px solid var(--bg);border-radius:32%;background:var(--k);color:var(--ink);font:700 calc(var(--bs) * .7)/1 var(--font-display)}
+.wh-vb .i{--s:calc(var(--bs) * .7)}
+.wh-vb.is-idk{color:var(--t1)}
+.wh-who .av-wrap:has(.wh-vb){--bs:20px;margin-right:calc(var(--bs) * .4)}
 .wh-stamp{position:absolute;z-index:3;left:50%;top:calc(50% - var(--eh) / 2);height:36px;padding:0 14px;border-radius:10px;display:grid;place-items:center;
   font:700 17px/1 var(--font-display);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;background:var(--ink);color:var(--kt);
   translate:-50% -50%;rotate:-7deg;pointer-events:none;animation:wh-stamp 1500ms var(--ease-out) both}
@@ -69,7 +74,6 @@ button.wh-seat__b{cursor:pointer}
   .wh-play,.wh-write{--cols:3;max-width:880px}
   .wh-play:has(.wh-table:is([data-n="4"],[data-n="7"],[data-n="8"])){--cols:4;max-width:1120px}
   .wh-play:has(.wh-table:is([data-n="9"],[data-n="10"])){--cols:5;max-width:1200px}
-  .wh-lobby{--cols:5}
 }
 
 /* ---------- голоси: тактильні клавіші, лице над гранню ---------- */
@@ -116,7 +120,7 @@ button.wh-a:active .wh-a__f,.wh-a.is-on .wh-a__f{transform:translateY(3px)}
 .wh-dock .hold{height:52px}
 
 /* ---------- підготовка ---------- */
-.wh-lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);grid-template-areas:"band art" "table table" "watch watch" "dock dock";gap:28px 32px;align-content:start}
+.wh-lobby{gap:28px}
 .wh-band{grid-area:band;display:flex;flex-direction:column;gap:18px;min-width:0}
 .wh-title{font:600 32px/40px var(--font-display);letter-spacing:var(--ls-display)}
 .wh-band .meta .btn{margin-left:-8px}
@@ -128,26 +132,52 @@ button.wh-a:active .wh-a__f,.wh-a.is-on .wh-a__f{transform:translateY(3px)}
 .wh-deck:disabled:not(.is-on){opacity:.6;box-shadow:none}
 button.wh-deck:not(:disabled):active{transform:translateY(1px)}
 @media (hover:hover){button.wh-deck:not(:disabled,.is-on):hover{background:var(--s3);color:var(--t1)}}
-.wh-lobby .wh-table{grid-area:table;--wmax:20px}
-.wh-lobby .wh-dock{grid-area:dock}
-.wh-watch{grid-area:watch;display:flex;flex-wrap:wrap;gap:8px}
+/* стіл підготовки: віяло посередині, гравці картками з обох боків (як команди навколо поля Кодових імен) */
+.wh-stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:32px;min-height:340px}
+.wh-pls{--ps:52px;--pg:14px;display:flex;flex-direction:column;justify-content:center;gap:var(--pg);min-width:0}
+.wh-lobby[data-n="9"] .wh-pls,.wh-lobby[data-n="10"] .wh-pls{--ps:40px;--pg:10px}
+.wh-pl{display:flex;min-width:0}
+/* гравець: лице його кольору з візерунком над гранню (грань нижньою межею), знак великий без власної плашки */
+.wh-pc{--pe:5px;position:relative;flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;
+  column-gap:14px;row-gap:7px;padding:10px 14px 10px 10px;border-radius:var(--r-tile);text-align:left;color:var(--ink);font:inherit;
+  background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av);border-bottom:var(--pe) solid color-mix(in oklab,var(--av) 54%,#000);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.5),var(--sh-vol);transition:transform var(--d-press) var(--ease-out)}
+.wh-pl[data-pat="dots"]>.wh-pc{--pat-size:14px 14px}
+button.wh-pc{cursor:pointer}
+button.wh-pc:active{transform:translateY(2px)}
+.wh-pc>.av-wrap{grid-row:1/3;--bs:20px;--on:var(--av)}
+.wh-pc .av{--size:var(--ps);--eh:0px}
+.wh-pc .av::before{display:none}
+.wh-pc .av::after{inset:0;background:var(--shape,none) center/70% 70% no-repeat;box-shadow:none}
+.wh-pc .av.is-me{outline:0}
+.wh-pc__h{align-self:end;display:flex;align-items:center;gap:8px;min-width:0;font:600 18px/1 var(--font-body);letter-spacing:-.01em;white-space:nowrap}
+.wh-pc__n{min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.2;margin:-2px 0}
+.wh-pc .pill-me{background:var(--ink);color:var(--t1)}
+.wh-pc__s{align-self:start;display:flex;align-items:center;gap:10px;font:500 13px/1 var(--font-body);color:rgb(16 17 20/.66);white-space:nowrap}
+.wh-pc__w{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.wh-pc__w .i{--s:14px;color:rgb(16 17 20/.5)}
+.wh-pl[data-me]>.wh-pc{outline:2px solid var(--t1);outline-offset:3px}
+.wh-pl.is-away>.wh-pc{--pe:2px;transform:translateY(3px);opacity:.5}
+.wh-lobby .wh-dock__in{justify-content:space-between}
+.wh-lobby .wh-dock .wh-decks{flex-wrap:nowrap}
+.wh-watch{display:flex;flex-wrap:wrap;gap:8px}
 .wh-watch li{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:10px;background:var(--s1);border:1px solid var(--line);font:600 15px/1 var(--font-body);max-width:220px}
 .wh-watch .av{--size:28px}
 .wh-watch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* обкладинка: віяло з трьох карток */
-.wh-art{grid-area:art;position:relative;height:200px;display:grid;place-items:center}
-.wh-fan{--w:118px;position:absolute;left:50%;top:50%;width:var(--w);height:calc(var(--w) * 1.36);margin:calc(var(--w) * -.68) 0 0 calc(var(--w) * -.5);border-radius:14px;
+.wh-art{position:relative;height:320px;display:grid;place-items:center}
+.wh-fan{--w:172px;position:absolute;left:50%;top:50%;width:var(--w);height:calc(var(--w) * 1.36);margin:calc(var(--w) * -.68) 0 0 calc(var(--w) * -.5);border-radius:14px;
   background:color-mix(in oklab,var(--av) 54%,#000);box-shadow:var(--sh-vol)}
-.wh-fan b{position:absolute;inset:0 0 6px;border-radius:inherit;display:grid;place-items:center;background:var(--av);color:var(--ink);font:700 19px/1 var(--font-display);
+.wh-fan b{position:absolute;inset:0 0 7px;border-radius:inherit;display:grid;place-items:center;background:var(--av);color:var(--ink);font:700 19px/1 var(--font-display);
   box-shadow:inset 0 1px 0 rgb(255 255 255/.45)}
 .wh-fan:nth-child(1){transform:translateX(-68%) rotate(-13deg)}
 .wh-fan:nth-child(2){transform:translateX(68%) rotate(11deg)}
-.wh-fan:not(.is-back) b{align-content:start;padding-top:22%;font-size:14px}
+.wh-fan:not(.is-back) b{align-content:start;padding-top:22%;font-size:20px}
 .wh-fan:nth-child(1) b{justify-items:start;padding-left:12%}
 .wh-fan:nth-child(2) b{justify-items:end;padding-right:6%}
 .wh-fan.is-back{background:#060608;transform:translateY(-6%) rotate(-2deg)}
-.wh-fan.is-back b{background:var(--s3);color:var(--av-1);font-size:56px;box-shadow:inset 0 1px 0 rgb(255 255 255/.1)}
+.wh-fan.is-back b{background:var(--s3);color:var(--av-1);font-size:84px;box-shadow:inset 0 1px 0 rgb(255 255 255/.1)}
 
 /* ---------- свої картки ---------- */
 .wh-write{max-width:560px;align-items:stretch}
@@ -184,19 +214,29 @@ button.wh-deck:not(:disabled):active{transform:translateY(1px)}
   .wh-band .meta .i{--s:16px}
   .wh-band .meta .btn{--h:44px;margin:-12px -8px;background:none;border:0;box-shadow:none;padding:0 8px;color:var(--t1)}
   .wh-deck{height:40px;padding:0 13px;font-size:15px}
-  .wh-art{height:132px}
-  .wh-fan{--w:78px}
-  .wh-fan b{font-size:13px;inset:0 0 4px}
-  .wh-fan.is-back b{font-size:36px}
+  .wh-stage{display:flex;flex-direction:column;gap:18px;min-height:0}
+  .wh-art{height:150px;width:100%}
+  .wh-fan{--w:88px}
+  .wh-fan b{inset:0 0 4px}
+  .wh-fan:not(.is-back) b{font-size:13px}
+  .wh-fan.is-back b{font-size:40px}
+  .wh-lobby:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-art{height:112px}
+  .wh-lobby:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-fan{--w:66px}
+  .wh-lobby:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-fan:not(.is-back) b{font-size:10px}
+  .wh-pls{--ps:36px;--pg:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;width:100%}
+  .wh-pc{--pe:4px;column-gap:10px;row-gap:5px;padding:8px 10px 8px 8px}
+  .wh-pc>.av-wrap{--bs:16px}
+  .wh-pc__h{font-size:15px;gap:6px}
+  .wh-pc__s{font-size:12px}
+  .wh-pc .pill-me{height:18px;padding:0 6px;font-size:12px}
   .wh-table{gap:18px 10px;--cols:2}
   .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]){--cols:3;gap:14px 8px}
-  .wh-lobby .wh-table{--cols:3;gap:14px 8px}
-  .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-seat,.wh-lobby .wh-seat{--av-s:24px}
-  .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-who,.wh-lobby .wh-who{gap:6px;font-size:13px}
+  .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-seat{--av-s:24px}
+  .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-who{gap:6px;font-size:13px}
   .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-n{display:none}
   .wh-seat__b{gap:8px}
   .wh-play .wh-card{--wmax:22px}
-  .wh-got,.wh-miss,.wh-place,.wh-vote{height:20px;padding:0 6px;border-radius:6px;font-size:12px}
+  .wh-got,.wh-miss,.wh-place{height:20px;padding:0 6px;border-radius:6px;font-size:12px}
   .wh-stamp{height:30px;padding:0 10px;font-size:14px}
   .wh-head{height:40px;font-size:17px;gap:10px}
   .wh-head .av{--size:32px}

@@ -2,7 +2,7 @@
 // Одне дерево на телефон і десктоп: розкладку міняє CSS (whoami.css), док на телефоні прилипає знизу.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
-import { Av, Live, Nick, Who, anchorOf, cls } from '../../room/ui.tsx';
+import { Av, Live, Nick, PHONE, Who, anchorOf, cls, useMedia } from '../../room/ui.tsx';
 import { upperEm } from '../../shared/fit.ts';
 import { pickup } from '../../shared/fly.ts';
 import { A, EO, SOFT, SPR, still } from '../../shared/motion.ts';
@@ -22,7 +22,7 @@ type Ctx = { v: View; room: RoomView; me: UserId; act: Act; err: string | null; 
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick }: GameProps<View, Action>) {
   const [err, setErr] = useState<string | null>(null);
   // щойно з головної: стіл летить з плити гри (shared/fly.ts)
-  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.wh-table')), []);
+  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.wh-stage, .wh-table')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);
@@ -44,10 +44,12 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
 /* ---------- дрібне ---------- */
 
 const up = (w: string) => w.toLocaleUpperCase('uk');
+/** Знак голосу на фішці гравця: колір каже відповідь, знак лишає її читною без кольору. */
+const VOTE_MARK: Record<Answer, ReactNode> = { yes: <i className="i i-check" />, no: <i className="i i-close" />, idk: '?', got: '!' };
 /** Ширина найдовшого рядка картки в em (Unbounded 600 великими): слова переносяться лише на пробілах і після дефіса. */
 const emOf = (w: string) => Math.max(...up(w).split(/ |(?<=-)/).map((t) => upperEm(t)), 2);
 
-function Card({ c, word, back, stamp, vote, place, children }: { c: CardView | null; word: string | null; back?: boolean; stamp?: { out: Out; n: number } | null; vote?: Answer; place?: number; children?: ReactNode }) {
+function Card({ c, word, back, stamp, place, children }: { c: CardView | null; word: string | null; back?: boolean; stamp?: { out: Out; n: number } | null; place?: number; children?: ReactNode }) {
   const open = !!c && c.status !== 'in';
   return (
     <div className={cls('wh-card', back && 'is-back', open && `st-${c.status}`)}>
@@ -58,7 +60,6 @@ function Card({ c, word, back, stamp, vote, place, children }: { c: CardView | n
       {c?.status === 'got' && <span className="wh-got"><i className="i i-check" />{c.asked}</span>}
       {(c?.status === 'out' || c?.status === 'gave') && <span className="wh-miss">{S.whMissed}</span>}
       {place !== undefined && <span className="wh-place num">{place}</span>}
-      {vote && <span className={`wh-vote is-${vote}`}>{S.whAnswer[vote]}</span>}
       {stamp && <b key={stamp.n} className={`wh-stamp is-${stamp.out}`} aria-hidden="true">{S.whOut[stamp.out]}</b>}
     </div>
   );
@@ -71,9 +72,11 @@ function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit,
 }) {
   const label = me && back ? S.whMyCard : S.whCardOf(m.name, back ? null : word);
   const body = <>
-    <Card c={c} word={word} back={back} stamp={stamp} vote={vote} place={place} />
+    <Card c={c} word={word} back={back} stamp={stamp} place={place} />
     <span className="wh-who">
-      <Who a={m.avatar} host={host} me={me} name={m.name} />
+      {vote
+        ? <span className="av-wrap"><Av a={m.avatar} me={me} /><span className={`wh-vb is-${vote}`} role="img" aria-label={S.whAnswer[vote]}>{VOTE_MARK[vote]}</span></span>
+        : <Who a={m.avatar} host={host} me={me} name={m.name} />}
       <span className="wh-nick"><Nick name={m.name} /></span>
       {c && limit ? <span className="wh-n num">{S.whOf(c.asked, limit)}</span> : !m.online && <span className="wh-n">{S.away}</span>}
     </span>
@@ -110,6 +113,24 @@ const Hold = ({ m, text }: { m: MemberView | undefined; text: string }) => m
 
 /* ---------- підготовка: це кімната ---------- */
 
+/** Гравець у підготовці: картка його кольору з візерунком і знаком, як картки друзів у кімнаті й місця Кодових імен. */
+function Player({ m, me, host, onPick }: { m: MemberView; me: boolean; host: boolean; onPick?: (el: Element) => void }) {
+  const body = <>
+    <Who a={m.avatar} host={host} name={m.name} />
+    <span className="wh-pc__h"><span className="wh-pc__n"><Nick name={m.name} /></span>{me && <span className="pill-me">{S.you}</span>}</span>
+    <span className="wh-pc__s">{m.online
+      ? <span className="wh-pc__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
+      : <span>{S.away}</span>}</span>
+  </>;
+  return (
+    <li className={cls('wh-pl', !m.online && 'is-away')} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} data-me={me || undefined} data-id={m.id}>
+      {onPick
+        ? <button className="wh-pc" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => onPick(e.currentTarget)}>{body}</button>
+        : <div className="wh-pc">{body}</div>}
+    </li>
+  );
+}
+
 function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GameProps<View, Action>['peek']; pick?: GameProps<View, Action>['pick'] }) {
   const ro = v.phase !== 'setup';
   const isHost = room.hostId === me;
@@ -125,8 +146,20 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
     </button>
   );
   const side = peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : isHost ? start : <Hold m={host} text={S.whStarts} />;
+  const phone = useMedia(PHONE);
+  const decks = (
+    <div className="wh-decks" role="radiogroup" aria-label={S.whDecks}>
+      {DECKS.map((d) => (
+        <button key={d} type="button" role="radio" aria-checked={v.deck === d} className={cls('wh-deck', v.deck === d && 'is-on')}
+          disabled={!isHost || ro} onClick={() => v.deck !== d && act({ type: 'deck', deck: d })}>{S.whDeck[d]}</button>
+      ))}
+    </div>
+  );
+  const player = (m: MemberView) => <Player key={m.id} m={m} me={m.id === me} host={m.id === room.hostId} onPick={pick ? (el) => pick(m.id, anchorOf(el)) : undefined} />;
+  // десктоп: гравці з обох боків віяла, як команди навколо поля Кодових імен; телефон: двома колонками під віялом
+  const half = Math.ceil(seats.length / 2);
   return (
-    <main className="wh wh-lobby" data-game="whoami" data-phase={ro ? 'peek' : 'setup'}>
+    <main className="wh wh-lobby" data-game="whoami" data-phase={ro ? 'peek' : 'setup'} data-n={seats.length}>
       <section className="wh-band" aria-labelledby="wh-title">
         <h1 className="wh-title" id="wh-title" tabIndex={-1}>{GAMES.whoami.title}</h1>
         <div className="meta">
@@ -135,27 +168,20 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
           {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
           <Rules />
         </div>
-        <div className="wh-decks" role="radiogroup" aria-label={S.whDecks}>
-          {DECKS.map((d) => (
-            <button key={d} type="button" role="radio" aria-checked={v.deck === d} className={cls('wh-deck', v.deck === d && 'is-on')}
-              disabled={!isHost || ro} onClick={() => v.deck !== d && act({ type: 'deck', deck: d })}>{S.whDeck[d]}</button>
-          ))}
-        </div>
+        {phone && decks}
         <Err text={err} />
       </section>
-      <Art />
-      <ul className="wh-table" data-n={Math.max(seats.length, 3)}>
-        {seats.map((m) => (
-          <Seat key={m.id} p={m.id} c={null} word={null} back m={m} me={m.id === me} host={m.id === room.hostId}
-            onPick={pick ? (el) => pick(m.id, anchorOf(el)) : undefined} />
-        ))}
-      </ul>
+      <div className="wh-stage">
+        {phone
+          ? <><Art /><ul className="wh-pls">{seats.map(player)}</ul></>
+          : <><ul className="wh-pls is-l">{seats.slice(0, half).map(player)}</ul><Art /><ul className="wh-pls is-r">{seats.slice(half).map(player)}</ul></>}
+      </div>
       {watchers.length > 0 && (
         <ul className="wh-watch" aria-label={S.cnWatchers}>
           {watchers.map((m) => <li key={m.id}><Av a={m.avatar} me={m.id === me} /><span><Nick name={m.name} /></span></li>)}
         </ul>
       )}
-      <footer className="wh-dock"><div className="wh-dock__in">{side}</div></footer>
+      <footer className="wh-dock"><div className="wh-dock__in">{!phone && decks}{side}</div></footer>
     </main>
   );
 }

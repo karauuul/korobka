@@ -62,7 +62,7 @@ test('«Хто я?»: повна партія на 4, своя картка сх
       await g.page.getByRole('button', { name: 'Увійти' }).click();
       await expect(g.page.locator('main.wh-lobby')).toBeVisible();
     }
-    for (const p of all) await expect(p.page.locator('.wh-lobby .wh-seat')).toHaveCount(4);
+    for (const p of all) await expect(p.page.locator('.wh-lobby .wh-pl')).toHaveCount(4);
     // набір обирає той, хто керує; інші бачать вибір і не мають «Почати»
     await host.page.getByRole('radio', { name: 'Тварини' }).click();
     for (const p of all) await expect(p.page.getByRole('radio', { name: 'Тварини' })).toHaveAttribute('aria-checked', 'true');
