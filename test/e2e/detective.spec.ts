@@ -18,7 +18,11 @@ type P = { name: string; ctx: BrowserContext; page: Page };
 async function shot(p: P, name: string, sizes: readonly (readonly [number, number])[] = SIZES) {
   if (!SHOTS) return;
   const was = p.page.viewportSize()!;
-  if (was.width < 768) sizes = [[was.width, was.height]];
+  // телефон: лише видиме, без зміни в’юпорту (fullPage і setViewportSize у мобільному контексті лишають ширшу розкладку)
+  if (was.width < 768) {
+    await p.page.waitForTimeout(300);
+    return void await p.page.screenshot({ path: join(SHOTS, `dc-${name}-${was.width}.png`), scale: 'css', animations: 'disabled' });
+  }
   for (const [width, height] of sizes) {
     await p.page.setViewportSize({ width, height });
     await p.page.evaluate(() => document.fonts.ready);
