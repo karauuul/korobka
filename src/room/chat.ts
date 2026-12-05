@@ -1,6 +1,7 @@
 // Чат і реакції столу на клієнті: свій маленький стор, окремо від store.ts (його set() під час переходу між екранами притримує
 // рендер, а кожна зміна перемальовує гру). Рядки й непрочитане це стан; реакції й бульбашки це події для шару над столом.
 import { useSyncExternalStore } from 'react';
+import { play } from '../shared/audio.ts';
 import { CHAT_KEEP, RATE, allow } from '../shared/chat.ts';
 import type { ChatLine, UserId } from '../shared/protocol.ts';
 import { send } from './net.ts';
@@ -31,9 +32,11 @@ export function history(lines: ChatLine[]) {
 export function line(l: ChatLine) {
   seen = Math.max(seen, l.n);
   set({ lines: [...state.lines.slice(-(CHAT_KEEP - 1)), l], unread: state.open || mine(l) ? state.unread : state.unread + 1 });
+  if (!mine(l)) play('tuk', .7);   // чуже повідомлення (audio.ts: tuk); своє не звучить, його й так видно під пальцем
   for (const f of fx) f({ t: 'line', line: l });
 }
 export function react(by: UserId, e: number) {
+  if (by !== get().me?.id) play('tick', .6);   // чужа реакція; своя звучить уже на тапі (sendReact), луна з сервера мовчить
   for (const f of fx) f({ t: 'react', by, e });
 }
 
@@ -46,6 +49,7 @@ export function setOpen(open: boolean) {
 const sent = { say: [] as number[], react: [] as number[] };
 export function sendReact(e: number): boolean {
   if (!allow(sent.react, Date.now(), RATE.react)) return false;
+  play('tick', .6);
   void send({ t: 'chat.react', e });
   return true;
 }
