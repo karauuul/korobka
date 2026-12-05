@@ -11,7 +11,7 @@ import { useSure } from '../shared/sure.ts';
 import { hostActionsOf } from './games.ts';
 import type { GameStatus, HostAction, PlayerAction } from './game-props.ts';
 import { send } from './net.ts';
-import { Av, Invite, Live, Nick, Sound, Who, anchorOf, cls, lightDismiss, menuable, shut, shutNow, softCancel, useMedia, useMenu, type Anchor } from './ui.tsx';
+import { Av, Invite, Live, Nick, Sound, Who, anchorOf, cls, lightDismiss, menuable, shut, softCancel, useMedia, useMenu, type Anchor } from './ui.tsx';
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. crown: лише в того, хто керує, поки йде сесія.
  *  live: стан сесії, поверх якої людина дивиться на кімнату (пігулка замість «←», ret повертає в гру). */
@@ -133,27 +133,26 @@ export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; 
   });
   return (
     <dialog className="pm glass pm--host" ref={ref} onClose={onClose} onCancel={softCancel} onClick={lightDismiss} aria-label={S.hostMenu}>
-      <HostActs acts={acts} sid={sid} end={end} close={() => shutNow(ref.current)} />
+      <HostActs acts={acts} sid={sid} end={end} close={(then) => shut(ref.current, then)} />
       <a className="pm__act" href={`/rules/${game}`} target="_blank" rel="noopener" onClick={() => shut(ref.current)}><i className="i i-rules" />{S.rules}</a>
     </dialog>
   );
 }
 
-/** Пункти меню корони. Підтверджене завершення спершу закриває меню, потім іде до end: dialog не лишається у верхньому шарі, коли знімок
- *  міняє екран переходом (shared/vt.ts), а повторний тап нікуди не дійде, бо підтвердження приймається лише через 400 мс після озброєння.
+/** Пункти меню корони. Підтверджене завершення спершу закриває меню тим самим рухом назад (160 мс, як після відмови), і лише тоді
+ *  іде до end: dialog не лишається у верхньому шарі, коли знімок міняє екран переходом (shared/vt.ts), а фокус стає на те, що дія
+ *  відкрила (заголовок підсумків). Поки меню їде, другий тап нічого не шле (busy), і пункт лишається «Так, завершити».
  *  Решта (перемішати) чекає ack зі знімком (net.ts) з відкритим меню, і поки дія в дорозі, другий тап нічого не шле; відмова в рядку меню.
  *  Озброєння скидає нова сесія чи scope пункту (хід, партія); кнопки лишаються тими самими вузлами, тож фокус не губиться.
- *  Тому після дії сам dialog закривається одразу (shutNow): поки модальний dialog відкритий, решта сторінки inert, і фокус на те, що дія
- *  відкрила (заголовок підсумків), не став би. Рух назад грає його копія без натисків і фокуса.
  *  ponytail: одне озброєння на меню, бо пункт із sure поки один (завершити). */
-function HostActs({ acts, sid, end, close }: { acts: HostAction[]; sid: string; end: (msg: HostAction['msg']) => void; close: () => void }) {
+function HostActs({ acts, sid, end, close }: { acts: HostAction[]; sid: string; end: (msg: HostAction['msg']) => void; close: (then?: () => void) => void }) {
   const [sure, tap] = useSure(`${sid}:${acts.map((h) => `${h.key}=${h.scope ?? ''}`).join()}`);
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const go = async (h: HostAction) => {
     if (busy) return;
     if (h.sure) {
-      close();
-      return end(h.msg);
+      setBusy(true);
+      return close(() => end(h.msg));
     }
     setBusy(true);
     const a = await send(h.msg);
@@ -164,9 +163,9 @@ function HostActs({ acts, sid, end, close }: { acts: HostAction[]; sid: string; 
   return (
     <>
       {acts.map((h) => (
-        <button key={h.key} className={cls('pm__act', h.sure && sure && 'is-sure')} type="button" aria-disabled={busy || undefined}
+        <button key={h.key} className={cls('pm__act', h.sure && (sure || busy) && 'is-sure')} type="button" aria-disabled={busy || undefined}
           onClick={() => { setErr(''); (h.sure ? tap(() => void go(h)) : void go(h)); }}>
-          <i className={`i ${h.icon}`} />{h.sure && sure ? h.sure : h.label}
+          <i className={`i ${h.icon}`} />{h.sure && (sure || busy) ? h.sure : h.label}
         </button>
       ))}
       <p className="pm__msg" role="status">{err}</p>

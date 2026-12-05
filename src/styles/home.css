@@ -267,8 +267,10 @@ button.ps-g{cursor:pointer}
 .gs.is-tile .sl-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%);grid-template-rows:minmax(0,1fr) auto;column-gap:12px;padding:20px;transition:transform 90ms var(--ease-out)}
 .gs.is-tile:active .sl-f{transform:translateY(1px)}
 .gs.is-tile .gs-h{grid-area:1/1;min-height:0}
-.gs.is-tile .gs-n{font-size:clamp(20px,5.4cqi,28px);white-space:normal}
-.gs.is-tile .gs-n br{display:none}   /* назва плитки в рядок, переноситься лише коли не влазить: інакше два рядки, «Скоро» й місця налазили на хвилини */
+.gs.is-tile .gs-n{font-size:clamp(20px,5.4cqi,28px)}
+/* від чотирьох ігор плитки низькі: назва в рядок, переноситься лише коли не влазить, інакше «Скоро» й місця налазили на хвилини */
+.gbody:has(>.gs:nth-child(4)) .gs.is-tile .gs-n{white-space:normal}
+.gbody:has(>.gs:nth-child(4)) .gs.is-tile .gs-n br{display:none}
 .gs.is-tile .hmeta{margin-top:10px}
 .gs.is-tile .hfan{grid-area:1/2/3/3;margin:0}
 .gs.is-tile .gs-b{grid-area:2/1;padding-top:0;justify-content:flex-start}
