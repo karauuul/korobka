@@ -36,11 +36,18 @@ const open = async (p: P) => {
   await btn(p).click();
   await expect(panel(p)).toHaveClass(/\bis-open\b/);
 };
-/** Що вилазить за 390 на телефоні: порожньо, коли сторінка не ширша за вікно. */
-const wide = (p: P) => p.page.evaluate(() => (document.documentElement.scrollWidth <= 390 && innerWidth === 390 ? [] :
-  [`${innerWidth}/${document.documentElement.scrollWidth}`, ...[...document.querySelectorAll<HTMLElement>('body *')]
-    .filter((e) => e.getBoundingClientRect().right > 390.01 && ![...function* up(x: Element | null): Generator<Element> { for (; x; x = x.parentElement) yield x; }(e)].some((x) => getComputedStyle(x).position === 'fixed'))
-    .map((e) => `${e.tagName}.${e.className}:${e.getBoundingClientRect().right.toFixed(2)}`).slice(0, 8)]));
+/** Що вилазить за 390 на телефоні: порожньо, коли сторінка не ширша за вікно. Інакше найглибші елементи, чия коробка або вміст
+ *  (текст, ::before/::after, перетворені нащадки: їх видно лише через scrollWidth) за краєм; fixed іде за вікном і не винен. */
+const wide = (p: P) => p.page.evaluate(() => {
+  if (document.documentElement.scrollWidth <= 390 && innerWidth === 390) return [];
+  const fixed = (e: Element | null): boolean => !!e && (getComputedStyle(e).position === 'fixed' || fixed(e.parentElement));
+  const depth = (e: Element | null): number => (e ? 1 + depth(e.parentElement) : 0);
+  const out = [...document.querySelectorAll<HTMLElement>('body *')]
+    .filter((e) => { const r = e.getBoundingClientRect(); return (r.right > 390.01 || r.left + e.scrollWidth > 390.5) && !fixed(e); })
+    .sort((a, b) => depth(b) - depth(a)).slice(0, 4)
+    .map((e) => { const r = e.getBoundingClientRect(); return `${e.tagName}.${e.className}:${r.left.toFixed(0)}..${r.right.toFixed(0)} вміст ${e.scrollWidth}/${e.clientWidth}`; });
+  return [`${innerWidth}/${document.documentElement.scrollWidth}`, ...out];
+});
 const rect = (p: P, sel: string) => p.page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
 const hit = (a: { l: number; r: number; t: number; b: number }, b: typeof a) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1;
 
@@ -158,11 +165,14 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     // новенька могла сісти підказувати, і її команда тепер без того, хто підказує: той, хто керує, перемішує, доки не можна почати
     await olia.page.getByRole('button', { name: 'Закрити' }).click();
     const start = host.page.getByRole('button', { name: 'Почати' });
-    for (let i = 0; i < 6 && !(await start.isVisible()); i++) {
+    // хоч раз: перемішування пересаджує, і кільце «моє місце» на правій картці телефона не має розширювати сторінку (.app clip)
+    for (let i = 0; i < 6 && (i === 0 || !(await start.isVisible())); i++) {
       await host.page.getByRole('button', { name: 'Перемішати' }).click();
       await host.page.waitForTimeout(400);
     }
     await expect(start).toBeEnabled();
+    await shot(olia, 'chat-04-phone-shuffle');
+    await expect.poll(() => wide(olia), { timeout: 5000 }).toEqual([]);
     await open(olia);
 
     // сторінка телефона не ширша за вікно (інакше мобільний в’юпорт зменшує масштаб і клавіатура рахується криво); у звіті те, що вилазить
