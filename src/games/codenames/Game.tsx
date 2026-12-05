@@ -10,6 +10,7 @@ import { pickup } from '../../shared/fly.ts';
 import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
+import { GamePick } from '../../room/pick.tsx';
 import { Live, Nick, SoonTile, anchorOf, lightDismiss, menuable, softCancel, vtAv, type Anchor } from '../../room/ui.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { openRules, plainClick } from '../../shared/rules.ts';
@@ -305,7 +306,7 @@ function Lobby(c: Ctx) {
   return (
     <main className="launch" data-game="codenames" data-phase={ro ? 'peek' : 'setup'} ref={root}>
       <section className="band" aria-labelledby="cn-title">
-        <h1 className="band__title" id="cn-title" tabIndex={-1}>{GAMES.codenames.title}</h1>
+        <div className="gtitle"><h1 className="band__title" id="cn-title" tabIndex={-1}>{GAMES.codenames.title}</h1><GamePick game="codenames" host={isHost && !ro} /></div>
         <div className="meta">
           <span><i className="i i-users" />{S.gamePlayers('codenames')}</span>
           <span><i className="i i-clock" />{S.cnMinutes(GAMES.codenames.minutes)}</span>

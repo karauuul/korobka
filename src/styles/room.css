@@ -227,7 +227,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .mbar .live__l{display:none}
 /* телефон у грі: «←», корона, по центру «Хід …» (його ставить гра), звук і я; знак і «Запросити» лишаються кімнаті */
 .app--game .mbar__id>:not(.conn){display:none}
-.app--game:has(.launch) .mbar__id>.invite{display:inline-flex}
+.app--game:has(.launch,.mk-lobby) .mbar__id>.invite{display:inline-flex}
 /* поруч з «←», пігулкою живої гри чи короною «Запросити» лише значком, знака немає: шапка влазить і на 375 */
 .app--game .mbar .invite .btn,.mbar:has(.live,.crown-btn) .invite .btn{font-size:0;gap:0;padding:0 13px}
 .mbar:has(.live,.crown-btn) .logo--mark{display:none}

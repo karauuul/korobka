@@ -258,6 +258,31 @@ button.ps-g{cursor:pointer}
 .dcc .is-me{right:-5px}
 .dcc.is-out .dcc-by{opacity:.42}
 .well.is-done .dcc{pointer-events:none}
+/* Бал масок: три маски, що лягають і міняються під столом; лице й сорочка в одній клітинці, сорочка зверху, коли лежить */
+.well-mk{background:color-mix(in oklab,var(--f) 52%,#000);padding-bottom:14px}
+.well-mk .clue-s i.is-on{background:#ffc24a;border-bottom:3px solid #a8661a}
+.mkw-ic{width:40px;height:40px;flex:none;display:grid;place-items:center}
+.mkw-ic svg{width:40px;height:40px}
+.mkw{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mkc{position:relative;display:block;min-width:0;border-radius:12px;perspective:500px}
+.mkc::before{content:"";position:absolute;inset:var(--eb) 0 0;border-radius:12px;background:#0a0614}
+.mkc-f,.mkc-b{position:absolute;inset:0 0 var(--eb);border-radius:12px;overflow:hidden;transition:transform 260ms var(--ease-out),opacity 200ms var(--ease-out);backface-visibility:hidden}
+.mkc-f svg,.mkc-b svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mkc-f::after,.mkc-b::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1px 0 rgb(255 255 255/.22),inset 0 -1px 0 rgb(0 0 0/.25)}
+.mkc-b{transform:rotateY(180deg)}
+.mkc.is-down .mkc-f{transform:rotateY(-180deg)}
+.mkc.is-down .mkc-b{transform:none}
+.mkc[aria-disabled="true"]{cursor:default}
+@media (hover:hover){.mkc[aria-disabled="false"]:hover .mkc-b{transform:translateY(-2px)}}
+.mkc[aria-disabled="false"]:active .mkc-b{transform:translateY(2px);transition-duration:70ms}
+.mkc.is-out::before{display:none}
+.mkc.is-out .mkc-f{transform:translateY(var(--eb));opacity:.42}
+.mkc.is-hit .mkc-f::after{outline:3px solid #ffc24a;outline-offset:-3px}
+.mkc .av{position:absolute;z-index:2;top:-5px}
+.mkc-by{--size:22px;left:-5px}
+.mkc .is-me{right:-5px}
+.mkc.is-out .mkc-by{opacity:.42}
+.well.is-done .mkc{pointer-events:none}
 
 /* місце під майбутню гру серед плиток: обрис плитки, усе вдавлене; знак у гнізді обкладинки */
 /* плитка гри серед усіх: назва й місця ліворуч, обкладинка праворуч; уся плитка це кнопка, що відкриває гру */
@@ -367,7 +392,9 @@ body[data-m="phone"] .gs-n br{display:none}
 body[data-m="phone"] .hmeta{margin-top:10px;font-size:13px;gap:10px}
 body[data-m="phone"] .gs-h{min-height:51px}
 body[data-m="phone"] .well{flex:none;margin-top:16px;padding:10px 10px 0;gap:10px}
-body[data-m="phone"] .well-dc{padding-bottom:10px}
+body[data-m="phone"] .well-dc,body[data-m="phone"] .well-mk{padding-bottom:10px}
+body[data-m="phone"] .mkw{gap:7px}
+body[data-m="phone"] .mkw-ic,body[data-m="phone"] .mkw-ic svg{width:34px;height:34px}
 body[data-m="phone"] .dc{gap:7px}
 body[data-m="phone"] .clue{height:54px}
 body[data-m="phone"] .bd{gap:7px}

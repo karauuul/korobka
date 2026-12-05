@@ -35,7 +35,7 @@ export const GAMES = {
     paint: { face: '#5a1a2f', edge: '#2d0c17', accent: '#ffb547' },
   },
   masks: {
-    title: 'Бал масок', min: 4, max: 8, minutes: 20, status: 'soon', format: 'table', result: 'winners', device: 'any', spectators: true,
+    title: 'Бал масок', min: 4, max: 8, minutes: 20, status: 'ready', format: 'table', result: 'winners', device: 'any', spectators: true,
     paint: { face: '#3b2a63', edge: '#1d1433', accent: '#ffc24a' },
   },
 } as const satisfies Record<string, GameMeta>;

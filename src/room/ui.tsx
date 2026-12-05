@@ -8,6 +8,7 @@ import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { nickParts } from '../shared/text.ts';
 import type { GameStatus } from './game-props.ts';
+import { MaskFan } from '../games/masks/svg.tsx';
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
 
@@ -49,6 +50,7 @@ const board = (hop?: { id: UserId; k: number; c: number }) => <div className="ar
  *  hop: порожня плитка k підскакує кольором фішки того, хто щойно прийшов; новий id дає новий key, тож рух повторюється.
  *  Дошка в рамці `.art__vt` без 3D: під переходом між екранами летить рамка (ім’я на самій дошці сплющило б її). */
 export function Art({ game, className, hop }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
+  if (game === 'masks') return <MaskFan className={className} />;
   return game === 'codenames'
     ? <div className={cls(className, 'art-cn')} aria-hidden="true">{board(hop)}</div>
     : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;

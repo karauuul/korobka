@@ -290,7 +290,7 @@ html{-webkit-tap-highlight-color:transparent}
 /* у грі шапка компактна: знак, «← Кімната», корона, звук і фішка профілю з роллю; склад стоїть у рейках команд, меню гравця в короні */
 .app--game .bar>.logo{margin-right:8px;aspect-ratio:217.94/236.33;background-image:url(../assets/logo-mark.svg)}
 .app--game .invite{display:none}
-.app--game:has(.launch) .invite{display:inline-flex}   /* у лобі ще кличуть людей */
+.app--game:has(.launch,.mk-lobby) .invite{display:inline-flex}   /* у лобі ще кличуть людей */
 @media (min-width:768px) and (max-width:1023px){
   .capsule__back{width:var(--h);padding:0;gap:0;font-size:0}
   .invite .btn{font-size:0;gap:0;padding:0 11px}
@@ -349,6 +349,7 @@ html{-webkit-tap-highlight-color:transparent}
   .switch__l{left:12px;top:12px;gap:6px}
   .switch__soon{left:12px;bottom:12px}
   .switch .art-cn{--u:1.7px;--tx:72%;--ty:68%}
+  .switch .art-mk{--u:2.6px}
 }
 
 /* ---------- арт: Кодові імена, поле лежить ---------- */
@@ -384,6 +385,27 @@ html{-webkit-tap-highlight-color:transparent}
 .fan i:nth-child(5)::before{content:"";position:absolute;z-index:1;left:50%;top:calc(50% - .55em);width:8.4em;height:5em;margin:-2.5em 0 0 -4.2em;background:#1d1005;
   mask:var(--eye) center/contain no-repeat}
 
+/* ---------- арт: Бал масок, віяло карток з масками на тлі балу; картка це лице над гранню ---------- */
+.art-mk{position:relative;font-size:var(--u,10px);overflow:hidden;background:#1d1433}
+.mkfan{position:absolute;left:var(--fx,50%);top:var(--fy,60%);width:0;height:0}
+.mkfan i{position:absolute;left:-6em;top:-12em;width:12em;height:16em;border-radius:1.6em;transform-origin:50% 160%;display:grid;place-items:center;
+  box-shadow:0 .5em 0 rgb(0 0 0/.45),0 .8em .6em rgb(0 0 0/.3)}
+.mkfan i svg{width:11em;height:11em}
+.mkfan i:nth-child(1){transform:rotate(-34deg)}
+.mkfan i:nth-child(2){transform:rotate(-17deg)}
+.mkfan i:nth-child(3){transform:translateY(-1.4em);z-index:2}
+.mkfan i:nth-child(4){transform:rotate(17deg)}
+.mkfan i:nth-child(5){transform:rotate(34deg)}
+.switch .art-mk{--u:3.2px;--fx:76%;--fy:66%}
+
+/* назва гри в лобі з шевроном вибору іншої гри (room/pick.tsx): лише в того, хто керує */
+.gtitle{display:flex;align-items:center;gap:6px;min-width:0}
+.gpick{--h:40px;color:var(--t2)}
+.gpick .i{--s:22px}
+.pm.gpick__m{width:min(456px,calc(100vw - 24px));padding:12px;border-radius:var(--r-4)}
+.pm.gpick__m::backdrop{background:var(--scrim)}
+.gpick__l{display:flex;flex-direction:column;gap:8px}
+.gpick__l .switch{width:100%;height:96px}
 /* ---------- док телефону: головна дія під пальцем, суцільне тло ---------- */
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:12px var(--page-pad) calc(12px + env(safe-area-inset-bottom));
   background:var(--bg);pointer-events:none}

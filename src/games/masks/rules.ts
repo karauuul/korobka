@@ -364,7 +364,7 @@ function view(s: State, viewer: PlayerId | null): View {
   const p = s.power;
   return {
     phase: s.phase, seats: [...s.seats], chairs: [...s.chairs], masks: [...s.masks],
-    me,
+    me, you: me ? viewer : null,
     mine: me && playing ? s.know[viewer!]?.[viewer!] ?? null : null,
     faces: s.phase === 'show' || s.phase === 'over' ? { ...s.at } : null,
     coins: { ...s.coins }, pot: s.pot,

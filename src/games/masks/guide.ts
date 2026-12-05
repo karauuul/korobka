@@ -1,14 +1,13 @@
 // Правила Балу масок для шторки правил (docs/spec-masks.md 1–4). Лише дані: розділи з абзацами й списками, маски з силами.
 // Та сама суть, що й rules/masks.html; шторка й сторінка беруть тексти звідси, щойно шторка з’явиться в main.
+import { MASK_NAME } from './names.ts';
 import { CLAIM_MS, FINE, GOAL, START, type Mask } from './types.ts';
+
+export { MASK_NAME };
 
 export type Block = { p: string } | { ol: string[] } | { ul: string[] };
 export type Section = { id: string; title: string; body: Block[] };
 
-/** Назви масок (UI і правила). */
-export const MASK_NAME: Record<Mask, string> = {
-  lion: 'Лев', sun: 'Сонце', peacock: 'Павич', cat: 'Кіт', raven: 'Ворон', fox: 'Лис', owl: 'Сова', parrot: 'Папуга', hare: 'Заєць', moth: 'Метелик',
-};
 /** Сила кожної маски одним рядком. */
 export const MASK_POWER: Record<Mask, string> = {
   lion: '+2 з банку, а найбіднішому за столом +3',
