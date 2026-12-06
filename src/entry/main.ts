@@ -307,7 +307,7 @@ function paintSlot() {
   });
   $('.hkeys', el).setAttribute('aria-label', r ? S.roomAria(code) : '');
   const call = $('.call', el);
-  const label = r ? S.toRoom : st.join ? S.joinRoom : S.newRoom;
+  const label = r ? S.toRoom : typing() ? S.joinRoom : S.newRoom;
   text($('span', call), label);
   call.setAttribute('aria-label', r ? S.backRoomAria(code) : label);
   $('.hcode', el).toggleAttribute('aria-busy', !!pendingCode);
@@ -920,6 +920,9 @@ async function leaveRoom() {
 }
 
 // ---------- код кімнати (spec v2 2.4): одне поле над 4 клавішами ----------
+/** Набрані цифри означають «зайти»: кнопка не створює нову кімнату, поки в полі чужий код (скрін власника 06.12: «створити код чи кімнату?»).
+ *  Мертве посилання (?gone=) лишає цифри червоними, але кнопка там створює нову: туди вже не зайти. */
+const typing = () => !!st.join || (!!st.digits && st.err !== S.codeClosed);
 let pendingCode = '', codeTimer: ReturnType<typeof setTimeout> | undefined;
 function onCode(input: HTMLInputElement) {
   const link = roomLink(input.value);
@@ -1040,7 +1043,17 @@ document.addEventListener('click', (e) => {
   if (act === 'call') {
     if (inRoom()) void go(`/r/${st.room!.id}`);
     else if (st.join) join(st.join, st.joinId);
-    else needNick(() => void createRoom());
+    else if (typing()) {
+      // кімнати немає чи вона повна: помилка лишається, клавіші здригаються (фокус поля стер би код разом з помилкою);
+      // без зв’язку повний код перевіряється ще раз; неповний код: курсор у поле
+      const final = st.err === S.codeNone || st.err === S.roomFull;
+      if (st.digits.length === 4 && !final) { st.err = ''; void check(st.digits); }
+      else shake($('#slot .hkeys'), 0.8);
+      if (st.digits.length < 4) $<HTMLInputElement>('#code').focus();
+    } else {
+      if (st.digits) { st.digits = ''; st.err = ''; $<HTMLInputElement>('#code').value = ''; paintSlot(); }
+      needNick(() => void createRoom());
+    }
   } else if (act === 'play-friends') needNick(() => void createRoom(a.dataset.g as GameId));
   else if (act === 'go') {
     const id = a.dataset.g as GameId;
