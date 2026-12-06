@@ -525,7 +525,7 @@ test('Кодові імена: той, хто підказує, і ті, хто 
     // той, хто керує, не підказує і сидить у команді, що не починає: інакше нікому було б показати, що він робить.
     // Розсадку міняє меню гравця (тап по місцю) і «Змінити команду» в доці
     const lobby = () => host.page.evaluate(() => [...document.querySelectorAll('section.team')].map((s) => ({
-      t: s.className.match(/team--([ab])/)![1], first: !!s.querySelector('.chip'),
+      t: s.className.match(/team--([ab])/)![1], first: !!s.querySelector('.team__first'),
       all: [...s.querySelectorAll('.place:not(.place--free) .place__n')].map((p) => p.textContent!),
       guessers: [...s.querySelectorAll('.place:not(.place--free)')].filter((p) => !p.querySelector('.capt')).map((p) => p.querySelector('.place__n')!.textContent!),
     })));
