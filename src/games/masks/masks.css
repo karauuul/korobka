@@ -68,6 +68,12 @@
 .mk-watch .who .av{--size:28px}
 .mk-watch .who>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mk-ldock{grid-area:dock;--on:var(--s1);border-radius:var(--r-4);background:var(--s1);border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;min-width:0}
+/* низьке вікно ноута: док з «Почати» лишається в кадрі, сторінка гортається під ним (codenames.css .lob-dock) */
+@media (min-width:768px){
+  .mk-ldock{position:sticky;bottom:16px;z-index:4;background:none;border-color:transparent}
+  .mk-ldock::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:50%;bottom:-24px;background:var(--bg)}
+  .mk-ldock::after{content:"";position:absolute;z-index:-1;inset:-1px;border-radius:inherit;background:var(--s1);border:1px solid var(--line)}
+}
 .mk-ldock__me{display:flex;align-items:center;gap:12px;margin-right:12px;min-width:0;font:600 20px/1 var(--font-body);letter-spacing:-.01em;white-space:nowrap}
 .mk-ldock__me .av{--size:40px}
 .mk-ldock .btn--primary{border-radius:12px;padding:0 28px 0 22px}
