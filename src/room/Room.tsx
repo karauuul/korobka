@@ -91,7 +91,7 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   render() { return this.state.failed ? <Retry /> : this.props.children; }
 }
 
-const Logo = () => <span className="logo" role="img" aria-label="коробка" />;
+const Logo = () => <a className="logo" href="/" aria-label={S.homeAria} />;
 
 export function App() {
   const s = useStore(), phone = useMedia(PHONE);

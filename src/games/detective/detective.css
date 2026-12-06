@@ -303,6 +303,8 @@ button.dc-place--free .dc-place__slot{border-color:var(--dc-amb);color:var(--dc-
   .dc-gallery{grid-area:gallery;min-height:0;overflow-y:auto;scrollbar-width:thin}
   .dc-gallery li{flex:none}
   .dc-final__act{grid-area:act}
+  /* партію завершили до першого раунду: галереї немає, рахунок і дії стовпцем посередині, а не ліва половина з порожньою правою */
+  .dc-final:not(:has(.dc-gallery)){grid-template-columns:minmax(0,560px);grid-template-areas:"score" "act";justify-content:center}
 }
 @media (min-width:1280px){
   .dc-plate__c{width:min(calc(50cqw - 16px),calc((100cqh - 60px) * 2 / 3),250px)}

@@ -381,10 +381,7 @@ body[data-m="phone"] .grab{display:block;width:44px;height:5px;border-radius:3px
 .ac-s{margin-top:20px;padding-top:18px;box-shadow:inset 0 1px 0 var(--line-2)}
 .tg{display:flex;align-items:center;gap:12px;width:100%;height:54px;padding:0 6px 0 4px;font:600 15px/1 var(--fb);color:var(--t1)}
 .tg .ic{color:var(--t2)}
-.tg i{margin-left:auto;position:relative;width:50px;height:30px;border-radius:15px;background:var(--pit);box-shadow:var(--lo);flex:none}
-.tg i::after{content:"";position:absolute;left:3px;top:2px;width:24px;height:24px;border-radius:12px;background:var(--t2);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 2px 0 rgb(0 0 0/.45);transition:transform .25s var(--ease-out)}
-.tg.is-on i{background:color-mix(in oklab,var(--ok) 72%,#000)}
-.tg.is-on i::after{transform:translateX(20px);background-color:#fff}
+.tg>i{margin-left:auto}
 
 /* планшет і телефон */
 body[data-m="tab"]{--r:28px}

@@ -80,7 +80,7 @@ export const detective = {
   dcTie: 'нарівно',
   dcPoints: (n: number) => `${n}`,
   dcAgain: 'Ще раз',
-  dcToRoom: 'У кімнату',
+  dcToRoom: 'До кімнати',
   dcOverFew: 'Гравців менше 4',
   dcRoundsLog: 'Раунди',
   dcVotes: 'Голоси',

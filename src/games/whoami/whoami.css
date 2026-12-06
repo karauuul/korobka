@@ -74,6 +74,20 @@ button.wh-seat__b{cursor:pointer}
   .wh-play,.wh-write{--cols:3;max-width:880px}
   .wh-play:has(.wh-table:is([data-n="4"],[data-n="7"],[data-n="8"])){--cols:4;max-width:1120px}
   .wh-play:has(.wh-table:is([data-n="9"],[data-n="10"])){--cols:5;max-width:1200px}
+  /* два ряди карток: стіл не ширший, ніж дозволяє висота вікна, інакше на 1024×768 голоси йшли під край (каркас з шапкою, рядком
+     і доком 329 px, підпис і проміжок ряду 68 px, картка 16:11) */
+  .wh-play:has(.wh-table:is([data-n="5"],[data-n="6"])){max-width:min(880px,max(600px,calc((100dvh - 465px) * 24 / 11 + 32px)))}
+  .wh-play:has(.wh-table:is([data-n="7"],[data-n="8"])){max-width:min(1120px,max(720px,calc((100dvh - 465px) * 32 / 11 + 48px)))}
+  .wh-play:has(.wh-table:is([data-n="9"],[data-n="10"])){max-width:min(1200px,max(800px,calc((100dvh - 465px) * 40 / 11 + 64px)))}
+}
+/* планшет стоячи: колонок менше, картки більші й займають висоту, стіл посередині між рядком і доком (а не дрібні картки
+   вгорі й порожні півекрана) */
+@media (min-width:768px) and (max-width:1023px) and (orientation:portrait){
+  .wh-play:has(.wh-table[data-n="4"]){--cols:2}
+  .wh-play:has(.wh-table:is([data-n="7"],[data-n="8"])){--cols:3}
+  .wh-play:has(.wh-table:is([data-n="9"],[data-n="10"])){--cols:4}
+  .wh-play .wh-table{margin-block:auto}
+  .wh-play .wh-dock{margin-top:0}
 }
 
 /* ---------- голоси: тактильні клавіші, лице над гранню ---------- */
@@ -121,6 +135,7 @@ button.wh-a:active .wh-a__f,.wh-a.is-on .wh-a__f{transform:translateY(3px)}
 
 /* ---------- підготовка ---------- */
 .wh-lobby{gap:28px}
+@media (min-width:768px) and (max-height:820px){.wh-lobby{gap:20px}}
 .wh-band{grid-area:band;display:flex;flex-direction:column;gap:18px;min-width:0}
 .wh-title{font:600 32px/40px var(--font-display);letter-spacing:var(--ls-display)}
 .wh-band .meta .btn{margin-left:-8px}
@@ -166,8 +181,9 @@ button.wh-pc:active{transform:translateY(2px)}
 .wh-watch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* обкладинка: віяло з трьох карток */
-.wh-art{position:relative;height:320px;display:grid;place-items:center}
-.wh-fan{--w:172px;position:absolute;left:50%;top:50%;width:var(--w);height:calc(var(--w) * 1.36);margin:calc(var(--w) * -.68) 0 0 calc(var(--w) * -.5);border-radius:14px;
+.wh-art{position:relative;height:320px;display:grid;place-items:center;container-type:inline-size}
+/* віяло не ширше за середню колонку: на 1024 з десятьма гравцями крайні картки лягали під картки гравців */
+.wh-fan{--w:min(172px,40cqi);position:absolute;left:50%;top:50%;width:var(--w);height:calc(var(--w) * 1.36);margin:calc(var(--w) * -.68) 0 0 calc(var(--w) * -.5);border-radius:14px;
   background:color-mix(in oklab,var(--av) 54%,#000);box-shadow:var(--sh-vol)}
 .wh-fan b{position:absolute;inset:0 0 7px;border-radius:inherit;display:grid;place-items:center;background:var(--av);color:var(--ink);font:700 19px/1 var(--font-display);
   box-shadow:inset 0 1px 0 rgb(255 255 255/.45)}
