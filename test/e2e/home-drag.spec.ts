@@ -229,8 +229,10 @@ test('компанія росте й меншає наживо з увімкне
       glyphs: [...document.querySelectorAll('#people .ps-g svg')].map(box),
       slot: [...document.querySelectorAll<HTMLElement>('#slot .hkey, #slot button')].filter((e) => e.offsetWidth > 0).map(box),
       seats: document.querySelectorAll('.gs:not([hidden]) .seats > *').length,
-      fan: document.querySelector<HTMLElement>('.gs:not([hidden]) .hfan')!.style.scale,
-      well: box(document.querySelector('.gs:not([hidden]) .well')!),
+      // поза кімнатою всі ігри плитками: тоді однієї плити з віконцем немає
+      fan: document.querySelector<HTMLElement>('.gbody.is-one .gs:not([hidden]) .hfan')?.style.scale ?? null,
+      well: ((w) => w && box(w))(document.querySelector('.gbody.is-one .gs:not([hidden]) .well')),
+      all: document.querySelector('.gbody')!.classList.contains('is-all'),
     };
   });
   /** Той самий стан з холодного завантаження в сусідній вкладці. */

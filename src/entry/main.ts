@@ -908,6 +908,7 @@ async function leaveRoom() {
   st.copied = false;
   st.manual = '';
   st.leaveAsk = false;
+  st.game = null;   // поза кімнатою знову всі ігри, як з холодного завантаження
   paintAll(true);
   if (st.done) for (const id of previews.keys()) previewDone(id, true);
 }
@@ -1205,7 +1206,7 @@ async function refresh(force = false) {
     st.champs = b.champs ?? {};
     st.film = b.film ?? {};
     // кімнату закрили чи мене прибрали: плита гри повертається до всіх ігор
-    if (!st.room && st.game && $('.gbody', gamesBox).classList.contains('is-one') && wasRoom) switchGames(null);
+    if (!st.room && wasRoom) st.game = null;
     paintAll(true);
     followPick();
     syncLink();
