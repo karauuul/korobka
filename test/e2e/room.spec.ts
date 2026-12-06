@@ -575,7 +575,7 @@ test('меню корони й меню гравця в партії: вікно
     await expect(pm).toHaveCount(0);
 
     // невисоке вікно: меню під короною, сторінку під ним прокрутили колесом, меню лишається цілим у вікні
-    await page.setViewportSize({ width: 1440, height: 500 });
+    await page.setViewportSize({ width: 1440, height: 400 });   // партія стоїть від 540 px висоти: нижче сторінка гортається
     await crown.click();
     const crownCx = async () => { const b = (await crown.boundingBox())!; return b.x + b.width / 2; };
     expect(Math.abs((await rect()).cx - (await crownCx()))).toBeLessThan(40);
@@ -584,7 +584,7 @@ test('меню корони й меню гравця в партії: вікно
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
     const r = await rect();
     expect(r.top).toBeGreaterThanOrEqual(15);
-    expect(r.bottom).toBeLessThanOrEqual(500 - 15);
+    expect(r.bottom).toBeLessThanOrEqual(400 - 15);
     await page.keyboard.press('Escape');
     await page.evaluate(() => scrollTo(0, 0));
 
