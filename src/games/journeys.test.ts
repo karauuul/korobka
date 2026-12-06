@@ -137,6 +137,7 @@ const dcCheck: Check = (w) => {
     for (const q of s.r.queue) assert.ok(s.seats.includes(q), `у черзі той, кого немає ${q}`);
     for (const q of s.r.voters) assert.ok(s.seats.includes(q), `голосує той, кого немає ${q}`);
     if (s.r.conspirator) assert.ok(s.seats.includes(s.r.conspirator), 'змовник пішов, а раунд іде');
+    for (const t of Object.values(s.r.votes)) if (t !== null) assert.ok(s.seats.includes(t), `голос за того, кого немає ${t}`);
   }
   for (const v of [...ids(w), null]) {
     const view = detective.view(s, v) as DcView;

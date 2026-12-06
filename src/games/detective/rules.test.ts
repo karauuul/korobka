@@ -311,6 +311,25 @@ test('skip і анулювання з turn: дія гравця, що встиг
   assert.equal(g.s.ri, ri);
 });
 
+test('голос за того, хто пішов посеред голосування, знімається: той, хто так голосував, голосує знову, вердикт його чекає', () => {
+  const g = started(6, 4);
+  word(g);
+  while (g.s.phase === 'play') playNext(g);
+  ok(g, ap(g), { type: 'toVote' });
+  const r = g.s.r!, x = r.conspirator!;
+  const [a, b, ...rest] = r.voters.filter((v) => v !== x);
+  // a голосує за b, решта (і змовник) голосує, b ще ні; b іде
+  ok(g, a, { type: 'vote', target: b, turn: g.s.turn });
+  for (const v of [...rest, x]) ok(g, v, { type: 'vote', target: v === x ? a : x, turn: g.s.turn });
+  leave(g.s, b, ctxOf(g));
+  g.members = g.members.filter((m) => m !== b);
+  assert.equal(g.s.phase, 'vote', 'вердикт чекає на того, чий голос згорів');
+  assert.equal(Object.hasOwn(g.s.r!.votes, a), false);
+  ok(g, a, { type: 'vote', target: x, turn: g.s.turn });
+  assert.equal(g.s.phase, 'word');
+  assert.equal(g.s.last!.votes[a], x);
+});
+
 test('анулювати раунд: без очок, картки в скид, той самий ведучий; новий змовник на новому слові', () => {
   const g = started(5, 10);
   word(g);

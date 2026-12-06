@@ -389,6 +389,8 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
       r.speaker = Math.min(r.speaker, othersOf(r).length);
       r.voters = r.voters.filter((x) => x !== p);
       delete r.votes[p];
+      // голос за того, хто пішов, нічого не важить: хто так голосував, голосує знову, і вердикт його чекає
+      for (const v of Object.keys(r.votes)) if (r.votes[v] === p) delete r.votes[v];
       if (s.phase === 'play' && r.qi >= r.queue.length) return toDiscuss(s);
       if (s.phase === 'vote' && r.voters.every((v) => Object.hasOwn(r.votes, v))) return resolve(s);
     },
