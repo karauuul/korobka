@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page, type WebSocketRoute } from '@playwright/test';
 import WebSocket from 'ws';
-import { closeContexts } from './support.ts';
+import { closeContexts, entered } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -19,6 +19,7 @@ const audio = (p: Page) => p.evaluate(() => (window as unknown as { acs: AudioCo
 async function room(browser: Browser) {
   const host = await (await browser.newContext()).newPage();
   await host.goto('/');
+  await entered(host);
   await host.fill('#nick', 'Іван');
   await host.getByRole('button', { name: 'Покликати друзів' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
@@ -39,11 +40,20 @@ test('десктоп: каретка вже в «Нік», Enter саджає з
   await guest.goto(url);
   await expect(guest.locator('#nick')).toBeFocused();
   await expect(guest.locator('.door__live')).toHaveCount(0);   // гри ще немає
+  // посадка триває, поки летить POST профілю (LAND 600 мс у Profile.tsx лише нижня межа): POST тримаємо, доки посадку не роздивились,
+  // інакше під навантаженням дві перевірки поспіль ловлять уже кімнату
+  let land!: () => void;
+  const landed = new Promise<void>((r) => { land = r; });
+  await guest.route('**/api/profile', async (r) => {
+    if (r.request().method() === 'POST') await landed;
+    await r.continue();
+  });
   await guest.keyboard.type('Оля');
   await guest.keyboard.press('Enter');
   // посадка: мій аватар на світлому місці, нік у ряду гравців, і лише потім кімната
   await expect(guest.locator('.door.is-landing')).toBeVisible();
   await expect(guest.locator('.door__party .player--me')).toContainText('Оля');
+  land();
   await expect(guest.locator('main.launch')).toContainText('Іван');
   await expect(host.locator('main.launch')).toContainText('Оля');
   // увійшла лише клавіатурою, без жодного pointer: стук «твій хід» однаково має чим звучати

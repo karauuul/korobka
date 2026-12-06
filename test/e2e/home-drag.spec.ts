@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { start } from '../../src/server/main.ts';
-import { closeContexts } from './support.ts';
+import { closeContexts, entered } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -188,15 +188,17 @@ test('телефон: довге натискання тягне блок, ко�
   const p = await ctx.newPage();
   await p.goto('/');
   await expect(p.locator('.ps')).toHaveCount(1);
+  await entered(p);   // точку дотику міряємо по блоках, що вже на місці
   const b0 = await blocks(p);
   expect(b0.people.t < b0.invite.t).toBe(true);
   const cdp = await ctx.newCDPSession(p);
   const touch = (type: string, x: number, y: number) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const px = (b0.people.l + b0.people.r) / 2 + 90, py = (b0.people.t + b0.people.b) / 2, iy = b0.invite.t + 18;
   await touch('touchStart', px, py);
-  await p.waitForTimeout(600);
-  for (let i = 1; i <= 6; i++) await touch('touchMove', px, py + ((iy - py) * i) / 6);
+  // блок узято (HOLD у blocks.ts): пігулка з назвою з’явилась. Рух раніше за це прокрутка, яка знімає утримання
   await expect(p.locator('.drag-p')).toBeVisible();
+  for (let i = 1; i <= 6; i++) await touch('touchMove', px, py + ((iy - py) * i) / 6);
+  await expect(p.locator('body')).toHaveClass(/\bis-drag\b/);
   await touch('touchEnd', px, iy);
   await expect.poll(async () => { const b = await blocks(p); return b.invite.t < b.people.t; }).toBe(true);
   await sound(p, 'телефон після перетягування');
@@ -246,9 +248,16 @@ test('компанія росте й меншає наживо з увімкне
   try {
     /** Головна сама питає сервер раз на 10 с і коли вкладка повертається: будимо її одразу й ловимо рух посеред дороги. */
     const live = async (n: number, note: string, layout = true) => {
-      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      // рух справді йде: колонки сцени їдуть (не стрибок), а картка, що заходить чи йде, міняє ширину
-      if (layout) await p.waitForFunction(() => document.querySelector('#stage')!.getAnimations().length > 0, null, { timeout: 5000 });
+      // рух справді йде: колонки сцени їдуть (не стрибок), а картка, що заходить чи йде, міняє ширину. Рух триває 280 мс: під
+      // навантаженням він кінчався раніше, ніж наступний виклик тесту встигав на нього глянути, тож дивиться сторінка з кадру пробудження
+      await p.evaluate((watch) => {
+        const w = window as { moved?: boolean }, stage = document.querySelector('#stage')!;
+        w.moved = false;
+        const look = () => { if (stage.getAnimations().length > 0) w.moved = true; else requestAnimationFrame(look); };
+        if (watch) requestAnimationFrame(look);
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, layout);
+      if (layout) await expect.poll(() => p.evaluate(() => (window as { moved?: boolean }).moved), `${note}: колонки їдуть`).toBe(true);
       await expect(p.locator('.ps:not(.is-gone)'), note).toHaveCount(n);
       await sound(p, note);
       await expect(p.locator('.is-gone'), `${note}: ті, що пішли, прибрані`).toHaveCount(0);

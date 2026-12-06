@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+import { entered } from './support.ts';
 
 // Раннер node --test пропускає e2e-файли.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -32,6 +33,7 @@ async function joinRoom(browser: Browser, url: string, name: string, o: BrowserC
 async function createAndFillLobby(browser: Browser, hostOpts: BrowserContextOptions = {}) {
   const host = await openPage(browser, hostOpts);
   await host.goto('/');
+  await entered(host);
   await host.fill('#nick', 'Іван');
   await host.getByRole('button', { name: 'Покликати друзів' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
@@ -49,6 +51,7 @@ async function createAndFillLobby(browser: Browser, hostOpts: BrowserContextOpti
 test('головна (десктоп): шторка правил, фокус-пастка, Esc і тап поза межами', async ({ browser, browserName }) => {
   const p = await openPage(browser, { viewport: { width: 1440, height: 900 } });
   await p.goto('/');
+  await entered(p);
 
   const link = p.locator('a.hrules').first();
   await link.click();
@@ -109,6 +112,7 @@ test('головна (десктоп): шторка правил, фокус-п�
 test('телефон 390: bottom sheet зі свайпом униз і поверненням при короткому драгу', async ({ browser }) => {
   const p = await openPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await p.goto('/');
+  await entered(p);
 
   await p.locator('a.hrules').first().click();
   const sheet = p.locator('dialog.rs[open]');

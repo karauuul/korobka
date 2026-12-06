@@ -51,3 +51,9 @@ export const copied = (p: Page, clear = false) => p.evaluate(async ([wk, clear])
   if (clear) return wk ? (w.copied = '') : navigator.clipboard.writeText('').then(() => '');
   return wk ? w.copied ?? '' : navigator.clipboard.readText();
 }, [webkit(p.context()), clear] as const);
+
+/** Перший візит головної в’їжджає (main.ts: блоки зі зсувом 32 px, затримка до 40 мс на блок). Натиск, що почався посеред в’їзду,
+ *  губиться: ціль з’їжджає між mousedown і mouseup, і click браузер віддає їхньому спільному предкові. Під навантаженням Playwright
+ *  встигає назвати блок «стабільним» ще в паузі затримки, тож перед першим натиском на головній чекаємо кінця скінченних анімацій сцени. */
+export const entered = (p: Page) => p.locator('#stage').evaluate((s) => Promise.all(s.getAnimations({ subtree: true })
+  .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));

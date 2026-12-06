@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { start } from '../../src/server/main.ts';
-import { closeContexts } from './support.ts';
+import { closeContexts, entered } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -81,6 +81,7 @@ async function table(browser: Browser, opts: BrowserContextOptions, hold?: Promi
   if (hold) await ctx.route(/\/assets\/Game-[^/]*\.js$/, async (r) => { await hold; await r.continue(); });
   const page = await ctx.newPage();
   await page.goto(base + '/');
+  await entered(page);
   await page.fill('#nick', 'Іван');
   await page.getByRole('button', { name: 'Покликати друзів' }).first().click();
   await page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);

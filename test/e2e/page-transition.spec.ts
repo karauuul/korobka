@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+import { entered } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -47,6 +48,7 @@ async function enter(browser: Browser, o: BrowserContextOptions = {}) {
   const host = await page(browser, o);
   await host.addInitScript(SWAP);
   await host.goto('/');
+  await entered(host);
   await host.fill('#nick', 'Іван');
   expect(await names(host)).toEqual([]);
   await painted(host);
@@ -79,7 +81,10 @@ async function tapNick(p: Page, mid = true) {
   const b = (await nick.boundingBox())!;
   await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   if (mid) expect((await flying(p)).length).toBeGreaterThan(0);   // натиск таки посеред переходу
-  await p.keyboard.press('End');
+  await expect(nick).toBeFocused();
+  // каретка в кінець без клавіші End: Playwright на macOS дає їй scrollToEndOfDocument (каретка стоїть), а на 390 нік
+  // по центру, тож натиск ставить її посеред слова
+  await nick.evaluate((e: HTMLInputElement) => e.setSelectionRange(e.value.length, e.value.length));
   await p.keyboard.type(ch);
   await expect(nick).toHaveValue(`${before}${ch}`);
 }
@@ -183,6 +188,7 @@ test('reduced-motion: переходу немає, вхід у кімнату т
 test('правила з головної відкриваються шторкою поверх сторінки без переходу, обкладинка не накриває «Правила»', async ({ browser }) => {
   const p = await page(browser, { viewport: { width: 1440, height: 900 } });
   await p.goto('/');
+  await entered(p);
   await p.fill('#nick', 'Іван');
   await painted(p);
   // обкладинка гри (збільшена scale) не накриває «Правила»
