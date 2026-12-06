@@ -80,7 +80,7 @@ function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit,
         ? <span className="av-wrap"><Av a={m.avatar} me={me} /><span className={`wh-vb is-${vote}`} role="img" aria-label={S.whAnswer[vote]}>{VOTE_MARK[vote]}</span></span>
         : <Who a={m.avatar} host={host} me={me} name={m.name} />}
       <span className="wh-nick"><Nick name={m.name} /></span>
-      {c && limit ? <span className="wh-n num">{S.whOf(c.asked, limit)}</span> : !m.online && <span className="wh-n">{S.away}</span>}
+      {!m.online ? <span className="wh-n">{S.away}</span> : c && limit && <span className="wh-n num">{S.whOf(c.asked, limit)}</span>}
     </span>
   </>;
   return (

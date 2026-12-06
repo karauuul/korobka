@@ -106,9 +106,9 @@ button.place{cursor:pointer}
 .places>li[data-c] .av::after{inset:0;background:var(--shape,none) center/calc(var(--ps)*.64) calc(var(--ps)*.64) no-repeat;box-shadow:none}
 .places>li[data-c] .av.is-me{outline:0}
 .places>li[data-me]>.place{outline:2px solid var(--t1);outline-offset:3px}
-.places>li[data-c] .place__s{color:rgb(16 17 20/.66)}
+.places>li[data-c] .place__s{color:rgb(16 17 20/.76)}
 .places>li[data-c] .place__r{color:var(--ink);font-weight:600}
-.places>li[data-c] .place__w .i,.places>li[data-c] .place__more{color:rgb(16 17 20/.5)}
+.places>li[data-c] .place__w .i,.places>li[data-c] .place__more{color:rgb(16 17 20/.68)}
 @media (hover:hover){.places>li[data-c]>button.place:hover .place__more{color:var(--ink)}}
 /* у картці «я» вже каже світле кільце навколо неї: пігулка «ти» повторювала б його й забирала місце в ніка */
 .places>li[data-c] .pill-me{display:none}
@@ -206,7 +206,8 @@ li.place--free{width:auto}
   .band .meta .btn .i{color:var(--t3)}
   .team__name{height:20px;gap:8px;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .band .meta .seg{flex:1 0 100%;height:44px;margin:4px 0 0;justify-content:space-between}
-  .band .meta .seg button{height:34px;flex:1}
+  .band .meta .seg button{position:relative;height:34px;flex:1}
+  .band .meta .seg button::after{content:"";position:absolute;inset:-5px -1px}   /* ціль 44 px, лице 34 */
   .team__name::before{width:9px;height:9px}
   .places{--ps:48px;--pg:12px;margin-top:12px}
   .places.is-n4{--ps:40px;--pg:10px}
@@ -272,7 +273,7 @@ li.place--free{width:auto}
 .score__n::before{content:"";position:absolute;z-index:-2;inset:var(--pe) 0 0;border-radius:inherit;background:var(--tc-e);box-shadow:var(--sh-vol);transition:opacity var(--d-base) var(--ease-out)}
 .score__n::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--pe);border-radius:inherit;background:var(--tc);box-shadow:inset 0 1px 0 rgb(255 255 255/.35),inset 0 -1px 0 rgb(0 0 0/.18);
   transition:background-color var(--d-base) var(--ease-out)}
-.score__n small{font:600 15px/1 var(--font-body);letter-spacing:0;color:color-mix(in oklab,var(--on-tc) 66%,transparent)}
+.score__n small{font:600 15px/1 var(--font-body);letter-spacing:0;color:color-mix(in oklab,var(--on-tc) 82%,transparent)}
 [data-phase="play"] .team:not(.is-turn) .score__n{transform:translateY(var(--pe));color:var(--tc-t)}
 [data-phase="play"] .team:not(.is-turn) .score__n::before{opacity:0}
 [data-phase="play"] .team:not(.is-turn) .score__n::after{background-color:color-mix(in oklab,var(--tc) 10%,var(--s2));box-shadow:inset 0 0 0 1px var(--line)}
@@ -426,7 +427,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .cmp__word{flex:1;min-width:0;height:100%;padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);caret-color:var(--ink);outline:0;
   font:700 32px/1 var(--font-display);letter-spacing:-.03em;text-transform:uppercase}
 .clue:has(.cmp__word:focus-visible),.m-clue:has(.cmp__word:focus-visible){outline-color:var(--t1)}
-.cmp__word::placeholder{color:rgb(16 17 20/.42);text-transform:none;letter-spacing:0;font:500 17px/1 var(--font-body)}
+.cmp__word::placeholder{color:rgb(16 17 20/.62);text-transform:none;letter-spacing:0;font:500 17px/1 var(--font-body)}
 .cmp__num{display:flex;gap:4px;flex:none}
 .cmp__num button{width:36px;height:40px;border-radius:10px;background:rgb(16 17 20/.07);display:grid;place-items:center;box-shadow:inset 0 2px 0 rgb(16 17 20/.12);
   font:600 17px/1 var(--font-display);font-variant-numeric:tabular-nums;color:rgb(16 17 20/.72);transition:transform var(--d-fast) var(--ease-spring)}
@@ -536,6 +537,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .m-clue__msg{font:500 13px/1.25 var(--font-body);color:rgb(16 17 20/.62)}
 .m-clue__msg:empty{display:none}
 .m-clue__msg.is-bad,.foot__log.is-bad,.m-log.is-bad{color:var(--danger)}
+.m-clue__msg.is-bad{color:#b92c21}   /* на кремі поля --danger дає 2.2:1 */
 .clue .m-clue__msg{position:absolute;left:0;bottom:calc(100% + 2px);color:rgb(255 255 255/.75)}
 .clue .cn-lack,.m-clue .cn-lack{color:var(--acc-edge)}
 /* кандидати на кремовій табличці: лунки тушшю замість темних пігулок */

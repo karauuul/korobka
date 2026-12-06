@@ -56,6 +56,9 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 .chat--sheet .chat__e{background:var(--s3)}
 @media (hover:hover){.chat__e:hover{background:var(--s3)}.chat--sheet .chat__e:hover{background:color-mix(in oklab,var(--s3),#fff 6%)}}
 .chat__e:active{transform:translateY(1px) scale(.94)}
+/* телефон: вісім наліпок двома рядами по чотири, кожна близько 72×44 замість 36 px завширшки */
+@media (max-width:767px){.chat--sheet .chat__react{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .chat--sheet .chat__head{align-items:start}}
 .chat__e .stk{width:30px;height:30px;display:block;transition:transform var(--d-fast) var(--ease-out)}   /* і назад так само плавно */
 @media (hover:hover){.chat__e:hover .stk{transform:translateY(-2px) rotate(-6deg)}}
 .chat__x{flex:none}
