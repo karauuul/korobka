@@ -391,11 +391,17 @@ function ensurePreview(id: GameId) {
   $('.sl-f', el).insertBefore(pv.el, $('.gs-b', el));
   return pv;
 }
+/** Обкладинки підганяються, щойно змінився розмір їхньої коробки (стилі плиток доїхали пізніше за перший підгін, поворот, шрифти):
+ *  у Safari перший підгін бачив ще коробку однієї гри, і плитки перші секунди стояли з велетенськими обкладинками. clientWidth
+ *  від scale не залежить, тож власний підгін спостерігача не будить. */
+const fanFit = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => fitFans());
 function buildGames() {
   previews.clear();
+  fanFit?.disconnect();
   gamesBox.innerHTML = `<h2 class="sr-only" id="games-t">${S.games}</h2><div class="gbody"></div>`;
   const body = $('.gbody', gamesBox);
   for (const id of ORDER) body.appendChild(slabEl(id));
+  for (const f of $$('.hfan', body)) fanFit?.observe(f);
 }
 /** Після ходу: віконце пропонує грати з друзями замість низу плити (лише поза кімнатою). */
 function previewDone(id: GameId, done: boolean) {
