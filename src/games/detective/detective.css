@@ -34,7 +34,7 @@
 button.dc-card{cursor:zoom-in;padding:0;transition:transform var(--d-fast) var(--ease-out)}
 @media (hover:hover){button.dc-card:hover{transform:translateY(-2px)}}
 button.dc-card:active{transform:translateY(1px);transition-duration:var(--d-press)}
-.dc-card--slot{margin-bottom:var(--ce);border:1.5px dashed rgb(236 229 214/.28);background:rgb(0 0 0/.16)}
+.dc-card--slot{margin-bottom:var(--ce);background:rgb(0 0 0/.2);box-shadow:var(--sock)}
 .dc-card--slot::before{display:none}
 
 /* ---------- плита гри: вино над гранню, як плита на головній ---------- */
@@ -90,8 +90,8 @@ button.dc-card:active{transform:translateY(1px);transition-duration:var(--d-pres
 .dc-places>li[data-me]>.dc-place{outline:2px solid var(--t1);outline-offset:3px}
 .dc-places>li[data-c]>.dc-place:has(.av.is-away){border-bottom-color:transparent;background-color:color-mix(in oklab,var(--av) 22%,#1c1c24);box-shadow:none;color:var(--t2)}
 .dc-places>li[data-c]>.dc-place:has(.av.is-away) .av::after{opacity:.55}
-.dc-place--free{border:1.5px dashed var(--line-2);color:var(--t2);min-height:60px}
-.dc-place__slot{grid-row:1/3;width:40px;height:40px;border-radius:30%;border:1.5px dashed var(--line-2);display:grid;place-items:center}
+.dc-place--free{background:var(--sock-bg);border-color:transparent;box-shadow:var(--sock);color:var(--t2);min-height:60px}
+.dc-place__slot{grid-row:1/3;width:40px;height:40px;border-radius:30%;background:rgb(0 0 0/.25);box-shadow:var(--sock);display:grid;place-items:center}
 .dc-place--free .dc-place__n{grid-row:1/3;display:block;white-space:normal;line-height:1.15;font-weight:500}
 button.dc-place--free{color:var(--t1);cursor:pointer}
 button.dc-place--free .dc-place__slot{border-color:var(--dc-amb);color:var(--dc-amb)}

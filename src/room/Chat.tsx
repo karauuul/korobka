@@ -112,6 +112,20 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
   };
   useEffect(() => () => { clearTimeout(idle.current); setMine('typing', false); }, []);
   useEffect(() => { if (!open) typing(false); }, [open]);
+  // клавіші 1–8 кидають реакцію, не відкриваючи чату: поза полями вводу, без модифікаторів і поки не відкрита інша шторка
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const i = '12345678'.indexOf(e.key);
+      if (i < 0 || e.key.length !== 1) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog')) return;
+      const b = ref.current?.querySelectorAll<HTMLElement>('.chat__e')[i];
+      if (b) tapReact(i, b); else sendReact(i);
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
 
   useEffect(() => {
     if (!msg) return;
@@ -144,7 +158,7 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
       <header className="chat__head">
         <div className="chat__react" role="group" aria-label={S.reactions}>
           {REACTIONS.map((r, i) => (
-            <button key={r} type="button" className="chat__e" aria-label={S.reactAria(r)} title={r} onClick={(e) => tapReact(i, e.currentTarget)}><Sticker i={i} /></button>
+            <button key={r} type="button" className="chat__e" aria-label={S.reactAria(r)} aria-keyshortcuts={String(i + 1)} title={`${r} · ${i + 1}`} onClick={(e) => tapReact(i, e.currentTarget)}><Sticker i={i} /></button>
           ))}
         </div>
         <button className="btn btn--secondary btn--icon btn--sm chat__x" type="button" aria-label={S.close} onClick={() => setOpen(false)}><i className="i i-close" /></button>

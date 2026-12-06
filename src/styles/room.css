@@ -50,9 +50,10 @@
 
 /* ---------- рух від подій: хто прийшов, сідає; людей досить. Лише transform/opacity ---------- */
 /* фішка сідає на місце: у шапці, в місцях сцени, навколо поля, у «Гравцях» телефона. Лише id, яких не було в попередньому знімку */
-.is-new{animation:sit 300ms var(--ease-pop)}
+.is-new{animation:sit 340ms ease-out}
 .player.is-new{animation-name:sit-in}
-@keyframes sit{from{scale:.4;opacity:0}30%{opacity:1}}
+/* фішка падає на місце й ледь присідає при посадці (стиснення до 12 %) */
+@keyframes sit{from{transform:translateY(-14px) scale(.86,1.14);opacity:0}55%{transform:translateY(2px) scale(1.1,.9);opacity:1}80%{transform:translateY(-2px) scale(.97,1.03)}to{transform:none}}
 @keyframes sit-in{from{translate:0 8px;scale:.6;opacity:0}35%{opacity:1}}
 
 /* ---------- меню гравця й меню корони: мала поверхня над екраном; на телефоні аркуш знизу ---------- */

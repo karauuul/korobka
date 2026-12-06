@@ -79,5 +79,5 @@ export const STICKERS: { els: El[] }[] = [
 
 const attrs = (a: Record<string, string | number>) => Object.entries(a).map(([k, v]) => `${k}="${v}"`).join(' ');
 const str = (e: El): string => `<${e[0]} ${attrs(e[1])}>${(e[2] ?? []).map(str).join('')}</${e[0]}>`;
-/** Рядок SVG для DOM без React і для превʼю. */
+/** Рядок SVG для DOM без React і для прев’ю. */
 export const stickerSvg = (i: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${STICKERS[i].els.map(str).join('')}</svg>`;

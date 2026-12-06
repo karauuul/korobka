@@ -193,3 +193,43 @@ test('чернетка в полі: межа в графемах, 👍 раху�
   assert.equal(clipChat('а'.repeat(CHAT_MAX + 5)), 'а'.repeat(CHAT_MAX));
   assert.equal(clipChat('привіт'), 'привіт');
 });
+
+test('статус «читає правила» чи «пише»: доходить іншим, знімає та вкладка, що поставила, або її закриття; новенький отримує знімок', async (t) => {
+  const { srv, bots: [A, B], room } = await setup(t, ['Іван', 'Оля']);
+  const seen = (s: string | null, n: number) => B.waitFor(() => {
+    const xs = B.of('status').filter((m) => m.by === A.me);
+    return xs.length === n && xs.at(-1)!.s === s ? true : undefined;
+  }, `статус ${s} №${n}`);
+  assert.equal(code(await A.send({ t: 'chat.status', s: 'rules' })), 'ok');
+  await seen('rules', 1);
+  assert.equal(code(await A.send({ t: 'chat.status', s: 'rules' })), 'ok');   // той самий: без повторного розсилання
+  assert.equal(code(await A.send({ t: 'chat.status', s: 'typing' })), 'ok');
+  await seen('typing', 2);
+
+  // друга вкладка тієї ж людини не знімає чужий статус
+  const A2 = new Bot('Іван', srv.port);
+  A2.cookie = A.cookie;
+  await A2.connect(room);
+  assert.equal(code(await A2.send({ t: 'chat.status', s: null })), 'ok');
+  // новенький бачить статус зі знімка
+  const C = new Bot('Марко', srv.port);
+  await C.profile();
+  await C.connect(room);
+  const all = await C.waitFor(() => C.of('status.all')[0], 'status.all');
+  assert.deepEqual(all.all, [[A.me, 'typing']]);
+  assert.equal(B.of('status').filter((m) => m.by === A.me).length, 2);
+
+  // закриття сокета, що поставив, знімає статус
+  A.ws!.close();
+  await seen(null, 3);
+});
+
+test('статус: тротлінг ставлення, зняти можна завжди', async (t) => {
+  const { bots: [A, B] } = await setup(t, ['Іван', 'Оля']);
+  let slow = false;
+  for (let i = 0; i < 20 && !slow; i++) slow = code(await A.send({ t: 'chat.status', s: i % 2 ? 'rules' : 'typing' })) === 'SLOW';
+  assert.ok(slow, 'безкінечне перемикання впирається в ліміт');
+  assert.equal(code(await A.send({ t: 'chat.status', s: null })), 'ok');
+  await B.waitFor(() => (B.of('status').at(-1)?.s === null ? true : undefined), 'зняття');
+  assert.equal(A.closed, null);
+});

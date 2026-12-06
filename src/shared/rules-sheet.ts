@@ -1,7 +1,8 @@
 // Спільна шторка правил для головної (vanilla TS), кімнати й ігор (React): один DOM і CSS без React.
 // На телефоні (<= 767 px): bottom sheet зі свайпом униз. На ширших екранах: бічна панель праворуч.
 // Вихід дзеркалить вхід; фокус-пастка, aria-modal, Esc і тап поза межами закривають, сокет під нею не рветься.
-import { fold, loadGuide, search, type GameGuide, type GuideBlock, type GuideFaq, type GuideItem } from '../games/guide.ts';
+import { loadGuide, type GameGuide, type GuideBlock, type GuideFaq, type GuideItem } from '../games/guide.ts';
+import { fold, search } from '../games/guide-search.ts';
 import { GAMES, type GameId } from '../games/meta.ts';
 import { A, EIN, EO, SPR, still } from './motion.ts';
 import { S } from './strings/index.ts';
