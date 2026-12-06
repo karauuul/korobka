@@ -63,7 +63,7 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     all.push(host);
     await host.page.goto(base + '/');
     await host.page.fill('#nick', 'Іван');
-    await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.page.getByRole('button', { name: 'Створити кімнату' }).click();
     await host.page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     const url = host.page.url();
     for (const [name, size] of [['Оля', [390, 844]], ['Марко', [1024, 768]], ['Денис', [390, 844]]] as const) {

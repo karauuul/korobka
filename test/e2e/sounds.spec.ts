@@ -1,7 +1,7 @@
 // Звуки столу (spec v1 1.7, src/shared/audio.ts): шпигун на play() бачить сигнали подій головної й кімнати, шторки мовчать,
 // лічильник AudioBufferSourceNode.start бачить, що семпл справді декодовано й він грає, а з вимкненим звуком не грає нічого.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { closeContexts } from './support.ts';
+import { closeContexts, openGame } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
@@ -56,6 +56,9 @@ test('головна й кімната звучать лише на значущ
   const a = await ear(browser);
   await a.page.goto('/');
   await warm(a.page);
+  await openGame(a.page);
+  await expect.poll(() => a.src).toEqual(['wood']);   // тап по плиті гри звучить (wood); джерело стартує не одразу
+  a.sfx.length = a.src.length = 0;
   // шторка правил мовчить
   await a.page.locator('.gs[data-g="codenames"] .hrules').click();
   await expect(a.page.locator('dialog.rs')).toBeVisible();
@@ -94,13 +97,14 @@ test('вимкнений звук: сигнали є, джерел немає, �
   const a = await ear(browser, true);
   await a.page.goto('/');
   await a.page.fill('#nick', 'Іван');
+  await openGame(a.page);
   await a.page.locator('.gs[data-g="codenames"] button.go').click();
   await a.page.waitForURL(/\/r\/\w+$/);
   await expect(a.page.locator('main.launch')).toBeVisible();
   await a.page.getByRole('button', { name: 'Профіль', exact: true }).click();
   await a.page.keyboard.press('Escape');
   await expect(a.page.locator('dialog.pf')).toHaveCount(0);
-  expect(a.sfx).toEqual(['wood']);
+  expect(a.sfx).toEqual(['wood', 'wood']);   // плита гри й «Грати»; шторка профілю мовчить
   expect(a.src).toEqual([]);
   await a.page.context().close();
 });

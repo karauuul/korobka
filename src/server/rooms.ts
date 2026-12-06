@@ -29,7 +29,8 @@ const SITE = 45_000;              // головна без сокета: «на 
 // обидва з запуску, тож сесія без них записана старою збіркою (legacyEnd). startUnknown: стара сесія піднялась посеред партії чи
 // в підсумках, а її matchStartedAt тоді був запуском лобі: справжнього старту немає до наступного (start, rematch, toSetup)
 type Session = { id: string; game: GameId; state: unknown; startedAt: number; matchStartedAt: number; match: number; matchEndedAt: number | null; startUnknown?: true };
-type Client = { ws: WebSocket; user: UserId; seen: number; burst: number; burstAt: number; sent: string };
+/** home: сокет головної (вона теж «у кімнаті»: присутність, корона, підготовка), а не столу; посеред партії за стіл не рахується. */
+type Client = { ws: WebSocket; user: UserId; seen: number; burst: number; burstAt: number; sent: string; home?: boolean };
 type Room = {
   id: string; code: string; ownerId: UserId | null; pick: GameId; session: Session | null; memory: Memory; rev: number; updatedAt: number;
   host: UserId | null;                                       // hostId останнього знімка, у SQLite: корона після рестарту
@@ -98,10 +99,17 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   const byJoined = (r: Room) => [...r.members].sort((a, b) => a[1] - b[1]).map(([id]) => id);
   const hasSocket = (r: Room, u: UserId) => [...r.clients].some((c) => c.user === u);
   const near = (r: Room, u: UserId, now: number, grace: number) => hasSocket(r, u) || now - (r.away.get(u) ?? -Infinity) < grace;
-  /** Онлайн для правил: сокет або звичайний grace. Лише ці люди сідають за стіл (init, join, ctx.members) і беруть корону. */
-  const online = (r: Room, u: UserId, now: number) => near(r, u, now, GRACE);
-  /** Онлайн для показу: ще й ті, хто був онлайн до рестарту і перепідключається (до bootAt + resume). */
-  const shown = (r: Room, u: UserId, now: number) => online(r, u, now) || (now < bootAt + resume && r.resumed.has(u));
+  /** Партія йде (не підготовка й не підсумки): тоді за столом лише ті, хто в самій кімнаті, а не на головній. */
+  const playing = (r: Room) => {
+    const s = r.session, def = s && defs[s.game];
+    try { return !!def?.playing?.(s!.state); } catch { return false; }
+  };
+  /** Сокет, що садить за стіл: кімнатний завжди, головної лише поза партією (підготовка, підсумки). */
+  const seated = (r: Room, u: UserId) => { let p: boolean | undefined; for (const c of r.clients) if (c.user === u && (!c.home || !(p ??= playing(r)))) return true; return false; };
+  /** Онлайн для правил: сокет столу або звичайний grace. Лише ці люди сідають за стіл (init, join, ctx.members). */
+  const online = (r: Room, u: UserId, now: number) => seated(r, u) || now - (r.away.get(u) ?? -Infinity) < GRACE;
+  /** Онлайн для показу: будь-який сокет (і головна), grace, ще й ті, хто був онлайн до рестарту і перепідключається (до bootAt + resume). */
+  const shown = (r: Room, u: UserId, now: number) => near(r, u, now, GRACE) || (now < bootAt + resume && r.resumed.has(u));
   // Хто був онлайн, коли попередній процес зупинявся (stop пише стовпець online). Читається й стирається один раз на буті,
   // тож бут, що зупинився, не завантаживши кімнату, не передасть старий список наступному; копія тут для lazy load і peek.
   // Лише якщо та зупинка була щойно перед цим бутом
@@ -119,7 +127,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (r.ownerId && near(r, r.ownerId, now, hostGrace)) return r.ownerId;
     const kept = r.host ?? r.ownerId;
     if (now - bootAt < hostGrace && kept && r.members.has(kept)) return kept;
-    return byJoined(r).find((u) => u !== r.ownerId && online(r, u, now)) ?? r.ownerId ?? '';
+    // корону бере будь-який живий сокет (і головна), а не лише той, що за столом: хто на головній посеред партії, корону не губить
+    return byJoined(r).find((u) => u !== r.ownerId && near(r, u, now, GRACE)) ?? r.ownerId ?? '';
   }
 
   /** Однакові ніки: «Іван 2» (v1 р. 19). Найдавніший за joinedAt лишає нік без суфікса. */
@@ -349,7 +358,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     db.removeMember(r.id, u);
     if (r.ownerId === u) {
       const now = clock.now();
-      r.ownerId = byJoined(r).find((x) => online(r, x, now)) ?? null;
+      r.ownerId = byJoined(r).find((x) => near(r, x, now, GRACE)) ?? null;
       ownerMoved(r);
     }
     commit(r);
@@ -490,10 +499,12 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   /** room.join (v2 4.2): відкриття сокета /ws?room=<id>. Reconnect це те саме.
    *  limit: ліміт кодів (v2 4.7) для тих, хто ще не учасник. Перевірка до load, щоб перебір не вантажив кімнати в пам’ять;
    *  рахується лише промах, тож вхід в існуючу кімнату нічого не коштує, а вичерпаний ліміт однаковий для влучань і промахів. */
-  function connect(ws: WebSocket, userId: UserId | null, id: string, limit = { over: () => false, miss: () => {} }) {
+  function connect(ws: WebSocket, userId: UserId | null, id: string, limit = { over: () => false, miss: () => {} }, home = false) {
     const me = profile(userId);
     if (!me) return ws.close(CLOSE.NO_PROFILE);
     const member = live.get(id)?.members.has(me.id) ?? db.members(id).some((m) => m.user === me.id);
+    // головна відкриває сокет лише тієї кімнати, де людина вже учасник: вона нікого не вводить у кімнату
+    if (home && !member) return ws.close(CLOSE.NO_ROOM);
     if (!member && limit.over()) return ws.close(CLOSE.LIMIT);
     const r = load(id);
     if (!r) {
@@ -517,7 +528,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     db.saveRoom(r.ownerId, r.pick, r.session && JSON.stringify(r.session), JSON.stringify(r.memory), r.rev, now, id);
     db.seen(now, me.id);
 
-    const c: Client = { ws, user: me.id, seen: now, burst: 0, burstAt: now, sent: '' };
+    const c: Client = { ws, user: me.id, seen: now, burst: 0, burstAt: now, sent: '', ...(home ? { home } : {}) };
+    const atTable = mine.some((x) => !x.home);
     r.clients.add(c);
     r.away.delete(me.id);
     r.resumed.delete(me.id);   // повернувся: далі звичайні правила, і новий обрив дає 5 с grace, а не решту запасу рестарту
@@ -527,7 +539,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     });
     ws.on('close', () => {
       r.clients.delete(c);
-      if (stopped || !r.members.has(c.user) || hasSocket(r, c.user)) return;
+      // grace починається, коли йде останній сокет столу (кімната → головна теж), або останній взагалі
+      if (stopped || !r.members.has(c.user) || (c.home ? hasSocket(r, c.user) : [...r.clients].some((x) => x.user === c.user && !x.home))) return;
       const t = clock.now();
       r.away.set(c.user, t);
       if (!r.clients.size) touch(r, t);
@@ -538,7 +551,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     send(ws, { t: 'welcome', me, build, now, ...(db.pendingOf(me.id) ? { pending: true as const } : {}) });
     send(ws, { t: 'chat.history', lines: r.chat });   // і на перепідключення: клієнт замінює список, а не дописує
     // Хто з’являється онлайн під час сесії, іде в def.join() за правилами гри; для того, хто вже за столом, join нічого не робить
-    if (r.session && !mine.length && defs[r.session.game]?.join) run(r, { by: me.id, join: true }, (def, s, cx) => def.join!(s, me.id, cx));
+    // Головна посеред партії за стіл не підсідає: це зробить сама кімната, коли людина туди зайде. У підготовці головна теж у лобі
+    if (r.session && !(home && playing(r)) && !atTable && defs[r.session.game]?.join) run(r, { by: me.id, join: true }, (def, s, cx) => def.join!(s, me.id, cx));
     // перший, хто зайшов у кімнату без сесії (нова кімната, новий вечір): підготовка обраної гри одразу
     else if (!r.session && !ensureSession(r, clock.now()) && r.session) commit(r);
     broadcast(r);
@@ -610,6 +624,12 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (m.t === 'room.kick') closeUser(r, m.user, CLOSE.KICKED);
     broadcast(r);
     return null;
+  }
+
+  /** «Грати» того, хто керує, з головної: головні решти учасників ідуть за ним у кімнату (лобі обраної гри). */
+  function gather(id: string, by: UserId) {
+    const r = live.get(id);
+    if (r && hostOf(r, clock.now()) === by) for (const c of r.clients) if (c.home && c.user !== by) send(c.ws, { t: 'gather' });
   }
 
   /** Створення кімнати (POST /api/rooms) годинником кімнат: новий id і вільний код; null, якщо 50 кодів поспіль зайняті. */
@@ -759,5 +779,5 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
   }
 
-  return { connect, profile, profileChanged, peek, leave, manage, create, find, present, visit, merge, stop, sweep, live };
+  return { connect, profile, profileChanged, peek, leave, manage, gather, create, find, present, visit, merge, stop, sweep, live };
 }

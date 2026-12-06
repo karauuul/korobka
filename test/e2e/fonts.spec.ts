@@ -2,7 +2,7 @@
 // а коли шрифт приходить, нічого не стрибає: кегль плиток з таблиць метрик той самий, дошка й плити на місці, слова в плитках.
 import { expect, test, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
-import { closeContexts } from './support.ts';
+import { closeContexts, openGame } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -90,7 +90,9 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     const page = await ctx.newPage();
     const release = await holdFonts(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });   // preload шрифтів тримає load, поки тест їх не відпустить
+    await page.locator('.gs[data-g="codenames"] .gs-open').click();   // поза кімнатою спершу всі ігри плитками
     await page.waitForSelector('.gs[data-g="codenames"] .go');
+    await page.evaluate(() => Promise.all(document.querySelector('.gbody')!.getAnimations({ subtree: true }).map((x) => x.finished)));
     expect(await loaded(page)).toBe(false);
     expect(await inked(page, '.gs[data-g="codenames"] .gs-n'), 'назву гри видно запасним шрифтом').toBeGreaterThan(20);
     const boxes = () => page.evaluate(() => ['.top', '.people', '.gs[data-g="codenames"]', '.gs[data-g="codenames"] .gs-n', '.gs[data-g="codenames"] .hmeta', '.gs[data-g="codenames"] .go']

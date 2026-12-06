@@ -19,6 +19,7 @@ import { openRules, plainClick, rulesOpen } from '../shared/rules.ts';
 import { chip, googleMark, ic, plateGlyph } from './chips.ts';
 import { dropped, grid, loadLay, saveLay, setupDrag, type BlockId } from './blocks.ts';
 import { layout, resetSafeX, type Layout } from './layout.ts';
+import { linkRoom } from './live.ts';
 
 type SheetMod = typeof import('./sheet.ts');
 let sheetMod: SheetMod | null = null, sheetLoad: Promise<SheetMod> | null = null;
@@ -306,7 +307,7 @@ function paintSlot() {
   });
   $('.hkeys', el).setAttribute('aria-label', r ? S.roomAria(code) : '');
   const call = $('.call', el);
-  const label = r ? S.goBack : st.join ? S.joinRoom : S.callFriends;
+  const label = r ? S.toRoom : st.join ? S.joinRoom : S.newRoom;
   text($('span', call), label);
   call.setAttribute('aria-label', r ? S.backRoomAria(code) : label);
   $('.hcode', el).toggleAttribute('aria-busy', !!pendingCode);
@@ -348,8 +349,8 @@ function syncPeople(anim = false) {
 const isSoon = (id: GameId) => (GAMES[id] as GameMeta).status === 'soon';
 const ORDER = [...GAME_IDS].sort((a, b) => Number(isSoon(a)) - Number(isSoon(b)));
 const previews = new Map<GameId, Preview>();
-st.game = ORDER[0] ?? null;
-const GRID = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>';
+// поза кімнатою спершу всі ігри плитками; у кімнаті гра, яку обрав той, хто керує (вона спільна для всіх головних і кімнати)
+st.game = st.room ? st.room.pick : null;
 
 const meta = (id: GameId, rules: boolean) => {
   const g: GameMeta = GAMES[id];
@@ -366,7 +367,7 @@ function slabEl(id: GameId) {
   el.style.cssText = `--f:${g.paint.face};--g:${g.paint.edge};--ga:${g.paint.accent}`;
   const words = g.title.split(' '), title = words.length > 1 ? `${words.slice(0, -1).join(' ')}<br> ${words.at(-1)}` : g.title;
   el.innerHTML = `<div class="sl-f"><button class="gs-open" type="button" data-act="open" data-g="${id}" aria-label="${g.title}"></button><div class="gs-h"><div><h3 class="gs-n" id="g-${id}">${title}</h3>${meta(id, !soon)}</div>` +
-    `<div class="gs-r">${ORDER.length > 1 ? `<button class="gall" type="button" data-act="games" aria-label="${S.allGames}">${GRID}<b class="num">${ORDER.length}</b></button>` : ''}` +
+    `<div class="gs-r">${ORDER.length > 1 ? `<button class="gall" type="button" data-act="games">${ic('back', 20, 2.4)}<span>${S.allGames}</span></button>` : ''}` +
     `<button class="champ" type="button" data-act="rate" data-g="${id}" aria-haspopup="dialog" hidden><span class="cc"></span><i class="i i-cup" aria-hidden="true"></i><b class="num"></b></button></div></div>` +
     `<div class="hfan" aria-hidden="true">${h?.cover() ?? ''}</div>` +
     // гра «скоро»: ті самі місця й той самий низ, але на місці «Грати» вдавлена «Скоро»
@@ -433,6 +434,8 @@ function paintSeats() {
     box.innerHTML = h;
     for (const a of $$('.av', box)) if (!had.has(a.dataset.key)) pop(a);
   }
+  // «Усі ігри» у кімнаті лише в того, хто керує: решта бачить спільну гру
+  for (const b of $$('.gall', gamesBox)) b.hidden = inRoom() && !iHost();
   for (const el of $$('.gs:not(.is-soon)', gamesBox)) {
     const id = el.dataset.g as GameId;
     // у кімнаті гру запускає той, хто керує: решта бачить «Запускає <нік>», пігулка веде в кімнату
@@ -797,8 +800,9 @@ async function play(game: GameId) {
   const room = st.room!;
   void push();
   try {
+    // go: головні решти учасників ідуть слідом у лобі (live.ts, gather)
     await fetch(`/api/rooms/${room.id}/pick`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game }), signal: AbortSignal.timeout(8000),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game, go: true }), signal: AbortSignal.timeout(8000),
     });
   } catch { /* мережа: кімната однаково відкриється */ }
   void go(`/r/${room.id}`);
@@ -900,9 +904,11 @@ async function leaveRoom() {
     return;
   }
   st.room = null;
+  syncLink();
   st.copied = false;
   st.manual = '';
   st.leaveAsk = false;
+  st.game = null;   // поза кімнатою знову всі ігри, як з холодного завантаження
   paintAll(true);
   if (st.done) for (const id of previews.keys()) previewDone(id, true);
 }
@@ -1057,7 +1063,13 @@ document.addEventListener('click', (e) => {
     if (st.pop === id) closePop(); else void openPop(id, a);
   }
   else if (act === 'soon') bump(a, 8);
-  else if (act === 'open' || act === 'games') switchGames(act === 'open' ? a.dataset.g as GameId : null);
+  else if (act === 'open' || act === 'games') {
+    // у кімнаті гру обирає лише той, хто керує, і вибір одразу спільний; решта бачить обрану, без плиток
+    if (inRoom() && !iHost()) return;
+    const id = act === 'open' ? a.dataset.g as GameId : null;
+    switchGames(id);
+    if (id && inRoom()) void pickGame(id);
+  }
   else if (act === 'shuf') {
     // інша фішка: наступний колір, знак і візерунок, як кубик, але без повтору щойно бачених
     const c = COLORS[(COLORS.indexOf(me.avatar.c) + 3) % COLORS.length], s = SHAPES[(SHAPES.indexOf(me.avatar.s) + 3) % SHAPES.length];
@@ -1143,18 +1155,63 @@ document.addEventListener('focusout', (e) => {
 let rz: ReturnType<typeof setTimeout> | undefined;
 addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { resetSafeX(); paintAll(); if (sheetOpen()) paintSheet(); }, 60); });
 
+// ---------- спільний вибір гри в кімнаті ----------
+/** Гра, яку той, хто керує, щойно обрав і запит ще в дорозі: свіжий boot зі старою грою не повертає плиту назад. */
+let picking: GameId | null = null;
+async function pickGame(game: GameId) {
+  const room = st.room;
+  if (!room) return;
+  picking = game;
+  try {
+    await fetch(`/api/rooms/${room.id}/pick`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game }), signal: AbortSignal.timeout(8000),
+    });
+  } catch { /* мережа: нижче плита однаково повертається до спільної гри */ }
+  if (picking === game) picking = null;
+  // відмова (посеред партії IN_SESSION) чи мережа: boot може не змінитись, тож плита звіряється зі спільною грою й без нього
+  await refresh(true);
+  followPick();
+}
+/** У кімнаті плита гри показує спільну гру: у решти завжди, у того, хто керує, коли він не гортає всі ігри. */
+function followPick() {
+  const r = st.room;
+  if (!r || picking || (iHost() && st.game === null) || st.game === r.pick) return;
+  switchGames(r.pick);
+}
+
+// ---------- сокет кімнати з головної (live.ts): присутність, зміни кімнати, «усі в кімнату» ----------
+let linked = '', unlink: (() => void) | null = null, entering = false;
+let changedTimer: ReturnType<typeof setTimeout> | undefined;
+function syncLink() {
+  const id = st.room?.id ?? '';
+  if (id === linked) return;
+  unlink?.();
+  unlink = null;
+  linked = id;
+  if (!id) return;
+  unlink = linkRoom(id, {
+    changed: () => { clearTimeout(changedTimer); changedTimer = setTimeout(() => void refresh(true), 120); },
+    enter: () => { if (!entering && st.room?.id === id) { entering = true; void go(`/r/${id}`); } },
+    gone: () => void refresh(true),
+  });
+}
+
 // ---------- компанія вечора: сайт рахує, хто зараз у кімнаті (boot кожні 10 с, поки вкладку видно) ----------
 async function refresh(force = false) {
   if (document.hidden && !force) return;
   try {
-    const b = (await (await fetch('/api/boot', { signal: AbortSignal.timeout(8000) })).json()) as IndexBoot;
+    const b = (await (await fetch('/api/boot', { signal: AbortSignal.timeout(8000) })).json()) as IndexBoot, wasRoom = !!st.room;
     const sig = (x: Pick<IndexBoot, 'room' | 'auth' | 'champs' | 'film'>) => JSON.stringify([x.room, x.auth, x.champs, x.film]);
     if (sig(b) === sig(st)) return;
     st.room = b.room;
     st.auth = b.auth ?? 'off';
     st.champs = b.champs ?? {};
     st.film = b.film ?? {};
+    // кімнату закрили чи мене прибрали: плита гри повертається до всіх ігор
+    if (!st.room && wasRoom) st.game = null;
     paintAll(true);
+    followPick();
+    syncLink();
   } catch { /* мережа: лишаємо, що було */ }
 }
 // у кімнаті кожні 10 с (компанія вечора), акаунт поза кімнатою кожні 20 с: друзі бачать його «на сайті» (присутність без сокета)
@@ -1165,6 +1222,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) void
 addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
   creating = false;
+  entering = false;
   for (const b of $$('[aria-busy]')) b.removeAttribute('aria-busy');
   st.digits = '';
   st.err = '';
@@ -1180,6 +1238,7 @@ wakeOnGesture();   // звук з першого тапу (audio.ts); синте
 gone();
 buildGames();
 paintAll();
+syncLink();
 // вхід: плити піднімаються по черзі за 300 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
 const directRulesMatch = location.pathname.match(/^\/rules\/(\w+)$/);
 const directRules: GameId | null = directRulesMatch && isGame(directRulesMatch[1]) ? directRulesMatch[1] : null;

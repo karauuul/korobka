@@ -57,3 +57,11 @@ export const copied = (p: Page, clear = false) => p.evaluate(async ([wk, clear])
  *  встигає назвати блок «стабільним» ще в паузі затримки, тож перед першим натиском на головній чекаємо кінця скінченних анімацій сцени. */
 export const entered = (p: Page) => p.locator('#stage').evaluate((s) => Promise.all(s.getAnimations({ subtree: true })
   .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
+
+/** Поза кімнатою головна стартує з усіх ігор плитками: відкриває одну гру на весь блок (у кімнаті вона вже відкрита). */
+export async function openGame(p: import('@playwright/test').Page, g = 'codenames') {
+  const { expect } = await import('@playwright/test');
+  if (await p.locator('.gbody.is-all').count()) await p.locator(`.gs[data-g="${g}"] .gs-open`).click();
+  await expect(p.locator('.gbody')).toHaveClass(/is-one/);
+  await expect(p.locator(`.gs[data-g="${g}"]`)).toBeVisible();
+}

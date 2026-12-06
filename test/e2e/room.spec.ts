@@ -19,7 +19,7 @@ test('кімната на двох: посилання, живий профіл�
   const host = await hctx.newPage();
   await host.goto('/');
   await host.fill('#nick', 'Іван');
-  await host.getByRole('button', { name: 'Покликати друзів' }).click();
+  await host.getByRole('button', { name: 'Створити кімнату' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   const url = host.url();
   await expect(host.locator('main.launch li[data-me]')).toContainText('Іван');
@@ -97,7 +97,7 @@ test('«Покликати друзів», поки профіль ще збер
     await host.goto(base + '/');
     await host.fill('#nick', 'Іван');
     await host.waitForTimeout(500);   // debounce 400 мс минув: збереження вже в дорозі
-    await host.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.getByRole('button', { name: 'Створити кімнату' }).click();
     await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     await expect(host.locator('main.launch')).toBeVisible();
     await expect(host.locator('#nick')).toHaveCount(0);
@@ -118,7 +118,7 @@ test('вхід після вичерпаного ліміту кодів: «За
     const host = await (await browser.newContext()).newPage();
     await host.goto(base + '/');
     await host.fill('#nick', 'Іван');
-    await host.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.getByRole('button', { name: 'Створити кімнату' }).click();
     await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     const code: string = (await (await host.request.get(`${base}/api/boot?room=${host.url().split('/r/')[1]}`)).json()).code, missing = code === '1000' ? '1001' : '1000';
     const guest = await (await browser.newContext()).newPage();
@@ -153,7 +153,7 @@ async function hostRoom(browser: Browser, opts: BrowserContextOptions, clock = f
   const page = await ctx.newPage();
   await page.goto('/');
   await page.fill('#nick', 'Іван');
-  await page.getByRole('button', { name: 'Покликати друзів' }).first().click();
+  await page.getByRole('button', { name: 'Створити кімнату' }).first().click();
   await page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   // годинник після входу: вхід чекає профіль не довше 2 с (wait(2000)), а годинник у реальному режимі після завислого рендерера
   // перескакує весь розрив одразу, тож таймер спрацьовував миттєво, і кімната відкривалась кроком профілю.
@@ -671,7 +671,7 @@ test('вихід з кімнати, поки чанк гри в дорозі, н
     await page.goto('/');
     await page.fill('#nick', 'Іван');
     const asked = page.waitForRequest(/\/assets\/Game-[^/]*\.js$/);
-    await page.getByRole('button', { name: 'Покликати друзів' }).click();
+    await page.getByRole('button', { name: 'Створити кімнату' }).click();
     await page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     await asked;
     await page.goto('/');
@@ -698,7 +698,7 @@ test(`${what} не вантажиться: знак з повтором, пов�
     const page = await ctx.newPage();
     await page.goto('/');
     await page.fill('#nick', 'Іван');
-    await page.getByRole('button', { name: 'Покликати друзів' }).click();
+    await page.getByRole('button', { name: 'Створити кімнату' }).click();
     await page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     const retry = page.getByRole('button', { name: S.retry });
     await expect(retry).toBeVisible({ timeout: 15_000 });

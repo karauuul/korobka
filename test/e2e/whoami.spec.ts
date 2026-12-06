@@ -38,7 +38,7 @@ test('«Хто я?»: повна партія на 4, своя картка сх
     all.push(host);
     await host.page.goto(base + '/');
     await host.page.fill('#nick', 'Іван');
-    await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.page.getByRole('button', { name: 'Створити кімнату' }).click();
     await host.page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     const url = host.page.url();
     const room = url.split('/').at(-1)!;

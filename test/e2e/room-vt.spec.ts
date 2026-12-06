@@ -83,7 +83,7 @@ async function table(browser: Browser, opts: BrowserContextOptions, hold?: Promi
   await page.goto(base + '/');
   await entered(page);
   await page.fill('#nick', 'Іван');
-  await page.getByRole('button', { name: 'Покликати друзів' }).first().click();
+  await page.getByRole('button', { name: 'Створити кімнату' }).first().click();
   await page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   // перехід між сторінками з головної (стіл з ім’ям під html.is-nav-vt) уже скінчився; self.kbVt пише src/server/vt-hush.ts
   await page.waitForFunction(() => ['done', 'none', 'aborted'].includes((self as unknown as { kbVt?: string }).kbVt ?? ''));

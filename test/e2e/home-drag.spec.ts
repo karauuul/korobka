@@ -87,8 +87,8 @@ test('кожна розкладка з localStorage: сам на сам і з т
         expect(b.games.t < b.people.t, note).toBe(lay.side === 'l');
       }
       expect(b.invite.t < b.people.t, note).toBe(lay.top);
-      // блок ігор лишається грою (одна вибрана плита з «Грати» чи «Скоро»), смуга коду лишається смугою з кодом рядком
-      await expect(p.locator('.gs:visible'), note).toHaveCount(1);
+      // блок ігор: сам на сам усі плитками, у кімнаті спільна гра однією плитою; смуга коду лишається смугою з кодом рядком
+      await expect(p.locator('.gs:visible'), note).toHaveCount(friends ? 1 : 4);
       const ys = await p.locator('#slot .hkey').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(new Set(ys).size, `${note}: код рядком`).toBe(1);
       // поза телефоном смуга в один ряд: кнопка запрошення стоїть поруч з кодом, а не під ним
@@ -132,10 +132,10 @@ test('Ctrl і тягти мишкою: значок клавіші, пігулк
   await p.mouse.move(...mid(b0.games), { steps: 6 });
   await p.mouse.up();
   expect(await blocks(p)).toEqual(b0);
-  await p.getByRole('button', { name: 'Усі ігри' }).click();
-  await expect(p.locator('.gs:visible')).toHaveCount(4);
   await p.locator('.gs[data-g="codenames"] .gs-open').click();
   await expect(p.locator('.gs:visible')).toHaveCount(1);
+  await p.getByRole('button', { name: 'Усі ігри' }).click();
+  await expect(p.locator('.gs:visible')).toHaveCount(4);
 
   // з клавішею: значок унизу, пігулка з назвою блока їде за курсором, ціль вдавлена. На Mac клавіша ⌘, як у застосунку (blocks.ts)
   const key = (await p.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))) ? 'Meta' : 'Control';
@@ -202,7 +202,9 @@ test('телефон: довге натискання тягне блок, ко�
   await touch('touchEnd', px, iy);
   await expect.poll(async () => { const b = await blocks(p); return b.invite.t < b.people.t; }).toBe(true);
   await sound(p, 'телефон після перетягування');
-  // короткий дотик по кнопці «Усі ігри» працює як завжди
+  // короткий дотик по плиті гри й по «Усі ігри» працює як завжди
+  await p.locator('.gs[data-g="codenames"] .gs-open').tap();
+  await expect(p.locator('.gs:visible')).toHaveCount(1);
   await p.getByRole('button', { name: 'Усі ігри' }).tap();
   await expect(p.locator('.gs:visible')).toHaveCount(4);
   await ctx.close();
@@ -227,8 +229,10 @@ test('компанія росте й меншає наживо з увімкне
       glyphs: [...document.querySelectorAll('#people .ps-g svg')].map(box),
       slot: [...document.querySelectorAll<HTMLElement>('#slot .hkey, #slot button')].filter((e) => e.offsetWidth > 0).map(box),
       seats: document.querySelectorAll('.gs:not([hidden]) .seats > *').length,
-      fan: document.querySelector<HTMLElement>('.gs:not([hidden]) .hfan')!.style.scale,
-      well: box(document.querySelector('.gs:not([hidden]) .well')!),
+      // поза кімнатою всі ігри плитками: тоді однієї плити з віконцем немає
+      fan: document.querySelector<HTMLElement>('.gbody.is-one .gs:not([hidden]) .hfan')?.style.scale ?? null,
+      well: ((w) => w && box(w))(document.querySelector('.gbody.is-one .gs:not([hidden]) .well')),
+      all: document.querySelector('.gbody')!.classList.contains('is-all'),
     };
   });
   /** Той самий стан з холодного завантаження в сусідній вкладці. */
