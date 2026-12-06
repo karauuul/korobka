@@ -631,7 +631,9 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
      «Хід помаранчевих 1:30» інакше лягав би на корону. Фішки профілю в партії немає (room.css), профіль лишається кімнаті */
   .turn{--tl:52px;--tr:104px;top:16px;height:36px;left:calc(var(--page-pad) + var(--tl));right:calc(var(--page-pad) + var(--tr));translate:none;width:fit-content;
     max-width:calc(100% - 2*var(--page-pad) - var(--tl) - var(--tr));margin-inline:auto;justify-content:center;padding:0 12px;gap:6px;font-size:14px;overflow:hidden}
-  .app.has-crown .turn{--tl:104px}
+  .app.has-crown .turn{--tl:104px;padding:0 8px}
+  @media (max-width:389px){.app.has-crown .turn{font-size:13px}}   /* 375 (iPhone SE, mini): та сама назва без трикрапки */
+  .app.has-crown .turn::before{display:none}   /* з короною «Хід помаранчевих» на 390 різався трикрапкою: крапку команди прибираємо, назва команди й так у тексті */
   @media (max-width:359px){.turn{--tr:52px;font-size:13px;padding:0 6px}.turn::before{display:none}}   /* праворуч чат і звук, вужче 360 лише чат (chat.css) */
   /* дошка сама плита на всю ширину екрана: відступ плити до плиток і є жолоб дошки (--board-gutter, own.ts TILE), слова не меншають */
   .cn-board{--tile-cap:13px;--pe:4px;flex:none;grid-template-rows:repeat(5,min(92px,var(--row-fit,64px)));margin:0 calc(-1 * var(--page-pad));
