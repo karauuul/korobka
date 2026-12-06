@@ -126,6 +126,8 @@ button.wh-a:active .wh-a__f,.wh-a.is-on .wh-a__f{transform:translateY(3px)}
 
 /* ---------- док: на десктопі панель під столом, на телефоні прилипає знизу ---------- */
 .wh-dock{margin-top:auto;padding-top:8px}
+/* низьке вікно ноута: док з головною дією лишається в кадрі, сторінка гортається під ним (codenames.css .lob-dock) */
+@media (min-width:768px){.wh-dock{position:sticky;bottom:16px;z-index:4}.wh-dock::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:50%;bottom:-24px;background:var(--bg)}}
 .wh-dock__in{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:14px 16px;border-radius:var(--r-4);background:var(--s1);border:1px solid var(--line);min-height:84px}
 .wh-dock.is-asker .wh-dock__in{flex-wrap:nowrap}
 .wh-dock.is-asker .wh-ans{flex:1.6}

@@ -68,3 +68,32 @@ test('Бал масок на 8: на планшеті стоячи картки 
   await expect.poll(async () => (await host.locator('.mk-spot__card').first().boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(100);
   expect(await host.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
+
+// Низьке вікно ноута (1366×768 і 1280×720 мінус панелі браузера): «Почати» лишається в кадрі, сторінка гортається під доком;
+// поле Кодових імен з підказкою стоїть у вікні без прокрутки
+const inView = async (p: Page, name: string) => {
+  const b = (await p.getByRole('button', { name }).boundingBox())!;
+  expect(b.y + b.height).toBeLessThanOrEqual(await p.evaluate(() => innerHeight));
+};
+test('низький ноут: «Почати» в кадрі в лобі кожної гри, поле Кодових імен на 8 без прокрутки', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { host } = await table(browser, 8, 'codenames', { width: 1366, height: 625 });
+  await expect(host.locator('.places .place').first()).toBeVisible();
+  await inView(host, 'Почати');
+  for (const g of ['whoami', 'masks'] as const) {
+    await host.locator('.gpick').first().click();
+    await host.getByRole('dialog').getByRole('button', { name: TITLE[g] }).click();
+    await expect(host.getByRole('button', { name: 'Почати' })).toBeVisible();
+    await host.setViewportSize({ width: 1280, height: 600 });
+    await inView(host, 'Почати');
+    await host.setViewportSize({ width: 1366, height: 625 });
+  }
+  await host.locator('.gpick').first().click();
+  await host.getByRole('dialog').getByRole('button', { name: TITLE.codenames }).click();
+  await host.getByRole('button', { name: 'Почати' }).click();
+  await expect(host.locator('.cn-board .tile')).toHaveCount(25);
+  for (const [width, height] of [[1366, 625], [1280, 600], [1024, 640]]) {
+    await host.setViewportSize({ width, height });
+    await expect.poll(() => scroll(host)).toBeLessThanOrEqual(0);
+  }
+});

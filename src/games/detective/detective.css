@@ -284,6 +284,9 @@ button.dc-place--free .dc-place__slot{border-color:var(--dc-amb);color:var(--dc-
   .dc-hand__row{width:auto;justify-content:center;gap:12px;padding:12px 0 0}
   .dc-hand .dc-card{width:calc(clamp(90px,16dvh,190px) * 2 / 3)}
   .dock.dc-act,.dock.dc-dock,.dock.dc-final__act{position:static;padding:0;background:none}
+  /* низьке вікно ноута: док лобі лишається в кадрі, сторінка гортається під ним (codenames.css .lob-dock) */
+  .dock.dc-dock{position:sticky;bottom:16px;z-index:4}
+  .dock.dc-dock::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:50%;bottom:-24px;background:var(--bg)}
   .dc-act{grid-area:act}
   .dc-act .dock__in{max-width:640px;margin:0 auto;padding:0}
   .dc-dock .dock__in,.dc-final__act .dock__in{max-width:none;margin:0}
