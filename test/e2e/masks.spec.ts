@@ -1,7 +1,7 @@
 // Повна партія Балу масок (docs/spec-masks.md): 4 контексти через UI, справжній сервер і сокети.
 // Кімната, вибір гри шевроном, короткий бал з 22:00, показ, підглядання, обмін під столом з «Міняти» і «Лишити», оголошення з
 // запереченням і відкриттям, північ, підсумки з +1, «Ще раз», завершення з корони, «До кімнати». Чужих масок сторінка не бачить.
-// Знімки: E2E_SHOTS=<тека> npx playwright test masks.spec (1440x900 і 390x844).
+// Знімки: E2E_SHOTS=<тека> npx playwright test masks.spec (1440x900, 1024x768 і 390x844).
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,13 +17,15 @@ test.afterEach(closeContexts);
 const SHOTS = process.env.E2E_SHOTS;
 type P = { name: string; ctx: BrowserContext; page: Page; id?: string };
 
-async function shot(p: P, name: string) {
-  if (!SHOTS) return;
+/** Три вікна: на 1440 і 1024 сторінка без вертикального скролу; з E2E_SHOTS ще й знімок viewport. quick: лише зі знімками (у вікні заперечення час іде). */
+async function shot(p: P, name: string, quick = false) {
+  if (quick && !SHOTS) return;
   const was = p.page.viewportSize()!;
-  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
     await p.page.setViewportSize({ width, height });
     await p.page.waitForTimeout(400);
-    await p.page.screenshot({ path: join(SHOTS, `mk-${name}-${width}x${height}.png`), scale: 'css', animations: 'disabled' });
+    if (width >= 1024) expect(await p.page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${name} ${width}x${height}`).toBeLessThanOrEqual(0);
+    if (SHOTS) await p.page.screenshot({ path: join(SHOTS, `mk-${name}-${width}x${height}.png`), scale: 'css', animations: 'disabled' });
   }
   await p.page.setViewportSize(was);
 }
@@ -121,6 +123,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
 
     // хід 1: підглянути. У першому колі оголошувати не можна
     const a1 = await actor();
+    await shot(a1, '02b-turn');
     await expect(a1.page.getByRole('button', { name: S.mkClaim })).toBeDisabled();
     await a1.page.getByRole('button', { name: S.mkPeek }).click();
     // підглянута маска на мить лицем догори лише в того, хто підглядав; у решти стіл без лиць
@@ -168,13 +171,14 @@ test('Бал масок: повна партія на 4, обмін під ст�
     // ---------- оголошення «Лев» і заперечення: обидва відкриваються, самозванець платить ----------
     const c = prev;
     await c.page.getByRole('button', { name: S.mkClaim }).click();
+    await shot(c, '04a-fan');   // найвищий док: віяло масок над діями
     await c.page.locator('.mk-fan__b', { hasText: S.mkMask.lion }).click();
     for (const p of all) await expect(p.page.locator('main.mk[data-phase="claim"]')).toBeVisible();
     await expect(c.page.locator('.mk-mid--claim')).toContainText(S.mkMask.lion);
     for (const p of all) await expect.poll(() => sfx(p), p.name).toContain('wood');   // оголошення
     const [rival, ...rest] = all.filter((p) => p !== c);
     await rival.page.getByRole('button', { name: S.mkItsMe }).click();
-    await shot(rest[0], '04-claim');
+    await shot(rest[0], '04-claim', true);
     // останній мовчить: вікно закривається за часом дією клієнта (сервер без таймерів), а не висить
     const silent = rest[rest.length - 1];
     for (const p of rest.slice(0, -1)) await p.page.getByRole('button', { name: S.mkPass }).click();

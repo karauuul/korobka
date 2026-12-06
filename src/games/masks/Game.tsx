@@ -14,7 +14,7 @@ import { GAMES } from '../meta.ts';
 import { sfx } from './sfx.ts';
 import { MaskFan, MaskSvg } from './svg.tsx';
 import { ART } from './art.ts';
-import { CLOCKS, GOAL, MAX_SEATS, MIN_SEATS, type Action, type LogEntry, type Mask, type Move, type Spot, type View } from './types.ts';
+import { CLOCKS, MAX_SEATS, MIN_SEATS, type Action, type LogEntry, type Mask, type Move, type Spot, type View } from './types.ts';
 import './masks.css';
 
 const media = (q: string) => (typeof matchMedia === 'function' ? matchMedia(q) : null);
@@ -202,7 +202,10 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
 /* ---------- стіл ---------- */
 
 type Pos = { x: number; y: number };
-type Box = { w: number; h: number; sw: number; sh: number; phone: boolean };
+/** Місце: лівий верхній кут коробки місця; up: верхній ряд (підпис над карткою, картка до столу). */
+type Seat = Pos & { up: boolean };
+/** Розміри зі стилю (@property у masks.css віддає px): стіл, місце, картка. */
+type Box = { w: number; h: number; sw: number; sh: number; cw: number; phone: boolean };
 
 /** Місця за столом: стільці вплетені між гравцями (той самий порядок у всіх), далі коло повернуте так, що я внизу посередині. */
 function spotsOf(v: View, me: UserId): Spot[] {
@@ -215,25 +218,24 @@ function spotsOf(v: View, me: UserId): Spot[] {
   const at = out.indexOf(me);
   return at > 0 ? [...out.slice(at), ...out.slice(0, at)] : out;
 }
-/** Розкладка: десктоп по еліпсу (за годинниковою стрілкою від низу), телефон двома рядами над і під столом. */
-function layout(n: number, b: Box): Pos[] {
-  const ang = Array.from({ length: n }, (_, i) => Math.PI / 2 + (2 * Math.PI * i) / n);
-  if (!b.phone) {
-    const rx = b.w / 2 - b.sw / 2, ry = b.h / 2 - b.sh / 2;
-    return ang.map((a) => ({ x: b.w / 2 + rx * Math.cos(a) - b.sw / 2, y: b.h / 2 + ry * Math.sin(a) - b.sh / 2 }));
-  }
-  const idx = ang.map((a, i) => ({ i, x: Math.cos(a), y: Math.sin(a) }));
-  const byY = [...idx].sort((p, q) => q.y - p.y || p.i - q.i);
-  const bottom = byY.slice(0, Math.ceil(n / 2)).sort((p, q) => p.x - q.x), top = byY.slice(Math.ceil(n / 2)).sort((p, q) => p.x - q.x);
-  const out: Pos[] = Array(n);
-  const row = (r: typeof idx, y: number) => {
+/** Ряд унизу: на десктопі завжди троє (я посередині), решта вгорі; на телефоні навпіл. */
+const lowOf = (n: number, phone: boolean) => (phone ? Math.ceil(n / 2) : Math.min(3, n));
+/** Розкладка двома рядами над і під плитою столу, за годинниковою стрілкою від мене (внизу посередині). */
+function layout(n: number, b: Box): Seat[] {
+  const idx = Array.from({ length: n }, (_, i) => { const a = Math.PI / 2 + (2 * Math.PI * i) / n; return { i, x: Math.cos(a), y: Math.sin(a) }; });
+  const byY = [...idx].sort((p, q) => q.y - p.y || p.i - q.i), low = lowOf(n, b.phone);
+  const bottom = byY.slice(0, low).sort((p, q) => p.x - q.x), top = byY.slice(low).sort((p, q) => p.x - q.x);
+  const out: Seat[] = Array(n);
+  const row = (r: typeof idx, y: number, up: boolean) => {
     const slot = b.w / r.length;
-    r.forEach((p, j) => { out[p.i] = { x: slot * j + (slot - b.sw) / 2, y }; });
+    r.forEach((p, j) => { out[p.i] = { x: slot * j + (slot - b.sw) / 2, y, up }; });
   };
-  row(top, 0);
-  row(bottom, b.h - b.sh);
+  row(top, 0, !b.phone);
+  row(bottom, b.h - b.sh, false);
   return out;
 }
+/** Центр картки місця: у верхньому ряду десктопа картка внизу коробки, біля столу. */
+const cardAt = (p: Seat, b: Box): Pos => ({ x: p.x + b.sw / 2, y: p.up ? p.y + b.sh - (b.cw * 2) / 3 : p.y + (b.cw * 2) / 3 });
 
 type Flash = Record<Spot, { mask: Mask; until: number }>;
 type Fly = { id: number; from: Pos; to: Pos; delay: number };
@@ -246,8 +248,8 @@ function Table({ c }: { c: Ctx }) {
     const el = stage.current;
     if (!el) return;
     const measure = () => {
-      const cs = getComputedStyle(el);
-      setBox({ w: el.clientWidth, h: el.clientHeight, sw: parseFloat(cs.getPropertyValue('--sw')) || 96, sh: parseFloat(cs.getPropertyValue('--sh')) || 140, phone: PHONE?.matches ?? false });
+      const cs = getComputedStyle(el), px = (k: string, d: number) => parseFloat(cs.getPropertyValue(k)) || d;
+      setBox({ w: el.clientWidth, h: el.clientHeight, sw: px('--sw', 108), sh: px('--sh', 166), cw: px('--cw', 72), phone: PHONE?.matches ?? false });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -256,7 +258,7 @@ function Table({ c }: { c: Ctx }) {
   }, []);
   const spots = useMemo(() => spotsOf(v, me), [v.seats.join(), v.chairs.join(), me]);
   const pos = useMemo(() => (box ? layout(spots.length, box) : []), [box, spots.length]);
-  const at = (x: Spot): Pos | null => { const i = spots.indexOf(x); return i >= 0 && pos[i] ? pos[i] : null; };
+  const at = (x: Spot): Seat | null => { const i = spots.indexOf(x); return i >= 0 && pos[i] ? pos[i] : null; };
   const center = (): Pos => (box ? { x: box.w / 2, y: box.h / 2 } : { x: 0, y: 0 });
 
   // вибір цілі: обмін (свій хід) чи сила (Лис, Заєць, Ворон, Сова)
@@ -286,8 +288,11 @@ function Table({ c }: { c: Ctx }) {
       if (!s || !r) return center();
       return p === 'pot' ? { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 } : { x: r.left - s.left + r.width / 2, y: r.top - s.top + 8 };
     }
+    // гаманець місця з розмітки: де він у ряду, вирішує стиль
+    const s = stage.current?.getBoundingClientRect(), r = stage.current?.querySelector(`.mk-spot[data-spot="${CSS.escape(p)}"] .mk-purse`)?.getBoundingClientRect();
+    if (s && r) return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 };
     const q = at(p);
-    return q && box ? { x: q.x + box.sw / 2, y: q.y + box.sh - 14 } : null;
+    return q && box ? { x: q.x + box.sw / 2, y: q.up ? q.y + 12 : q.y + box.sh - 12 } : null;
   };
   useEffect(() => {
     const last = v.log.length ? v.log[v.log.length - 1].n : 0;
@@ -352,18 +357,20 @@ function Table({ c }: { c: Ctx }) {
   const faceOf = (x: Spot): Mask | null => v.faces?.[x] ?? v.reveal?.shown.find((r) => r.spot === x)?.mask ?? flash[x]?.mask ?? null;
   const under = v.under, cxy = center();
   const actorId = v.phase === 'under' ? under?.by : v.phase === 'power' ? v.power?.owner : v.phase === 'claim' ? v.claim?.by : v.active;
-  const cardW = box ? box.sw * (box.phone ? 0.64 : 0.68) : 60;
+  const cardW = box?.cw ?? 60;
 
   return (
     <main className="mk" data-phase={v.phase}>
       <h1 className="sr-only" tabIndex={-1}>{GAMES.masks.title}</h1>
-      <div className={`mk-stage${choosing ? ' is-choosing' : ''}`} ref={stage} data-n={spots.length}>
+      <div className={`mk-stage${choosing ? ' is-choosing' : ''}`} ref={stage} data-n={spots.length} style={{ '--k': spots.length - lowOf(spots.length, false) } as CSSProperties}>
         <div className="mk-felt" ref={felt}>
-          <div className="mk-felt__top">
-            <span className="mk-clock" role="img" aria-label={S.mkClockAria(clockOf(v))}><i className="i i-clock" /><b className="num">{clockOf(v)}</b></span>
-            <span className="mk-pot" ref={potRef} role="img" aria-label={`${S.mkPot}: ${S.mkCoins(v.pot)}`}><i className="mk-pot__g" /><b className="num">{v.pot}</b></span>
+          <div className="mk-well">
+            <div className="mk-felt__top">
+              <span className="mk-clock" role="img" aria-label={S.mkClockAria(clockOf(v))}><i className="i i-clock" /><b className="num">{clockOf(v)}</b></span>
+              <span className="mk-pot" ref={potRef} role="img" aria-label={`${S.mkPot}: ${S.mkCoins(v.pot)}`}><i className="mk-pot__g" /><b className="num">{v.pot}</b></span>
+            </div>
+            <Center c={c} />
           </div>
-          <Center c={c} />
         </div>
         {box && spots.map((x, i) => {
           const p = pos[i];
@@ -371,8 +378,10 @@ function Table({ c }: { c: Ctx }) {
           const m = isChair(x) ? null : who(x);
           const u = under && (under.by === x || under.target === x);
           // під стіл: обидві маски з’їжджають до центру столу й кружляють; рух однаковий у всіх, хоч би що вирішив той, хто міняє
-          const dx = u ? cxy.x + (under!.by === x ? -cardW * 0.55 : cardW * 0.55) - (p.x + box.sw / 2) : 0;
-          const dy = u ? cxy.y + cardW * 1.25 - (p.y + box.sh * 0.32) : 0;   // нижче центру: годинник і скарбничка лишаються видні
+          const cc = cardAt(p, box);
+          const dx = u ? cxy.x + (under!.by === x ? -cardW * 0.55 : cardW * 0.55) - cc.x : 0;
+          // телефон: нижче центру, годинник і скарбничка над ними; десктоп: посередині смуги між годинником і скарбничкою
+          const dy = u ? cxy.y + (box.phone ? cardW * 1.25 : 0) - cc.y : 0;
           const r = v.reveal?.shown.find((s) => s.spot === x);
           const st: CSSProperties = { transform: `translate(${p.x}px,${p.y}px)`, '--ux': `${dx}px`, '--uy': `${dy}px` } as CSSProperties;
           const can = choosing === 'spot' ? x !== me : choosing === 'player' ? !isChair(x) && x !== me : false;
@@ -384,19 +393,18 @@ function Table({ c }: { c: Ctx }) {
               {x === me && v.mine && !faceOf(x) && <span className="mk-know" role="img" aria-label={`${S.mkMine}: ${name(v.mine)}`}><MaskSvg m={v.mine} /></span>}
               {eyes[x] && <i key={eyes[x]} className="i i-eye mk-eye" aria-hidden="true" />}
             </span>
-            {m ? <span className="mk-spot__who">
-              <Av m={m} />
-              <span className="mk-spot__n"><Nick name={m.name} /></span>
-            </span> : !isChair(x) ? null : <span className="mk-spot__chair" aria-hidden="true" />}
-            {m && <Purse n={v.coins[x] ?? 0} />}
+            {m ? <span className="mk-spot__lab">
+              <span className="mk-spot__who"><Av m={m} /><span className="mk-spot__n"><Nick name={m.name} /></span></span>
+              <Purse n={v.coins[x] ?? 0} />
+            </span> : isChair(x) && <span className="mk-spot__lab is-chair"><span className="mk-spot__chair" aria-hidden="true" /></span>}
             {answered !== undefined && <span className={`mk-said${answered ? ' is-yes' : ''}`}>{answered ? S.mkItsMe : S.mkPass}</span>}
             {v.phase === 'show' && v.ready.includes(x) && <i className="i i-check mk-ok" aria-hidden="true" />}
             {r && <span className={`mk-said ${r.spot === v.reveal?.owner ? 'is-true' : 'is-false'}`}>{r.spot === v.reveal?.owner ? S.mkTrue : S.mkImpostor}</span>}
           </>;
-          const cls = `mk-spot${x === actorId ? ' is-active' : ''}${x === me ? ' is-me' : ''}${isChair(x) ? ' is-chair' : ''}${can ? ' is-can' : ''}${m && !m.online ? ' is-away' : ''}`;
+          const cls = `mk-spot${p.up ? ' is-up' : ''}${x === actorId ? ' is-active' : ''}${x === me ? ' is-me' : ''}${isChair(x) ? ' is-chair' : ''}${can ? ' is-can' : ''}${m && !m.online ? ' is-away' : ''}`;
           return can
             ? <button key={x} type="button" className={cls} style={st} data-spot={x} aria-label={label} onClick={() => choose(x)}>{inner}</button>
-            : <div key={x} className={cls} style={st} data-spot={x} aria-label={label} role="group"><Dance at={dance} from={pos[(i - 1 + spots.length) % spots.length]} to={p} chair={isChair(x)}>{inner}</Dance></div>;
+            : <div key={x} className={cls} style={st} data-spot={x} aria-label={label} role="group"><Dance at={dance} from={cardAt(pos[(i - 1 + spots.length) % spots.length], box)} to={cc} chair={isChair(x)}>{inner}</Dance></div>;
         })}
         <div className="mk-flies" aria-hidden="true">{flies.map((f) => <Flyer key={f.id} f={f} done={() => setFlies((xs) => xs.filter((y) => y.id !== f.id))} />)}</div>
       </div>
@@ -443,9 +451,11 @@ function Center({ c }: { c: Ctx }) {
     return (
       <div className="mk-mid mk-mid--claim" key={`c${v.turn}`}>
         <Card face={cl.mask} cls="mk-mid__card" label={name(cl.mask)} />
-        <span className="mk-mid__say">{m && <Av m={m} me={cl.by === me} />}<b>{name(cl.mask)}</b></span>
-        {yes.length > 0 && <span className="mk-mid__yes">{yes.map((p) => { const w = who(p); return w && <Av key={p} m={w} me={p === me} />; })}</span>}
-        <Timer deadline={cl.deadline} skew={skew} total={12_000} />
+        <div className="mk-mid__side">
+          <span className="mk-mid__say">{m && <Av m={m} me={cl.by === me} />}<b>{name(cl.mask)}</b></span>
+          {yes.length > 0 && <span className="mk-mid__yes">{yes.map((p) => { const w = who(p); return w && <Av key={p} m={w} me={p === me} />; })}</span>}
+          <Timer deadline={cl.deadline} skew={skew} total={12_000} />
+        </div>
       </div>
     );
   }
@@ -456,7 +466,7 @@ function Center({ c }: { c: Ctx }) {
   // останнє оголошення цього ходу: відкриття (якщо заперечили) чи сила без відкриття
   const lastPower = [...v.log].reverse().find((e) => e.kind === 'power' || e.kind === 'turn');
   if (v.peek && lastPower?.kind === 'power') {
-    return <div className="mk-mid mk-mid--peek"><Card face={v.peek.mask} cls="mk-mid__card" label={name(v.peek.mask)} /><span className="mk-mid__say"><i className="i i-eye" /><b>{name(v.peek.mask)}</b></span></div>;
+    return <div className="mk-mid mk-mid--peek"><Card face={v.peek.mask} cls="mk-mid__card" label={name(v.peek.mask)} /><div className="mk-mid__side"><span className="mk-mid__say"><i className="i i-eye" /><b>{name(v.peek.mask)}</b></span></div></div>;
   }
   if (v.reveal || v.power || lastPower?.kind === 'power') {
     const pw = v.power ?? (lastPower?.kind === 'power' ? lastPower : null);
@@ -468,14 +478,16 @@ function Center({ c }: { c: Ctx }) {
     return (
       <div className="mk-mid mk-mid--done" key={`d${v.turn}`}>
         <Card face={claimed} cls="mk-mid__card" label={name(claimed)} />
-        <span className="mk-mid__say">{o ? <Av m={o} me={owner === me} /> : <i className="i i-close" />}<b>{o ? nick(owner) : S.mkNobody}</b></span>
-        {pw && pw.mask !== claimed && <span className="mk-mid__echo"><MaskSvg m={pw.mask} /><b>{name(pw.mask)}</b></span>}
-        {lp?.mask === 'owl' && lp.guess && <span className={`mk-mid__echo ${lp.hit ? 'is-hit' : 'is-miss'}`}><MaskSvg m={lp.guess} /><b>{lp.hit ? S.mkHit : S.mkMiss}</b></span>}
+        <div className="mk-mid__side">
+          <span className="mk-mid__say">{o ? <Av m={o} me={owner === me} /> : <i className="i i-close" />}<b>{o ? nick(owner) : S.mkNobody}</b></span>
+          {pw && pw.mask !== claimed && <span className="mk-mid__echo"><MaskSvg m={pw.mask} /><b>{name(pw.mask)}</b></span>}
+          {lp?.mask === 'owl' && lp.guess && <span className={`mk-mid__echo ${lp.hit ? 'is-hit' : 'is-miss'}`}><MaskSvg m={lp.guess} /><b>{lp.hit ? S.mkHit : S.mkMiss}</b></span>}
+        </div>
       </div>
     );
   }
   const a = who(v.active);
-  return <div className="mk-mid">{a && <span className="mk-mid__t mk-mid__turn"><Av m={a} me={v.active === me} />{v.active === me ? S.mkMyTurn : <Nick name={a.name} />}</span>}<span className="mk-goal" role="img" aria-label={`${GOAL}`}><Coin /><b className="num">{GOAL}</b></span></div>;
+  return <div className="mk-mid">{a && <span className="mk-mid__t mk-mid__turn"><Av m={a} me={v.active === me} />{v.active === me ? S.mkMyTurn : <Nick name={a.name} />}</span>}</div>;
 }
 
 /* ---------- док дій ---------- */
@@ -483,7 +495,7 @@ function Center({ c }: { c: Ctx }) {
 function Dock({ c, mode, setMode, target, setTarget }: { c: Ctx; mode: null | 'swap' | 'claim' | 'guess'; setMode: (m: null | 'swap' | 'claim' | 'guess') => void;
   target: Spot | null; setTarget: (x: Spot | null) => void }) {
   const { v, me, act, who, err } = c;
-  const meM = who(me), seated = v.me;
+  const seated = v.me;
   const turn = v.turn;
   let acts: ReactNode = null, fan: ReactNode = null;
   const cancel = <button className="btn btn--secondary btn--icon" type="button" aria-label={S.mkCancel} onClick={() => { setMode(null); setTarget(null); }}><i className="i i-close" /></button>;
@@ -542,14 +554,7 @@ function Dock({ c, mode, setMode, target, setTarget }: { c: Ctx; mode: null | 's
       <div className="mk-dock__in">
         <p className="mk-err" role="status">{err}</p>
         {fan}
-        <div className="mk-dock__row">
-          {seated && meM && v.phase !== 'over' && (
-            <span className="mk-me" role="img" aria-label={`${S.mkMine}: ${v.mine ? name(v.mine) : S.mkUnknown}`}>
-              <Card face={v.mine} cls="mk-me__card" /><Purse n={v.coins[me] ?? 0} />
-            </span>
-          )}
-          <div className="mk-acts">{acts}</div>
-        </div>
+        <div className="mk-dock__row"><div className="mk-acts">{acts}</div></div>
       </div>
     </footer>
   );
