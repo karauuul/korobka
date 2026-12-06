@@ -109,6 +109,7 @@ test('тісний телефон: док Змовника вміщає дії, 
   test.setTimeout(120_000);
   const dc = await table(browser, 1, 'detective', { width: 320, height: 640 });
   await expect(dc.host.locator('.dc-dock .btn--more')).toBeVisible();
+  await expect(dc.host.locator('.dc-band .gpick'), 'зі Змовника можна змінити гру, як з інших лобі').toBeVisible();
   expect(await spill(dc.host, '.dc-dock .btn--more')).toBe(false);
   for (let i = 1; i < 4; i++) {
     const g = await (await browser.newContext({ viewport: { width: 320, height: 640 } })).newPage();

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
+import { GamePick } from '../../room/pick.tsx';
 import { InviteMore, Live, Nick, anchorOf, menuable, roomShort, vtAv, type Anchor } from '../../room/ui.tsx';
 import { useGlow } from '../../shared/attention.ts';
 import { upperEm } from '../../shared/fit.ts';
@@ -234,7 +235,7 @@ function Lobby(c: Ctx) {
   return (
     <main className="dc dc-lobby" data-game="detective" data-phase={ro ? 'peek' : 'setup'}>
       <section className="dc-band" aria-labelledby="dc-title">
-        <h1 className="dc-band__t" id="dc-title" tabIndex={-1}>{GAMES.detective.title}</h1>
+        <div className="gtitle"><h1 className="dc-band__t" id="dc-title" tabIndex={-1}>{GAMES.detective.title}</h1><GamePick game="detective" host={isHost && !ro} /></div>
         <div className="meta">
           <span><i className="i i-users" />{S.gamePlayers('detective')}</span>
           <span><i className="i i-clock" />{S.cnMinutes(GAMES.detective.minutes)}</span>
