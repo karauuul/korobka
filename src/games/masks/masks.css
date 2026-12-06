@@ -322,6 +322,8 @@ button.mk-spot:active .mk-spot__card{transform:translateY(1px)}
   .mk-res__cta .btn{flex:1;min-width:0;padding:0 12px}
   .mk-res__cta .btn--primary{min-width:0}
 }
+/* телефон боком: стіл на дві смуги місць не вміщається у 320–430 px висоти, тож сторінка гортається, а не сплющує стіл (як від 768: min-height 640) */
+@media (max-width:767px) and (max-height:600px){.app:has(.mk){height:auto;min-height:620px}}
 @media (max-width:359px){
   .mk-stage{--sw:76px}
   .mk-acts>.btn .i{display:none}
