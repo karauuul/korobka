@@ -53,9 +53,8 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 .chat__head{display:flex;align-items:center;gap:8px;flex:none}
 .chat__react{flex:1;min-width:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .chat__e{height:44px;border-radius:12px;display:grid;place-items:center;padding:0;
-  background:var(--s2);border:1px solid var(--line);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3);transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
-.chat--sheet .chat__e{background:var(--s3)}
-@media (hover:hover){.chat__e:hover{background:var(--s3)}.chat--sheet .chat__e:hover{background:color-mix(in oklab,var(--s3),#fff 6%)}}
+  background:none;border:0;transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}   /* реакції самі яскраві знаки: без плашки й рамки, тон лише під пальцем */
+@media (hover:hover){.chat__e:hover{background:rgb(255 255 255/.06)}}
 .chat__e:active{transform:translateY(1px) scale(.94)}
 /* телефон: вісім наліпок двома рядами по чотири, кожна близько 72×44 замість 36 px завширшки */
 @media (max-width:767px){.chat--sheet .chat__react{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}

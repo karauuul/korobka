@@ -128,7 +128,7 @@ function Countdown({ deadline, skew }: { deadline: number; skew: number }) {
 }
 
 const Rules = () => (
-  <a className="btn btn--secondary btn--sm" href="/rules/codenames" aria-label={S.rulesAria('codenames')}
+  <a className="btn btn--quiet btn--sm" href="/rules/codenames" aria-label={S.rulesAria('codenames')}
     onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules('codenames', e.currentTarget); }}>
     <i className="i i-rules" />{S.rules}
   </a>
@@ -273,7 +273,7 @@ function Lobby(c: Ctx) {
     </button>
   );
   const shuffle = (
-    <button className={`btn btn--secondary band__mix${phone ? ' btn--icon' : ''}`} type="button" aria-label={S.cnShuffle} onClick={() => act({ type: 'shuffle' })}>
+    <button className={`btn btn--quiet band__mix${phone ? ' btn--icon' : ''}`} type="button" aria-label={S.cnShuffle} onClick={() => act({ type: 'shuffle' })}>
       <i className="i i-shuffle" />{!phone && S.cnShuffle}
     </button>
   );
@@ -283,7 +283,7 @@ function Lobby(c: Ctx) {
   const [panel, setPanel] = useState(false);
   const own = v.words ?? [];
   const words = isHost && !ro && (
-    <button className="btn btn--secondary btn--sm cn-own" type="button" aria-haspopup="dialog" onClick={() => setPanel(true)}>
+    <button className="btn btn--quiet btn--sm cn-own" type="button" aria-haspopup="dialog" onClick={() => setPanel(true)}>
       <i className="i i-words" />{S.cnOwn}
     </button>
   );
@@ -301,10 +301,10 @@ function Lobby(c: Ctx) {
   const canSwitch = !!my && teamOf(v, other(my.team)).length < TEAM_MAX;
   const roleActs = my && !ro && <>
     {my.role === 'captain'
-      ? <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', team: my.team, role: 'guesser' })}>{S.cnBeGuesser}</button>
-      : !myCap && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', team: my.team, role: 'captain' })}>{!phone && <i className="i i-eye" />}{S.cnBeCaptain}</button>}
-    {canSwitch && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', team: other(my.team), role: 'guesser' })}>{!phone && <i className="i i-swap" />}{S.cnSwitchTeam}</button>}
-    <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', team: null })}>{S.cnWatch}</button>
+      ? <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', team: my.team, role: 'guesser' })}>{S.cnBeGuesser}</button>
+      : !myCap && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', team: my.team, role: 'captain' })}>{!phone && <i className="i i-eye" />}{S.cnBeCaptain}</button>}
+    {canSwitch && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', team: other(my.team), role: 'guesser' })}>{!phone && <i className="i i-swap" />}{S.cnSwitchTeam}</button>}
+    <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', team: null })}>{S.cnWatch}</button>
   </>;
 
   const showGames = !phone && SOON.length > 0;
@@ -462,7 +462,7 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
     <section className={`team team--${t}`} aria-labelledby={`cn-${t}`}>
       <div className="team__head">
         <h2 className="team__name" id={`cn-${t}`}>{S.cnTeam[t]}</h2>
-        <span className="team__info"><span className="team__meta"><b>{words}</b> {S.cnWordsOf(words)}</span>{v.first === t && <span className={`chip chip--${t}`}>{S.cnFirst.toLocaleLowerCase('uk')}</span>}</span>
+        <span className="team__info"><span className="team__meta"><b>{words}</b> {S.cnWordsOf(words)}</span>{v.first === t && <><span className="sep" aria-hidden="true">·</span><b className={`team__first t-${t}`}>{S.cnFirst.toLocaleLowerCase('uk')}</b></>}</span>
       </div>
       <ul className={`places${placeCount >= 4 ? ' is-n4' : ''}${placeCount >= 5 ? ' is-n5' : ''}${placeCount >= 6 ? ' is-n6' : ''}`}>
         {members.map(({ p, m }) => {

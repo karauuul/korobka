@@ -125,7 +125,7 @@ const clockOf = (v: View) => {
   return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 const Rules = () => (
-  <a className="btn btn--secondary btn--sm" href="/rules/masks" aria-label={S.rulesAria('masks')}
+  <a className="btn btn--quiet btn--sm" href="/rules/masks" aria-label={S.rulesAria('masks')}
     onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules('masks', e.currentTarget); }}>
     <i className="i i-rules" />{S.rules}
   </a>
@@ -152,7 +152,7 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
   // людей у кімнаті бракує: головна дія кличе друзів, а не вимкнена кнопка
   const more = roomShort(room, MIN_SEATS), lead = more > 0 ? <InviteMore id={room.id} need={more} /> : isHost ? start : hold;
   // сісти можна лише з вільного місця «Сісти за стіл»: друге «Сісти» в доці дублювало його (скрін власника 06.12, Змовник)
-  const seatBtn = !ro && mine && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', sit: false })}><i className="i i-eye" />{S.mkStand}</button>;
+  const seatBtn = !ro && mine && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', sit: false })}><i className="i i-eye" />{S.mkStand}</button>;
   const clock = isHost && !ro
     ? <span className="mk-seg" role="radiogroup" aria-label={S.mkClock}><i className="i i-clock" aria-hidden="true" />{CLOCKS.map((t) => (
         <button key={t} type="button" role="radio" aria-checked={v.clock === t} className={v.clock === t ? 'is-on' : undefined} onClick={() => act({ type: 'clock', start: t })}>{t}:00</button>

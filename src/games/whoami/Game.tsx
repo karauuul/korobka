@@ -93,7 +93,7 @@ function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit,
 }
 
 const Rules = () => (
-  <a className="btn btn--secondary btn--sm" href="/rules/whoami" aria-label={S.rulesAria('whoami')}
+  <a className="btn btn--quiet btn--sm" href="/rules/whoami" aria-label={S.rulesAria('whoami')}
     onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules('whoami', e.currentTarget); }}>
     <i className="i i-rules" />{S.rules}
   </a>

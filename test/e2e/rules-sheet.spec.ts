@@ -69,7 +69,7 @@ test('головна (десктоп): шторка правил, фокус-п�
   // головна не вантажить room-kit.css: кнопка закриття й хрестик мають стилі з base.css, а не білий квадрат без рамки
   const x = sheet.locator('.rs__close');
   expect((await x.boundingBox())!.width).toBe(40);
-  await expect(x).not.toHaveCSS('border-top-width', '0px');
+  await expect(x).not.toHaveCSS('box-shadow', 'none');   // стилі кнопок головної на місці: друга дія лицем над гранню
   await expect(x.locator('.i-close')).not.toHaveCSS('mask-image', 'none');
   // знак очікування чанка шторки теж зі стилями головної
   expect(await p.evaluate(() => {
