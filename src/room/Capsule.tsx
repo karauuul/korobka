@@ -8,7 +8,7 @@ import type { GameId } from '../games/meta.ts';
 import type { MemberView, Profile, RoomView, UserId } from '../shared/protocol.ts';
 import { openRules, plainClick } from '../shared/rules.ts';
 import { S } from '../shared/strings/index.ts';
-import { useSure } from '../shared/sure.ts';
+import { useSure, useSureKey } from '../shared/sure.ts';
 import { ChatBtn } from './Chat.tsx';
 import { hostActionsOf } from './games.ts';
 import type { GameStatus, HostAction, PlayerAction } from './game-props.ts';
@@ -171,28 +171,28 @@ export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; 
  *  відкрила (заголовок підсумків). Поки меню їде, другий тап нічого не шле (busy), і пункт лишається «Так, завершити».
  *  Решта (перемішати) чекає ack зі знімком (net.ts) з відкритим меню, і поки дія в дорозі, другий тап нічого не шле; відмова в рядку меню.
  *  Озброєння скидає нова сесія чи scope пункту (хід, партія); кнопки лишаються тими самими вузлами, тож фокус не губиться.
- *  ponytail: одне озброєння на меню, бо пункт із sure поки один (завершити). */
+ *  Озброєння своє в кожного пункту (useSureKey): у Змовнику поруч «Пропустити», «Анулювати» й «Завершити». */
 function HostActs({ acts, sid, end, close }: { acts: HostAction[]; sid: string; end: (msg: HostAction['msg']) => void; close: (then?: () => void) => void }) {
-  const [sure, tap] = useSure(`${sid}:${acts.map((h) => `${h.key}=${h.scope ?? ''}`).join()}`);
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [armed, tap] = useSureKey(`${sid}:${acts.map((h) => `${h.key}=${h.scope ?? ''}`).join()}`);
+  const [busyKey, setBusyKey] = useState<string | null>(null), [err, setErr] = useState(''), busy = busyKey !== null;
   const go = async (h: HostAction) => {
     if (busy) return;
     if (h.sure) {
-      setBusy(true);
+      setBusyKey(h.key);
       return close(() => end(h.msg));
     }
-    setBusy(true);
+    setBusyKey(h.key);
     const a = await send(h.msg);
-    setBusy(false);
+    setBusyKey(null);
     if (a.ok) close();
     else setErr(a.code === 'OFFLINE' ? S.offline : S.tryAgain);
   };
   return (
     <>
       {acts.map((h) => (
-        <button key={h.key} className={cls('pm__act', h.sure && (sure || busy) && 'is-sure')} type="button" aria-disabled={busy || undefined}
-          onClick={() => { setErr(''); (h.sure ? tap(() => void go(h)) : void go(h)); }}>
-          <i className={`i ${h.icon}`} />{h.sure && (sure || busy) ? h.sure : h.label}
+        <button key={h.key} className={cls('pm__act', h.sure && (armed === h.key || busyKey === h.key) && 'is-sure')} type="button" aria-disabled={busy || undefined}
+          onClick={() => { setErr(''); (h.sure ? tap(h.key, () => void go(h)) : void go(h)); }}>
+          <i className={`i ${h.icon}`} />{h.sure && (armed === h.key || busyKey === h.key) ? h.sure : h.label}
         </button>
       ))}
       <p className="pm__msg" role="status">{err}</p>
