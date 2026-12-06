@@ -63,6 +63,17 @@ test('хто на головній, той у кімнаті: ніхто не с
   await host.waitForURL(url);
   await mate.waitForURL(url);
   await expect(mate.locator('.app')).toHaveAttribute('data-game', 'whoami');
+
+  // партія йде, друг виходить на головну: на плиті «Повернутися» (а не «Запускає Хост»), і вона веде назад у гру
+  await host.getByRole('button', { name: 'Почати' }).click();
+  await expect(mate.locator('main.wh-play')).toBeVisible();
+  await mate.goto('/');
+  const back = mate.locator('.gs[data-g="whoami"] .go');
+  await expect(back).toHaveText('Повернутися');
+  await expect(mate.locator('.gs[data-g="whoami"] .by')).toBeHidden();
+  await back.click();
+  await mate.waitForURL(url);
+  await expect(mate.locator('main.wh-play')).toBeVisible();
 });
 
 test('корона не тікає від хоста, що сидить на головній', async ({ browser }) => {
