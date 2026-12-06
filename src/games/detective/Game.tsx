@@ -9,6 +9,7 @@ import { useGlow } from '../../shared/attention.ts';
 import { upperEm } from '../../shared/fit.ts';
 import { calm, cssVar, motion } from '../../shared/flip.ts';
 import { pickup } from '../../shared/fly.ts';
+import { A, EIN } from '../../shared/motion.ts';
 import { openRules, plainClick } from '../../shared/rules.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
@@ -169,6 +170,18 @@ export const envelopeFont = (word: string, max = 40, width = 260) =>
 function Envelope({ v }: { v: View }) {
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // картка зі словом виходить дзеркально входу (160 мс), а не зникає за кадр; слово лишається в DOM лише на час виходу
+  const [card, setCard] = useState(false);
+  const cardEl = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (open) { setCard(true); return; }
+    if (!card) return;
+    const a = A(cardEl.current, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px) scale(.96)' }], { duration: 160, easing: EIN, fill: 'forwards' });
+    if (!a) return void setCard(false);
+    let live = true;
+    a.finished.then(() => { if (live) setCard(false); }, () => {});
+    return () => { live = false; a.cancel(); };
+  }, [open]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // обговорення й далі: слово знають усі, відкрита фішка замість конверта
   const known = v.phase === 'discuss' || v.phase === 'vote' ? v.word : v.phase === 'word' && v.last && !v.plays.length ? v.last.word : null;
@@ -180,7 +193,8 @@ function Envelope({ v }: { v: View }) {
   }
   const seated = v.role !== 'spectator';
   const ready = v.phase === 'play' && seated;
-  const label = !ready ? (v.phase === 'word' ? S.dcThinks : S.dcSealed) : S.dcHold;
+  // ведучий у фазі слова сам і думає: «Ведучий думає» йому ж читалося як чужий хід
+  const label = !ready ? (v.phase === 'word' ? (v.role === 'ap' ? S.dcYours : S.dcThinks) : S.dcSealed) : S.dcHold;
   const show = (on: boolean) => { if (ready) setOpen(on); };
   const word = v.word, role = v.role === 'ap' || v.role === 'detective' || v.role === 'conspirator' ? S.dcRole[v.role] : S.dcRole.player;
   return (
@@ -198,10 +212,11 @@ function Envelope({ v }: { v: View }) {
         }}
         onContextMenu={(e) => e.preventDefault()}>
         <svg className="dc-env__flap" viewBox="0 0 132 44" preserveAspectRatio="none" aria-hidden="true"><path d="M2 3 66 27 130 3" /></svg>
+        <i className="dc-env__seal" aria-hidden="true" />
         <span className="dc-env__t">{label}</span>
       </button>
-      <span className="dc-env__card" id="dc-env-card" role="status" aria-live="polite">
-        {open && <>
+      <span ref={cardEl} className={`dc-env__card${card ? ' is-on' : ''}`} id="dc-env-card" role="status" aria-live="polite">
+        {card && <>
           <b className="dc-env__w" style={{ fontSize: `${word ? envelopeFont(word) : 26}px` }}>{word ? upper(word) : S.dcNoWord}</b>
           <span className="dc-env__r">{role}</span>
         </>}

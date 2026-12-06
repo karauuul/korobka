@@ -32,6 +32,7 @@ export const detective = {
   dcHold: 'Утримуй',
   dcEnvelope: 'Конверт',
   dcThinks: 'Ведучий думає',
+  dcYours: 'Твоє слово',
   dcSealed: 'Відкриють на обговоренні',
   dcWord: 'Слово',
 

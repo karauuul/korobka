@@ -14,7 +14,7 @@
 /* картка маски: 3:4, лице з малюнком над гранню */
 .mk-card{--mk-bg:#2a1f45;--mk-edge:#140e24;position:relative;display:block;width:100%;aspect-ratio:3/4;border-radius:14%/10.5%;flex:none}
 .mk-card::before{content:"";position:absolute;inset:4% 0 -4%;border-radius:inherit;background:var(--mk-edge);box-shadow:var(--sh-vol)}
-.mk-card__f{position:absolute;inset:0;border-radius:inherit;overflow:hidden;display:grid;place-items:center;background:var(--mk-bg);box-shadow:var(--hi),inset 0 0 0 1px rgb(255 255 255/.06)}
+.mk-card__f{position:absolute;inset:0;border-radius:inherit;overflow:hidden;display:grid;place-items:center;background:var(--mk-bg);box-shadow:inset 0 1px 0 rgb(255 255 255/.1),inset 0 0 0 1px rgb(255 255 255/.06)}
 .mk-card__f svg{width:118%;height:auto;flex:none}
 .mk-card:not(.is-face) .mk-card__f svg{width:100%;height:100%}
 .mk-card.is-face .mk-card__f{animation:mk-flip 380ms var(--ease-out) both}
@@ -130,7 +130,8 @@
 @property --sh{syntax:'<length>';inherits:true;initial-value:166px}
 /* стіл: плита (лице над гранню, як синя плита Кодових імен) з вдавленим сукном; верхній ряд місць над плитою, нижній під нею.
    Картка лежить на сукні, підпис назовні за бортом. Картка росте з вікном: ширина й висота екрана мінус каркас (смуга, док) */
-.mk-stage{--mk-pl:#4a3196;--mk-pl-e:#22154f;--mk-well:#2e1e62;
+.mk-stage{--mk-pl:#3b2a63;--mk-pl-e:#1d1433;--mk-well:#21163d;   /* та сама слива, що й плита гри на головній */
+  
   --cw:clamp(60px,min(8.6vw,(100dvh - 560px)*.375),132px);--lh:40px;--rail:12px;--pe:8px;--rr:40px;--g:calc(var(--rail) + var(--pe) + 22px);
   --sw:max(184px,calc(var(--cw)*1.6));--sh:calc(var(--cw)*4/3 + var(--g) + var(--lh));
   position:relative;flex:1;min-height:0;width:min(100%,calc(var(--k,3)*max(var(--cw)*2.6,200px)),1180px);margin:0 auto}
@@ -198,8 +199,9 @@
 .mk-spot__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px/1.2 var(--font-body);color:var(--t1)}
 .mk-spot__lab .mk-purse{justify-self:start;height:20px;padding:0 7px 0 4px;font-size:12px;gap:4px}
 .mk-spot__lab .mk-coin{--cs:12px}
-.mk-spot__chair{width:34px;height:18px;border-radius:8px 8px 4px 4px;background:var(--sock-bg);box-shadow:var(--sock)}
+.mk-spot__chair{width:34px;height:18px;border-radius:8px 8px 4px 4px;background:var(--s3);box-shadow:var(--up)}   /* стілець видно на сукні */
 .mk-spot.is-chair .mk-spot__card{opacity:.82}
+.mk-spot.is-chair .mk-spot__card.is-under{opacity:1}   /* під столом обидві картки однаково щільні: крізь стілець не просвічує сусід */
 .mk-spot.is-away .mk-spot__who{color:var(--t3)}
 .mk-spot.is-active .mk-spot__card .mk-card__f{outline:2.5px solid var(--t1);outline-offset:3px}
 .mk-spot.is-active .mk-card.is-true .mk-card__f{outline-color:#ffc24a}

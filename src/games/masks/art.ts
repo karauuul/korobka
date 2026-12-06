@@ -41,7 +41,7 @@ export const ART: Record<Mask, { bg: string; edge: string; els: El[] }> = {
     ['path', { d: FACE, fill: '#5b82ff' }], EYES(),
     ['path', { d: 'M30 36c6-4 14-4 20 1c6-5 14-5 20-1', fill: 'none', stroke: '#6fd8ae', 'stroke-width': 3.5, 'stroke-linecap': 'round' }],
   ] },
-  cat: { bg: '#1e1838', edge: '#0f0b20', els: [
+  cat: { bg: '#261f4a', edge: '#0f0b20', els: [
     ['path', { d: 'M12 40L18 12L38 30Z', fill: '#b7a6ff' }],
     ['path', { d: 'M88 40L82 12L62 30Z', fill: '#b7a6ff' }],
     ['path', { d: 'M18 34L21 20L31 30Z', fill: '#ff9ccc' }],
@@ -107,10 +107,10 @@ export const ART: Record<Mask, { bg: string; edge: string; els: El[] }> = {
 
 /** Сорочка: ромбова сітка арлекіна й мала маска посередині. */
 export const BACK: El[] = [
-  ['rect', { width: 100, height: 100, fill: '#2a1f45' }],
-  ['path', { d: 'M-20 0L50 70L120 0M-20 40L50 110L120 40M-20 -40L50 30L120 -40M-20 80L50 150L120 80', fill: 'none', stroke: '#3d2f63', 'stroke-width': 3 }],
-  ['path', { d: 'M-20 0L50 -70M-20 40L50 -30L120 40M-20 80L50 10L120 80M-20 120L50 50L120 120', fill: 'none', stroke: '#3d2f63', 'stroke-width': 3 }],
-  ['g', { transform: 'translate(25 26) scale(.5)' }, [['path', { d: FACE, fill: '#ffc24a' }], EYES('#2a1f45')]],
+  ['rect', { width: 100, height: 100, fill: '#36275c' }],
+  ['path', { d: 'M-20 0L50 70L120 0M-20 40L50 110L120 40M-20 -40L50 30L120 -40M-20 80L50 150L120 80', fill: 'none', stroke: '#4d3a7d', 'stroke-width': 3 }],
+  ['path', { d: 'M-20 0L50 -70M-20 40L50 -30L120 40M-20 80L50 10L120 80M-20 120L50 50L120 120', fill: 'none', stroke: '#4d3a7d', 'stroke-width': 3 }],
+  ['g', { transform: 'translate(25 26) scale(.5)' }, [['path', { d: FACE, fill: '#ffc24a' }], EYES('#36275c')]],
 ];
 
 const attrs = (a: Record<string, string | number>) => Object.entries(a).map(([k, v]) => ` ${k}="${v}"`).join('');

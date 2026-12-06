@@ -34,7 +34,7 @@
 button.dc-card{cursor:zoom-in;padding:0;transition:transform var(--d-fast) var(--ease-out)}
 @media (hover:hover){button.dc-card:hover{transform:translateY(-2px)}}
 button.dc-card:active{transform:translateY(1px);transition-duration:var(--d-press)}
-.dc-card--slot{margin-bottom:var(--ce);background:rgb(0 0 0/.2);box-shadow:var(--sock)}
+.dc-card--slot{margin-bottom:var(--ce);background:rgb(12 4 8/.5);border:1px solid rgb(255 181 71/.16);box-shadow:var(--sock)}
 .dc-card--slot::before{display:none}
 
 /* ---------- плита гри: вино над гранню, як плита на головній ---------- */
@@ -54,7 +54,8 @@ button.dc-card:active{transform:translateY(1px);transition-duration:var(--d-pres
 .dc-len__v{font:600 15px/1 var(--font-body)}
 .dc-len__n{font:500 15px/1 var(--font-body);color:var(--t2)}
 .dc-seg{height:44px;padding:4px;border-radius:12px;background:var(--s1);border:1px solid var(--line);display:inline-flex;align-items:center;gap:2px;font:600 15px/1 var(--font-body)}
-.dc-seg button{height:34px;padding:0 14px;border-radius:9px;color:var(--t2);white-space:nowrap}
+.dc-seg button{position:relative;height:34px;padding:0 14px;border-radius:9px;color:var(--t2);white-space:nowrap}
+.dc-seg button::after{content:"";position:absolute;inset:-5px -1px}   /* ціль натиску на всю висоту смуги 44, лице лишається 34 */
 .dc-seg button.is-on{background:var(--s3);color:var(--t1)}
 @media (hover:hover){.dc-seg button:not(.is-on):hover{color:var(--t1)}}
 
@@ -80,7 +81,7 @@ button.dc-card:active{transform:translateY(1px);transition-duration:var(--d-pres
 .dc-places>li[data-c]>.dc-place{--on:var(--av);border-bottom:var(--pe) solid color-mix(in oklab,var(--av) 54%,#000);color:var(--ink);
   background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),var(--sh-vol)}
 .dc-places>li[data-pat="dots"]>.dc-place{--pat-size:14px 14px}
-.dc-places>li[data-c] .dc-place__i{color:rgb(16 17 20/.5)}
+.dc-places>li[data-c] .dc-place__i{color:rgb(16 17 20/.68)}
 .dc-places>li[data-c] .dc-place__s{color:rgb(16 17 20/.66)}
 .dc-places>li[data-c] .av{--eh:0px}
 .dc-places>li[data-c] .av::before{display:none}
@@ -121,16 +122,18 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
 .dc-env__flap{position:absolute;left:0;top:0;width:100%;height:24px;fill:none;stroke:rgb(16 17 20/.32);stroke-width:2;stroke-linejoin:round}
 .dc-env__t{position:relative;padding:0 8px 9px;font:600 13px/1.1 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .dc-env.is-sealed .dc-env__t{color:rgb(16 17 20/.6)}
-/* сургуч: бурштинове коло на клапані */
-.dc-env__btn .dc-env__flap+.dc-env__t::before{content:"";position:absolute;left:50%;top:-22px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--dc-amb);border:2px solid var(--dc-amb-e)}
+/* сургуч: бурштинове коло на вершині клапана; поки конверти не роздані, тьмяний, а потім лягає штампом */
+.dc-env__seal{position:absolute;left:50%;top:15px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--dc-amb);border:2px solid var(--dc-amb-e);box-shadow:0 1px 0 rgb(0 0 0/.3);animation:dc-seal 260ms var(--ease-pop)}
+.dc-env.is-sealed .dc-env__seal{opacity:.35;animation:none}
+@keyframes dc-seal{from{transform:scale(1.6);opacity:0}}
 .dc-env.is-open .dc-env__btn{transform:translateY(var(--pe))}
 .dc-env.is-open .dc-env__btn::before{opacity:0}
 .dc-env__card{position:absolute;z-index:40;right:0;top:calc(100% + 8px);width:min(300px,calc(100vw - 32px));pointer-events:none}
 .dc-env__card:empty{display:none}
-.dc-env.is-open .dc-env__card{--pe:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:150px;padding:20px 20px calc(20px + var(--pe));
+.dc-env__card.is-on{--pe:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:150px;padding:20px 20px calc(20px + var(--pe));
   isolation:isolate;border-radius:20px;color:var(--ink);animation:dc-env 180ms var(--ease-out)}
-.dc-env.is-open .dc-env__card::before{content:"";position:absolute;z-index:-2;inset:var(--pe) 0 0;border-radius:inherit;background:var(--dc-chalk-e);box-shadow:var(--sh-pop)}
-.dc-env.is-open .dc-env__card::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--pe);border-radius:inherit;background:var(--dc-chalk);box-shadow:inset 0 1px 0 #fff}
+.dc-env__card.is-on::before{content:"";position:absolute;z-index:-2;inset:var(--pe) 0 0;border-radius:inherit;background:var(--dc-chalk-e);box-shadow:var(--sh-pop)}
+.dc-env__card.is-on::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--pe);border-radius:inherit;background:var(--dc-chalk);box-shadow:inset 0 1px 0 #fff}
 .dc-env__w{font:600 40px/1.05 var(--font-display);letter-spacing:-.02em;text-align:center;overflow-wrap:normal;word-break:keep-all;hyphens:none;max-width:260px}
 .dc-env__r{height:26px;padding:0 12px;border-radius:var(--r-full);display:inline-flex;align-items:center;background:var(--dc-wine);color:var(--dc-chalk);font:600 13px/1 var(--font-body)}
 @keyframes dc-env{from{opacity:0;transform:translateY(-8px) scale(.96)}}
@@ -144,7 +147,7 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
 
 /* плита ведучого: його дві картки великі, фішка з ім’ям під ними */
 .dc-plate--table{display:flex;flex-direction:column;align-items:center;gap:14px}
-.dc-plate__cards{display:flex;justify-content:center;gap:14px}
+.dc-plate__cards{display:flex;justify-content:center;gap:18px}
 .dc-plate__slot{display:block}
 .dc-plate__c{width:clamp(104px,34vw,150px)}
 .dc-plate__slot:nth-child(1) .dc-plate__c{transform:rotate(-3deg)}
@@ -154,7 +157,7 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
 .dc-plate__who>span:not(.av):not(.dc-delta){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dc-plate__who b{color:#fff;font-weight:600}
 .dc-plate__who .av{--size:28px;--on:var(--dc-pl)}
-.dc-plate__who .spark{--s:18px}
+.dc-plate__who .spark{--s:18px;color:var(--dc-amb)}
 
 /* досьє гравців: темна картка над гранню, ім’я й фішка, дві картки за колами */
 /* штамп входить зі scale(1.8): обрізаємо за краєм списку, щоб не розсував телефон */
@@ -331,5 +334,5 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
   .dc-hand .dc-card{width:92px}
 }
 @media (prefers-reduced-motion:reduce){
-  .dc-token,.is-verdict .dc-stamp,.is-verdict .dc-delta,.dc-play.is-verdict .dc-dos,.dc-env.is-open .dc-env__card{animation:none}
+  .dc-token,.is-verdict .dc-stamp,.is-verdict .dc-delta,.dc-play.is-verdict .dc-dos,.dc-env__card.is-on{animation:none}
 }
