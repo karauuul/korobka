@@ -165,6 +165,12 @@ function onMessage(m: ServerMsg) {
     case 'react':
       chat.react(m.by, m.e);
       break;
+    case 'status.all':
+      chat.statusAll(m.all);
+      break;
+    case 'status':
+      if (m.by !== get().me?.id) chat.status(m.by, m.s);
+      break;
     case 'bye':
       clearTimeout(dark);   // таймер 1.5 с від можливого попереднього обриву поступається запасу рестарту
       dark = undefined;

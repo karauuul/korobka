@@ -1,5 +1,6 @@
 // Протокол кімнати (spec v2 4.2, 4.3; конверт, ack, heartbeat і версія з v1 3.4).
 // Сокет: wss://<PUBLIC_URL>/ws?room=<id>. Відкриття сокета і є room.join, reconnect це той самий URL. id незмінний, code лише 4 цифри для вводу.
+import type { Status } from './chat.ts';
 import type { GameId } from '../games/meta.ts';
 import type { Outcome } from '../games/types.ts';
 import type { Avatar, AvatarColor } from './avatar.ts';
@@ -77,6 +78,7 @@ export type ClientMsg =
   | { t: 'room.leave'; id: string }
   | { t: 'chat.say'; id: string; text: string }     // будь-який учасник, і глядач; ack без rev++ і без знімка
   | { t: 'chat.react'; id: string; e: number }      // індекс у REACTIONS (shared/chat.ts)
+  | { t: 'chat.status'; id: string; s: Status | null }   // читаю правила, пишу; null: нічого
   | { t: 'hb' };
 
 /** Рядок чату столу: знімок автора на мить повідомлення (автор міг уже вийти). n росте й через рестарт (від часу), за ним «непрочитане». */
@@ -95,7 +97,10 @@ export type ServerMsg =
   // чат і реакції поза RoomView: без rev і без знімка. history одразу після welcome кожного сокета замінює список
   | { t: 'chat.history'; lines: ChatLine[] }
   | { t: 'chat'; line: ChatLine }
-  | { t: 'react'; by: UserId; e: number };
+  | { t: 'react'; by: UserId; e: number }
+  // статуси біля фішок: all одразу після welcome (заміна), далі по одному; null знімає
+  | { t: 'status.all'; all: [UserId, Status][] }
+  | { t: 'status'; by: UserId; s: Status | null };
 
 /** Коди відмов платформи. NOT_HOST і IN_SESSION spec не називає (decisions-log 2026-10-08). */
 export type ErrorCode = 'BAD_ACTION' | 'INTERNAL' | 'NOT_HOST' | 'NO_SESSION' | 'IN_SESSION' | 'NEED_PLAYERS' | 'SLOW';   // SLOW: тротлінг чату й реакцій

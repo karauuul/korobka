@@ -20,6 +20,12 @@ import { Av, Invite, Live, Nick, Sound, Who, anchorOf, cls, lightDismiss, menuab
 type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; restarting: boolean; regained: boolean; back: () => void; openProfile: () => void;
   crown?: (at: Anchor) => void; fresh: readonly UserId[]; live?: GameStatus; ret: () => void };
 
+/** Правила посеред партії для всіх (у лобі вони в рядку гри): забув правило, тап, шторка поверх столу, гра під нею йде далі. */
+const RulesBtn = ({ game }: { game: GameId }) => (
+  <a className="btn btn--secondary btn--icon btn--sm rules-btn" href={`/rules/${game}`} aria-label={S.rules} title={S.rules}
+    onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules(game, e.currentTarget); }}><i className="i i-rules" /></a>
+);
+
 /** Корона в шапці: відкриває меню «Керування» від себе. */
 const Crown = ({ open }: { open: (at: Anchor) => void }) => (
   <button className="btn btn--secondary btn--icon btn--sm crown-btn" type="button" aria-label={S.hostMenu} aria-haspopup="dialog" title={S.hostMenu}
@@ -63,6 +69,7 @@ function sameBar(a: Props, b: Props) {
   return a.room.id === b.room.id && a.room.code === b.room.code
     && a.me.name === b.me.name && a.me.avatar.c === b.me.avatar.c && a.me.avatar.s === b.me.avatar.s && a.me.avatar.p === b.me.avatar.p
     && a.inGame === b.inGame && a.offline === b.offline && a.restarting === b.restarting && a.regained === b.regained
+    && a.room.session?.game === b.room.session?.game
     && a.back === b.back && a.openProfile === b.openProfile && a.crown === b.crown && a.ret === b.ret
     && a.live?.tone === b.live?.tone && a.live?.text === b.live?.text
     && subKey(a.room, a.inGame) === subKey(b.room, b.inGame);
@@ -81,6 +88,7 @@ export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, re
         <span className="capsule__sep" />
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
       </div>
+      {inGame && room.session && <RulesBtn game={room.session.game} />}
       <ChatBtn />
       <Sound />
       <div className="me-chip">
@@ -108,6 +116,7 @@ export const MBar = memo(function MBar({ room, me, inGame, offline, restarting, 
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
       </span>
+      {inGame && room.session && <RulesBtn game={room.session.game} />}
       <ChatBtn />
       <Sound />
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>

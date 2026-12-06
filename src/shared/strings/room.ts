@@ -83,5 +83,7 @@ export const room = {
   reactAria: (e: string) => `Реакція ${e}`,
   reactBy: (name: string, e: string) => `${name}: ${e}`,
   chatWatcher: 'дивиться',
+  stRules: 'Читає правила',
+  stTyping: 'Пише',
   chatSlow: 'Не так швидко',
 } as const;

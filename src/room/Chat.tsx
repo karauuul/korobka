@@ -3,14 +3,15 @@
 // кинув, повідомлення коротко спливає бульбашкою біля неї. Текст лише вузлами React, жодного innerHTML.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import type { GameId } from '../games/meta.ts';
-import { CHAT_RAW, REACTIONS, clipChat } from '../shared/chat.ts';
+import { CHAT_RAW, REACTIONS, clipChat, type Status } from '../shared/chat.ts';
 import { keyAction } from '../shared/keys.ts';
-import { A, EO, shake, still } from '../shared/motion.ts';
+import { A, EIN, EO, SPR, shake, still } from '../shared/motion.ts';
 import type { Avatar } from '../shared/avatar.ts';
 import type { ChatLine, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
-import { onFx, say, sendReact, setOpen, useChat, chatState } from './chat.ts';
+import { onFx, say, sendReact, setMine, setOpen, useChat, useStatuses, chatState } from './chat.ts';
 import { watchingOf } from './games.ts';
+import { Sticker } from './Sticker.tsx';
 import { Av, Nick, cls, useMedia } from './ui.tsx';
 import './chat.css';
 
@@ -23,7 +24,7 @@ export function ChatBtn() {
     <button className={cls('btn btn--secondary btn--icon btn--sm chat-btn', open && 'is-on')} type="button" aria-label={S.chatAria(unread)} title={S.chat}
       aria-expanded={open} aria-controls="chat" onClick={() => setOpen(!open)}>
       <i className="i i-chat" />
-      {unread > 0 && <span className="chat-btn__n" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
+      {unread > 0 && <span key={Math.min(unread, 10)} className="chat-btn__n" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
     </button>
   );
 }
@@ -95,6 +96,23 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
     if (l && (atEnd.current || lines.at(-1)?.by === me)) l.scrollTop = l.scrollHeight;
   }, [lines, open]);
 
+  // статус біля моєї фішки в інших: шторка правил відкрита (клас на html, rules-sheet.ts) чи пишу в поле
+  useEffect(() => {
+    const root = document.documentElement, f = () => setMine('rules', root.classList.contains('is-rules-open'));
+    const mo = new MutationObserver(f);
+    mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+    f();
+    return () => { mo.disconnect(); setMine('rules', false); };
+  }, []);
+  const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const typing = (on: boolean) => {
+    clearTimeout(idle.current);
+    setMine('typing', on);
+    if (on) idle.current = setTimeout(() => setMine('typing', false), 6000);   // замовк посеред фрази: не «пише» вічно
+  };
+  useEffect(() => () => { clearTimeout(idle.current); setMine('typing', false); }, []);
+  useEffect(() => { if (!open) typing(false); }, [open]);
+
   useEffect(() => {
     if (!msg) return;
     const t = setTimeout(() => setMsg(''), 2500);
@@ -109,10 +127,14 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
     const r = await say(t);
     setBusy(false);
     // поки чекали відповіді, людина могла писати далі: чистимо лише те, що пішло
-    if (r === 'ok') setText((cur) => (cur.trim() === t ? '' : cur));
+    if (r === 'ok') { setText((cur) => (cur.trim() === t ? '' : cur)); typing(false); }   // дописує далі: наступна літера знову «пише»
     else setMsg(r === 'slow' ? S.chatSlow : navigator.onLine === false ? S.offline : S.tryAgain);
   };
-  const tapReact = (i: number, el: HTMLElement) => { if (!sendReact(i)) shake(el); };
+  // натиск: наліпка в кнопці присідає й підстрибує; тротлінг: кнопка хитає головою
+  const tapReact = (i: number, el: HTMLElement) => {
+    if (!sendReact(i)) return void shake(el);
+    A(el.firstElementChild, [{ transform: 'none' }, { transform: 'scale(1.22,.8)', offset: 0.25 }, { transform: 'scale(.9,1.14) translateY(-12%)', offset: 0.55 }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
+  };
   const watcher = (id: UserId) => !!session && room.members.some((m) => m.id === id) && watchingOf(session.game, session.view, id);
 
   return (
@@ -122,7 +144,7 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
       <header className="chat__head">
         <div className="chat__react" role="group" aria-label={S.reactions}>
           {REACTIONS.map((r, i) => (
-            <button key={r} type="button" className="chat__e" aria-label={S.reactAria(r)} onClick={(e) => tapReact(i, e.currentTarget)}>{r}</button>
+            <button key={r} type="button" className="chat__e" aria-label={S.reactAria(r)} title={r} onClick={(e) => tapReact(i, e.currentTarget)}><Sticker i={i} /></button>
           ))}
         </div>
         <button className="btn btn--secondary btn--icon btn--sm chat__x" type="button" aria-label={S.close} onClick={() => setOpen(false)}><i className="i i-close" /></button>
@@ -132,7 +154,7 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
         {lines.map((l, i) => <Line key={l.n} l={l} cont={lines[i - 1]?.by === l.by && l.at - lines[i - 1].at < 120_000} me={l.by === me} watch={watcher(l.by)} />)}
       </ol>
       <form className="chat__form" onSubmit={submit}>
-        <input ref={field} className="field chat__in" value={text} onChange={(e) => setText(clipChat(e.target.value))} maxLength={CHAT_RAW} placeholder={S.chatPlaceholder}
+        <input ref={field} className="field chat__in" value={text} onChange={(e) => { const v = clipChat(e.target.value); setText(v); typing(!!v.trim()); }} onBlur={() => typing(false)} maxLength={CHAT_RAW} placeholder={S.chatPlaceholder}
           aria-label={S.chatPlaceholder} enterKeyHint="send" autoComplete="off" />
         <button className="btn btn--secondary btn--icon chat__send" type="submit" aria-label={S.chatSend} disabled={!text.trim()} aria-busy={busy || undefined}>
           <i className="i i-send" />
@@ -143,26 +165,31 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
   );
 }
 
+/** Рядок бульбашкою в кольорі фішки автора: чужі ліворуч з фішкою й ніком на початку групи, свої праворуч без них. */
 function Line({ l, cont, me, watch }: { l: ChatLine; cont: boolean; me: boolean; watch: boolean }) {
   return (
-    <li className={cls('chat__l', cont && 'is-cont', me && 'is-me')}>
-      {!cont && <span className="chat__who">
-        <Av a={l.avatar} className="chat__av" />
-        <b className="chat__n"><Nick name={l.name} /></b>
-        {watch && <span className="chat__w"><i className="i i-eye" />{S.chatWatcher}</span>}
-      </span>}
-      <p className="chat__t">{l.text}</p>
+    <li className={cls('chat__l', cont && 'is-cont', me && 'is-me')} data-c={l.avatar.c}>
+      {!me && (cont ? <i className="chat__gap" /> : <Av a={l.avatar} className="chat__av" />)}
+      <div className="chat__bub">
+        {!cont && !me && <span className="chat__who">
+          <b className="chat__n"><Nick name={l.name} /></b>
+          {watch && <span className="chat__w"><i className="i i-eye" />{S.chatWatcher}</span>}
+        </span>}
+        <p className="chat__t">{l.text}</p>
+      </div>
     </li>
   );
 }
 
 // ---------- шар над столом ----------
 
-type Fly = { k: number; kind: 'react' | 'line'; by: UserId; x: number; y: number; yb: number; dx: number; under: boolean; emoji?: string; text?: string; av?: Avatar; at?: boolean };
+type Fly = { k: number; kind: 'react' | 'line'; by: UserId; x: number; y: number; yb: number; dx: number; under: boolean; e?: number; combo?: number; burst?: boolean;
+  text?: string; av?: Avatar; c?: number };
 const MAX_FLY = 24;          // на весь стіл: найстаріші йдуть першими
 const PER_PERSON = 4;        // реакцій однієї людини в повітрі одночасно
-const REACT_MS = 1500, BUBBLE_MS = 3200;
+const REACT_MS = 1700, BUBBLE_MS = 3200;
 const SPREAD = [0, -18, 18, -9, 9];
+const COMBO_MS = 2500, BURST_GAP = 1200;   // та сама наліпка від будь-кого за 2.5 с: комбо ×N; іскри не частіше раз на 1.2 с
 
 /** Де зараз фішка людини: її єдиний аватар на екрані (vtAv, data-who), видимий і не під панеллю чату чи аркушем. */
 function anchorOf(id: UserId): DOMRect | null {
@@ -181,10 +208,11 @@ const button = () => {
 };
 
 /** Реакції й бульбашки: окремий шар поза .play (той inert і тьмяніє без зв’язку), без натисків. Кілька реакцій однієї людини
- *  розходяться віялом (SPREAD) і не лягають одна на одну; без видимої фішки реакція з міні-фішкою злітає з кнопки чату. */
+ *  розходяться віялом (SPREAD) і не лягають одна на одну; без видимої фішки реакція з міні-фішкою злітає з кнопки чату.
+ *  Комбо: ту саму наліпку кидають за COMBO_MS (кілька людей чи одна серією), наступна більша з жетоном ×N і віялом іскор. */
 export function TableFx({ room }: { room: RoomView }) {
   const [fly, setFly] = useState<Fly[]>([]);
-  const seq = useRef(0), members = useRef(room.members);
+  const seq = useRef(0), members = useRef(room.members), combo = useRef(new Map<number, { at: number; n: number; burst: number }>());
   members.current = room.members;
   useEffect(() => onFx((x) => {
     const by = x.t === 'react' ? x.by : x.line.by;
@@ -192,13 +220,20 @@ export function TableFx({ room }: { room: RoomView }) {
     const r = anchorOf(by), b = r ?? (x.t === 'react' ? button() : null);
     if (!b) return;
     const av = x.t === 'line' ? x.line.avatar : members.current.find((m) => m.id === by)?.avatar;
+    let n = 1, burst = false;
+    if (x.t === 'react') {
+      const now = performance.now(), c = combo.current.get(x.e);
+      n = c && now - c.at < COMBO_MS ? c.n + 1 : 1;
+      burst = n >= 2 && (!c || now - c.burst >= BURST_GAP);
+      combo.current.set(x.e, { at: now, n, burst: burst ? now : c?.burst ?? 0 });
+    }
     setFly((all) => {
       let next = all;
       if (x.t === 'line') next = next.filter((f) => !(f.kind === 'line' && f.by === by));   // одна бульбашка на людину
       const mine = next.filter((f) => f.kind === 'react' && f.by === by);
       if (x.t === 'react' && mine.length >= PER_PERSON) next = next.filter((f) => f !== mine[0]);
       const f: Fly = { k: ++seq.current, kind: x.t, by, x: b.left + b.width / 2, y: r ? b.top : b.bottom + 8, yb: b.bottom, under: !r, dx: x.t === 'react' ? SPREAD[mine.length % SPREAD.length] : 0,
-        ...(x.t === 'react' ? { emoji: REACTIONS[x.e], av: r ? undefined : av } : { text: x.line.text }) };
+        ...(x.t === 'react' ? { e: x.e, av: r ? undefined : av, combo: n, burst } : { text: x.line.text, c: x.line.avatar.c }) };
       return [...next, f].slice(-MAX_FLY);
     });
   }), []);
@@ -210,53 +245,142 @@ export function TableFx({ room }: { room: RoomView }) {
   );
 }
 
-/** Реакція: вискакує, підноситься й тане за 1.5 с, лише transform і opacity. З кнопки чату летить униз-ліворуч із фішкою. */
+/** Реакція: наліпка вистрибує з присіданням, летить угору дугою з похитуванням і тане за 1.7 с, лише transform і opacity.
+ *  З кнопки чату летить униз із фішкою. Комбо: більша, з жетоном ×N; перша в серії ще й розкидає іскри. */
 function Pop({ f, done }: { f: Fly; done: (k: number) => void }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    const up = f.under ? 56 : -64, dx = f.dx;
+    const up = f.under ? 60 : -70, dx = f.dx, z = 1 + Math.min((f.combo ?? 1) - 1, 3) * 0.12;
     const a = A(ref.current, [
-      { transform: `translate(${dx * 0.3}px, 0) scale(.4)`, opacity: 0 },
-      { transform: `translate(${dx * 0.7}px, ${up * 0.3}px) scale(1.12)`, opacity: 1, offset: 0.16 },
-      { transform: `translate(${dx}px, ${up * 0.55}px) scale(1)`, opacity: 1, offset: 0.6 },
-      { transform: `translate(${dx}px, ${up}px) scale(.92)`, opacity: 0 },
-    ], { duration: REACT_MS, easing: EO, fill: 'forwards' });
+      { transform: `translate(${dx * 0.2}px, ${up * -0.1}px) scale(${0.3 * z}) rotate(-24deg)`, opacity: 0 },
+      { transform: `translate(${dx * 0.5}px, ${up * 0.22}px) scale(${1.24 * z},${0.84 * z}) rotate(9deg)`, opacity: 1, offset: 0.12 },
+      { transform: `translate(${dx * 0.75}px, ${up * 0.42}px) scale(${0.92 * z},${1.1 * z}) rotate(-6deg)`, opacity: 1, offset: 0.26 },
+      { transform: `translate(${dx}px, ${up * 0.55}px) scale(${1.03 * z},${0.98 * z}) rotate(3deg)`, opacity: 1, offset: 0.42 },
+      { transform: `translate(${dx}px, ${up * 0.72}px) scale(${z}) rotate(-1deg)`, opacity: 1, offset: 0.74 },
+      { transform: `translate(${dx * 1.15}px, ${up}px) scale(${0.72 * z}) rotate(8deg)`, opacity: 0 },
+    ], { duration: REACT_MS, easing: 'cubic-bezier(.25,.6,.35,1)', fill: 'forwards' });
     const end = () => done(f.k);
     if (a) a.finished.then(end, end);
     else { const t = setTimeout(end, REACT_MS); return () => clearTimeout(t); }
   }, []);
   return (
-    <span ref={ref} className={cls('tfx__r', f.av && 'tfx__r--who')} style={{ left: f.x, top: f.y } as CSSProperties}>
-      {f.av && <Av a={f.av} className="tfx__av" />}<span className="tfx__e">{f.emoji}</span>
+    <span className={cls('tfx__at', f.av && 'tfx__at--who')} style={{ left: f.x, top: f.y } as CSSProperties}>
+      {f.burst && <Burst />}
+      <span ref={ref} className={cls('tfx__r', f.av && 'tfx__r--who')} data-r={REACTIONS[f.e ?? 0]}>
+        {f.av && <Av a={f.av} className="tfx__av" />}<Sticker i={f.e ?? 0} className="stk tfx__e" />
+        {(f.combo ?? 1) > 1 && <b className="tfx__x num">×{f.combo}</b>}
+      </span>
     </span>
   );
 }
 
-/** Бульбашка повідомлення над фішкою (під нею, якщо згори немає місця), ціла у вікні; 3.2 с, вихід дзеркалить вхід. */
-function Bubble({ f, done }: { f: Fly; done: (k: number) => void }) {
+/** Віяло з шести іскор знака навколо наліпки комбо: розлітаються й гаснуть за 0.55 с. */
+function Burst() {
   const ref = useRef<HTMLSpanElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number; below: boolean } | null>(null);
+  useLayoutEffect(() => {
+    if (still()) return;
+    [...(ref.current?.children ?? [])].forEach((el, i) => {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 2, d = 38 + (i % 2) * 10;
+      A(el, [
+        { transform: 'translate(0,0) scale(.4) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) scale(1) rotate(${i % 2 ? 90 : -90}deg)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${Math.cos(a) * d * 1.2}px, ${Math.sin(a) * d * 1.2}px) scale(.2) rotate(${i % 2 ? 140 : -140}deg)`, opacity: 0 },
+      ], { duration: 550, easing: EO, fill: 'forwards' });
+    });
+  }, []);
+  return <span ref={ref} className="tfx__burst">{Array.from({ length: 6 }, (_, i) => <i key={i} />)}</span>;
+}
+
+/** Бульбашка повідомлення над фішкою (під нею, якщо згори немає місця) у кольорі фішки автора, хвостиком до неї, ціла у вікні;
+ *  вскакує пружинкою, 3.2 с, вихід дзеркалить вхід. Відкрили чат: згортається одразу (рядок уже в панелі, а стіл посунувся). */
+function Bubble({ f, done }: { f: Fly; done: (k: number) => void }) {
+  const ref = useRef<HTMLSpanElement>(null), { open } = useChat();
+  const [pos, setPos] = useState<{ left: number; top: number; below: boolean; tail: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const w = el.offsetWidth, h = el.offsetHeight, below = f.y - h - 10 < 8;
-    setPos({ left: Math.round(Math.min(Math.max(8, f.x - w / 2), innerWidth - w - 8)), top: Math.round(below ? f.yb + 10 : f.y - h - 10), below });
+    const w = el.offsetWidth, h = el.offsetHeight, below = f.y - h - 14 < 8;
+    const left = Math.round(Math.min(Math.max(8, f.x - w / 2), innerWidth - w - 8));
+    setPos({ left, top: Math.round(below ? f.yb + 14 : f.y - h - 14), below, tail: Math.round(Math.min(Math.max(14, f.x - left), w - 14)) });
   }, []);
+  const out = useRef(false);
+  const leave = () => {
+    if (out.current) return;
+    out.current = true;
+    const el = ref.current;
+    const a = A(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(4px) scale(.6)', opacity: 0 }], { duration: 180, easing: EIN, fill: 'forwards' });
+    if (a) a.finished.then(() => done(f.k), () => done(f.k));
+    else done(f.k);
+  };
   useEffect(() => {
     if (!pos) return;
-    const el = ref.current, from = `translateY(${pos.below ? -6 : 6}px) scale(.92)`;
-    const kf = [{ transform: from, opacity: 0 }, { transform: 'none', opacity: 1 }];
-    A(el, kf, { duration: 200, easing: EO });
-    const t = setTimeout(() => {
-      const a = A(el, [...kf].reverse(), { duration: 200, easing: EO, fill: 'forwards' });
-      if (a) a.finished.then(() => done(f.k), () => done(f.k));
-      else done(f.k);
-    }, still() ? BUBBLE_MS : BUBBLE_MS - 200);
+    A(ref.current, [{ transform: 'translateY(8px) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: SPR });
+    const t = setTimeout(leave, still() ? BUBBLE_MS : BUBBLE_MS - 180);
     return () => clearTimeout(t);
   }, [pos]);
+  useEffect(() => { if (open && pos) leave(); }, [open, pos]);
   return (
-    <span ref={ref} className={cls('tfx__b', pos?.below && 'is-below')} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}>
-      {f.text}
+    <span ref={ref} className={cls('tfx__b', pos?.below && 'is-below')} data-c={f.c}
+      style={pos ? { left: pos.left, top: pos.top, '--tail': `${pos.tail}px`, transformOrigin: `${pos.tail}px ${pos.below ? '0' : '100%'}` } as CSSProperties : { left: 0, top: 0, visibility: 'hidden' }}>
+      <span className="tfx__bt">{f.text}</span>
     </span>
+  );
+}
+
+// ---------- статуси біля фішок ----------
+
+/** Перша видима фішка людини на екрані (data-who), будь-якого розміру; під панеллю чату не ховаємо: наліпка над нею й так видна. */
+function chipOf(id: UserId): DOMRect | null {
+  for (const el of document.querySelectorAll<HTMLElement>(`[data-who="${CSS.escape(id)}"]`)) {
+    const r = el.getBoundingClientRect();
+    if (r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth) return r;
+  }
+  return null;
+}
+
+/** Наліпки «читає правила» й «пише» над правим верхнім кутом фішки (decisions-log 2026-12-06). Фішки в іграх різні (Av кімнати,
+ *  свої аватари ігор, місця Змовника), спільне в них лише data-who, тож шар над столом стежить за ними кадрами, поки є хоч один статус. */
+export function StatusFx() {
+  const st = useStatuses();
+  const [shown, setShown] = useState<[UserId, Status, boolean][]>([]);   // [хто, що, іде геть]
+  // новий статус одразу; знятий ще 260 мс доживає дзеркальним виходом
+  useEffect(() => {
+    setShown((cur) => {
+      const next: [UserId, Status, boolean][] = [...st].map(([u, s]) => [u, s, false]);
+      for (const [u, s, gone] of cur) if (!st.has(u) && !gone) next.push([u, s, true]);
+      return next;
+    });
+  }, [st]);
+  useEffect(() => {
+    if (!shown.some((x) => x[2])) return;
+    const t = setTimeout(() => setShown((cur) => cur.filter((x) => !x[2])), still() ? 0 : 260);
+    return () => clearTimeout(t);
+  }, [shown]);
+  const els = useRef(new Map<UserId, HTMLElement>());
+  useLayoutEffect(() => {
+    if (!shown.length) return;
+    let raf = 0;
+    const place = () => {
+      for (const [u, el] of els.current) {
+        const r = chipOf(u);
+        if (!r) { el.style.visibility = 'hidden'; continue; }
+        const b = Math.round(Math.min(24, Math.max(18, r.width * 0.42)));
+        el.style.visibility = '';
+        el.style.setProperty('--b', `${b}px`);
+        el.style.transform = `translate(${Math.round(r.right - b * 0.6)}px, ${Math.round(r.top - b * 0.45)}px)`;
+      }
+      raf = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(raf);
+  }, [shown]);
+  return (
+    <div className="tfx tfx--st" aria-hidden="true">
+      {shown.map(([u, s, gone]) => (
+        <span key={u} className="st-at" ref={(el) => { if (el) els.current.set(u, el); else els.current.delete(u); }}>
+          <i key={s} className={cls('av-st', `av-st--${s}`, gone && 'is-out')} title={s === 'rules' ? S.stRules : S.stTyping}>{s === 'typing' && <><b /><b /><b /></>}</i>
+        </span>
+      ))}
+    </div>
   );
 }
