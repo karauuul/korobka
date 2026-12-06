@@ -674,6 +674,9 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 /* ================= підсумки: аркуш знизу над живою дошкою ================= */
 /* кінець партії: ключ невідкритих плиток проявляється діагональною хвилею (Game.tsx is-wave, --d = рядок + стовпчик, крок 80 мс):
    лице, грань і слово переходять від закритої плитки до ключа */
+/* чорна картка лягла: дошка один раз осідає й вертається, далі тиша до хвилі (Game.tsx WAVE_BLACK_AT) */
+.cn-board.is-sink{animation:cn-sink var(--d-base) var(--ease-out) var(--land-at,560ms)}
+@keyframes cn-sink{50%{translate:0 4px}}
 .tile.is-wave::after{animation:cn-wave var(--d-base) var(--ease-out) calc(var(--wave-at,0ms) + var(--d,0) * 80ms) backwards}
 .tile.is-wave::before{animation:cn-wave-e var(--d-base) var(--ease-out) calc(var(--wave-at,0ms) + var(--d,0) * 80ms) backwards}
 .tile.is-wave .k-mark{animation:cn-in var(--d-base) var(--ease-out) calc(var(--wave-at,0ms) + var(--d,0) * 80ms) backwards}

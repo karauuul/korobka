@@ -167,9 +167,10 @@ const PASS_MS = 1400, DROP_MS = 600;   // передача ходу (залив�
 /** Переворот відкриття: n з useBeat відкриттів, card плитка, from знімок до відкриття (вигляд ходу, поки turned: відкриття
  *  закінчило хід), done плитка лягла чи руху немає, upto n останнього запису логу в ту мить (що прийшло за переворот, чекало на неї). */
 type Flip = { n: number; card: number | null; sock: number; match: string; from: View; turned: boolean; done: boolean; upto: number };
-/** Кінець партії: хвиля ключа рушає, коли вирішальна плитка лягла (LAND нижче, 85% від --d-hero), крок 80 мс на діагональ
- *  (codenames.css .is-wave); аркуш підсумків виїжджає посеред хвилі; END_MS: доки йдуть усі ці рухи. */
-const WAVE_AT = 560, SHEET_AT = 400, END_MS = 3200;
+/** Кінець партії відкриттям: вирішальна плитка лягає (560 мс), далі тиша, коли всі бачать лише її (чорна ще осідає), тоді хвиля
+ *  ключа (крок 80 мс на діагональ, codenames.css .is-wave), і посеред хвилі аркуш підсумків разом зі звуком кінця. Шкала та сама
+ *  і з переходом між екранами: аркуш не стоїть одразу. END_MS: доки йдуть усі ці рухи. */
+const LAND_AT = 560, WAVE_AT = 900, WAVE_BLACK_AT = 1400, SHEET_AT = 500, END_MS = 4200;
 const inVt = busy;   // у Play ім’я busy зайняте станом дій
 
 /** Мітка масті: коло сині, ромб помаранчеві, кільце нейтральна, хрестик чорна (не лише кольором, spec 4.10). */
@@ -546,18 +547,21 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   let wv = waveRun;
   if (waveRun.n !== endBeat.n) {
     const was = before.current;
-    wv = { n: endBeat.n, tiles: over ? v.board.flatMap((t, i) => (t.by === null && t.key && !was.board[i]?.key ? [i] : [])) : [], at: flipLive ? WAVE_AT : 0, vt: inVt() };
+    wv = { n: endBeat.n, tiles: over ? v.board.flatMap((t, i) => (t.by === null && t.key && !was.board[i]?.key ? [i] : [])) : [], at: flipLive ? (v.over?.reason === 'black' ? WAVE_BLACK_AT : WAVE_AT) : 0, vt: inVt() };
     setWaveRun(wv);
   }
   // кінець партії на слух (audio.ts): після штампа чорної плитки, коли та лягла; без перевороту (reduced motion) за 160 мс,
   // поза вікном тротлінгу 120 мс після snap чи stamp вирішальної плитки, інакше end глушиться
   useEffect(() => {
     if (!over || !endBeat.on) return;
-    const t = setTimeout(() => play('end'), wv.at ? wv.at + 240 : 160);
+    const t = setTimeout(() => play('end'), wv.at ? wv.at + SHEET_AT : 160);
     return () => clearTimeout(t);
   }, [endBeat.n]);
   const ending = over && endBeat.on && !calm();
   const wave = ending ? wv.tiles : [];
+  // аркуш після паузи (і з переходом теж): виїжджає сам, переможці сідають самі; імена переходу аватари отримують, коли рух скінчився
+  const sheet = { live: ending, rise: ending && (!wv.vt || wv.at > 0), at: wv.vt && !wv.at ? 0 : wv.at + SHEET_AT, fly: !(ending && wv.at > 0) };
+  const sink = ending && wv.at > 0 && v.over?.reason === 'black';
   const unflip = (n?: number) => setFlipRun((x) => (x.done || (n !== undefined && x.n !== n) ? x : { ...x, done: true, upto: tailRef.current }));
   // відкриття закінчило хід (чужа чи нейтральна плитка, останню спробу): доки плитка не лягла, хід видно таким, як до відкриття
   // (чип, смуга, рейка, «Хід …», підказка й кнопки), інакше помилку видно раніше за колір плитки. Дошка, рахунок і дії живуть
@@ -901,8 +905,8 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   );
   const hasKeyA = useMemo(() => v.board.some((t) => t.by === null && t.key === 'a'), [v.board]);
   const board = (
-    <div className={`cn-board is-${team}${row !== null && row < ROW_TIGHT ? ' is-tight' : ''}${hasKeyA ? ' has-key' : ''}`} role="group" aria-label={S.cnBoard} ref={boardRef}
-      style={{ '--max-em': String(v.maxEm || 1), ...(!phone && { '--max-em-d': String(maxEmD) }), ...(row !== null && { '--row-fit': `${row}px` }), ...(wave.length > 0 && { '--wave-at': `${wv.at}ms` }) } as CSSProperties} onKeyDown={onBoardKey}>
+    <div className={`cn-board is-${team}${row !== null && row < ROW_TIGHT ? ' is-tight' : ''}${hasKeyA ? ' has-key' : ''}${sink ? ' is-sink' : ''}`} role="group" aria-label={S.cnBoard} ref={boardRef}
+      style={{ '--max-em': String(v.maxEm || 1), ...(!phone && { '--max-em-d': String(maxEmD) }), ...(row !== null && { '--row-fit': `${row}px` }), ...(wave.length > 0 && { '--wave-at': `${wv.at}ms` }), ...(sink && { '--land-at': `${LAND_AT}ms` }) } as CSSProperties} onKeyDown={onBoardKey}>
       {v.board.map((t, i) => {
         const marks = marksOn(v, i, me).map(who).filter((m) => m !== undefined);
         const cap = phone ? 2 : 3;   // до 3 чипів (на телефоні 2), а коли більше, останнє місце бере «+N»
@@ -1077,7 +1081,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
             {acts && <div className="cn-acts">{acts}</div>}
           </div></div>}
         </main>
-        {over && <Results {...c} live={ending} rise={ending && !wv.vt} at={wv.vt ? 0 : wv.at + SHEET_AT} />}
+        {over && <Results {...c} {...sheet} />}
       </>
     );
   }
@@ -1106,7 +1110,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
         </section>
         <Panel t="b" v={d} me={me} room={room} left={v.total.b - found.b} total={v.total.b} pick={c.pick} spot={spot} onSpot={over ? toggleSpot : undefined} past={pastB} />
       </main>
-      {over && <Results {...c} live={ending} rise={ending && !wv.vt} at={wv.vt ? 0 : wv.at + SHEET_AT} />}
+      {over && <Results {...c} {...sheet} />}
     </>
   );
 }
@@ -1152,7 +1156,7 @@ const Panel = memo(function Panel({ t, v, me, room, left, total, pick, spot, onS
  *  «Перемога · Сині · 9 з 9» і розгортає назад. Дії лише в того, хто керує (spec 2.7): «Ще раз» головна, «У кімнату» закриває
  *  сесію для всіх; решта бачить, хто вирішує, а на кімнату дивиться через «←» шапки. live: кінець прийшов наживо (рух у Play);
  *  rise: аркуш виїжджає й переможці сідають самі (без переходу між екранами, що несе аватари); at: коли аркуш на місці. */
-function Results({ v, room, me, act, who, sealed, err, notice, endSession, live, rise, at }: Ctx & { endSession: () => void; live: boolean; rise: boolean; at: number }) {
+function Results({ v, room, me, act, who, sealed, err, notice, endSession, live, rise, at, fly }: Ctx & { endSession: () => void; live: boolean; rise: boolean; at: number; fly: boolean }) {
   // фокус на заголовок аркуша й далі в порядку сторінки: модальності немає, дошка під аркушем жива
   const head = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
@@ -1212,7 +1216,7 @@ function Results({ v, room, me, act, who, sealed, err, notice, endSession, live,
                 return m && (
                   <li key={p} className={p === me ? 'is-me' : undefined} style={{ '--i': i } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
                     {(streak[p] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[p])}><i className="i i-flame" />{streak[p]}</span>}
-                    <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt />
+                    <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={fly} />
                     <span className="res__n"><Nick name={m.name} /></span>
                     <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" /><span className="res__cn">{m.wins}</span></span></span>
                   </li>
@@ -1224,7 +1228,7 @@ function Results({ v, room, me, act, who, sealed, err, notice, endSession, live,
             <div className="res__rest">
               {rest.map((p) => {
                 const m = whom(p);
-                return m && <span key={p} className="who"><Av m={m} me={p === me} vt /><span className="who__n"><Nick name={m.name} /></span><span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></span>;
+                return m && <span key={p} className="who"><Av m={m} me={p === me} vt={fly} /><span className="who__n"><Nick name={m.name} /></span><span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></span>;
               })}
             </div>
           )}
