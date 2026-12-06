@@ -212,6 +212,7 @@ function fuzz(g: Game, seed: number, n: number, steps: number) {
       m.online = !m.online;
       rehost(w);
       if (m.online) run(w, `back ${m.id}`, (s, cx) => g.def.join?.(s, m.id, cx));
+      else run(w, `away ${m.id}`, (s, cx) => g.def.away?.(s, m.id, cx));   // кінець grace у рушії
     } else {
       // переважно дії тих, від кого чогось чекають: перебираємо всіх, перший прийнятий кандидат у випадковому порядку
       const order = [...w.members].sort(() => rng() - 0.5);

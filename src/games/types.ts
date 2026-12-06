@@ -29,6 +29,9 @@ export interface GameDef<S, A, V> {
   view(s: S, viewer: PlayerId | null): V;           // ЄДИНИЙ шлях від стану до мережі; null і чужі id = глядач
   join?(s: S, p: PlayerId, ctx: Ctx): void;         // новий учасник кімнати під час сесії
   leave?(s: S, p: PlayerId, ctx: Ctx): void;        // room.leave або room.kick
+  /** p випав зі зв’язку (останній сокет закрито, grace минув), але лишився учасником: правила, що чекають на тих, хто на зв’язку
+   *  (поріг голосу, «написали всі»), рахують наново без чиєїсь дії. ctx.members[p].online уже false. */
+  away?(s: S, p: PlayerId, ctx: Ctx): void;
   result?(s: S): Outcome | null;                    // не null лише в 'over'; rematch знову дає null
   playing?(s: S): boolean;                          // партія йде (не лобі й не підсумки): перехід у true = старт партії (matchStartedAt)
   restore?(s: S, memory: Memory): void;           // сесія піднялась з БД: дотягнути пам’ять вечора зі станом старішого формату

@@ -425,3 +425,31 @@ function check(g: G) {
     if (w) assert.ok(!v.includes(w), `${p} бачить своє написане «${w}»`);
   }
 }
+
+test('away: той, хто закрив вкладку, не тримає ні питання, ні написання (spec 40, 71, 81)', () => {
+  const { away } = whoami as Required<typeof whoami>;
+  // питання: двоє з чотирьох виборців сказали «ні», двоє мовчать; один з них закрив вкладку: 2 з 3 це більшість, питання закрито
+  const g = started(5, 3);
+  const asker = g.s.asker!, [a, b, c] = g.s.seats.filter((p) => p !== asker);
+  ok(g, a, { type: 'vote', q: g.s.q, answer: 'no' });
+  ok(g, b, { type: 'vote', q: g.s.q, answer: 'no' });
+  const q = g.s.q;
+  assert.equal(g.s.asker, asker);
+  g.offline.add(c);
+  away(g.s, c, ctxOf(g));
+  assert.equal(g.s.q, q + 1);
+  assert.equal(g.s.last?.out, 'no');
+  assert.notEqual(g.s.asker, asker, '«ні»: хід далі');
+  // написання: усі на зв’язку написали, останній автор зник: партія починається сама
+  const w = started(3, 5, 'own');
+  assert.equal(w.s.phase, 'write');
+  const [x, y, z] = w.s.seats;
+  ok(w, x, { type: 'write', word: 'Кіт' });
+  ok(w, y, { type: 'write', word: 'Пес' });
+  assert.equal(w.s.phase, 'write');
+  w.offline.add(z);
+  away(w.s, z, ctxOf(w));
+  assert.equal(w.s.phase, 'play');
+  // повернувся: нічого не ламається, картка з набору тому, кому писав зниклий
+  assert.equal(Object.keys(w.s.cards).length, 3);
+});

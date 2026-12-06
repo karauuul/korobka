@@ -324,6 +324,12 @@ export const whoami: GameDef<State, Action, View> = {
     if (s.seats.length < 2) return finish(s);
     settle(s, ctx);
   },
+  /** Хтось закрив вкладку: поріг голосу без нього (spec 81), і якщо решта на зв’язку вже відповіла чи написала, питання
+   *  закривається, а партія починається сама (spec 40, 71), а не чекає «Далі» чи «Почати зараз». */
+  away(s, _p, ctx) {
+    if (s.phase === 'write') return writtenAll(s, ctx);
+    if (s.phase === 'play') settle(s, ctx);
+  },
   playing: (s) => s.phase === 'write' || s.phase === 'play',
   result(s) {
     if (s.phase !== 'over' || !s.over) return null;

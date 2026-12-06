@@ -547,6 +547,40 @@ test('справжній «Хто я?» через рушій: свої карт
   }
 });
 
+test('«Хто я?» через рушій: той, хто закрив вкладку, не тримає питання; на межі grace поріг рахується наново без чиєїсь дії', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const clock = fakeClock();
+  const srv = await start({ port: 0, dataDir, clock });
+  port = srv.port;
+  const bots = ['Аня', 'Богдан', 'Віра', 'Гліб', 'Дана'].map((n) => new Bot(n));
+  const wv = (b: Bot) => b.room!.session!.view as unknown as WhView;
+  try {
+    for (const b of bots) assert.equal((await b.profile()).status, 200);
+    ({ id: room, code } = (await bots[0].http('POST', '/api/rooms', { game: 'whoami' })).body);
+    for (const b of bots) await b.connect();
+    await bots[0].until((x) => x.members.filter((m) => m.online).length === 5);
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'start' } }));
+    const v = await bots[0].until((x) => (x.session?.view as unknown as WhView).phase === 'play').then(() => wv(bots[0]));
+    const byId = (id: string) => bots.find((b) => b.me === id)!;
+    const [a, b, c] = v.seats.filter((p) => p !== v.asker).map(byId);
+    ok(await a.send({ t: 'game.action', a: { type: 'vote', q: v.q, answer: 'no' } }));
+    ok(await b.send({ t: 'game.action', a: { type: 'vote', q: v.q, answer: 'no' } }));
+    assert.equal(wv(a).q, v.q, '2 з 4: ще не більшість');
+    // c закриває вкладку: до кінця grace ще рахується, далі питання закривається само
+    c.ws!.close();
+    await poll(() => !sockets(srv, c).length, 'close-подія');
+    clock.advance(4000);
+    assert.equal(wv(a).q, v.q);
+    clock.advance(1500);
+    const after = await a.until((x) => (x.session!.view as unknown as WhView).q === v.q + 1);
+    assert.notEqual((after.session!.view as unknown as WhView).asker, v.asker, '«ні»: хід далі');
+  } finally {
+    bots.forEach((x) => x.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
 test('стара сесія Кодових імен в over без captained: «До кімнати» після рестарту не губить, хто підказував', async () => {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
   let srv = await start({ port: 0, dataDir });
