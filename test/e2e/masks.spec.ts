@@ -231,6 +231,16 @@ test('Бал масок: повна партія на 4, обмін під ст�
     for (const p of all) await expect.poll(() => sfx(p), p.name).toContain('end');
     await expect(all[1].page.locator('dialog.res')).toContainText(S.resDecides('Іван'));
     await shot(host, '06-results');
+    // «Хочу ще» гостя: голос видно в гнізді кнопки того, хто керує; повторний тап знімає, «Ще раз» скидає всі
+    const voter = all[1].page.getByRole('button', { name: S.resWant });
+    await voter.click();
+    await expect(voter).toHaveAttribute('aria-pressed', 'true');
+    await expect(host.page.locator('.res__again .res__sock .av:not(.is-out)')).toHaveCount(1);
+    await expect(host.page.locator('.res__sock')).toHaveCount(3);
+    await voter.click();
+    await expect(host.page.locator('.res__again .res__sock .av')).toHaveCount(0);
+    await voter.click();
+    await expect(host.page.locator('.res__again .res__sock .av:not(.is-out)')).toHaveCount(1);
 
     // «Ще раз»: новий показ у всіх
     await host.page.getByRole('button', { name: S.mkAgain }).click();

@@ -233,3 +233,28 @@ test('статус: тротлінг ставлення, зняти можна �
   await B.waitFor(() => (B.of('status').at(-1)?.s === null ? true : undefined), 'зняття');
   assert.equal(A.closed, null);
 });
+
+test('«Хочу ще» в підсумках: лише гість і лише в підсумках, список бачать усі столи й новенький, нова партія скидає', async (t) => {
+  const { srv, bots: [A, B, C], room } = await setup(t, ['Іван', 'Оля', 'Марко']);
+  assert.equal(code(await A.send({ t: 'room.pick', game: 'whoami' })), 'ok');
+  assert.equal(code(await B.send({ t: 'room.want', on: true })), 'BAD_ACTION');   // підсумків ще немає
+  assert.equal(code(await A.send({ t: 'game.action', a: { type: 'start' } })), 'ok');
+  assert.equal(code(await A.send({ t: 'game.action', a: { type: 'endGame' } })), 'ok');
+  await B.waitFor(() => (B.of('room.state').at(-1)!.room.session?.matchEndedAt ? true : undefined), 'підсумки');
+  assert.equal(code(await B.send({ t: 'room.want', on: true })), 'ok');
+  assert.equal(code(await B.send({ t: 'room.want', on: true })), 'ok');   // повтор: без нового розсилання
+  const got = await C.waitFor(() => C.of('want').find((m) => m.all.includes(B.me)), 'голос Олі в Марка');
+  const s = C.of('room.state').at(-1)!.room.session!;
+  assert.equal(got.key, `${s.id}:${s.match}`);
+  assert.equal(C.of('want').length, 1);
+  assert.equal(code(await A.send({ t: 'room.want', on: true })), 'BAD_ACTION');   // той, хто керує, запускає сам
+  // новенький отримує список одразу після входу
+  const D = new Bot('Ліна', srv.port);
+  await D.profile();
+  await D.connect(room);
+  assert.deepEqual((await D.waitFor(() => D.of('want')[0], 'want новенькому')).all, [B.me]);
+  // «Ще раз»: нова партія скидає голоси в усіх
+  assert.equal(code(await A.send({ t: 'game.action', a: { type: 'rematch' } })), 'ok');
+  await C.waitFor(() => (C.of('want').at(-1)?.all.length === 0 ? true : undefined), 'скинуто');
+  assert.equal(code(await B.send({ t: 'room.want', on: true })), 'BAD_ACTION');
+});

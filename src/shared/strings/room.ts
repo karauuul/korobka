@@ -59,6 +59,8 @@ export const room = {
   resToRoom: 'До кімнати',
   resDecides: (name: string) => `Вирішує ${name}`,
   resHostBy: (name: string) => `Керує ${name}`,
+  resWant: 'Хочу ще',   // гість у підсумках: голос за ще одну партію, запускає той, хто керує
+  resWants: (n: number, of: number) => `Хочуть ще ${n} з ${of}`,
   pipNone: 'Без переможця',
   pipBlack: 'Чорна картка',
   winsWord: (n: number) => form(n, 'перемога', 'перемоги', 'перемог'),

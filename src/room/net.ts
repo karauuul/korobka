@@ -171,6 +171,9 @@ function onMessage(m: ServerMsg) {
     case 'status':
       if (m.by !== get().me?.id) chat.status(m.by, m.s);
       break;
+    case 'want':
+      chat.setWant(m.key, m.all);
+      break;
     case 'bye':
       clearTimeout(dark);   // таймер 1.5 с від можливого попереднього обриву поступається запасу рестарту
       dark = undefined;

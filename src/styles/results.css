@@ -70,6 +70,17 @@
 .res__cta{align-items:flex-start;padding-bottom:4px}
 .res__cta .btn--primary{min-width:220px}
 .res__hold .av{--size:36px}
+/* «Ще раз» спільним жестом: гнізда в кнопці того, хто керує (по одному на гостя на зв’язку), аватар застрибує в гніздо й дзеркально
+   вистрибує, коли голос зняли; усі «за»: кнопка один раз підскакує. Гість: «Хочу ще» лишається втиснутою */
+.res__socks{display:inline-flex;gap:4px;margin-left:12px}
+.res__sock{width:22px;height:22px;border-radius:7px;background:var(--sock-bg);box-shadow:var(--sock);display:grid;place-items:center}
+.res__sock .av{--size:22px;--eh:0px;animation:res-hop 280ms var(--ease-out) backwards}
+.res__sock .av.is-out{animation:res-hop-out 280ms var(--ease-in) forwards}
+@keyframes res-hop{from{transform:translateY(30%) scale(.6);opacity:0}}
+@keyframes res-hop-out{to{transform:translateY(30%) scale(.6);opacity:0}}
+.res__again.is-all{animation:res-bump 280ms var(--ease-pop)}
+@keyframes res-bump{40%{transform:translateY(-4px)}}
+.res__want.is-on{transform:translateY(3px);box-shadow:inset 0 -1px 0 rgb(0 0 0/.3);color:#ff9a75;background:var(--s3)}
 
 /* кінець наживо (Game.tsx is-live; перший знімок після входу чи перепідключення й reduced motion без нього): «+1» вискакує, число
    кубків прокручується, як рахунок, вирішальна плитка перевертається. Без переходу між екранами (is-rise) ще й аркуш виїжджає, коли
@@ -113,6 +124,9 @@
   .res__cta .btn{flex:1 1 0;min-width:0;padding:0 14px}
   .res__cta .btn--primary{min-width:0}
   .res__hold{flex:1;min-width:0}
+  .res__hold+.res__want{flex:none}
+  .res__socks{margin-left:8px;gap:3px}
+  .res__sock,.res__sock .av{width:18px;height:18px;--size:18px}
 }
 /* 375×553: заголовок і переможці над діями без прокрутки в межах 60% */
 @media (max-width:767px) and (max-height:700px){

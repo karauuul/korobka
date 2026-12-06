@@ -41,6 +41,21 @@ export function react(by: UserId, e: number) {
   for (const f of fx) f({ t: 'react', by, e });
 }
 
+// «Ще раз» гостей у підсумках (room.want): окремий маленький стор, лише аркуш підсумків його читає
+let want: { key: string; all: UserId[] } = { key: '', all: [] };
+const wantSubs = new Set<() => void>();
+export function setWant(key: string, all: UserId[]) {
+  want = { key, all };
+  for (const f of wantSubs) f();
+}
+const wantSub = (f: () => void) => { wantSubs.add(f); return () => { wantSubs.delete(f); }; };
+/** Хто хоче ще раз у підсумках партії key («сесія:партія»); чужі підсумки дають порожній список. */
+export const useWant = (key: string) => useSyncExternalStore(wantSub, () => (want.key === key ? want.all : NONE));
+const NONE: UserId[] = [];
+export function sendWant(on: boolean) {
+  void send({ t: 'room.want', on });
+}
+
 export function setOpen(open: boolean) {
   if (open) seen = state.lines.at(-1)?.n ?? seen;
   set(open ? { open, unread: 0 } : { open });
