@@ -16,7 +16,7 @@ import { GAMES } from '../meta.ts';
 import { blockers } from './blockers.ts';
 import { sound } from './sound.ts';
 import type { Action, PlayView, Recap, View } from './types.ts';
-import { cardUrl, cardsOf, current, shown, standings, tally, type Shown } from './ui.ts';
+import { cardUrl, cardsOf, current, shown, standings, tally, verdictBeat, type Shown } from './ui.ts';
 import { cleanWord } from './word.ts';
 import './detective.css';
 
@@ -331,18 +331,21 @@ function Lobby(c: Ctx) {
 /* ---------- стіл ---------- */
 
 /** Нова подія зі знімків одного сокета: ключ змінився після першого рендеру (перший знімок не анімується). */
-function useFresh(key: string | number | null): boolean {
+/** Вердикт щойно прийшов: on, поки йде дріб жетонів і штамп (at + 1 с), stamped з миті штампа. Перший знімок і reduced motion
+ *  нічого не відкладають: вердикт уже стоїть. */
+function useVerdict(key: string | number | null, at: number) {
   const seen = useRef(key);
-  const [fresh, setFresh] = useState(false);
+  const [st, setSt] = useState({ on: false, stamped: true });
   useLayoutEffect(() => {
     if (seen.current === key) return;
     seen.current = key;
-    if (key === null) return setFresh(false);
-    setFresh(true);
-    const t = setTimeout(() => setFresh(false), 1600);
-    return () => clearTimeout(t);
+    if (key === null || calm()) return setSt({ on: false, stamped: true });
+    setSt({ on: true, stamped: false });
+    const t1 = setTimeout(() => setSt({ on: true, stamped: true }), at);
+    const t2 = setTimeout(() => setSt({ on: false, stamped: true }), at + 1000);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [key]);
-  return fresh;
+  return st;
 }
 
 function Table(c: Ctx & { endSession: () => void }) {
@@ -367,13 +370,20 @@ function Table(c: Ctx & { endSession: () => void }) {
 
   // звуки подій (spec 6.7, audio.ts): усі картки перевернулись, вердикт, кінець; окремі картки й голоси мовчать, твій хід стукає оболонка
   const plays = v.plays.length, votes = v.voted.length;
+  const stampT = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(stampT.current), []);
   const prev = useRef({ plays, votes, phase: v.phase, round: v.last?.round ?? -1, turn: v.turn });
   useEffect(() => {
     const p = prev.current;
     prev.current = { plays, votes, phase: v.phase, round: v.last?.round ?? -1, turn: v.turn };
     if (v.turn <= p.turn && plays === p.plays && votes === p.votes && v.phase === p.phase) return;
     if (v.phase === 'over' && p.phase !== 'over') return sound('end');
-    if ((v.last?.round ?? -1) > p.round && v.last) return sound('stamp');
+    // штамп звучить разом із картинкою, після дробу жетонів (verdictBeat), а не в мить знімка
+    if ((v.last?.round ?? -1) > p.round && v.last) {
+      const at = calm() ? 0 : verdictBeat(v.last, v.seats).at;
+      stampT.current = setTimeout(() => sound('stamp'), at);
+      return;
+    }
     if (v.phase === 'discuss' && p.phase === 'play') return sound('snap');
   }, [v.turn, plays, votes, v.phase]);
 
@@ -412,12 +422,14 @@ function Table(c: Ctx & { endSession: () => void }) {
     void send({ type: 'chooseWord', card: sel, word: clean });
   };
 
-  const verdict = useFresh(recap ? recap.round : null);
+  const beat = recap ? verdictBeat(recap, v.seats) : null;
+  const { on: verdict, stamped } = useVerdict(recap ? recap.round : null, beat?.at ?? 0);
   const name = (id: UserId | null | undefined) => who(id)?.name ?? '';
 
   // рядок статусу: коротко, без пояснень
   const status = (() => {
     if (v.phase === 'over') return v.over?.reason === 'few' ? S.dcOverFew : S.dcResults;
+    if (recap && v.phase === 'word' && !myTurn && !stamped) return S.dcVotes;
     if (recap && v.phase === 'word' && !myTurn) return recap.caught ? S.dcCaught(name(recap.conspirator)) : S.dcMissed(name(recap.conspirator));
     if (v.phase === 'word') return myTurn ? S.dcYourWord : S.dcSeeks(name(v.ap));
     if (v.phase === 'play') return myTurn ? S.dcYourTurn : S.dcPlays(name(cur));
@@ -458,7 +470,8 @@ function Table(c: Ctx & { endSession: () => void }) {
   }
 
   return (
-    <main className={`dc dc-play${verdict ? ' is-verdict' : ''}${glow ? ' is-glow' : ''}`} data-game="detective" data-phase={v.phase} data-role={v.role}>
+    <main className={`dc dc-play${verdict ? ' is-verdict' : ''}${glow ? ' is-glow' : ''}`} data-game="detective" data-phase={v.phase} data-role={v.role}
+      style={beat ? { '--dc-step': `${beat.step}ms`, '--dc-at': `${beat.at}ms` } as CSSProperties : undefined}>
       <h1 className="sr-only" tabIndex={-1}>{GAMES.detective.title}</h1>
       <header className="dc-strip">
         <div className="dc-strip__l">
@@ -535,6 +548,7 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
   const [a, b] = cardsOf(sh.plays, p);
   const x = r?.conspirator === p;
   const votes = r ? (tally(r)[p] ?? []) : [];
+  const order = r ? verdictBeat(r, v.seats).order : [];
   const d = r?.deltas[p];
   const voted = v.phase === 'vote' && v.voted.includes(p);
   const mine = v.phase === 'vote' && v.myVote === p;
@@ -551,7 +565,7 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
     </span>
     <span className="dc-dos__cards">{card(a, 1)}{card(b, 2)}</span>
     {(votes.length > 0 || mine) && <span className="dc-dos__tokens" aria-label={`${S.dcVotes}: ${votes.length || 1}`}>
-      {(mine ? [me] : votes).map((by) => { const vm = who(by); return <i key={by} className="dc-token" data-c={vm?.avatar.c} />; })}
+      {(mine ? [me] : votes).map((by) => { const vm = who(by); return <i key={by} className="dc-token" data-c={vm?.avatar.c} style={r ? { '--i': order.indexOf(by) } as CSSProperties : undefined} />; })}
     </span>}
     {x && <span className="dc-stamp" aria-label={S.dcStamp}>{S.dcStamp}</span>}
   </>;

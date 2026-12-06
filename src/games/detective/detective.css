@@ -196,12 +196,18 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
 .dc-dos.is-x .dc-dos__in{outline-color:var(--dc-amb)}
 .dc-stamp{position:absolute;left:50%;top:56%;translate:-50% -50%;rotate:-9deg;padding:6px 10px 5px;border:3px solid var(--dc-amb);border-radius:8px;background:var(--dc-wine);
   font:700 15px/1 var(--font-display);letter-spacing:.04em;text-transform:uppercase;color:var(--dc-amb);white-space:nowrap;pointer-events:none}
-.is-verdict .dc-stamp{animation:dc-stamp 420ms var(--ease-pop) 200ms backwards}
+.is-verdict .dc-stamp{animation:dc-stamp 420ms var(--ease-pop) var(--dc-at,200ms) backwards}
 @keyframes dc-stamp{from{opacity:0;transform:scale(1.8)}}
 .dc-play:has(.dc-plate.is-recap) .dc-dos:not(.is-x){opacity:.62}
-.dc-play.is-verdict:has(.dc-plate.is-recap) .dc-dos:not(.is-x){animation:dc-dim 420ms var(--ease-out) backwards}
+.dc-play.is-verdict:has(.dc-plate.is-recap) .dc-dos:not(.is-x){animation:dc-dim 420ms var(--ease-out) var(--dc-at,0ms) backwards}
 @keyframes dc-dim{from{opacity:1}}
-.is-verdict .dc-delta{animation:dc-drop var(--d-slow) var(--ease-pop) 520ms backwards}
+/* дріб вердикту (verdictBeat): досьє без голосів тьмяніють одразу, жетони падають по одному в порядку місць, пауза, штамп;
+   кільце змовника, решта досьє й дельти очок разом зі штампом */
+.dc-play.is-verdict:has(.dc-plate.is-recap) .dc-dos:not(.is-x):not(:has(.dc-token)){animation-delay:0ms}
+.is-verdict .dc-token{animation-delay:calc(300ms + var(--i,0) * var(--dc-step,320ms))}
+.is-verdict .dc-dos.is-x .dc-dos__in{animation:dc-ring 1ms linear var(--dc-at,0ms) backwards}
+@keyframes dc-ring{from{outline-color:transparent}}
+.is-verdict .dc-delta{animation:dc-drop var(--d-slow) var(--ease-pop) calc(var(--dc-at,200ms) + 300ms) backwards}
 
 /* рука: шість карток рядком; на телефоні прокручується вбік всередині себе, сторінка не їде */
 .dc-hand{scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom));margin:0 calc(-1*var(--page-pad));padding:4px var(--page-pad) 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity}
@@ -334,5 +340,5 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
   .dc-hand .dc-card{width:92px}
 }
 @media (prefers-reduced-motion:reduce){
-  .dc-token,.is-verdict .dc-stamp,.is-verdict .dc-delta,.dc-play.is-verdict .dc-dos,.dc-env__card.is-on{animation:none}
+  .dc-token,.is-verdict .dc-stamp,.is-verdict .dc-delta,.dc-play.is-verdict .dc-dos,.is-verdict .dc-dos.is-x .dc-dos__in,.dc-env__card.is-on{animation:none}
 }
