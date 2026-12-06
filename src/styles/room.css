@@ -238,6 +238,8 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 /* поруч з «←», пігулкою живої гри чи короною «Запросити» лише значком, знака немає: шапка влазить і на 375 */
 .app--game .mbar .invite .btn,.mbar.has-act .invite .btn{font-size:0;gap:0;padding:0 13px}
 .mbar.has-act .logo--mark{display:none}
+/* знак веде на головну: ціль тапу 44×44, малюнок той самий, 40 */
+.mbar a.logo--mark{height:44px;min-width:44px;padding:2px;background-origin:content-box;background-position:50% 50%}
 /* смуга зв’язку в грі на телефоні лягає на місце пігулки ходу: пігулка ховається під нею */
 @media (max-width:767px){.app.has-conn .turn{opacity:0}}
 .mbar .invite{height:44px;border-radius:12px;min-width:0;border:0;box-shadow:inset 0 0 0 1px var(--line),inset 0 -2px 0 rgb(0 0 0/.3)}   /* межа тінню: кнопка всередині лишається 44 px під палець */

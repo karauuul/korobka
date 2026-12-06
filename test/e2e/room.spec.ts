@@ -475,15 +475,15 @@ test('шапка телефону того, хто керує, на 320 і 375: 
   try {
     for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, id, name))());
     await expect(page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
-    await check('кімната', 4);   // «Запросити», чат, звук, я
+    await check('кімната', 5);   // знак (на головну), «Запросити», чат, звук, я
     await expect(page.locator('.dock .btn--primary')).toHaveText('Почати');   // ready, а не лише показані онлайн
     // док перші 500 мс тапів не бере (на завантаженій машині малюється пізніше), тож повтор, як у тесті меню корони
     await page.getByRole('button', { name: S.cnStart }).click();
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
-    await check('гра', 6);   // «←», корона, чат, звук; «Запросити» й фішка профілю в партії сховані, але в розмітці
+    await check('гра', 7);   // «← Кімната», корона, чат, звук; знак, «Запросити» й фішка профілю в партії сховані, але в розмітці
     await page.locator('.mbar .back').click();
     await expect(page.locator('main.launch')).toBeVisible();
-    await check('підгляд', 5);   // пігулка замість «←», «Запросити», чат, звук, я
+    await check('підгляд', 6);   // пігулка замість «←», знак, «Запросити», чат, звук, я
     await page.locator('.dock .live').click();
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
     await page.getByRole('button', { name: S.hostMenu }).click();
@@ -492,7 +492,7 @@ test('шапка телефону того, хто керує, на 320 і 375: 
     await page.waitForTimeout(600);
     await menu.getByRole('button', { name: S.endGameSure }).click();
     await expect(page.locator('dialog.res[open]')).toBeVisible();
-    await check('підсумки', 5);   // «←», чат, звук, я (і схована «Запросити»): корони в підсумках немає
+    await check('підсумки', 6);   // «←», чат, звук, я (і сховані знак та «Запросити»): корони в підсумках немає
   } finally {
     socks.forEach((s) => s.close());
     await page.context().close();
