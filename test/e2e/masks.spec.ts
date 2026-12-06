@@ -196,8 +196,8 @@ test('Бал масок: повна партія на 4, обмін під ст�
       for (const [x, m] of Object.entries(f)) if (x !== chair) expect(m).toBe(truth[x]);
     }
     await shot(c, '05-reveal');
-    // відкриття масок на слух (audio.ts snap) в усіх; оголошення й дукати мовчать
-    for (const [i, p] of all.entries()) await expect.poll(() => heard(p), p.name).toEqual([...before[i], 'snap']);
+    // відкриття масок на слух в усіх: перший переворот (snap) і печатка самозванцю (stamp); оголошення й дукати мовчать
+    for (const [i, p] of all.entries()) await expect.poll(() => heard(p), p.name).toEqual([...before[i], 'snap', 'stamp']);
     truth = {};
 
     // ---------- далі до півночі: кожен хід підглядання (вікно сили, якщо випало, закриває той, хто оголосив) ----------

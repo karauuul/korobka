@@ -37,6 +37,8 @@ type Who = (id: UserId | undefined | null) => MemberView | undefined;
 type Ctx = { v: View; room: RoomView; me: UserId; act: Act; who: Who; phone: boolean; err: string | null; sealed: boolean; skew: number };
 
 const isChair = (x: Spot) => x.startsWith('#');
+/** Відкриття заявників: крок між переворотами й пауза перед вердиктом (мс). */
+const REV_STEP = 450, REV_HOLD = 350;
 const name = (m: Mask) => S.mkMask[m];
 
 export default function Game({ view: v, room, me, send, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
@@ -79,8 +81,14 @@ function Purse({ n, cls = '' }: { n: number; cls?: string }) {
 }
 /** Картка маски: лицем донизу (back) чи догори. lift: піднята (справжній власник), x: самозванець. */
 function Card({ face, cls = '', label }: { face: Mask | null; cls?: string; label?: string }) {
+  // переворот в обидва боки: лицем угору його несе CSS (mk-flip на .is-face), назад сорочкою той самий оберт дзеркально
+  const el = useRef<HTMLSpanElement>(null), was = useRef(face);
+  useLayoutEffect(() => {
+    if (was.current && !face) A(el.current?.firstElementChild, [{ transform: 'perspective(600px) rotateY(-90deg)' }, { transform: 'none' }], { duration: 380, easing: EO });
+    was.current = face;
+  }, [face]);
   return (
-    <span className={`mk-card${face ? ' is-face' : ''} ${cls}`} data-m={face ?? undefined} style={face ? { '--mk-bg': ART[face].bg, '--mk-edge': ART[face].edge } as CSSProperties : undefined}
+    <span ref={el} className={`mk-card${face ? ' is-face' : ''} ${cls}`} data-m={face ?? undefined} style={face ? { '--mk-bg': ART[face].bg, '--mk-edge': ART[face].edge } as CSSProperties : undefined}
       role={label ? 'img' : undefined} aria-label={label}>
       <span className="mk-card__f"><MaskSvg m={face ?? 'back'} /></span>
     </span>
@@ -291,6 +299,11 @@ function Table({ c }: { c: Ctx }) {
   const [eyes, setEyes] = useState<Record<Spot, number>>({});
   const [flies, setFlies] = useState<Fly[]>([]);
   const [dance, setDance] = useState(0);
+  // відкриття заявників наживо: по одній масці з кроком REV_STEP, тим, хто заперечив, спершу, тому, хто оголосив, останнім;
+  // вердикт (обідки, «Справжній» / «Самозванець») лише після останнього перевороту й паузи. Перший знімок показує все одразу
+  const [rev, setRev] = useState<{ step: number; judged: boolean }>({ step: Infinity, judged: true });
+  const revT = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => revT.current.forEach(clearTimeout), []);
   const flyId = useRef(0);
   const purse = (p: Move['from']): Pos | null => {
     if (p === 'pot' || p === 'bank') {
@@ -322,7 +335,20 @@ function Table({ c }: { c: Ctx }) {
           if (e.mask === 'fox' && e.by === me && v.peek) setFlash((f) => ({ ...f, [v.peek!.spot]: { mask: v.peek!.mask, until: now + 2600 } }));
           else if (e.mask === 'fox' && e.target) setEyes((x) => ({ ...x, [e.target!]: now }));
           return;
-        case 'reveal': sfx.reveal(); wait = 420; return;
+        case 'reveal': {
+          const n = e.spots.length;
+          revT.current.forEach(clearTimeout);
+          if (still()) { sfx.reveal(); setRev({ step: Infinity, judged: true }); wait = 420; return; }
+          setRev({ step: 0, judged: false });
+          sfx.reveal();
+          const judge = (n - 1) * REV_STEP + 380 + REV_HOLD;
+          revT.current = [
+            ...Array.from({ length: n - 1 }, (_, k) => setTimeout(() => setRev((r) => ({ ...r, step: k + 1 })), (k + 1) * REV_STEP)),
+            setTimeout(() => { setRev({ step: Infinity, judged: true }); sfx.stamp(); }, judge),
+          ];
+          wait = judge + 300;   // дукати летять після печатки
+          return;
+        }
         case 'polonaise': setDance(now); return;
         case 'over': sfx.end(); return;
         case 'coins': {
@@ -361,7 +387,10 @@ function Table({ c }: { c: Ctx }) {
     return () => clearTimeout(t);
   }, [v.phase, v.turn, v.deadline, skew]);
 
-  const faceOf = (x: Spot): Mask | null => v.faces?.[x] ?? v.reveal?.shown.find((r) => r.spot === x)?.mask ?? flash[x]?.mask ?? null;
+  // черга відкриття: shown іде [той, хто оголосив, ...ті, хто заперечив]; відкриваємо заперечників спершу
+  const revOrder = (x: Spot) => { const i = v.reveal?.shown.findIndex((r) => r.spot === x) ?? -1; return i < 0 ? -1 : i === 0 ? v.reveal!.shown.length - 1 : i - 1; };
+  const waiting = (x: Spot) => { const k = revOrder(x); return k >= 0 && k > rev.step; };
+  const faceOf = (x: Spot): Mask | null => waiting(x) ? null : v.faces?.[x] ?? v.reveal?.shown.find((r) => r.spot === x)?.mask ?? flash[x]?.mask ?? null;
   const under = v.under, cxy = center();
   const actorId = v.phase === 'under' ? under?.by : v.phase === 'power' ? v.power?.owner : v.phase === 'claim' ? v.claim?.by : v.active;
   const cardW = box?.cw ?? 60;
@@ -376,7 +405,7 @@ function Table({ c }: { c: Ctx }) {
               <span className="mk-clock" role="img" aria-label={S.mkClockAria(clockOf(v))}><i className="i i-clock" /><b className="num">{clockOf(v)}</b></span>
               <span className="mk-pot" ref={potRef} role="img" aria-label={`${S.mkPot}: ${S.mkCoins(v.pot)}`}><i className="mk-pot__g" /><b className="num">{v.pot}</b></span>
             </div>
-            <Center c={c} />
+            <Center c={c} pending={!rev.judged} />
           </div>
         </div>
         {box && spots.map((x, i) => {
@@ -389,7 +418,7 @@ function Table({ c }: { c: Ctx }) {
           const dx = u ? cxy.x + (under!.by === x ? -cardW * 0.55 : cardW * 0.55) - cc.x : 0;
           // телефон: нижче центру, годинник і скарбничка над ними; десктоп: посередині смуги між годинником і скарбничкою
           const dy = u ? cxy.y + (box.phone ? cardW * 1.25 : 0) - cc.y : 0;
-          const r = v.reveal?.shown.find((s) => s.spot === x);
+          const r = rev.judged ? v.reveal?.shown.find((s) => s.spot === x) : undefined;
           const st: CSSProperties = { transform: `translate(${p.x}px,${p.y}px)`, '--ux': `${dx}px`, '--uy': `${dy}px` } as CSSProperties;
           const can = choosing === 'spot' ? x !== me : choosing === 'player' ? !isChair(x) && x !== me : false;
           const answered = v.phase === 'claim' && v.claim && !isChair(x) ? v.claim.answers[x] : undefined;
@@ -449,7 +478,7 @@ function Flyer({ f, done }: { f: Fly; done: () => void }) {
 }
 
 /** Центр столу: оголошення з таймером, відкриття, сила, підглянуте Лисом, показ. */
-function Center({ c }: { c: Ctx }) {
+function Center({ c, pending }: { c: Ctx; pending: boolean }) {
   const { v, me, who, skew } = c;
   const nick = (id: UserId | null | undefined) => (id ? who(id)?.name ?? '' : '');
   if (v.phase === 'show') return <div className="mk-mid"><span className="mk-mid__t">{S.mkShow}</span>{v.deadline !== null && <Timer deadline={v.deadline} skew={skew} total={15_000} />}</div>;
@@ -482,6 +511,13 @@ function Center({ c }: { c: Ctx }) {
     const owner = v.reveal ? v.reveal.owner : pw && ('owner' in pw ? pw.owner : pw.by);
     const o = owner ? who(owner) : undefined;
     const lp = lastPower?.kind === 'power' ? lastPower : null;
+    // маски ще відкриваються: справжнього не називаємо раніше за обідки на столі
+    if (v.reveal && pending) return (
+      <div className="mk-mid mk-mid--done" key={`d${v.turn}`}>
+        <Card face={claimed} cls="mk-mid__card" label={name(claimed)} />
+        <div className="mk-mid__side"><i className="spark spark--load" aria-hidden="true" /></div>
+      </div>
+    );
     return (
       <div className="mk-mid mk-mid--done" key={`d${v.turn}`}>
         <Card face={claimed} cls="mk-mid__card" label={name(claimed)} />

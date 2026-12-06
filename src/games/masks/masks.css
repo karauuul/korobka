@@ -18,7 +18,7 @@
 .mk-card__f svg{width:118%;height:auto;flex:none}
 .mk-card:not(.is-face) .mk-card__f svg{width:100%;height:100%}
 .mk-card.is-face .mk-card__f{animation:mk-flip 380ms var(--ease-out) both}
-@keyframes mk-flip{0%{transform:scaleX(.04);opacity:.4}100%{transform:none;opacity:1}}
+@keyframes mk-flip{0%{transform:perspective(600px) rotateY(90deg)}100%{transform:none}}   /* справжній оберт; назад сорочкою дзеркально (Card) */
 .mk-card.is-true{transform:translateY(-6px);transition:transform var(--d-slow) var(--ease-pop)}
 .mk-card.is-true .mk-card__f{outline:2.5px solid #ffc24a;outline-offset:2px}
 .mk-card.is-false .mk-card__f{outline:2.5px solid var(--danger);outline-offset:2px}
@@ -210,7 +210,8 @@
 .mk-spot.is-up .mk-said{top:calc(var(--sh) - var(--cw)*4/3 - 12px)}
 .mk-said.is-yes{background:var(--acc);border-color:transparent;color:var(--on-acc)}
 .mk-said.is-true{background:#ffc24a;border-color:transparent;color:var(--ink)}
-.mk-said.is-false{background:var(--s3);color:var(--danger)}
+.mk-said.is-false{background:var(--s3);color:var(--danger);rotate:-7deg;animation:mk-stamp 210ms var(--ease-out) backwards}   /* печатка самозванцю падає */
+@keyframes mk-stamp{from{scale:1.6;opacity:0}}
 .mk-ok{position:absolute;top:-8px;right:calc((var(--sw) - var(--cw))/2 - 10px);--s:16px;width:24px;height:24px;border-radius:50%;background:var(--ok);color:var(--ink);mask:none;
   display:grid;place-items:center}
 .mk-ok::after{content:"";width:14px;height:14px;background:currentColor;mask:var(--i) center/contain no-repeat}
