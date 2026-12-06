@@ -1166,9 +1166,11 @@ async function pickGame(game: GameId) {
     await fetch(`/api/rooms/${room.id}/pick`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game }), signal: AbortSignal.timeout(8000),
     });
-  } catch { /* мережа: наступний boot поверне спільну гру */ }
+  } catch { /* мережа: нижче плита однаково повертається до спільної гри */ }
   if (picking === game) picking = null;
-  void refresh(true);
+  // відмова (посеред партії IN_SESSION) чи мережа: boot може не змінитись, тож плита звіряється зі спільною грою й без нього
+  await refresh(true);
+  followPick();
 }
 /** У кімнаті плита гри показує спільну гру: у решти завжди, у того, хто керує, коли він не гортає всі ігри. */
 function followPick() {

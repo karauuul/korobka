@@ -91,11 +91,11 @@ class Bot {
   profile(avatar: Avatar = AV, name = this.name) { return this.http('POST', '/api/profile', { name, avatar }); }
 
   /** Відкриває сокет; повертає сам бот, без очікування. */
-  open(id = room, origin = base()) {
+  open(id = room, origin = base(), home = false) {
     this.room = null;
     this.closed = null;
     this.bye = false;
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?room=${id}`, { headers: { cookie: this.cookie }, origin });
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws?room=${id}${home ? '&home=1' : ''}`, { headers: { cookie: this.cookie }, origin });
     this.ws = ws;
     ws.on('message', (d) => {
       this.raws.push(String(d));
@@ -957,6 +957,43 @@ test('корона: після рестарту в того, хто керува
     await G.until((x) => x.hostId === O.me && x.ownerId === O.me, 'корона у власника');
   } finally {
     [O, S, G].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+// Сокет головної (decisions-log 2026-12-06): присутній для всіх і в підготовці за столом; посеред партії не за столом, але корону
+// не губить; без членства головна кімнату не відкриває.
+test('сокет головної: присутність, стіл лише поза партією, корона за живим сокетом', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const clock = fakeClock(), grace = 30_000;
+  const srv = await start({ port: 0, dataDir, games: { codenames: fake }, hostGrace: grace, clock });
+  port = srv.port;
+  const [O, S, G, X] = ['Власник', 'Заступник', 'Гість', 'Чужий'].map((n) => new Bot(n));
+  try {
+    for (const b of [O, S, G, X]) await b.profile();
+    ({ id: room, code } = (await O.http('POST', '/api/rooms')).body);
+    // чужий не стає учасником через головну
+    X.open(room, base(), true);
+    assert.equal(await X.closeCode(), CLOSE.NO_ROOM);
+    for (const b of [O, S, G]) await b.connect();
+    // заступник іде з кімнати на головну: для решти присутній і в підготовці за столом
+    S.ws!.close();
+    await poll(() => !sockets(srv, S).length, 'close-подія S');
+    await S.open(room, base(), true).until(() => true);
+    clock.advance(6000);   // довше за grace столу (5 с): присутність тримає саме сокет головної
+    S.ws!.send(JSON.stringify({ t: 'hb' }));
+    await G.until((x) => x.members.every((m) => m.online && m.live), 'усі присутні й за столом у підготовці');
+    // партія: головна не за столом (live), але присутня (online)
+    ok(await O.act('start'));
+    await G.until((x) => !G.member(S).live && G.member(S).online, 'посеред партії головна присутня, але не за столом');
+    // власник пішов довше за запас: корона в заступника на головній, а не в гостя за столом
+    O.ws!.close();
+    await poll(() => !sockets(srv, O).length, 'close-подія O');
+    clock.advance(grace + 50);
+    await G.until((x) => x.hostId === S.me, 'корона в заступника на головній');
+  } finally {
+    [O, S, G, X].forEach((b) => b.ws?.close());
     await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }

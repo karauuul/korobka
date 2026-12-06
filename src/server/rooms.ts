@@ -127,7 +127,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (r.ownerId && near(r, r.ownerId, now, hostGrace)) return r.ownerId;
     const kept = r.host ?? r.ownerId;
     if (now - bootAt < hostGrace && kept && r.members.has(kept)) return kept;
-    return byJoined(r).find((u) => u !== r.ownerId && online(r, u, now)) ?? r.ownerId ?? '';
+    // корону бере будь-який живий сокет (і головна), а не лише той, що за столом: хто на головній посеред партії, корону не губить
+    return byJoined(r).find((u) => u !== r.ownerId && near(r, u, now, GRACE)) ?? r.ownerId ?? '';
   }
 
   /** Однакові ніки: «Іван 2» (v1 р. 19). Найдавніший за joinedAt лишає нік без суфікса. */
@@ -357,7 +358,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     db.removeMember(r.id, u);
     if (r.ownerId === u) {
       const now = clock.now();
-      r.ownerId = byJoined(r).find((x) => online(r, x, now)) ?? null;
+      r.ownerId = byJoined(r).find((x) => near(r, x, now, GRACE)) ?? null;
       ownerMoved(r);
     }
     commit(r);
