@@ -11,7 +11,6 @@ export const masks = {
   mkClock: 'Північ',
   mkClockAria: (t: string) => `Годинник балу ${t}`,
   mkPlayers: 'За столом',
-  mkSit: 'Сісти',
   mkStand: 'Дивитися',
   mkToTable: 'За стіл',
   mkJoin: 'Сісти за стіл',

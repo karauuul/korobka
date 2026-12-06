@@ -291,6 +291,14 @@ test('Змовник: коротка партія на 5 до підсумків
     const [host, olia] = all;
     await expect(olia.page.locator('.hold__t')).toHaveText('Запускає Іван');
     await expect(olia.page.getByRole('button', { name: 'Почати' })).toHaveCount(0);
+    // хто встав з-за столу, сідає назад з вільного місця: «Сісти» на сторінці одне, у доці лише «Дивитися» (скрін власника 06.12:
+    // «Сісти» стояло і в плитці, і в доці). Ліна сидить останньою, тож порядок за столом той самий
+    const lina = all[4];
+    await lina.page.locator('.dc-dock').getByRole('button', { name: 'Дивитися' }).click();
+    await expect(lina.page.getByRole('button', { name: /Сісти/ })).toHaveCount(1);
+    await expect(lina.page.locator('.dc-dock').getByRole('button', { name: 'Дивитися' })).toHaveCount(0);
+    await lina.page.locator('button.dc-place--free').click();
+    for (const p of all) await expect(p.page.locator('.dc-places > li:not(.is-free)')).toHaveCount(5);
     await host.page.getByRole('radio', { name: 'Коротка' }).click();
     for (const p of all) await expect(p.page.locator('.dc-len__n')).toHaveText('5 раундів');
     await shot(host, 'lobby-host');

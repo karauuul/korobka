@@ -257,6 +257,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
   .mbar .invite .code-inline{padding:0 9px}
   .app--game .mbar .invite .code-inline,.mbar.has-act .invite .code-inline{display:none}
   .mbar.has-act .logo--mark{display:none}   /* лобі: «←», корона, посилання, звук і я в 296 px */
+  .app:has(.btn--more) .mbar.has-act .invite,.app--game:has(.btn--more) .mbar .invite{display:none}   /* код тут схований, а «Запросити» вже в доці */
 }
 
 /* Нік з дедуп-хвостом « 2» (ui.tsx Nick): обрізається основа, номер лишається видно; батько тримає ширину й ellipsis для звичайних ніків */

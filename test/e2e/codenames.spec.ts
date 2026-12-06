@@ -293,7 +293,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // пігулка живої гри на місці «←» і головної дії: стан партії від гри, хвилини партії поруч
     const live = cap2.page.locator('.live--lg');
     await expect(live).toHaveText(new RegExp(`^${first === 'a' ? 'Хід помаранчевих' : 'Хід синіх'} · \\d+ хв$`));
-    await expect(cap2.page.locator('.live:not(.live--lg)')).toHaveAttribute('data-tone', first);
+    await expect(live).toHaveAttribute('data-tone', first);   // у шапці телефону дубля-крапки вже немає, тон несе велика
     await hide(cap2, true);
     await hide(g2, true);
     await g1.page.keyboard.press('e');   // E: «Завершити хід» (spec 4.9)

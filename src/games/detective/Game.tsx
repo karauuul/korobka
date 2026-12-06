@@ -28,7 +28,7 @@ type Ctx = {
 /** Картка на весь екран: що показати й чий підпис. */
 type Zoom = { card: string; caption: string; from: Element | null };
 
-const MIN = GAMES.detective.min;
+const MIN = GAMES.detective.min, MAX = GAMES.detective.max;
 const upper = (w: string) => w.toLocaleUpperCase('uk');
 
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick }: GameProps<View, Action>) {
@@ -230,7 +230,9 @@ function Lobby(c: Ctx) {
 
   const start = <button className="btn btn--primary" type="button" disabled={!!block} onClick={() => act({ type: 'start' })}>{!block && <i className="i i-play" />}{label}</button>;
   const shuffle = <button className="btn btn--secondary btn--icon" type="button" aria-label={S.dcShuffle} title={S.dcShuffle} onClick={() => act({ type: 'shuffleSeats' })}><i className="i i-shuffle" /></button>;
-  const mine = !ro && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', on: !seated })}>{seated ? S.dcWatch : S.dcSeat}</button>;
+  // «Сісти» живе лише на вільному місці за столом (скрін власника 06.12: те саме «Сісти» стояло і в плитці, і в доці); у доці лише «Дивитися»
+  const sit = !seated && !ro && v.seats.length < MAX;
+  const mine = !ro && seated && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', on: false })}>{S.dcWatch}</button>;
 
   return (
     <main className="dc dc-lobby" data-game="detective" data-phase={ro ? 'peek' : 'setup'}>
@@ -280,9 +282,9 @@ function Lobby(c: Ctx) {
               </li>
             );
           })}
-          {Array.from({ length: free }, (_, i) => (
+          {Array.from({ length: Math.max(free, sit ? 1 : 0) }, (_, i) => (
             <li key={`free${i}`} className="is-free">
-              {!seated && !ro && i === 0
+              {sit && i === 0
                 ? <button className="dc-place dc-place--free" type="button" onClick={() => act({ type: 'seat', on: true })}><span className="dc-place__i num">{v.seats.length + i + 1}</span><span className="dc-place__slot"><i className="i i-plus" /></span><span className="dc-place__n">{S.dcSeat}</span></button>
                 : <div className="dc-place dc-place--free"><span className="dc-place__i num">{v.seats.length + i + 1}</span><span className="dc-place__slot" /><span className="dc-place__n">{S.dcFree}</span></div>}
             </li>

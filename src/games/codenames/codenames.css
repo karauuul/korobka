@@ -161,7 +161,7 @@ li.place--free{width:auto}
 .role .av-wrap{--bs:18px}
 .role__t{display:flex;align-items:center;gap:8px;min-width:0}
 .role__t b{font-weight:600;color:var(--tc-t,var(--t1))}
-.role__t span{text-transform:lowercase}
+.role__t b+span{text-transform:lowercase}   /* «Сині · підказуєш»; глядач без команди лишається «Дивишся» з великої */
 .role__t b+span::before{content:"·";color:var(--t3);margin-right:8px}
 .starts{display:inline-flex;align-items:center;gap:10px;min-width:0;height:48px;padding:0 6px;font:500 15px/1 var(--font-body);color:var(--t2);white-space:nowrap}
 .starts>span{overflow:hidden;text-overflow:ellipsis}

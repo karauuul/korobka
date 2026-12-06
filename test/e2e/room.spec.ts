@@ -64,12 +64,14 @@ test('кімната на двох: посилання, живий профіл�
     await expect(p.locator('.lob-dock .btn--more')).toBeEnabled();
     await expect(p.locator('.lob-dock .btn--more')).toHaveText('Запросити+2');
   }
-  // «Запросити» в шапці копіює посилання на кімнату
-  const invite = host.locator('.bar .invite .btn');
+  // «Запросити +2» у доці копіює посилання на кімнату; у шапці поки лише код, без другої такої самої кнопки (скрін власника 06.12)
+  await expect(host.locator('.bar .invite .btn')).toBeHidden();
+  await expect(host.locator('.bar .code-inline')).toBeVisible();
+  const invite = host.locator('.lob-dock .btn--more');
   await copied(host, true);
   await invite.click();
   await expect(invite.locator('.i-check')).toHaveCount(1);
-  await expect(host.locator('.bar .invite [role="status"]')).toHaveText('Скопійовано');
+  await expect(host.locator('.lob-dock [role="status"]')).toHaveText('Скопійовано');
   expect(await copied(host)).toBe(url);
 
   // меню гравця з його місця: той, хто керує, передає керування; запуск переходить до гостя
@@ -479,6 +481,7 @@ test('шапка телефону того, хто керує, на 320 і 375: 
     for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, id, name))());
     await expect(page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
     await check('кімната', 5);   // знак (на головну), «Запросити», чат, звук, я
+    await expect(page.locator('.mbar .invite .btn')).toBeVisible();   // людей досить: док «Почати», посилання повернулось у шапку
     await expect(page.locator('.dock .btn--primary')).toHaveText('Почати');   // ready, а не лише показані онлайн
     // док перші 500 мс тапів не бере (на завантаженій машині малюється пізніше), тож повтор, як у тесті меню корони
     await page.getByRole('button', { name: S.cnStart }).click();
