@@ -189,7 +189,6 @@
 .app--game .invite{display:none}
 .app--game.app--launch .invite{display:inline-flex}   /* у лобі ще кличуть людей */
 @media (min-width:768px) and (max-width:1023px){
-  .capsule__back{width:var(--h);padding:0;gap:0;font-size:0}
   .invite .btn{font-size:0;gap:0;padding:0 11px}
   .me-chip{padding:0 6px}
   .me-chip__t{display:none}

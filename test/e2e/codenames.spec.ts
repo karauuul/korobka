@@ -413,7 +413,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // гість без кнопок: замість них чип з короною того, хто вирішує (spec 2.7)
     for (const p of all.filter((x) => x !== host)) {
       await expect(p.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
-      await expect(p.page.getByRole('button', { name: 'У кімнату' })).toHaveCount(0);
+      await expect(p.page.getByRole('button', { name: 'До кімнати' })).toHaveCount(0);
       await expect(p.page.locator('.res__hold')).toHaveText(`Вирішує ${host.name}`);
     }
     await expect(host.page.locator('.res__hold')).toHaveCount(0);
