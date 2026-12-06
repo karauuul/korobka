@@ -1304,7 +1304,7 @@ if (directRules) {
   openRules(directRules, null, () => {
     if (location.pathname.startsWith('/rules/')) history.replaceState(null, '', '/');
     document.title = 'коробка';
-  });
+  }, { topic: decodeURIComponent(location.hash.slice(1)) || undefined });   // /rules/codenames#tries: одразу ця відповідь
 }
 if (!seen && !directRules) {
   const parts = [...$$('.ps, .pm', peopleBox), $('#slot'), ...$$('.gbody > :not([hidden])', gamesBox)];

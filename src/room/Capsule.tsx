@@ -13,12 +13,25 @@ import { ChatBtn } from './Chat.tsx';
 import { hostActionsOf } from './games.ts';
 import type { GameStatus, HostAction, PlayerAction } from './game-props.ts';
 import { send } from './net.ts';
+import { get } from './store.ts';
 import { Av, Invite, Live, Nick, Sound, Who, anchorOf, cls, lightDismiss, menuable, shut, softCancel, useMedia, useMenu, type Anchor } from './ui.tsx';
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. crown: лише в того, хто керує, поки йде сесія.
  *  live: стан сесії, поверх якої людина дивиться на кімнату (пігулка замість «←», ret повертає в гру). */
 type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolean; offline: boolean; restarting: boolean; regained: boolean; back: () => void; openProfile: () => void;
   crown?: (at: Anchor) => void; fresh: readonly UserId[]; live?: GameStatus; ret: () => void };
+
+/** Правила посеред партії для всіх (у лобі вони в рядку гри): забув правило, тап, шторка поверх столу, гра під нею йде далі. */
+/** Шапка memo і на хід не перемальовується, тож view для «Зараз» береться зі стору в мить натиску. */
+const RulesBtn = ({ game }: { game: GameId }) => (
+  <a className="btn btn--secondary btn--icon btn--sm rules-btn" href={`/rules/${game}`} aria-label={S.rules} title={S.rules}
+    onClick={(e) => {
+      if (!plainClick(e)) return;
+      e.preventDefault();
+      const st = get();
+      openRules(game, e.currentTarget, undefined, { view: st.room?.session?.view, me: st.me?.id });
+    }}><i className="i i-rules" /></a>
+);
 
 /** Корона в шапці: відкриває меню «Керування» від себе. */
 const Crown = ({ open }: { open: (at: Anchor) => void }) => (
@@ -63,6 +76,7 @@ function sameBar(a: Props, b: Props) {
   return a.room.id === b.room.id && a.room.code === b.room.code
     && a.me.name === b.me.name && a.me.avatar.c === b.me.avatar.c && a.me.avatar.s === b.me.avatar.s && a.me.avatar.p === b.me.avatar.p
     && a.inGame === b.inGame && a.offline === b.offline && a.restarting === b.restarting && a.regained === b.regained
+    && a.room.session?.game === b.room.session?.game
     && a.back === b.back && a.openProfile === b.openProfile && a.crown === b.crown && a.ret === b.ret
     && a.live?.tone === b.live?.tone && a.live?.text === b.live?.text
     && subKey(a.room, a.inGame) === subKey(b.room, b.inGame);
@@ -81,6 +95,7 @@ export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, re
         <span className="capsule__sep" />
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
       </div>
+      {inGame && room.session && <RulesBtn game={room.session.game} />}
       <ChatBtn />
       <Sound />
       <div className="me-chip">
@@ -96,7 +111,7 @@ export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, re
 export const MBar = memo(function MBar({ room, me, inGame, offline, restarting, regained, back, openProfile, crown }: Props) {
   const connOn = offline || restarting || regained;
   return (
-    <header className={cls('bar mbar', crown && 'has-act')}>
+    <header className={cls('bar mbar', crown && 'has-act', offline && 'is-off')}>
       {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /><span className="back__t" aria-hidden="true">{S.room}</span></button>}
       {/* пігулки живої гри в шапці телефону немає: у підгляді вона вже стоїть великою кнопкою в доку, а в шапці була тьмяною
           крапкою без підпису поруч зі стрілкою «Головна» без підпису (обхід 06.12) */}
@@ -108,6 +123,7 @@ export const MBar = memo(function MBar({ room, me, inGame, offline, restarting, 
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
       </span>
+      {inGame && room.session && <RulesBtn game={room.session.game} />}
       <ChatBtn />
       <Sound />
       <button className="me-btn" type="button" aria-label={S.profileOf(me.name)} onClick={openProfile}><Av a={me.avatar} /></button>
@@ -163,7 +179,8 @@ export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; 
         if (!plainClick(e)) return;
         e.preventDefault();
         const ret = (at.el.isConnected ? at.el : at.find?.()) as HTMLElement | null;
-        shut(ref.current, () => openRules(game, ret));
+        const st = get();
+        shut(ref.current, () => openRules(game, ret, undefined, { view: st.room?.session?.view, me: st.me?.id }));
       }}><i className="i i-rules" />{S.rules}</a>
     </dialog>
   );

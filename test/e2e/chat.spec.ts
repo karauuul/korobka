@@ -78,7 +78,7 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     for (const p of all) await expect(p.page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
     for (const p of all) await expect(btn(p)).toBeVisible();
 
-    // реакція: Оля з телефона, інші бачать емодзі над її фішкою, і злітає воно саме з неї
+    // реакція: Оля з телефона, інші бачать наліпку над її фішкою, і злітає воно саме з неї
     await open(olia);
     await shot(olia, 'chat-01-lobby-sheet');
     await hush(all);
@@ -89,24 +89,24 @@ test('чат і реакції столу: лобі й партія, 4 конт�
       w.pops = [];
       new MutationObserver((ms) => {
         for (const m of ms) for (const n of m.addedNodes) {
-          if (!(n instanceof HTMLElement) || !n.matches('.tfx__r')) continue;
+          if (!(n instanceof HTMLElement) || !n.matches('.tfx__at')) continue;
           const av = [...document.querySelectorAll('.place')].find((x) => x.textContent?.includes('Оля'))?.querySelector('[data-who]')?.getBoundingClientRect();
-          w.pops.push({ t: n.textContent ?? '', x: parseFloat(n.style.left), l: av?.left ?? NaN, r: av?.right ?? NaN });
+          w.pops.push({ t: n.querySelector('.tfx__r')?.getAttribute('data-r') ?? '', x: parseFloat(n.style.left), l: av?.left ?? NaN, r: av?.right ?? NaN });
         }
       }).observe(document.body, { childList: true, subtree: true });
     })));
-    await olia.page.getByRole('button', { name: 'Реакція 🔥' }).click();
+    await olia.page.getByRole('button', { name: 'Реакція вогонь' }).click();
     await Promise.all([host, marko].map(async (p) => {
-      const pop = p.page.locator('.tfx__r', { hasText: '🔥' });
+      const pop = p.page.locator('.tfx__r[data-r="вогонь"]');
       const at = await (await p.page.waitForFunction(() => (window as unknown as { pops: { t: string; x: number; l: number; r: number }[] }).pops
-        .find((x) => x.t.includes('🔥')), undefined, { timeout: 10_000 })).jsonValue() as { x: number; l: number; r: number };
+        .find((x) => x.t === 'вогонь'), undefined, { timeout: 10_000 })).jsonValue() as { x: number; l: number; r: number };
       expect(at.x, `${p.name}: реакція над фішкою Олі`).toBeGreaterThanOrEqual(at.l);
       expect(at.x).toBeLessThanOrEqual(at.r);
-      await expect(pop).toHaveCount(0, { timeout: 3000 });   // тане за 1.5 с
+      await expect(pop).toHaveCount(0, { timeout: 3000 });   // тане за 1.7 с
     }));
     // кілька поспіль розходяться, не лягають одна на одну
     await olia.page.evaluate(() => { for (const b of [...document.querySelectorAll<HTMLButtonElement>('.chat__e')].slice(0, 3)) b.click(); });   // три тапи поспіль
-    // центр, а не лівий край: емодзі посеред анімації масштабу, і край зсувається від scale, а центр лише від зсуву віяла.
+    // центр, а не лівий край: наліпка посеред анімації масштабу, і край зсувається від scale, а центр лише від зсуву віяла.
     // Усі три одним знімком, щойно з’явились, і з межею часу: живуть 1.5 с
     const xs = await (await host.page.waitForFunction(() => {
       const es = [...document.querySelectorAll('.tfx__r')];
@@ -233,13 +233,21 @@ test('чат і реакції столу: лобі й партія, 4 конт�
         return r.width > 0 && top && e.contains(top) ? [] : [`${sel}: ${Math.round(r.left)}+${Math.round(r.width)} під ${top?.tagName}.${top?.className}`];
       })), { message: `${p.name}: шапка з панеллю` }).toEqual([]);
     }
-    await olia.page.getByRole('button', { name: 'Реакція 👏' }).click();
-    await expect(host.page.locator('.tfx__r', { hasText: '👏' })).toHaveCount(1);
+    await olia.page.getByRole('button', { name: 'Реакція браво' }).click();
+    await expect(host.page.locator('.tfx__r[data-r="браво"]')).toHaveCount(1);
     await shot(host, 'chat-06-game-panel');
     await shot(marko, 'chat-06-game-panel');
     await shot(olia, 'chat-06-game-sheet');
     await olia.page.getByRole('button', { name: 'Закрити' }).click();
     await shot(olia, 'chat-07-game-phone');
+    // клавіша 4 поза полем кидає «вогонь», у полі чату це просто цифра
+    await host.page.locator('.chat__in').fill('');
+    await host.page.locator('.chat__in').press('4');
+    await expect(host.page.locator('.chat__in')).toHaveValue('4');
+    await host.page.locator('.chat__in').fill('');
+    await host.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await host.page.keyboard.press('4');
+    await expect(marko.page.locator('.tfx__r[data-r="вогонь"]')).toHaveCount(1);
 
     // перепідключення: Марко без мережі пропускає повідомлення, після повернення історія з ним і лічильник
     await marko.page.keyboard.press('Escape');

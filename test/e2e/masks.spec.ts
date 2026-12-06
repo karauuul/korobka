@@ -91,7 +91,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
     await host.page.locator('.mk-lobby a[href="/rules/masks"]').click();
     const sheet = host.page.locator('dialog.rs[open]');
     await expect(sheet.locator('.rs__title')).toHaveText('Бал масок');
-    await expect(sheet).toContainText(`${S.mkMask.owl}:`);
+    await expect(sheet.locator('.rs__mt b').getByText(S.mkMask.owl, { exact: true })).toBeVisible();
     await host.page.keyboard.press('Escape');
     await expect(host.page.locator('dialog.rs')).toHaveCount(0);
     await host.page.getByRole('radio', { name: '22:00' }).click();

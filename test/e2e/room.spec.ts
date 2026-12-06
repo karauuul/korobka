@@ -486,7 +486,7 @@ test('шапка телефону того, хто керує, на 320 і 375: 
     // док перші 500 мс тапів не бере (на завантаженій машині малюється пізніше), тож повтор, як у тесті меню корони
     await page.getByRole('button', { name: S.cnStart }).click();
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
-    await check('гра', 7);   // «← Кімната», корона, чат, звук; знак, «Запросити» й фішка профілю в партії сховані, але в розмітці
+    await check('гра', 8);   // «← Кімната», корона, правила, чат, звук; знак, «Запросити» й фішка профілю в партії сховані, але в розмітці
     await page.locator('.mbar .back').click();
     await expect(page.locator('main.launch')).toBeVisible();
     await check('підгляд', 5);   // «← Головна», «Запросити», чат, звук, я; пігулка лише великою в доці (у шапці була дублем без підпису)
@@ -498,7 +498,7 @@ test('шапка телефону того, хто керує, на 320 і 375: 
     await page.waitForTimeout(600);
     await menu.getByRole('button', { name: S.endGameSure }).click();
     await expect(page.locator('dialog.res[open]')).toBeVisible();
-    await check('підсумки', 6);   // «←», чат, звук, я (і сховані знак та «Запросити»): корони в підсумках немає
+    await check('підсумки', 7);   // «←», правила, чат, звук, я (і сховані знак та «Запросити»): корони в підсумках немає
   } finally {
     socks.forEach((s) => s.close());
     await page.context().close();

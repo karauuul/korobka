@@ -2,7 +2,7 @@
 // рендер, а кожна зміна перемальовує гру). Рядки й непрочитане це стан; реакції й бульбашки це події для шару над столом.
 import { useSyncExternalStore } from 'react';
 import { play } from '../shared/audio.ts';
-import { CHAT_KEEP, RATE, allow } from '../shared/chat.ts';
+import { CHAT_KEEP, RATE, allow, type Status } from '../shared/chat.ts';
 import type { ChatLine, UserId } from '../shared/protocol.ts';
 import { send } from './net.ts';
 import { get } from './store.ts';
@@ -14,6 +14,8 @@ const subs = new Set<() => void>();
 const set = (p: Partial<Chat>) => { state = { ...state, ...p }; for (const f of subs) f(); };
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const useChat = () => useSyncExternalStore(subscribe, () => state);
+/** Лише відкритість: бульбашкам столу не треба перемальовуватись на кожен рядок. */
+export const useChatOpen = () => useSyncExternalStore(subscribe, () => state.open);
 export const chatState = () => state;
 
 export type Fx = { t: 'react'; by: UserId; e: number } | { t: 'line'; line: ChatLine };
@@ -55,4 +57,40 @@ export async function say(text: string): Promise<'ok' | 'slow' | 'fail'> {
   if (!allow(sent.say, Date.now(), RATE.say)) return 'slow';
   const a = await send({ t: 'chat.say', text });
   return a.ok ? 'ok' : a.code === 'SLOW' ? 'slow' : 'fail';
+}
+
+// ---------- статуси біля фішок (читає правила, пише) ----------
+let statuses = new Map<UserId, Status>();
+const stSubs = new Set<() => void>();
+const stSet = (next: Map<UserId, Status>) => { statuses = next; for (const f of stSubs) f(); };
+const stSubscribe = (f: () => void) => { stSubs.add(f); return () => { stSubs.delete(f); }; };
+/** Усі статуси столу (крім мого): шар над столом малює наліпки біля фішок. */
+export const useStatuses = () => useSyncExternalStore(stSubscribe, () => statuses);
+export function statusAll(all: [UserId, Status][]) {
+  const me = get().me?.id;
+  stSet(new Map(all.filter(([u]) => u !== me)));
+  // після перепідключення сервер нашого статусу не пам’ятає (сокет інший): ставимо знову
+  if (own) void send({ t: 'chat.status', s: own });
+}
+export function status(by: UserId, s: Status | null) {
+  const next = new Map(statuses);
+  if (s) next.set(by, s);
+  else next.delete(by);
+  stSet(next);
+}
+
+let own: Status | null = null, ownReq: Status | null = null, ownT: ReturnType<typeof setTimeout> | undefined;
+/** Мій статус: правила важливіші за «пише» (правила закрили, а поле ще з текстом: знову «пише»). Зміни злипаються за 250 мс. */
+const wants = { rules: false, typing: false };
+export function setMine(k: Status, on: boolean) {
+  wants[k] = on;
+  const next = wants.rules ? 'rules' : wants.typing ? 'typing' : null;
+  if (next === ownReq) return;   // кожна літера каже «пишу» знову: таймер не скидаємо, інакше під час набору статус не йде
+  ownReq = next;
+  clearTimeout(ownT);
+  ownT = setTimeout(() => {
+    if (ownReq === own) return;
+    own = ownReq;
+    void send({ t: 'chat.status', s: own });
+  }, 250);
 }

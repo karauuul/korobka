@@ -56,13 +56,13 @@
 .mk-place__s{align-self:start;font:500 13px/1 var(--font-body);color:var(--t2)}
 .mk-cup{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
 .mk-cup .i{--s:14px;color:var(--t3)}
-.mk-place--free{background:none;border-style:dashed;border-color:var(--line-2);color:var(--t2)}
+.mk-place--free{background:var(--sock-bg);border-color:transparent;box-shadow:var(--sock);color:var(--t2)}
 .mk-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mk-place--free .mk-place__n{grid-row:1/3;align-self:center;font-size:15px;white-space:normal;line-height:1.15}   /* «Сісти за стіл» на 320 у два рядки, а не обрізане */
-.mk-slot{width:44px;height:44px;border-radius:30%;border:1.5px dashed var(--line-2);display:grid;place-items:center;color:var(--t2)}
+.mk-slot{width:44px;height:44px;border-radius:30%;background:rgb(0 0 0/.25);box-shadow:var(--sock);display:grid;place-items:center;color:var(--t2)}
 .mk-place--free.is-need{border-color:color-mix(in oklab,var(--acc) 40%,transparent)}
-.mk-place--free.is-need .mk-slot{border-color:color-mix(in oklab,var(--acc) 60%,transparent)}
-@media (hover:hover){button.mk-place:hover{background:var(--s2)}button.mk-place--free:hover{color:var(--t1);background:none;border-color:var(--line-3)}}
+.mk-place--free.is-need .mk-slot{border:1.5px solid color-mix(in oklab,var(--acc) 60%,transparent)}
+@media (hover:hover){button.mk-place:hover{background:var(--s2)}button.mk-place--free:hover{color:var(--t1);background:rgb(0 0 0/.18);border-color:var(--line-3)}}
 .mk-watch{grid-area:watch;min-width:0}
 .mk-watch ul{display:flex;flex-wrap:wrap;gap:8px}
 .mk-watch .who{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:10px;max-width:220px;background:var(--s2);border:1px solid var(--line);font:600 15px/1 var(--font-body)}
@@ -198,7 +198,7 @@
 .mk-spot__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px/1.2 var(--font-body);color:var(--t1)}
 .mk-spot__lab .mk-purse{justify-self:start;height:20px;padding:0 7px 0 4px;font-size:12px;gap:4px}
 .mk-spot__lab .mk-coin{--cs:12px}
-.mk-spot__chair{width:34px;height:18px;border-radius:8px 8px 4px 4px;border:1.5px dashed var(--line-3)}
+.mk-spot__chair{width:34px;height:18px;border-radius:8px 8px 4px 4px;background:var(--sock-bg);box-shadow:var(--sock)}
 .mk-spot.is-chair .mk-spot__card{opacity:.82}
 .mk-spot.is-away .mk-spot__who{color:var(--t3)}
 .mk-spot.is-active .mk-spot__card .mk-card__f{outline:2.5px solid var(--t1);outline-offset:3px}

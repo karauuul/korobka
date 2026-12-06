@@ -63,7 +63,7 @@ test('головна (десктоп): шторка правил, фокус-п�
   await expect(sheet).toBeVisible();
   await expect(sheet).toHaveAttribute('aria-modal', 'true');
   await expect(sheet.locator('.rs__title')).toHaveText('Кодові імена');
-  await expect(sheet.locator('.rs__lead')).toContainText('25');
+  await expect(sheet.locator('.rs__lead')).toContainText('чорну');
   await expect(sheet.locator('.rs__ex')).toBeVisible();
   expect(new URL(p.url()).pathname).toBe('/');
   // головна не вантажить room-kit.css: кнопка закриття й хрестик мають стилі з base.css, а не білий квадрат без рамки
@@ -93,10 +93,14 @@ test('головна (десктоп): шторка правил, фокус-п�
   await expect(sheet).toBeFocused();
   await p.keyboard.press(tab);
   await expect(closeBtn).toBeFocused();
-  await p.keyboard.press(tab);
-  expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
-  await p.keyboard.press(tab);
-  await expect(closeBtn).toBeFocused();
+  // далі вкладки й усе в тексті; Tab ніколи не виходить зі шторки і врешті повертається на хрестик
+  let back = false;
+  for (let i = 0; i < 80 && !back; i++) {
+    await p.keyboard.press(tab);
+    expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
+    back = await closeBtn.evaluate((b) => b === document.activeElement);
+  }
+  expect(back, 'Tab по колу вертається на хрестик').toBe(true);
   await p.keyboard.press(`Shift+${tab}`);
   expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
 
@@ -232,4 +236,31 @@ test('лобі гри й меню корони в партії: шторка в�
   await host.waitForTimeout(500);
   await end.click();
   await expect(host.locator('.res')).toContainText('Без переможця');
+});
+
+test('у партії правила має кожен: «Зараз» за роллю, пошук, а інші бачать значок «Читає правила»', async ({ browser }) => {
+  const { host, peers: [olia] } = await createAndFillLobby(browser, { viewport: { width: 1440, height: 900 } });
+  await host.getByRole('button', { name: 'Почати' }).click();
+  await expect(olia.locator('.cn-board .tile')).toHaveCount(25);
+
+  await olia.locator('.rules-btn:visible').click();
+  const sheet = olia.locator('dialog.rs[open]');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('tab', { name: 'Знайти відповідь' })).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.locator('.rs__now')).toBeVisible();
+  // значок над фішкою Олі в інших, у самої Олі його немає
+  await expect(host.locator('.av-st--rules')).toHaveCount(1);
+  await expect(olia.locator('.av-st--rules')).toHaveCount(0);
+
+  await sheet.locator('.rs__in').fill('скільки спроб');
+  await expect(sheet.locator('.rs__q:visible summary').first()).toHaveText('Скільки спроб дає підказка?');
+  await sheet.locator('.rs__in').fill('жжжж');
+  await expect(sheet.locator('.rs__none')).toBeVisible();
+
+  await sheet.getByRole('tab', { name: 'Як грати' }).click();
+  await expect(sheet.locator('.rs__lead')).toBeVisible();
+
+  await olia.keyboard.press('Escape');
+  await expect(olia.locator('dialog.rs')).toHaveCount(0);
+  await expect(host.locator('.av-st--rules')).toHaveCount(0);
 });

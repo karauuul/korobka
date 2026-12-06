@@ -6,7 +6,12 @@
 .chat-btn.is-on{background:var(--s3)}
 .chat-btn.is-on .i{color:var(--t1)}
 .chat-btn__n{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;display:grid;place-items:center;
-  background:var(--acc);color:var(--on-acc);font:700 12px/1 var(--font-body);font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px rgb(11 11 15)}
+  background:var(--acc);color:var(--on-acc);font:700 12px/1 var(--font-body);font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px rgb(11 11 15);
+  animation:n-hop .42s var(--ease-out) both}
+/* нове непрочитане: лічильник підстрибує з нахилом (key на числі в Chat.tsx), значок чату кивнув */
+@keyframes n-hop{from{transform:scale(.5) rotate(-14deg);opacity:0}45%{transform:scale(1.22) rotate(6deg);opacity:1}75%{transform:scale(.95) rotate(-2deg)}}
+.chat-btn:has(.chat-btn__n) .i-chat{animation:nod .5s ease-out}
+@keyframes nod{30%{transform:rotate(-12deg)}60%{transform:rotate(7deg)}}
 
 /* ---------- панель ---------- */
 /* Від 1024 колонка праворуч. Гра посувається на її ширину лише там, де колонка дошки не стає вужчою за найвужчу природну тієї ж
@@ -46,11 +51,13 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 
 .chat__head{display:flex;align-items:center;gap:8px;flex:none}
 .chat__react{flex:1;min-width:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
-.chat__e{height:40px;border-radius:10px;display:grid;place-items:center;font:22px/1 system-ui,"Noto Color Emoji",sans-serif;
+.chat__e{height:44px;border-radius:12px;display:grid;place-items:center;padding:0;
   background:var(--s2);border:1px solid var(--line);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3);transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
 .chat--sheet .chat__e{background:var(--s3)}
 @media (hover:hover){.chat__e:hover{background:var(--s3)}.chat--sheet .chat__e:hover{background:color-mix(in oklab,var(--s3),#fff 6%)}}
 .chat__e:active{transform:translateY(1px) scale(.94)}
+.chat__e .stk{width:30px;height:30px;display:block;transition:transform var(--d-fast) var(--ease-out)}   /* і назад так само плавно */
+@media (hover:hover){.chat__e:hover .stk{transform:translateY(-2px) rotate(-6deg)}}
 .chat__x{flex:none}
 .chat--side .chat__x{display:none}   /* у колонці закриває та сама кнопка в шапці */
 @container (max-width:300px){.chat__react{grid-template-columns:repeat(4,minmax(0,1fr))}}   /* вузька колонка партії: реакції у два ряди */
@@ -58,15 +65,23 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 .chat__log{flex:1;min-height:96px;overflow-y:auto;overscroll-behavior:contain;margin:12px -4px 8px;padding:0 4px;display:flex;flex-direction:column;gap:2px;
   list-style:none;scrollbar-width:thin}
 .chat__log>:first-child{margin-top:auto}
-.chat__l{display:flex;flex-direction:column;gap:4px;padding-top:10px;min-width:0}
-.chat__l.is-cont{padding-top:2px}
-.chat__who{display:flex;align-items:center;gap:8px;min-width:0}
-.chat__av{--size:22px}
-.chat__n{min-width:0;font:600 13px/1.2 var(--font-body);color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chat__l.is-me .chat__n{color:var(--t1)}
+.chat__l{display:flex;align-items:flex-end;gap:8px;padding-top:10px;min-width:0;animation:msg-in .32s var(--ease-spring) both}
+.chat__l.is-cont{padding-top:3px}
+.chat__l.is-me{justify-content:flex-end}
+@keyframes msg-in{from{transform:translateY(10px) scale(.92);opacity:0}}
+.chat__av,.chat__gap{--size:26px;flex:none;align-self:flex-start;margin-top:2px}
+.chat__gap{width:26px}
+/* бульбашка в кольорі фішки автора: чужі приглушені, свої яскравіші праворуч; група одного автора зліплює внутрішні кути */
+.chat__bub{max-width:82%;min-width:0;padding:7px 12px 8px;border-radius:16px 16px 16px 6px;background:color-mix(in oklab,var(--av) 16%,var(--s3));
+  box-shadow:inset 0 -2px 0 rgb(0 0 0/.22)}
+.chat__l.is-cont .chat__bub{border-top-left-radius:6px}
+.chat__l.is-me .chat__bub{border-radius:16px 16px 6px 16px;background:color-mix(in oklab,var(--av) 30%,var(--s3))}
+.chat__l.is-me.is-cont .chat__bub{border-top-right-radius:6px}
+.chat__who{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:2px}
+.chat__n{min-width:0;font:600 13px/1.2 var(--font-body);color:color-mix(in oklab,var(--av) 70%,var(--t1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat__w{display:inline-flex;align-items:center;gap:4px;flex:none;font:500 12px/1 var(--font-body);color:var(--t3)}
 .chat__w .i{--s:13px}
-.chat__t{margin:0 0 0 30px;font:500 15px/1.4 var(--font-body);color:var(--t1);overflow-wrap:anywhere;white-space:pre-wrap}
+.chat__t{margin:0;font:500 15px/1.4 var(--font-body);color:var(--t1);overflow-wrap:anywhere;white-space:pre-wrap}
 
 .chat__form{position:relative;flex:none;display:flex;gap:8px}
 .chat__in{flex:1;min-width:0;height:44px;font-size:16px;font-weight:500}   /* 16 px: iOS не зумить сторінку на фокусі */
@@ -78,15 +93,25 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 
 /* ---------- шар над столом: реакції й бульбашки, без натисків ---------- */
 .tfx{position:fixed;inset:0;z-index:45;pointer-events:none}
-.tfx__r{position:fixed;translate:-50% -100%;display:inline-flex;align-items:center;gap:4px;will-change:transform,opacity}
-.tfx__e{font:32px/1 system-ui,"Noto Color Emoji",sans-serif}
-.tfx__r--who{translate:-50% 0;padding:4px 8px 4px 4px;border-radius:999px;background:var(--s3);border:1px solid var(--line-2);box-shadow:var(--sh-pop)}
-.tfx__r--who .tfx__e{font-size:22px}
+.tfx__at{position:fixed;width:0;height:0}
+.tfx__r{position:absolute;left:0;bottom:0;translate:-50% 0;display:inline-flex;align-items:center;gap:4px;will-change:transform,opacity}
+.tfx__e{width:48px;height:48px;display:block}
+.tfx__at--who .tfx__r{bottom:auto;top:0;padding:4px 8px 4px 4px;border-radius:999px;background:var(--s3);border:1px solid var(--line-2);box-shadow:var(--sh-pop)}
+.tfx__r--who .tfx__e{width:28px;height:28px}
 .tfx__av{--size:24px}
-.tfx__b{position:fixed;max-width:min(240px,calc(100vw - 16px));padding:8px 12px;border-radius:14px 14px 14px 4px;background:var(--t1);color:var(--ink);
-  font:500 14px/1.3 var(--font-body);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
-  box-shadow:var(--sh-pop)}
-.tfx__b.is-below{border-radius:4px 14px 14px 14px}
+/* комбо: жетон ×N на правому плечі наліпки */
+.tfx__x{position:absolute;right:-14px;top:-6px;padding:3px 6px 4px;border-radius:8px;background:var(--t1);color:var(--ink);font:700 13px/1 var(--font-display);
+  box-shadow:inset 0 -2px 0 rgb(0 0 0/.18),var(--sh-vol);rotate:8deg}
+.tfx__burst{position:absolute;left:0;top:-26px}
+.tfx__burst i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;background:var(--acc);mask:var(--spark) center/contain no-repeat;opacity:0}
+.tfx__burst i:nth-child(even){background:var(--av-1)}
+/* бульбашка над фішкою: колір фішки автора, чорнило, грань знизу, хвостик до фішки (--tail від лівого краю) */
+.tfx__b{--av:var(--t1);position:fixed;max-width:min(240px,calc(100vw - 16px));padding:8px 13px 9px;border-radius:16px;background:var(--av);color:var(--ink);
+  font:600 14px/1.3 var(--font-body);overflow-wrap:anywhere;box-shadow:inset 0 -3px 0 rgb(0 0 0/.16),var(--sh-pop)}
+.tfx__bt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.tfx__b::after{content:"";position:absolute;left:calc(var(--tail,24px) - 7px);top:calc(100% - 8px);width:14px;height:14px;background:var(--av);border-radius:0 0 4px 0;
+  transform:rotate(45deg);box-shadow:inset -3px -3px 0 rgb(0 0 0/.16)}
+.tfx__b.is-below::after{top:-6px;border-radius:4px 0 0 0;box-shadow:none}
 
 /* шапка телефону: кнопка чату забирає місце в «Запросити», той лишається значком посилання з кодом */
 @media (max-width:767px){
@@ -109,3 +134,23 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
   html.chat-side .lob-dock .btn--secondary:not(.btn--icon){padding:0 12px}
   html.chat-side .launch .role{font-size:15px;margin-right:8px}
 }
+
+/* ---------- статус біля фішки (decisions-log 2026-12-06) ----------
+   наліпка над правим верхнім кутом фішки (позицію ставить StatusFx щокадру): вискакує з відскоком; книжка гойдається, три крапки «пишуть» */
+.tfx--st{z-index:44}
+.st-at{position:fixed;left:0;top:0;--b:20px}
+.av-st{height:var(--b);min-width:var(--b);padding:0 calc(var(--b)*.14);border-radius:calc(var(--b)*.36);background:var(--t1);color:var(--ink);
+  display:inline-flex;align-items:center;justify-content:center;gap:calc(var(--b)*.1);box-shadow:inset 0 -2px 0 rgb(0 0 0/.18),var(--sh-vol);
+  animation:st-in .42s var(--ease-spring) both;transform-origin:20% 100%}
+.av-st--rules::before{content:"";width:72%;height:72%;background:currentColor;mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'><path d='M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13'/></svg>") center/contain no-repeat;
+  animation:st-read 2.4s ease-in-out .5s infinite}
+.av-st--typing{padding:0 calc(var(--b)*.22)}
+.av-st--typing b{width:calc(var(--b)*.16);height:calc(var(--b)*.16);border-radius:50%;background:currentColor;animation:st-dot 1.1s ease-in-out infinite}
+.av-st--typing b:nth-child(2){animation-delay:.15s}
+.av-st--typing b:nth-child(3){animation-delay:.3s}
+/* вихід дзеркалить вхід */
+.av-st.is-out{animation:st-out .26s cubic-bezier(.5,0,.75,0) both}
+@keyframes st-in{from{transform:translateY(40%) scale(.2) rotate(-20deg);opacity:0}40%{opacity:1}}
+@keyframes st-out{to{transform:translateY(40%) scale(.2) rotate(-20deg);opacity:0}}
+@keyframes st-read{0%,100%{transform:rotate(0)}20%{transform:rotate(-10deg)}40%{transform:rotate(6deg)}55%{transform:rotate(0)}}
+@keyframes st-dot{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-35%);opacity:1}}

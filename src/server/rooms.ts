@@ -5,7 +5,7 @@ import type { WebSocket } from 'ws';
 import { z } from 'zod';
 import { GAMES, isGame, type GameId } from '../games/meta.ts';
 import { GameError, type Ctx, type GameDef, type Memory, type Outcome } from '../games/types.ts';
-import { CHAT_KEEP, CHAT_RAW, RATE, REACTIONS, allow, cleanChat } from '../shared/chat.ts';
+import { CHAT_KEEP, CHAT_RAW, RATE, REACTIONS, STATUSES, allow, cleanChat, type Status } from '../shared/chat.ts';
 import { CLOSE, type ChatLine, type ClientMsg, type MemberView, type Played, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
 import { CODE_LEN } from '../shared/text.ts';
 import { dedupeOutcome, swapDeep, swapId, type Db, type RoomRow } from './db.ts';
@@ -43,7 +43,8 @@ type Room = {
   kicked: Set<UserId>;                                       // прибрані до нового вечора; у SQLite у memory.kicked, рестарт пам’ятає
   ring: object[];                                            // останні 100 дій, дамп при неочікуваній помилці
   chat: ChatLine[];                                          // останні CHAT_KEEP рядків чату, лише в пам’яті (рестарт їх губить)
-  rate: Map<UserId, { say: number[]; react: number[] }>;     // тротлінг чату й реакцій на людину, не на сокет
+  rate: Map<UserId, { say: number[]; react: number[]; status: number[] }>;   // тротлінг чату, реакцій і статусів на людину, не на сокет
+  status: Map<UserId, { s: Status; c: Client }>;             // читає правила чи пише: з якого сокета, щоб його close знімав статус
 };
 
 const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
@@ -58,6 +59,7 @@ const Msg: z.ZodType<ClientMsg> = z.discriminatedUnion('t', [
   z.object({ t: z.literal('room.leave'), id: Id }),
   z.object({ t: z.literal('chat.say'), id: Id, text: z.string().max(CHAT_RAW) }),
   z.object({ t: z.literal('chat.react'), id: Id, e: z.number().int().min(0).max(REACTIONS.length - 1) }),
+  z.object({ t: z.literal('chat.status'), id: Id, s: z.enum(STATUSES).nullable() }),
   z.object({ t: z.literal('hb') }),
 ]);
 
@@ -214,7 +216,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       stats: new Map(db.stats(id).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
       eveningAt: row.evening_at, evening: db.played(id, row.evening_at).map(played),
       clients: new Set(), away: new Map(), resumed: resumedOf(id), kicked: new Set(memory.kicked), ring: [],
-      chat: [], rate: new Map(),
+      chat: [], rate: new Map(), status: new Map(),
     };
     legacyEnd(r, row);
     evening(r, clock.now());
@@ -353,6 +355,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     r.away.delete(u);
     r.resumed.delete(u);
     r.rate.delete(u);
+    unstatus(r, u);
     // пішов насовсім: з історії капітанів вечора геть, інакше вона росте з кожним гостем (офлайн лишаються)
     if (r.memory.captained) r.memory.captained = r.memory.captained.filter((p) => p !== u);
     db.removeMember(r.id, u);
@@ -453,10 +456,22 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
 
   /** Чат і реакції столу (decisions-log 2026-12-05): будь-який учасник, і глядач; прибраний сюди не доходить (onMessage, connect).
    *  Публічні для кімнати, тож ідуть усім сокетам однаково. Текст не пишеться ні в ring, ні в лог. */
-  function talk(r: Room, by: UserId, m: Extract<ClientMsg, { t: 'chat.say' | 'chat.react' }>): string | null {
+  function talk(r: Room, by: UserId, m: Extract<ClientMsg, { t: 'chat.say' | 'chat.react' | 'chat.status' }>, c: Client): string | null {
     const now = clock.now();
     let rt = r.rate.get(by);
-    if (!rt) r.rate.set(by, (rt = { say: [], react: [] }));
+    if (!rt) r.rate.set(by, (rt = { say: [], react: [], status: [] }));
+    if (m.t === 'chat.status') {
+      if (c.home) return 'BAD_ACTION';   // лише стіл: головна про правила нічого не каже
+      const cur = r.status.get(by), was = cur?.s ?? null;
+      if (m.s && was === m.s && cur?.c === c) return null;   // повтор того самого: квоту не палимо
+      // зняти можна завжди (інакше тротлінг лишив би «пише» висіти); поставити в межах RATE
+      if (m.s && !allow(rt.status, now, RATE.status)) return 'SLOW';
+      if (m.s) r.status.set(by, { s: m.s, c });
+      else if (cur?.c === c) r.status.delete(by);
+      else return null;   // статус ставила інша вкладка тієї ж людини: вона його й зніме
+      if (was !== m.s) shout(r, { t: 'status', by, s: m.s }, by);
+      return null;
+    }
     if (m.t === 'chat.react') {
       if (!allow(rt.react, now, RATE.react)) return 'SLOW';
       for (const c of r.clients) send(c.ws, { t: 'react', by, e: m.e });
@@ -472,6 +487,18 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     return null;
   }
 
+  /** Статус біля фішки знято: людина пішла, закрила сокет, з якого його ставила, чи злилась з акаунтом. */
+  function unstatus(r: Room, u: UserId) {
+    if (!r.status.delete(u)) return;
+    if (!stopped) shout(r, { t: 'status', by: u, s: null }, u);
+  }
+  /** Статус лише столам інших: головна статусів не малює, а свій клієнт знає й так. Один JSON на всіх. */
+  function shout(r: Room, msg: ServerMsg, by: UserId) {
+    let raw = '';
+    for (const x of r.clients) if (!x.home && x.user !== by && x.ws.readyState === x.ws.OPEN) x.ws.send((raw ||= JSON.stringify(msg)));
+  }
+  const statusAll = (r: Room): ServerMsg => ({ t: 'status.all', all: [...r.status].map(([u, x]) => [u, x.s]) });
+
   function onMessage(r: Room, c: Client, raw: string) {
     if (stopped || c.ws.readyState !== c.ws.OPEN) return;
     const now = clock.now();
@@ -483,8 +510,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (m.t === 'hb') return;
     if (!r.members.has(c.user)) return c.ws.close(CLOSE.KICKED);
     // чат і реакції повз рушій: без commit, rev++ і знімка; відмова (тротлінг, порожнє) м’яка, сокет живе
-    if (m.t === 'chat.say' || m.t === 'chat.react') {
-      const code = talk(r, c.user, m);
+    if (m.t === 'chat.say' || m.t === 'chat.react' || m.t === 'chat.status') {
+      const code = talk(r, c.user, m, c);
       return send(c.ws, code ? { t: 'ack', id: m.id, ok: false, code } : { t: 'ack', id: m.id, ok: true, rev: r.rev });
     }
     const code = handle(r, c.user, m);
@@ -539,6 +566,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     });
     ws.on('close', () => {
       r.clients.delete(c);
+      if (r.status.get(c.user)?.c === c) unstatus(r, c.user);
       // grace починається, коли йде останній сокет столу (кімната → головна теж), або останній взагалі
       if (stopped || !r.members.has(c.user) || (c.home ? hasSocket(r, c.user) : [...r.clients].some((x) => x.user === c.user && !x.home))) return;
       const t = clock.now();
@@ -551,6 +579,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     });
     send(ws, { t: 'welcome', me, build, now, ...(db.pendingOf(me.id) ? { pending: true as const } : {}) });
     send(ws, { t: 'chat.history', lines: r.chat });   // і на перепідключення: клієнт замінює список, а не дописує
+    if (!home) send(ws, statusAll(r));
     // Хто з’являється онлайн під час сесії, іде в def.join() за правилами гри; для того, хто вже за столом, join нічого не робить
     // Головна посеред партії за стіл не підсідає: це зробить сама кімната, коли людина туди зайде. У підготовці головна теж у лобі
     if (r.session && !(home && playing(r)) && !atTable && defs[r.session.game]?.join) run(r, { by: me.id, join: true }, (def, s, cx) => def.join!(s, me.id, cx));
@@ -709,6 +738,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       const rt = r.rate.get(from);
       if (rt && !r.rate.has(to)) r.rate.set(to, rt);
       r.rate.delete(from);
+      unstatus(r, from);
       const away = r.away.get(from);
       r.away.delete(from);
       if (away !== undefined && !r.away.has(to) && !hasSocket(r, to)) r.away.set(to, away);
@@ -717,6 +747,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       for (const c of r.clients) if (c.user === from) {
         c.user = to; c.sent = '';
         if (me) send(c.ws, { t: 'welcome', me, build, now: clock.now() });
+        if (!c.home) send(c.ws, statusAll(r));   // новий me: свій статус клієнт відфільтрує й поставить знову
       }
       if (r.chat.some((l) => l.by === to)) for (const c of r.clients) send(c.ws, { t: 'chat.history', lines: r.chat });   // свої рядки гостя тепер мої
       r.stats = new Map(db.stats(r.id).map((x) => [x.user, { wins: x.wins, plays: x.plays }]));

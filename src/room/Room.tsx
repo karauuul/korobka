@@ -5,11 +5,12 @@ import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState,
 import type { GameId } from '../games/meta.ts';
 import type { UserId } from '../shared/protocol.ts';
 import { useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
+import { rulesTurn } from '../shared/rules.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
 import { Bar, HostMenu, MBar, PlayerMenu } from './Capsule.tsx';
-import { ChatPanel, TableFx } from './Chat.tsx';
+import { ChatPanel, StatusFx, TableFx } from './Chat.tsx';
 import type { HostAction } from './game-props.ts';
 import { endKey, latch } from './end-notice.ts';
 import { endScope, gameView, hostActionsOf, playerActionsOf, reload, sinceTap, statusOf, turnOf } from './games.ts';
@@ -115,6 +116,9 @@ export function App() {
   useEffect(() => { if (noBoard) drop(); }, [noBoard]);
   useWakeLock(!!session && (session.view as { phase?: unknown }).phase !== 'setup');   // екран не гасне лише під час партії
   useTurnSignal(session?.id ?? null, session ? turnOf(session.game, session.view) : null);
+  // хід настав, поки людина читає правила: «Твій хід» у шапці шторки (тап закриває)
+  const mineNow = !!session && !!turnOf(session.game, session.view)?.mine;
+  useEffect(() => rulesTurn(mineNow), [mineNow]);
   // Кімната ↔ гра: кнопка, що мала фокус, зникла разом з екраном, тож фокус іде на заголовок нового (spec 4.10), а не на body.
   // Підсумки, що відкрились модально, тримають свій фокус; перший лінивий чанк гри може не встигнути, тоді фокус лишається, як був
   const shown = useRef(false);
@@ -201,7 +205,8 @@ export function App() {
         </Suspense></Guard> : <Wait />}</div>
       </div>
       <ChatPanel room={room} me={me.id} session={session} />
-      <TableFx room={room} />
+      <TableFx />
+      <StatusFx />
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
       {picked && pick && <PlayerMenu key={picked.id} m={picked} room={room} me={me.id} acts={playerActionsOf(session.game, session.view, picked.id)}
         crown={room.ownerId === me.id && picked.live} at={menu?.at} onClose={() => setMenu(null)} />}

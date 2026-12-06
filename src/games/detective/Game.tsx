@@ -12,7 +12,7 @@ import { pickup } from '../../shared/fly.ts';
 import { openRules, plainClick } from '../../shared/rules.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
-import { blockers } from './rules.ts';
+import { blockers } from './blockers.ts';
 import { sound } from './sound.ts';
 import type { Action, PlayView, Recap, View } from './types.ts';
 import { cardUrl, cardsOf, current, shown, standings, tally, type Shown } from './ui.ts';

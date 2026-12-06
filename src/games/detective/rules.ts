@@ -5,9 +5,12 @@ import { GameError, type Ctx, type GameDef, type Outcome, type PlayerId } from '
 import { GAMES } from '../meta.ts';
 import { cleanWord } from './word.ts';
 import {
-  action, HAND, MIN_DECK, type Action, type Blocker, type CardId, type Code, type Length, type LogEvent, type OverReason,
+  HAND, type Action, type Blocker, type CardId, type Code, type Length, type LogEvent, type OverReason,
   type PlayView, type Role, type Round, type State, type View,
 } from './types.ts';
+import { action } from './action.ts';
+import { blockers } from './blockers.ts';
+export { blockers };
 
 const MIN = GAMES.detective.min;
 const MAX = GAMES.detective.max;
@@ -32,14 +35,6 @@ function shuffled<T>(xs: readonly T[], rng: () => number): T[] {
 export const roundsFor = (n: number, length: Length) => (n <= 5 && length === 'standard' ? 2 * n : n);
 
 /** Причини, чому не почати: гравців за столом (лише ті, хто на зв’язку, коли online дано) і карток у теці. */
-export function blockers(seats: readonly PlayerId[], cards: number, online?: (p: PlayerId) => boolean): Blocker[] {
-  const n = online ? seats.filter(online).length : seats.length;
-  const out: Blocker[] = [];
-  if (n < MIN) out.push('NEED_PLAYERS');
-  if (n > MAX) out.push('TOO_MANY');
-  if (cards < MIN_DECK) out.push('DECK_SMALL');
-  return out;
-}
 
 const live = (ctx: Ctx) => {
   const on = new Set(ctx.members.filter((m) => m.online).map((m) => m.id));
