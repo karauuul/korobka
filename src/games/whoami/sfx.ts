@@ -16,7 +16,7 @@ function cue(sig: Signal, vol = 1, after = 0) {
 /** Звук запису логу: відкриття картки й кінець партії. */
 export function news(e: LogEntry) {
   switch (e.kind) {
-    case 'open': return e.status === 'got' ? cue('stamp') : cue('snap', 0.7);
+    case 'open': return e.status === 'got' ? cue('stamp', 1, 700) : cue('snap', 0.7);   // печатка падає за 700 мс (Game.tsx GOT_AT)
     case 'over': return cue('end', 1, 200);
   }
 }

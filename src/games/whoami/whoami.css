@@ -33,8 +33,9 @@
 .wh-card.st-out .wh-card__f,.wh-card.st-gave .wh-card__f{inset:var(--eh) 0 0;background:color-mix(in oklab,var(--av) 22%,var(--s2));color:var(--t1);box-shadow:none}
 .wh-got,.wh-miss,.wh-place{position:absolute;z-index:2;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:8px;
   font:700 13px/1 var(--font-body);white-space:nowrap;pointer-events:none}
-.wh-got{right:6px;top:6px;background:var(--ink);color:var(--av-1)}
-.wh-got .i{--s:14px}
+/* печатка вгаданої: на верхній грані праворуч, з нахилом штампа; слово й місце (ліворуч) лишаються відкритими */
+.wh-got{right:8px;top:-12px;height:28px;padding:0 10px;border-radius:8px;background:var(--k);color:var(--ink);
+  font:700 13px/1 var(--font-display);text-transform:uppercase;letter-spacing:.02em;gap:0;rotate:-7deg;box-shadow:0 2px 0 rgb(0 0 0/.35)}
 .wh-miss{left:50%;bottom:calc(var(--eh) + 6px);translate:-50% 0;background:rgb(0 0 0/.35);color:var(--t2);font-weight:500}
 .wh-place{left:6px;top:6px;min-width:24px;justify-content:center;background:var(--t1);color:var(--ink);font-family:var(--font-display);font-weight:600}
 /* голос гравця: значок на його фішці, там само, де корона того, хто керує */
@@ -43,10 +44,9 @@
 .wh-vb .i{--s:calc(var(--bs) * .7)}
 .wh-vb.is-idk{color:var(--t1)}
 .wh-who .av-wrap:has(.wh-vb){--bs:20px;margin-right:calc(var(--bs) * .4)}
-.wh-stamp{position:absolute;z-index:3;left:50%;top:calc(50% - var(--eh) / 2);height:36px;padding:0 14px;border-radius:10px;display:grid;place-items:center;
+.wh-stamp{position:absolute;z-index:3;left:50%;top:-14px;height:32px;padding:0 14px;border-radius:10px;display:grid;place-items:center;
   font:700 17px/1 var(--font-display);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;background:var(--ink);color:var(--kt);
-  translate:-50% -50%;rotate:-7deg;pointer-events:none;animation:wh-stamp 1500ms var(--ease-out) both}
-.wh-stamp.is-got{background:var(--av-1);color:var(--ink)}
+  translate:-50% 0;rotate:-7deg;pointer-events:none;animation:wh-stamp 1500ms var(--ease-out) both}   /* на верхній грані: слово, про яке говорять, видно */
 @keyframes wh-stamp{0%{scale:1.6;opacity:0}14%{scale:1;opacity:1}80%{scale:1;opacity:1}100%{scale:1;opacity:0}}
 .wh-spark{position:absolute;z-index:3;left:50%;top:50%;--s:16px;color:var(--av-1);pointer-events:none}
 
@@ -265,6 +265,10 @@ button.wh-pc:active{transform:translateY(2px)}
   .wh-seat__b{gap:12px}
   .wh-play .wh-card{--wmax:22px}
   .wh-got,.wh-miss,.wh-place{height:20px;padding:0 6px;border-radius:6px;font-size:12px}
+  .wh-got{top:-13px;right:6px;font-size:11px}
+  /* вузька картка: печатка без числа й нижча, стоїть у проміжку над карткою, щоб не лягти на дворядкове слово */
+  .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-got{top:-15px;right:4px;height:18px;padding:0 5px;font-size:10px}
+  .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-got__n{display:none}
   .wh-stamp{height:30px;padding:0 10px;font-size:14px}
   .wh-head{height:40px;font-size:17px;gap:10px}
   .wh-head .av{--size:32px}

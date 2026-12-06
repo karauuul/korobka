@@ -6,7 +6,7 @@ import { GamePick } from '../../room/pick.tsx';
 import { Av, InviteMore, Live, Nick, PHONE, Who, anchorOf, cls, useMedia } from '../../room/ui.tsx';
 import { upperEm } from '../../shared/fit.ts';
 import { pickup } from '../../shared/fly.ts';
-import { A, EO, SOFT, SPR, still } from '../../shared/motion.ts';
+import { A, EO, SOFT, still } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useSure } from '../../shared/sure.ts';
 import { openRules, plainClick } from '../../shared/rules.ts';
@@ -59,7 +59,8 @@ function Card({ c, word, back, stamp, place, children }: { c: CardView | null; w
         {word && !back ? <span className="wh-word" style={{ '--em': emOf(word) } as CSSProperties}>{up(word)}</span> : <span className="wh-q" aria-hidden="true">?</span>}
         {children}
       </div>
-      {c?.status === 'got' && <span className="wh-got"><i className="i i-check" />{c.asked}</span>}
+      {/* вгадана: печатка лягає на верхню грань після перевороту й лишається до кінця партії; слово під нею чисте */}
+      {c?.status === 'got' && <b className="wh-got is-got">{S.whOut.got}<span className="wh-got__n num">{`\u00a0·\u00a0${c.asked}`}</span></b>}
       {(c?.status === 'out' || c?.status === 'gave') && <span className="wh-miss">{S.whMissed}</span>}
       {place !== undefined && <span className="wh-place num">{place}</span>}
       {stamp && <b key={stamp.n} className={`wh-stamp is-${stamp.out}`} aria-hidden="true">{S.whOut[stamp.out]}</b>}
@@ -242,6 +243,9 @@ function Write({ v, room, me, act, err, sealed, who }: Ctx) {
 /* ---------- стіл: гра й підсумки ---------- */
 
 /** Рух від подій логу: переворот відкритої картки, іскри на вгаданій, штамп підсумку питання. Перший знімок нічого не грає. */
+/** Печатка «вгадано» падає, коли слово вже прочитали: переворот 420 мс і пауза. */
+const GOT_AT = 700;
+
 function useNews(v: View, root: RefObject<HTMLElement | null>) {
   const seen = useRef<number | null>(null);
   const [stamp, setStamp] = useState<{ by: UserId; out: Out; n: number } | null>(null);
@@ -251,7 +255,8 @@ function useNews(v: View, root: RefObject<HTMLElement | null>) {
     for (const e of news) {
       sfx.news(e);
       const seat = root.current?.querySelector<HTMLElement>(`.wh-seat[data-id="${CSS.escape(e.kind === 'over' ? '' : e.by)}"]`);
-      if (e.kind === 'answer') setStamp({ by: e.by, out: e.out, n: e.n });
+      // «вгадано» ставить сталу печатку після перевороту (burst), тимчасовий штамп відповіді лише для решти
+      if (e.kind === 'answer' && e.out !== 'got') setStamp({ by: e.by, out: e.out, n: e.n });
       if (e.kind === 'open' && seat) {
         A(seat.querySelector('.wh-card__f'), [{ transform: 'rotateY(90deg)' }, { transform: 'none' }], { duration: 420, easing: EO });
         if (e.status === 'got') burst(seat);
@@ -266,9 +271,9 @@ function useNews(v: View, root: RefObject<HTMLElement | null>) {
   return stamp;
 }
 
-/** Іскри від вгаданої картки: шість знаків розлітаються й гаснуть, лічильник підстрибує. */
+/** Вгадано: картка розвертається (420 мс), слово видно саме, іскри, і на 700 мс зверху падає печатка, тоді ж звук (sfx.ts). */
 function burst(seat: HTMLElement) {
-  A(seat.querySelector('.wh-got'), [{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: SPR, delay: 260 });
+  A(seat.querySelector('.wh-got'), [{ scale: 1.6, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 210, easing: EO, delay: GOT_AT });
   A(seat.querySelector('.wh-card'), [{ transform: 'none' }, { transform: 'translateY(-10px)', offset: 0.4 }, { transform: 'none' }], { duration: 480, easing: SOFT, delay: 200 });
   if (still()) return;
   const card = seat.querySelector<HTMLElement>('.wh-card');
