@@ -106,11 +106,20 @@ for (const w of [1440, 390] as const) {
     await expect(p.locator('#code-l')).toHaveText('Такої кімнати немає');
     await expect(p.locator('#slot')).toHaveClass(/is-err/);
     await expect(p).toHaveURL(/\/$/);
+    // набраний код означає «зайти»: кнопка не створює нову кімнату замість чужої, доки цифри в полі
+    const slotCall = p.locator('#slot .call');
+    await expect(slotCall).toHaveText('Зайти');
+    await slotCall.click();
+    await expect(p.locator('#code-l')).toHaveText('Такої кімнати немає');
+    await expect(p).toHaveURL(/\/$/);
+    await p.locator('#code').fill('');
+    await expect(slotCall).toHaveText('Створити кімнату');
 
     const dead = await open(browser, w, `/r/${missing}`);
     await expect(dead).toHaveURL(/\/$/);   // ?gone= прибрано з адреси, щоб оновлення не повторювало помилку
     await expect(dead.locator('#code-l')).toHaveText('Кімната закрита');
     await expect(dead.locator('.hkey b')).toHaveText(missing.split(''));
+    await expect(dead.locator('#slot .call')).toHaveText('Створити кімнату');   // у закриту вже не зайти
 
     // посилання, вставлене в поле, дає код; без ніка спершу нік, а помаранчева кнопка заходить у набрану кімнату, не створює нову
     await p.locator('#code').fill(`http://localhost/r/${id}`);
