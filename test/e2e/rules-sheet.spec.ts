@@ -5,10 +5,12 @@ import { entered } from './support.ts';
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 
 // Свій IP на кожен контекст (сервер вірить X-Real-IP з loopback), щоб не чіпати ліміт 10 кімнат/хв.
+// Третій байт від номера воркера: воркер, що замінив упалий, починає лічбу знову і без нього повторював би ті самі IP
 let ip = 100;
+const net = Number(process.env.TEST_WORKER_INDEX ?? 0) % 256;
 const own = (o: BrowserContextOptions = {}): BrowserContextOptions => ({
   ...o,
-  extraHTTPHeaders: { ...o.extraHTTPHeaders, 'x-real-ip': `10.88.0.${++ip}` },
+  extraHTTPHeaders: { ...o.extraHTTPHeaders, 'x-real-ip': `10.88.${net}.${++ip}` },
 });
 
 const opened: BrowserContext[] = [];
