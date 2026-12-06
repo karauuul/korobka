@@ -70,9 +70,9 @@ html{-webkit-tap-highlight-color:transparent}
    --lh: висота з гранню й тінню (лице це 71 % висоти). Ліворуч у ассеті 3u поля: знак стоїть на лінії сітки */
 .logo{--lh:52px;display:block;flex:none;height:var(--lh);aspect-ratio:823.41/236.33;background:url(../assets/logo.svg) 0 50%/contain no-repeat}
 @media (max-width:767px){.logo{--lh:40px}}
-/* лого в шапці кімнати веде на головну: наведення світлішає, натиск притискає */
-a.logo{border-radius:var(--r-2);transition:filter var(--d-fast) var(--ease-out),transform var(--d-press) var(--ease-out)}
-@media (hover:hover){a.logo:hover{filter:brightness(1.18)}}
+/* лого в шапці кімнати веде на головну: наведення трохи притихає, натиск притискає (лише opacity і transform) */
+a.logo{border-radius:var(--r-2);transition:opacity var(--d-fast) var(--ease-out),transform var(--d-press) var(--ease-out)}
+@media (hover:hover){a.logo:hover{opacity:.8}}
 a.logo:active{transform:translateY(1px)}
 .t-a{color:var(--ta-t)}.t-b{color:var(--tb-t)}
 

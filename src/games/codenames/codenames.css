@@ -547,6 +547,8 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .history{display:none}
   /* ряди поля ростуть з висотою вікна: на 1024×768 підказка капітана й дії стоять у вікні без прокрутки, на 820×1180 як були */
   .cn-board{grid-template-rows:repeat(5,clamp(60px,calc((100dvh - 410px) / 5),96px))}
+  /* низька плитка: слово нижче на місце фішок пропозицій у правому верхньому куті, щоб вони не лягали на нього */
+  @media (max-height:900px){.cn .tile{padding-top:16px}}
   .marks .av{--size:20px}
 }
 
