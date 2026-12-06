@@ -8,7 +8,7 @@ import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { streaks } from '../shared/evening.ts';
 import { S } from '../shared/strings/index.ts';
 import { Av, Nick, cls } from './ui.tsx';
-import { sendWant, setWant, useWant } from './chat.ts';
+import { sendWant, useWant } from './chat.ts';
 import '../styles/results.css';
 
 /** Кінець прийшов наживо (фаза стала over на цьому екрані, не перший знімок): true на ms, поки йде рух аркуша. */
@@ -85,10 +85,7 @@ export function Results(p: ResultsProps) {
   const guests = [...p.winners, ...p.rest].filter((id) => id !== room.hostId && p.who(id)?.online);
   const wants = useWant(key).filter((id) => guests.includes(id));
   const mine = wants.includes(me);
-  const vote = () => {
-    setWant(key, mine ? wants.filter((id) => id !== me) : [...wants, me]);   // одразу під пальцем; відповідь сервера звірить
-    sendWant(!mine);
-  };
+  const vote = () => { sendWant(key, me, !mine); };   // одразу під пальцем; відмова сервера поверне голос назад
   const socks = useLeaving(wants, 280);
   // серія з історії вечора: партія, що щойно скінчилась, у ній уже є (сервер пише її в мить over)
   const streak = streaks(room.evening);

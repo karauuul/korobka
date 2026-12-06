@@ -248,11 +248,18 @@ test('«Хочу ще» в підсумках: лише гість і лише �
   assert.equal(got.key, `${s.id}:${s.match}`);
   assert.equal(C.of('want').length, 1);
   assert.equal(code(await A.send({ t: 'room.want', on: true })), 'BAD_ACTION');   // той, хто керує, запускає сам
+  // голос рахується разом з реакціями: після п’яти реакцій SLOW і без розсилання (клієнт тоді повертає свій голос, chat.ts sendWant)
+  for (let i = 0; i < 4; i++) assert.equal(code(await C.send({ t: 'chat.react', e: i })), 'ok');
+  assert.equal(code(await C.send({ t: 'room.want', on: true })), 'ok');
+  for (let i = 0; i < 4; i++) assert.equal(code(await B.send({ t: 'chat.react', e: i })), 'ok');   // п’ятий у вікні: перший голос
+  assert.equal(code(await B.send({ t: 'room.want', on: false })), 'SLOW');
+  await C.waitFor(() => C.of('want').find((m) => m.all.includes(C.me)), 'голос Марка');
+  assert.ok(C.of('want').every((m) => m.all.includes(B.me)), 'відмова не зняла голос Олі');
   // новенький отримує список одразу після входу
   const D = new Bot('Ліна', srv.port);
   await D.profile();
   await D.connect(room);
-  assert.deepEqual((await D.waitFor(() => D.of('want')[0], 'want новенькому')).all, [B.me]);
+  assert.deepEqual((await D.waitFor(() => D.of('want')[0], 'want новенькому')).all.toSorted(), [B.me, C.me].toSorted());
   // «Ще раз»: нова партія скидає голоси в усіх
   assert.equal(code(await A.send({ t: 'game.action', a: { type: 'rematch' } })), 'ok');
   await C.waitFor(() => (C.of('want').at(-1)?.all.length === 0 ? true : undefined), 'скинуто');

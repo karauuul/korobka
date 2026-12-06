@@ -52,8 +52,17 @@ const wantSub = (f: () => void) => { wantSubs.add(f); return () => { wantSubs.de
 /** Хто хоче ще раз у підсумках партії key («сесія:партія»); чужі підсумки дають порожній список. */
 export const useWant = (key: string) => useSyncExternalStore(wantSub, () => (want.key === key ? want.all : NONE));
 const NONE: UserId[] = [];
-export function sendWant(on: boolean) {
-  void send({ t: 'room.want', on });
+const wantOf = (key: string) => (want.key === key ? want.all : NONE);
+const withMe = (all: UserId[], me: UserId, on: boolean) => (on ? (all.includes(me) ? all : [...all, me]) : all.filter((id) => id !== me));
+/** Голос «Хочу ще»: одразу під пальцем, у межах тих самих лімітів, що й реакції (сервер рахує їх разом). Відмова сервера (тротлінг,
+ *  обрив, тайм-аут) повертає лише свій голос, а голоси інших, що прийшли тим часом, лишаються. Після обриву сервер шле список заново. */
+export function sendWant(key: string, me: UserId, on: boolean): boolean {
+  if (!allow(sent.react, Date.now(), RATE.react)) return false;
+  setWant(key, withMe(wantOf(key), me, on));
+  void send({ t: 'room.want', on }).then((a) => {
+    if (!a.ok && want.key === key) setWant(key, withMe(want.all, me, !on));
+  });
+  return true;
 }
 
 export function setOpen(open: boolean) {

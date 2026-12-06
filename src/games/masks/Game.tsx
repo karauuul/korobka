@@ -260,6 +260,8 @@ type Fly = { id: number; from: Pos; to: Pos; delay: number };
 function Table({ c }: { c: Ctx }) {
   const { v, room, me, act, who, phone, skew } = c;
   const tall = useTall();
+  // кінець наживо стежить стіл, що живе всю партію: MkResults монтується вже з over і переходу не побачив би
+  const ending = useEnding(v.phase === 'over');
   const stage = useRef<HTMLDivElement>(null), felt = useRef<HTMLDivElement>(null), potRef = useRef<HTMLSpanElement>(null);
   const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
@@ -446,7 +448,7 @@ function Table({ c }: { c: Ctx }) {
         <div className="mk-flies" aria-hidden="true">{flies.map((f) => <Flyer key={f.id} f={f} done={() => setFlies((xs) => xs.filter((y) => y.id !== f.id))} />)}</div>
       </div>
       <Dock c={c} mode={mode} setMode={setMode} target={target} setTarget={setTarget} />
-      {v.phase === 'over' && <MkResults c={c} />}
+      {v.phase === 'over' && <MkResults c={c} live={ending} />}
     </main>
   );
 }
@@ -608,9 +610,8 @@ function Dock({ c, mode, setMode, target, setTarget }: { c: Ctx; mode: null | 's
 
 /** Підсумки спільним аркушем (room/Results.tsx): переможці з маскою й гаманцем, причина кінця, решта з дукатами.
  *  «До кімнати» повертає всіх на місця (toSetup). */
-function MkResults({ c }: { c: Ctx }) {
+function MkResults({ c, live }: { c: Ctx; live: boolean }) {
   const { v, room, me, act, who, sealed, err } = c;
-  const live = useEnding(v.phase === 'over');
   const o = v.over;
   if (!o) return null;
   const rows = [...o.players].sort((a, b) => (o.coins[b] ?? 0) - (o.coins[a] ?? 0));

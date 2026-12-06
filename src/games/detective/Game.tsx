@@ -355,6 +355,8 @@ function useVerdict(key: string | number | null, at: number) {
 function Table(c: Ctx & { endSession: () => void }) {
   const { v, room, me, act, who, err } = c;
   const glow = useGlow();
+  // кінець наживо стежить стіл, що живе всю партію: Final з аркушем монтується вже з over і переходу не побачив би
+  const ending = useEnding(v.phase === 'over');
   const isHost = room.hostId === me;
   const sh = shown(v);
   const recap = sh?.recap ?? null;
@@ -485,7 +487,7 @@ function Table(c: Ctx & { endSession: () => void }) {
         {v.phase !== 'over' && <Envelope v={v} />}
       </header>
 
-      {v.phase === 'over' ? <Final {...c} endSession={c.endSession} /> : sh && <>
+      {v.phase === 'over' ? <Final {...c} endSession={c.endSession} live={ending} /> : sh && <>
         <section className={`dc-plate dc-plate--table${recap ? ' is-recap' : ''}`} aria-label={S.dcApCards}>
           <ApSeat {...c} sh={sh} zoomOf={zoomOf} round={round} />
         </section>
@@ -586,8 +588,7 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
 
 /** Підсумки спільним аркушем (room/Results.tsx): переможці за очками, останній раунд одним рядком, решта з очками. Галерея
  *  раундів лишається на сторінці під аркушем (ручка згортає аркуш). «До кімнати» закриває сесію для всіх. */
-function DcResults({ v, room, me, act, who, sealed, err, notice, endSession }: Ctx & { endSession: () => void }) {
-  const live = useEnding(v.phase === 'over');
+function DcResults({ v, room, me, act, who, sealed, err, notice, endSession, live }: Ctx & { endSession: () => void; live: boolean }) {
   const rows = standings(v);
   const win = rows.filter((r) => r.win), rest = rows.filter((r) => !r.win);
   const pts = new Map(rows.map((r) => [r.id, r.score]));
@@ -609,7 +610,7 @@ function DcResults({ v, room, me, act, who, sealed, err, notice, endSession }: C
   );
 }
 
-function Final(c: Ctx & { endSession: () => void }) {
+function Final(c: Ctx & { endSession: () => void; live: boolean }) {
   const { v, who, open } = c;
   const name = (id: UserId) => who(id)?.name ?? '';
   return (
