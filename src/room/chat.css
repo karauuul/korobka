@@ -106,10 +106,10 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 .tfx__burst i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;background:var(--acc);mask:var(--spark) center/contain no-repeat;opacity:0}
 .tfx__burst i:nth-child(even){background:var(--av-1)}
 /* бульбашка над фішкою: колір фішки автора, чорнило, грань знизу, хвостик до фішки (--tail від лівого краю) */
-.tfx__b{--av:var(--t1);position:fixed;max-width:min(240px,calc(100vw - 16px));padding:8px 13px 9px;border-radius:16px;background:var(--av);color:var(--ink);
+.tfx__b{position:fixed;max-width:min(240px,calc(100vw - 16px));padding:8px 13px 9px;border-radius:16px;background:var(--av,var(--t1));color:var(--ink);
   font:600 14px/1.3 var(--font-body);overflow-wrap:anywhere;box-shadow:inset 0 -3px 0 rgb(0 0 0/.16),var(--sh-pop)}
 .tfx__bt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-.tfx__b::after{content:"";position:absolute;left:calc(var(--tail,24px) - 7px);top:calc(100% - 8px);width:14px;height:14px;background:var(--av);border-radius:0 0 4px 0;
+.tfx__b::after{content:"";position:absolute;left:calc(var(--tail,24px) - 7px);top:calc(100% - 8px);width:14px;height:14px;background:var(--av,var(--t1));border-radius:0 0 4px 0;
   transform:rotate(45deg);box-shadow:inset -3px -3px 0 rgb(0 0 0/.16)}
 .tfx__b.is-below::after{top:-6px;border-radius:4px 0 0 0;box-shadow:none}
 

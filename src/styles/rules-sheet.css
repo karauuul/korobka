@@ -179,8 +179,8 @@ html.is-rules-open{overflow:hidden}
   font:600 13px/1 var(--font-body);
   white-space:nowrap;
 }
-.rs__tag.is-a{background:var(--ta-open);border-color:color-mix(in oklab,var(--team-a) 45%,transparent);color:var(--ta-t)}
-.rs__tag.is-b{background:var(--tb-open);border-color:color-mix(in oklab,var(--team-b) 45%,transparent);color:var(--tb-t)}
+.rs__tag.is-a{background:var(--ta-key);border-color:color-mix(in oklab,var(--team-a) 45%,transparent);color:var(--ta-t)}
+.rs__tag.is-b{background:var(--tb-key);border-color:color-mix(in oklab,var(--team-b) 45%,transparent);color:var(--tb-t)}
 .rs__tag.is-accent{background:var(--dc-card);border-color:var(--dc-rim);color:var(--dc-amber)}
 
 /* ---------- приклади предметами гри ---------- */
