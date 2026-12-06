@@ -52,8 +52,8 @@ test('кімната на двох: посилання, живий профіл�
   await guest.keyboard.press('Escape');
   await expect(guest.locator('dialog.pf')).toHaveCount(0);
 
-  // кімната це підготовка обраної гри; решта реєстру карткою «скоро» без дії
-  await expect(host.locator('.switch.is-soon')).toContainText('скоро');
+  // кімната це підготовка обраної гри; гра обирається з головної, у кімнаті перемикача немає (усі ігри готові, «скоро» теж немає)
+  await expect(host.locator('.switch.is-soon')).toHaveCount(0);
   await expect(host.locator('.band__games button')).toHaveCount(0);
   await expect(host.locator('.band__title')).toContainText('Кодові');
   await expect(guest.locator('.band__title')).toContainText('Кодові');

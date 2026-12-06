@@ -62,9 +62,9 @@ for (const w of [1440, 390] as const) {
       // кубок між фішками чемпіонів і числом перемог
       await expect(cn.locator('.champ .i-cup')).toBeVisible();
       await expect(cn.locator('.champ b')).toHaveText('2');
-      // правила гри з плити; у «скоро» правил немає
+      // правила гри з плити
       await expect(cn.locator('a.hrules')).toHaveAttribute('href', '/rules/codenames');
-      await expect(p.locator('.gs[data-g="detective"] a.hrules')).toHaveCount(0);
+      await expect(p.locator('.gs[data-g="detective"] a.hrules')).toHaveAttribute('href', '/rules/detective');
       // цеглинки: на ПК по одній на перемогу вечора, на телефоні лише число
       const me = p.locator('.ps[data-k="me"]');
       await expect(me.locator('.ps-n')).toHaveText('2');

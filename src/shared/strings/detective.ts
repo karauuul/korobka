@@ -47,6 +47,8 @@ export const detective = {
   dcCaught: (name: string) => `Спіймали. Змовник: ${name}`,
   dcMissed: (name: string) => `Не спіймали. Змовник: ${name}`,
   dcStamp: 'У змові',
+  dcGot: 'Спіймали',
+  dcMiss: 'Не спіймали',
   dcAway: 'не на зв’язку',
 
   // дії

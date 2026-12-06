@@ -540,7 +540,8 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       if (!id) return json(res, 400, { error: 'bad_request' });
       let err: string | null;
       if (m[2] === 'pick') {
-        if (!isGame(game) || !READY.includes(game)) return json(res, 400, { error: 'bad_request' });
+        // гра поза маніфестом, не готова чи без правил у реєстрі цього сервера: запит хибний, а не відмова кімнати
+        if (!isGame(game) || !READY.includes(game) || !games[game]) return json(res, 400, { error: 'bad_request' });
         err = hub.manage(m[1], id, { t: 'room.pick', game });
       } else {
         if (typeof user !== 'string' || user.length > 64) return json(res, 400, { error: 'bad_request' });

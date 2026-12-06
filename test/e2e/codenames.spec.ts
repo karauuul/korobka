@@ -201,8 +201,8 @@ test('Кодові імена: повна партія на 4, обрив, ре�
 
     // ---------- вибір гри і запуск ----------
     const [olia, marko] = [all[1], all[2]];
-    // гру без екрана й правил на сервері (Детектив клуб) не обрати (аудит F04): у виборі вона лише «скоро»
-    await expect(host.page.locator('.switch.is-soon')).toContainText('скоро');
+    // гра обирається з головної; коли всі ігри готові, карток «скоро» в кімнаті немає
+    await expect(host.page.locator('.switch.is-soon')).toHaveCount(0);
     for (const p of all) await expect(p.page.locator('.band__title')).toContainText('Кодові');
     await expect(marko.page.locator('.starts')).toContainText('Починає Іван');
     await shot(host, '03-room-host');
