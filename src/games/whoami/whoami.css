@@ -37,7 +37,7 @@
 .wh-got{right:8px;top:-12px;height:28px;padding:0 10px;border-radius:8px;background:var(--k);color:var(--ink);
   font:700 13px/1 var(--font-display);text-transform:uppercase;letter-spacing:.02em;gap:0;rotate:-7deg;box-shadow:0 2px 0 rgb(0 0 0/.35)}
 .wh-miss{left:50%;bottom:calc(var(--eh) + 6px);translate:-50% 0;background:rgb(0 0 0/.35);color:var(--t2);font-weight:500}
-.wh-place{left:6px;top:6px;min-width:24px;justify-content:center;background:var(--t1);color:var(--ink);font-family:var(--font-display);font-weight:600}
+.wh-place{position:static;flex:none;min-width:24px;justify-content:center;background:var(--t1);color:var(--ink);font-family:var(--font-display);font-weight:600}
 /* голос гравця: значок на його фішці, там само, де корона того, хто керує */
 .wh-vb{position:absolute;z-index:1;right:calc(var(--bs) * -.4);top:calc(var(--bs) * -.4);width:var(--bs);height:var(--bs);display:grid;place-items:center;box-sizing:content-box;
   border:2px solid var(--bg);border-radius:32%;background:var(--k);color:var(--ink);font:700 calc(var(--bs) * .7)/1 var(--font-display)}

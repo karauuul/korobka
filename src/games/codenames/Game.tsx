@@ -2,7 +2,6 @@
 // Телефон і десктоп мають різне дерево (06-codenames-m), тож вибір робить matchMedia, а не CSS.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as KeyEv, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
-import { streaks } from '../../shared/evening.ts';
 import { upperEm } from '../../shared/fit.ts';
 import { calm, cssMs, cssVar, flipFrom, flyBy, motion, pagePos } from '../../shared/flip.ts';
 import { busy } from '../../shared/vt.ts';
@@ -26,6 +25,7 @@ import {
   MAX_TARGETS, TEAMS, TEAM_MAX, agreedOn, beatAt, beatStep, blockerTeam, callClass, captainOf, clueNumber, currentClue, decisive, flipOn, gridStep, history, lastReveal, marksOn,
   matchOf, needs, news, other, revealNews, pendSettled, seatedCount, smallerTeam, step, teamOf, tileClass, tileWord, tries, type Num,
 } from './ui.ts';
+import { Results } from '../../room/Results.tsx';
 import './codenames.css';
 
 const media = (q: string) => (typeof matchMedia === 'function' ? matchMedia(q) : null);
@@ -1081,7 +1081,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
             {acts && <div className="cn-acts">{acts}</div>}
           </div></div>}
         </main>
-        {over && <Results {...c} {...sheet} />}
+        {over && <CnResults {...c} {...sheet} />}
       </>
     );
   }
@@ -1110,7 +1110,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
         </section>
         <Panel t="b" v={d} me={me} room={room} left={v.total.b - found.b} total={v.total.b} pick={c.pick} spot={spot} onSpot={over ? toggleSpot : undefined} past={pastB} />
       </main>
-      {over && <Results {...c} {...sheet} />}
+      {over && <CnResults {...c} {...sheet} />}
     </>
   );
 }
@@ -1152,102 +1152,40 @@ const Panel = memo(function Panel({ t, v, me, room, left, total, pick, spot, onS
   );
 });
 
-/** Підсумки (08) аркушем знизу над живою дошкою: не модальні, тож дошку з ключем видно й читається; ручка згортає аркуш до рядка
- *  «Перемога · Сині · 9 з 9» і розгортає назад. Дії лише в того, хто керує (spec 2.7): «Ще раз» головна, «У кімнату» закриває
- *  сесію для всіх; решта бачить, хто вирішує, а на кімнату дивиться через «←» шапки. live: кінець прийшов наживо (рух у Play);
- *  rise: аркуш виїжджає й переможці сідають самі (без переходу між екранами, що несе аватари); at: коли аркуш на місці. */
-function Results({ v, room, me, act, who, sealed, err, notice, endSession, live, rise, at, fly }: Ctx & { endSession: () => void; live: boolean; rise: boolean; at: number; fly: boolean }) {
-  // фокус на заголовок аркуша й далі в порядку сторінки: модальності немає, дошка під аркушем жива
-  const head = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
-  const [folded, setFolded] = useState(false);
-  // підсумки це знімок кінця партії: хто вийшов з кімнати після нього, лишається тут з тим, що було видно
+/** Підсумки (08) спільним аркушем кімнати (room/Results.tsx) над живою дошкою: команда-переможець своїм кольором, рахунок,
+ *  вирішальний хід, переможці й решта. «Ще раз» ставить нову партію, «До кімнати» повертає всіх на місця (toSetup). */
+function CnResults({ v, room, me, act, who, sealed, err, notice, live, rise, at, fly }: Ctx & { endSession: () => void; live: boolean; rise: boolean; at: number; fly: boolean }) {
   const seen = useRef(new Map<UserId, MemberView>());
   for (const m of room.members) seen.current.set(m.id, m);
   const whom = (p: UserId) => who(p) ?? seen.current.get(p);
   const o = v.over;
   if (!o) return null;
   const w = o.winner;
-  const isHost = room.hostId === me, host = who(room.hostId);
   // лише ті, хто грав партію: хто прийшов на підсумки, уже сидить до «Ще раз», але +1 не має.
   // Команда з o.teams, а не з місць: місце того, хто вийшов, прибирає leave. Старі сесії без players і teams беруть місця
   const team = (p: UserId) => o.teams?.[p] ?? v.seats[p]?.team;
   const of = (t: Team) => [...new Set([...teamOf(v, t), ...(o.players ?? [])])].filter((p) => team(p) === t && (o.players?.includes(p) ?? true));
-  const winners = w ? of(w) : [];
-  const rest = w ? of(other(w)) : TEAMS.flatMap(of);
   const score = (t: Team) => `${v.found[t]} ${S.cnOf(v.total[t])}`;
   // рахунок команди не рветься між рядками на 320: «Сині 0 з» і «9» окремо
   const seg = (t: Team) => <span className="nw">{S.cnTeam[t]} {score(t)}</span>;
   const reason = o.reason === 'black' || o.reason === 'gift' ? `${S.cnReason[o.reason]} · ` : '';
-  // згорнутий аркуш: один рядок над дошкою; він же ім’я ручки для скрінрідера (стан у aria-expanded)
-  const line = w ? `${S.cnWin} · ${S.cnTeam[w]} · ${score(w)}` : `${S.cnOver} · ${S.cnTeam.a} ${score('a')} · ${S.cnTeam.b} ${score('b')}`;
   // відкриття, що закінчило партію: слово, ключ і хто відкрив для скрінрідера одним описом аркуша (на дошці воно щойно перевернулось).
   // Вирішальний хід над переможцями показує те саме з підказкою; сам рядок прихований
   const fin = o.reason === 'ended' ? null : lastReveal(v);
   const finTile = fin === null ? null : v.board[fin];
   const move = decisive(v), clue = move?.clue;
-  const finSay = finTile && [clue && S.cnClueAria(whom(clue.by)?.name ?? '', clue.word, num(clue.number)),
-    S.cnSay(tileWord(finTile.word), S.cnKey[finTile.key ?? 'n'], whom(finTile.by ?? '')?.name)].filter(Boolean).join('. ');
-  // серія з історії вечора: партія, що щойно скінчилась, у ній уже є (сервер пише її в мить over)
-  const streak = streaks(room.evening);
-  // sealed: аркуш у дереві гри, тож inert предка його вже запечатує; атрибут тут для певності, як у панелі слів
+  const finSay = finTile ? [clue && S.cnClueAria(whom(clue.by)?.name ?? '', clue.word, num(clue.number)),
+    S.cnSay(tileWord(finTile.word), S.cnKey[finTile.key ?? 'n'], whom(finTile.by ?? '')?.name)].filter(Boolean).join('. ') : undefined;
   return (
-    <dialog open className={`res glass${folded ? ' is-folded' : ''}${live ? ' is-live' : ''}${rise ? ' is-rise' : ''}`} style={{ '--res-at': `${at}ms` } as CSSProperties} inert={sealed}
-      aria-labelledby="cn-res" aria-describedby={finSay ? 'cn-res-fin' : undefined}>
-      <button className="res__handle" type="button" aria-expanded={!folded} aria-controls="cn-res-in" onClick={() => setFolded((f) => !f)}>
-        <i className="res__grip" aria-hidden="true" />
-        <span className="t-label res__lab" aria-hidden="true">{w ? S.cnWin : S.cnOver}</span>
-        <span className="res__line">{line}</span>
-      </button>
-      <div className="res__in" id="cn-res-in" inert={folded}>
-        <div className="res__body">
-          <div className="res__top">
-            <h1 className={`res__t${w ? ` is-${w}` : ''}`} id="cn-res" tabIndex={-1} ref={head}>{w ? S.cnTeam[w] : S.cnNoWinner}</h1>
-            {finSay && <p className="sr-only" id="cn-res-fin">{finSay}</p>}
-            <p className="res__s">{w
-              ? <>{reason}<b className="nw">{score(w)}</b> · {seg(other(w))}</>
-              : <>{seg('a')} · {seg('b')}</>}</p>
-          </div>
-          {move && <Decisive move={move} v={v} whom={whom} />}
-          {w && winners.length > 0 && (
-            <ul className={`res__win is-${w}`} aria-label={S.cnTeam[w]}>
-              {winners.map((p, i) => {
-                const m = whom(p);
-                return m && (
-                  <li key={p} className={p === me ? 'is-me' : undefined} style={{ '--i': i } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
-                    {(streak[p] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[p])}><i className="i i-flame" />{streak[p]}</span>}
-                    <Badged m={m} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={fly} />
-                    <span className="res__n"><Nick name={m.name} /></span>
-                    <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" /><span className="res__cn">{m.wins}</span></span></span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {rest.length > 0 && (
-            <div className="res__rest">
-              {rest.map((p) => {
-                const m = whom(p);
-                return m && <span key={p} className="who"><Av m={m} me={p === me} vt={fly} /><span className="who__n"><Nick name={m.name} /></span><span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span></span>;
-              })}
-            </div>
-          )}
-        </div>
-        <div className="res__foot">
-          {/* відмова «Ще раз» чи «У кімнату» (без зв’язку, без відповіді): тут, біля кнопок, а не під аркушем */}
-          <p className="res__msg" role="status">{err ?? notice}</p>
-          <div className="res__cta">
-            {isHost
-              ? <>
-                  {/* місця ті самі, що в 08 і доці гри: другорядна ліворуч, головна праворуч */}
-                  <button className="btn btn--secondary btn--lg" type="button" onClick={() => act({ type: 'toSetup' })}>{S.cnChange}</button>
-                  <button className="btn btn--primary btn--lg" type="button" onClick={() => act({ type: 'rematch' })}><i className="i i-play" />{S.cnAgain}</button>
-                </>
-              : host && <span className="hold res__hold"><Badged m={host} host /><span className="hold__t">{S.cnDecides(host.name)}</span></span>}
-          </div>
-        </div>
-      </div>
-    </dialog>
+    <Results id="cn-res" room={room} me={me} who={who} sealed={sealed} msg={err ?? notice}
+      label={w ? S.cnWin : S.cnOver} title={w ? S.cnTeam[w] : S.cnNoWinner} tone={w ? `is-${w}` : undefined}
+      sub={w ? <>{reason}<b className="nw">{score(w)}</b> · {seg(other(w))}</> : <>{seg('a')} · {seg('b')}</>}
+      line={w ? `${S.cnWin} · ${S.cnTeam[w]} · ${score(w)}` : `${S.cnOver} · ${S.cnTeam.a} ${score('a')} · ${S.cnTeam.b} ${score('b')}`}
+      describe={finSay} move={move && <Decisive move={move} v={v} whom={whom} />}
+      winners={w ? of(w) : []} winTone={w ? `is-${w}` : undefined} capt={(p) => v.seats[p]?.role === 'captain'}
+      rest={w ? of(other(w)) : TEAMS.flatMap(of)}
+      back={{ label: S.cnChange, onClick: () => act({ type: 'toSetup' }) }} again={{ label: S.cnAgain, onClick: () => act({ type: 'rematch' }) }}
+      live={live} rise={rise} at={at} fly={fly} />
   );
 }
 

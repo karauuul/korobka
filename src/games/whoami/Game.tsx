@@ -15,6 +15,7 @@ import { GAMES } from '../meta.ts';
 import { fresh, lastN } from './events.ts';
 import * as sfx from './sfx.ts';
 import { ANSWERS, DECKS, OWN_MAX, OWN_RE, type Action, type Answer, type CardView, type Deck, type Out, type View } from './types.ts';
+import { Results, useEnding } from '../../room/Results.tsx';
 import './whoami.css';
 
 const MIN = GAMES.whoami.min, MAX = GAMES.whoami.max;
@@ -51,7 +52,7 @@ const VOTE_MARK: Record<Answer, ReactNode> = { yes: <i className="i i-check" />,
 /** Ширина найдовшого рядка картки в em (Unbounded 600 великими): слова переносяться лише на пробілах і після дефіса. */
 const emOf = (w: string) => Math.max(...up(w).split(/ |(?<=-)/).map((t) => upperEm(t)), 2);
 
-function Card({ c, word, back, stamp, place, children }: { c: CardView | null; word: string | null; back?: boolean; stamp?: { out: Out; n: number } | null; place?: number; children?: ReactNode }) {
+function Card({ c, word, back, stamp, children }: { c: CardView | null; word: string | null; back?: boolean; stamp?: { out: Out; n: number } | null; children?: ReactNode }) {
   const open = !!c && c.status !== 'in';
   return (
     <div className={cls('wh-card', back && 'is-back', open && `st-${c.status}`)}>
@@ -62,7 +63,6 @@ function Card({ c, word, back, stamp, place, children }: { c: CardView | null; w
       {/* вгадана: печатка лягає на верхню грань після перевороту й лишається до кінця партії; слово під нею чисте */}
       {c?.status === 'got' && <b className="wh-got is-got">{S.whOut.got}<span className="wh-got__n num">{`\u00a0·\u00a0${c.asked}`}</span></b>}
       {(c?.status === 'out' || c?.status === 'gave') && <span className="wh-miss">{S.whMissed}</span>}
-      {place !== undefined && <span className="wh-place num">{place}</span>}
       {stamp && <b key={stamp.n} className={`wh-stamp is-${stamp.out}`} aria-hidden="true">{S.whOut[stamp.out]}</b>}
     </div>
   );
@@ -75,13 +75,14 @@ function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit,
 }) {
   const label = me && back ? S.whMyCard : S.whCardOf(m.name, back ? null : word);
   const body = <>
-    <Card c={c} word={word} back={back} stamp={stamp} place={place} />
+    <Card c={c} word={word} back={back} stamp={stamp} />
     <span className="wh-who">
       {vote
         ? <span className="av-wrap"><Av a={m.avatar} me={me} /><span className={`wh-vb is-${vote}`} role="img" aria-label={S.whAnswer[vote]}>{VOTE_MARK[vote]}</span></span>
         : <Who a={m.avatar} host={host} me={me} name={m.name} />}
       <span className="wh-nick"><Nick name={m.name} /></span>
-      {!m.online ? <span className="wh-n">{S.away}</span> : c && limit && <span className="wh-n num">{S.whOf(c.asked, limit)}</span>}
+      {/* підсумки: місце замість лічильника (питання вже на печатці); на картці воно лягало б на слово */}
+      {place !== undefined ? <span className="wh-place num">{place}</span> : !m.online ? <span className="wh-n">{S.away}</span> : c && limit && <span className="wh-n num">{S.whOf(c.asked, limit)}</span>}
     </span>
   </>;
   return (
@@ -271,6 +272,30 @@ function useNews(v: View, root: RefObject<HTMLElement | null>) {
   return stamp;
 }
 
+/** Підсумки спільним аркушем (room/Results.tsx): хто вгадав найшвидше своїм кольором, кількість питань, слово кожного
+ *  (і тих, хто не вгадав: його теж хочеться почути). «До кімнати» закриває сесію для всіх. */
+function WhResults({ v, room, me, act, err, sealed, who, endSession, winners, live }: Ctx & { endSession: () => void; winners: UserId[]; live: boolean }) {
+  const o = v.over;
+  if (!o) return null;
+  const players = o.players.length ? o.players : v.seats;
+  const rest = players.filter((p) => !winners.includes(p));
+  const names = winners.map((p) => who(p)?.name).filter(Boolean).join(', ');
+  const one = winners.length === 1 ? who(winners[0]) : undefined;
+  const asked = winners.length ? v.cards[winners[0]]?.asked ?? 0 : 0;
+  const word = (p: UserId) => v.cards[p]?.word;
+  return (
+    <Results id="wh-res" room={room} me={me} who={who} sealed={sealed} msg={err}
+      label={winners.length ? S.resWin : S.resOver} title={winners.length ? names : S.whNobody}
+      color={one ? { color: `var(--av-${one.avatar.c})` } : undefined}
+      sub={winners.length ? S.whQ(asked) : undefined}
+      line={winners.length ? `${S.resWin} · ${names} · ${S.whQ(asked)}` : `${S.resOver} · ${S.whNobody}`}
+      winners={winners} winTail={(p) => word(p) && <span className="res__word">{up(word(p)!)}</span>}
+      rest={rest} restTail={(p) => word(p) && <span className="res__word is-rest">{up(word(p)!)}</span>}
+      back={{ label: S.whToRoom, onClick: endSession }} again={{ label: S.whAgain, onClick: () => act({ type: 'rematch' }) }}
+      live={live} rise={live} at={live ? 1300 : 0} fly={!live} />
+  );
+}
+
 /** Вгадано: картка розвертається (420 мс), слово видно саме, іскри, і на 700 мс зверху падає печатка, тоді ж звук (sfx.ts). */
 function burst(seat: HTMLElement) {
   A(seat.querySelector('.wh-got'), [{ scale: 1.6, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 210, easing: EO, delay: GOT_AT });
@@ -291,11 +316,12 @@ function burst(seat: HTMLElement) {
   }
 }
 
-function Table({ v, room, me, act, err, who, endSession }: Ctx & { endSession: () => void }) {
+function Table(c: Ctx & { endSession: () => void }) {
+  const { v, room, me, act, err, who } = c;
   const root = useRef<HTMLElement>(null);
   const stamp = useNews(v, root);
-  const isHost = room.hostId === me;
   const over = v.phase === 'over';
+  const ending = useEnding(over);
   const asker = who(v.asker);
   const mine = v.me && v.asker === me;
   const place = new Map<UserId, number>();
@@ -308,10 +334,7 @@ function Table({ v, room, me, act, err, who, endSession }: Ctx & { endSession: (
   const [armed, tapGiveUp] = useSure(v.q);
 
   const head = over
-    ? <div className="wh-head" role="status">{winners.length
-        ? <><span className="wh-head__l">{S.whWin}</span><span className="wh-stack">{winners.map((p) => { const m = who(p); return m && <Av key={p} a={m.avatar} me={p === me} />; })}</span>
-            <b className="wh-head__t">{winners.map((p) => who(p)?.name).filter(Boolean).join(', ')}</b><span className="wh-head__n num">{S.whQ(v.cards[winners[0]].asked)}</span></>
-        : <b className="wh-head__t">{S.whNobody}</b>}</div>
+    ? null   // підсумки несе аркуш (room/Results.tsx)
     : <div className="wh-head" role="status">{asker && <>
         <Av a={asker.avatar} me={mine} />
         {mine ? <b className="wh-head__t">{S.whAskMe}</b> : <span className="wh-head__t">{S.whAsks} <b><Nick name={asker.name} /></b></span>}
@@ -328,13 +351,9 @@ function Table({ v, room, me, act, err, who, endSession }: Ctx & { endSession: (
     </div>
   );
 
-  let dock: ReactNode;
-  if (over) {
-    dock = isHost
-      ? <><button className="btn btn--secondary" type="button" onClick={endSession}>{S.whToRoom}</button>
-          <button className="btn btn--primary" type="button" onClick={() => act({ type: 'rematch' })}><i className="i i-play" />{S.whAgain}</button></>
-      : <Hold m={who(room.hostId)} text={S.whDecider} />;
-  } else if (mine) {
+  let dock: ReactNode = null;
+  if (over) dock = null;
+  else if (mine) {
     dock = <>{cells(false)}<div className="wh-row">
       <button className={cls('btn btn--secondary', armed && 'is-armed')} type="button" onClick={() => tapGiveUp(() => act({ type: 'giveUp', q: v.q }))}>{armed ? S.whGiveUpSure : S.whGiveUp}</button>
       <button className="btn btn--primary" type="button" disabled={Object.keys(v.votes).length === 0} onClick={() => act({ type: 'next', q: v.q })}>{S.whNext}<i className="i i-right" /></button>
@@ -354,7 +373,8 @@ function Table({ v, room, me, act, err, who, endSession }: Ctx & { endSession: (
             stamp={stamp && stamp.by === p ? stamp : null} vote={over ? undefined : v.votes[p]} place={place.get(p)} limit={v.limit} />;
         })}
       </ul>
-      <footer className={cls('wh-dock', over ? 'is-over' : mine ? 'is-asker' : 'is-voter')}><div className="wh-dock__in">{dock}</div></footer>
+      {!over && <footer className={cls('wh-dock', mine ? 'is-asker' : 'is-voter')}><div className="wh-dock__in">{dock}</div></footer>}
+      {over && <WhResults {...c} winners={winners} live={ending} />}
     </main>
   );
 }

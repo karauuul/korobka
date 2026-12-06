@@ -138,10 +138,11 @@ test('«Хто я?»: повна партія на 4, своя картка сх
         || (document.querySelector('.wh-seat.is-asker')?.getAttribute('data-id') ?? was) !== was, was)).toBe(true);
     }
     for (const p of all) await expect(p.page.locator('main.wh-play[data-phase="over"]')).toBeVisible();
-    // на підсумках кожен бачить і своє слово; переможці в голові
+    // на підсумках кожен бачить і своє слово; переможці в аркуші підсумків, слово кожного там же
     const fin = await Promise.all(all.map(table));
     for (const [i, p] of all.entries()) expect(fin[i][p.id], `${p.name}: своє слово відкрито`).toBe(seen[(i + 1) % all.length][p.id]);
-    await expect(host.page.locator('.wh-head')).toContainText('Перемога');
+    await expect(host.page.locator('dialog.res')).toContainText('Перемога');
+    await expect(host.page.locator('.res__word')).toHaveCount(all.length);
     await expect(all[1].page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
     await host.page.getByRole('button', { name: 'До кімнати' }).click();
     for (const p of all) await expect(p.page.locator('main.wh-lobby')).toBeVisible();

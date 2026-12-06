@@ -18,6 +18,7 @@ import { sound } from './sound.ts';
 import type { Action, PlayView, Recap, View } from './types.ts';
 import { cardUrl, cardsOf, current, shown, standings, tally, verdictBeat, type Shown } from './ui.ts';
 import { cleanWord } from './word.ts';
+import { Results, useEnding } from '../../room/Results.tsx';
 import './detective.css';
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
@@ -580,26 +581,36 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
 
 /* ---------- фінал ---------- */
 
-function Final({ v, room, me, act, who, open, endSession }: Ctx & { endSession: () => void }) {
-  const isHost = room.hostId === me;
+/** Підсумки спільним аркушем (room/Results.tsx): переможці за очками, останній раунд одним рядком, решта з очками. Галерея
+ *  раундів лишається на сторінці під аркушем (ручка згортає аркуш). «До кімнати» закриває сесію для всіх. */
+function DcResults({ v, room, me, act, who, sealed, err, notice, endSession }: Ctx & { endSession: () => void }) {
+  const live = useEnding(v.phase === 'over');
   const rows = standings(v);
-  const name = (id: UserId) => who(id)?.name ?? '';
-  const host = who(room.hostId);
+  const win = rows.filter((r) => r.win), rest = rows.filter((r) => !r.win);
+  const pts = new Map(rows.map((r) => [r.id, r.score]));
+  const names = win.map((r) => who(r.id)?.name).filter(Boolean).join(', ');
+  const one = win.length === 1 ? who(win[0].id) : undefined;
+  const h = v.history.at(-1);
+  const few = v.over?.reason === 'few';
+  const sub = [win.length ? S.dcPts(win[0].score) : null, S.dcRounds(v.history.length), few ? S.dcOverFew : null].filter(Boolean).join(' · ');
   return (
-    <section className="dc-final" aria-label={S.dcResults}>
-      <ol className="dc-score">
-        {rows.map((r) => {
-          const m = who(r.id);
-          return (
-            <li key={r.id} className={r.win ? 'is-win' : undefined} data-me={r.id === me || undefined}>
-              {m ? <Av m={m} me={r.id === me} sm /> : <span className="av av--sm is-away" />}
-              <span className="dc-score__n"><span className="dc-nm">{m ? <Nick name={m.name} /> : ''}</span>{r.win && <i className="i i-cup" role="img" aria-label={S.winsN(1)} />}</span>
-              {r.tie && <span className="dc-score__tie">{S.dcTie}</span>}
-              <b className="dc-score__v num">{r.score}</b>
-            </li>
-          );
-        })}
-      </ol>
+    <Results id="dc-res" room={room} me={me} who={who} sealed={sealed} msg={err ?? notice}
+      label={win.length ? S.resWin : S.resOver} title={win.length ? names : S.dcResults}
+      color={one ? { color: `var(--av-${one.avatar.c})` } : undefined} sub={sub}
+      line={win.length ? `${S.resWin} · ${names} · ${S.dcPts(win[0].score)}` : `${S.resOver} · ${S.dcRounds(v.history.length)}`}
+      move={h && <p className="res__fact"><b className="res__fact-w">{upper(h.word)}</b><span className="nw">{who(h.conspirator)?.name ?? ''} · {h.caught ? S.dcGot : S.dcMiss}</span></p>}
+      winners={win.map((r) => r.id)} winTail={(p) => <span className="res__word">{S.dcPts(pts.get(p) ?? 0)}</span>}
+      rest={rest.map((r) => r.id)} restTail={(p) => <span className="res__pts num">{pts.get(p) ?? 0}</span>}
+      back={{ label: S.dcToRoom, onClick: endSession }} again={{ label: S.dcAgain, onClick: () => act({ type: 'rematch' }) }}
+      live={live} rise={live} at={live ? 600 : 0} fly={!live} />
+  );
+}
+
+function Final(c: Ctx & { endSession: () => void }) {
+  const { v, who, open } = c;
+  const name = (id: UserId) => who(id)?.name ?? '';
+  return (
+    <section className="dc-final" aria-label={S.dcRoundsLog}>
       {v.history.length > 0 && <ol className="dc-gallery" aria-label={S.dcRoundsLog}>
         {v.history.map((h) => {
           const [a1, a2] = cardsOf(h.plays, h.ap), [x1, x2] = cardsOf(h.plays, h.conspirator);
@@ -615,11 +626,7 @@ function Final({ v, room, me, act, who, open, endSession }: Ctx & { endSession: 
           );
         })}
       </ol>}
-      <div className="dock dc-final__act"><div className="dock__in">
-        {isHost
-          ? <><button className="btn btn--secondary" type="button" onClick={endSession}>{S.dcToRoom}</button><button className="btn btn--primary" type="button" onClick={() => act({ type: 'rematch' })}><i className="i i-play" />{S.dcAgain}</button></>
-          : host && <span className="hold"><Av m={host} sm /><span className="hold__t">{S.dcDecides} {host.name}</span></span>}
-      </div></div>
+      <DcResults {...c} />
     </section>
   );
 }

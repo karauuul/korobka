@@ -202,7 +202,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
 
     // ---------- далі до півночі: кожен хід підглядання (вікно сили, якщо випало, закриває той, хто оголосив) ----------
     for (let i = 0; i < 40; i++) {
-      if (await host.page.locator('.mk-res').count()) break;
+      if (await host.page.locator('dialog.res').count()) break;
       let moved = false;
       for (const p of all) {
         const peek = p.page.getByRole('button', { name: S.mkPeek });
@@ -222,20 +222,20 @@ test('Бал масок: повна партія на 4, обмін під ст�
 
     // ---------- підсумки: північ, переможці з +1, вирішує той, хто керує ----------
     for (const p of all) {
-      await expect(p.page.locator('.mk-res')).toBeVisible();
-      await expect(p.page.locator('.mk-res .chip')).toContainText(S.mkReason.midnight);
-      await expect(p.page.locator('.mk-res__l li')).toHaveCount(4);
-      await expect(p.page.locator('.mk-res__l li.is-win .delta')).not.toHaveCount(0);
+      await expect(p.page.locator('dialog.res')).toBeVisible();
+      await expect(p.page.locator('.res__s')).toContainText(S.mkReason.midnight);
+      await expect(p.page.locator('.res__win li, .res__rest .who')).toHaveCount(4);
+      await expect(p.page.locator('.res__win li .delta')).not.toHaveCount(0);
     }
     expect(Object.keys(await faces(host)).length).toBe(6);   // наприкінці всі маски лицем догори
     for (const p of all) await expect.poll(() => sfx(p), p.name).toContain('end');
-    await expect(all[1].page.locator('.mk-res')).toContainText(S.mkDecides('Іван'));
+    await expect(all[1].page.locator('dialog.res')).toContainText(S.resDecides('Іван'));
     await shot(host, '06-results');
 
     // «Ще раз»: новий показ у всіх
     await host.page.getByRole('button', { name: S.mkAgain }).click();
     for (const p of all) await expect(p.page.locator('main.mk[data-phase="show"]')).toBeVisible();
-    for (const p of all) await expect(p.page.locator('.mk-res')).toHaveCount(0);
+    for (const p of all) await expect(p.page.locator('dialog.res')).toHaveCount(0);
 
     // завершити з корони: підсумки без переможця, далі «До кімнати»
     await host.page.getByRole('button', { name: 'Керування' }).click();
@@ -243,7 +243,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
     await end.click();
     await host.page.waitForTimeout(450);
     await end.click();
-    for (const p of all) await expect(p.page.locator('.mk-res')).toContainText(S.mkNoWinner);
+    for (const p of all) await expect(p.page.locator('dialog.res')).toContainText(S.mkNoWinner);
     await host.page.getByRole('button', { name: S.mkToRoom }).click();
     for (const p of all) await expect(p.page.locator('main.mk-lobby')).toBeVisible();
     await expect(host.page.locator('.mk-places .mk-place:not(.mk-place--free)')).toHaveCount(4);

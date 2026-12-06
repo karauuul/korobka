@@ -52,6 +52,13 @@ export const room = {
   eveningMeta: (n: number, min: number) => `${matchesN(n)} · ${duration(min)}`,
   eveningGain: (n: number) => `+${n} за вечір`,
   streakN: (n: number) => `${n} поспіль`,
+  // аркуш підсумків (room/Results.tsx), спільний для всіх ігор
+  resWin: 'Перемога',
+  resOver: 'Кінець',
+  resAgain: 'Ще раз',
+  resToRoom: 'До кімнати',
+  resDecides: (name: string) => `Вирішує ${name}`,
+  resHostBy: (name: string) => `Керує ${name}`,
   pipNone: 'Без переможця',
   pipBlack: 'Чорна картка',
   winsWord: (n: number) => form(n, 'перемога', 'перемоги', 'перемог'),

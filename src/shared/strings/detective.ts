@@ -3,12 +3,15 @@ import { pluralUk } from '../text.ts';
 import { players } from './common.ts';
 
 const ROUNDS = { one: 'раунд', few: 'раунди', many: 'раундів', other: 'раунду' } as Record<string, string>;
+const PTS = { one: 'очко', few: 'очки', many: 'очок', other: 'очка' } as Record<string, string>;
 const CARDS = { one: 'картка', few: 'картки', many: 'карток', other: 'картки' } as Record<string, string>;
 
 export const detective = {
   /** «8 раундів». */
   dcRounds: (n: number) => `${n} ${ROUNDS[pluralUk.select(n)]}`,
   dcRound: (i: number, n: number) => `Раунд ${i} з ${n}`,
+  /** «12 очок». */
+  dcPts: (n: number) => `${n} ${PTS[pluralUk.select(n)]}`,
   dcLength: 'Тривалість',
   dcStandard: 'Стандарт',
   dcShort: 'Коротка',
@@ -18,7 +21,6 @@ export const detective = {
   dcStart: 'Почати',
   dcShuffle: 'Перемішати',
   dcStarts: 'Запускає',
-  dcDecides: 'Вирішує',
   dcNeedPlayers: (n: number) => `Ще ${players(n)}`,
   dcTooMany: 'Максимум 8',
   /** Карток у теці замало: «64 картки». */

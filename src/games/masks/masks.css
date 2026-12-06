@@ -250,25 +250,10 @@ button.mk-spot:active .mk-spot__card{transform:translateY(1px)}
 @media (hover:hover){.mk-fan__b:hover{background:var(--s3);color:var(--t1)}}
 .mk-fan__b:active .mk-card{transform:translateY(1px)}
 
-/* підсумки */
-.mk-res{position:fixed;left:0;right:0;bottom:16px;z-index:41;margin:0 auto;width:min(560px,calc(100% - 2*var(--page-pad)));max-height:calc(100dvh - 96px);overflow-y:auto;overscroll-behavior:contain;
-  border-radius:var(--r-4);padding:24px 28px 20px;display:flex;flex-direction:column;gap:18px;--on:var(--s2)}
-.mk-res__top{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
-.mk-res__t{font:600 var(--fs-h1)/1.1 var(--font-display);letter-spacing:var(--ls-display);outline:none;max-width:100%;overflow-wrap:anywhere}
-.mk-res__l{display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto;overscroll-behavior:contain}   /* низьке вікно: гортається список, «Ще раз» лишається в кадрі */
-.mk-res__l>li{flex:none}
-.mk-res__top,.mk-res__cta{flex:none}
-@media (max-height:440px){.mk-res{bottom:8px;max-height:calc(100dvh - 68px);padding:12px 16px;gap:10px}.mk-res__top{gap:4px}.mk-res__t{font-size:22px}}   /* телефон боком */
-.mk-res__l li{display:flex;align-items:center;gap:12px;height:52px;padding:0 12px 0 8px;border-radius:var(--r-2);background:var(--s1);border:1px solid var(--line);min-width:0;
-  animation:mk-in 280ms calc(600ms + var(--i)*60ms) var(--ease-out) both;--on:var(--s1)}
-.mk-res__l li.is-win{background:var(--s3);border-color:color-mix(in oklab,#ffc24a 45%,transparent)}
-.mk-res__l .av{--size:32px}
-.mk-res__n{flex:1;min-width:0;font:600 15px/1.2 var(--font-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mk-res__mask{width:30px;flex:none}
-.mk-res__w{display:inline-flex;align-items:center;gap:6px;font:600 13px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
-.mk-res__w .i{--s:14px;color:var(--t3)}
-.mk-res__cta{display:flex;justify-content:center;gap:var(--sp-3)}
-.mk-res__cta .btn--primary{min-width:200px}
+/* аркуш підсумків: маска й гаманець переможця під ніком */
+.res__mk{margin-top:8px;display:flex;align-items:center;gap:8px}
+.res__mk .mk-res__mask{width:26px}
 
 /* десктоп: центр столу смугою між рядами карток: годинник, банер (картка ліворуч, текст праворуч), скарбничка */
 @media (min-width:768px){
@@ -320,10 +305,6 @@ button.mk-spot:active .mk-spot__card{transform:translateY(1px)}
   .mk-fan{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
   .mk-fan__b{padding:4px 2px 6px;font-size:12px}
   .mk-fan__b .mk-card{width:42px}
-  .mk-res{bottom:8px;padding:20px 16px 16px;gap:14px}
-  .mk-res__t{font-size:24px}
-  .mk-res__cta .btn{flex:1;min-width:0;padding:0 12px}
-  .mk-res__cta .btn--primary{min-width:0}
 }
 /* телефон боком: стіл на дві смуги місць не вміщається у 320–430 px висоти, тож сторінка гортається, а не сплющує стіл (як від 768: min-height 640) */
 @media (max-width:767px) and (max-height:600px){.app:has(.mk){height:auto;min-height:620px}}

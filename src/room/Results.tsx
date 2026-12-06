@@ -1,0 +1,137 @@
+// Аркуш підсумків партії, один на всі ігри (council-12, хвиля 2): виїжджає знизу над живим столом, не модальний, ручка згортає
+// його до рядка. Заголовок (команда чи переможець своїм кольором), рядок фактів, слот вирішального моменту гри, переможці
+// картками свого кольору з «+1», кубком і серією, решта рядком. Дії лише в того, хто керує (spec 2.7); решта бачить, хто вирішує.
+// live: кінець прийшов наживо (рух), rise: аркуш виїжджає сам, переможці сідають по черзі, at: коли аркуш на місці (мс),
+// fly: аватари з іменами переходу між екранами (shared/vt.ts), лише коли їх не несе власний рух аркуша.
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
+import { streaks } from '../shared/evening.ts';
+import { S } from '../shared/strings/index.ts';
+import { Av, Nick, cls } from './ui.tsx';
+import '../styles/results.css';
+
+/** Кінець прийшов наживо (фаза стала over на цьому екрані, не перший знімок): true на ms, поки йде рух аркуша. */
+export function useEnding(over: boolean, ms = 4200) {
+  const was = useRef(over);
+  const [on, setOn] = useState(false);
+  useLayoutEffect(() => {
+    if (was.current === over) return;
+    was.current = over;
+    setOn(over);
+  }, [over]);
+  useEffect(() => {
+    if (!on) return;
+    const t = setTimeout(() => setOn(false), ms);
+    return () => clearTimeout(t);
+  }, [on]);
+  return on;
+}
+
+export type ResultsProps = {
+  id: string;                                   // id заголовка (і префікс опису): cn-res, wh-res…
+  room: RoomView; me: UserId;
+  who: (p: UserId) => MemberView | undefined;
+  label: string;                                // над заголовком і в ручці: «Перемога» / «Кінець»
+  title: ReactNode;
+  tone?: string;                                // клас заголовка (is-a / is-b для команд)
+  color?: CSSProperties;                        // колір заголовка без команди: колір фішки переможця
+  sub?: ReactNode;                              // рядок фактів під заголовком
+  line: string;                                 // згорнутий аркуш одним рядком
+  describe?: string;                            // опис для скрінрідера (вирішальний хід словами)
+  move?: ReactNode;                             // вирішальний момент гри: картинка над переможцями
+  winners: UserId[];
+  winTone?: string;                             // клас ряду переможців
+  winTail?: (p: UserId, m: MemberView) => ReactNode;   // під ніком переможця: маска, слово, очки
+  capt?: (p: UserId) => boolean;                // око того, хто підказує (Кодові імена)
+  rest: UserId[];
+  restTail?: (p: UserId, m: MemberView) => ReactNode;  // після ніка в решті (типово кубки)
+  extra?: ReactNode;                            // під рештою: галерея раундів Змовника
+  msg?: string | null;                          // відмова «Ще раз» чи «До кімнати»
+  sealed?: boolean;
+  back: { label: string; onClick: () => void }; // другорядна дія того, хто керує
+  again: { label: string; onClick: () => void };
+  live: boolean; rise: boolean; at: number; fly: boolean;
+};
+
+export function Results(p: ResultsProps) {
+  const { room, me, live, rise, at, fly } = p;
+  // фокус на заголовок аркуша й далі в порядку сторінки: модальності немає, стіл під аркушем живий
+  const head = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
+  const [folded, setFolded] = useState(false);
+  // підсумки це знімок кінця партії: хто вийшов з кімнати після нього, лишається тут з тим, що було видно
+  const seen = useRef(new Map<UserId, MemberView>());
+  for (const m of room.members) seen.current.set(m.id, m);
+  const whom = (id: UserId) => p.who(id) ?? seen.current.get(id);
+  const isHost = room.hostId === me, host = p.who(room.hostId);
+  // серія з історії вечора: партія, що щойно скінчилась, у ній уже є (сервер пише її в мить over)
+  const streak = streaks(room.evening);
+  const badge = (id: UserId, m: MemberView) => (
+    <span className="av-wrap">
+      <Av a={m.avatar} me={id === me} className={m.online ? undefined : 'is-away'} vt={fly ? id : undefined} />
+      {id === room.hostId && <span className="host" role="img" aria-label={S.resHostBy(m.name)} title={S.resHostBy(m.name)}><i className="i i-crown" /></span>}
+      {p.capt?.(id) && <span className="capt" role="img" aria-label={S.cnGives} title={S.cnGives}><i className="i i-eye" /></span>}
+    </span>
+  );
+  return (
+    // sealed: аркуш у дереві гри, тож inert предка його вже запечатує; атрибут тут для певності
+    <dialog open className={cls('res glass', folded && 'is-folded', live && 'is-live', rise && 'is-rise')} style={{ '--res-at': `${at}ms` } as CSSProperties} inert={p.sealed}
+      aria-labelledby={p.id} aria-describedby={p.describe ? `${p.id}-fin` : undefined}>
+      <button className="res__handle" type="button" aria-expanded={!folded} aria-controls={`${p.id}-in`} onClick={() => setFolded((f) => !f)}>
+        <i className="res__grip" aria-hidden="true" />
+        <span className="t-label res__lab" aria-hidden="true">{p.label}</span>
+        <span className="res__line">{p.line}</span>
+      </button>
+      <div className="res__in" id={`${p.id}-in`} inert={folded}>
+        <div className="res__body">
+          <div className="res__top">
+            <h1 className={cls('res__t', p.tone)} style={p.color} id={p.id} tabIndex={-1} ref={head}>{p.title}</h1>
+            {p.describe && <p className="sr-only" id={`${p.id}-fin`}>{p.describe}</p>}
+            {p.sub && <p className="res__s">{p.sub}</p>}
+          </div>
+          {p.move}
+          {p.winners.length > 0 && (
+            <ul className={cls('res__win', p.winTone)} aria-label={p.label}>
+              {p.winners.map((id, i) => {
+                const m = whom(id);
+                return m && (
+                  <li key={id} className={id === me ? 'is-me' : undefined} style={{ '--i': i } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
+                    {(streak[id] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[id])}><i className="i i-flame" />{streak[id]}</span>}
+                    {badge(id, m)}
+                    <span className="res__n"><Nick name={m.name} /></span>
+                    {p.winTail?.(id, m)}
+                    <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" /><span className="res__cn">{m.wins}</span></span></span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {p.rest.length > 0 && (
+            <div className="res__rest">
+              {p.rest.map((id) => {
+                const m = whom(id);
+                return m && <span key={id} className="who"><Av a={m.avatar} me={id === me} className={m.online ? undefined : 'is-away'} vt={fly ? id : undefined} />
+                  <span className="who__n"><Nick name={m.name} /></span>
+                  {p.restTail ? p.restTail(id, m) : <span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>}</span>;
+              })}
+            </div>
+          )}
+          {p.extra}
+        </div>
+        <div className="res__foot">
+          {/* відмова «Ще раз» чи «До кімнати» (без зв’язку, без відповіді): тут, біля кнопок, а не під аркушем */}
+          <p className="res__msg" role="status">{p.msg}</p>
+          <div className="res__cta">
+            {isHost
+              ? <>
+                  {/* місця ті самі, що в доці гри: другорядна ліворуч, головна праворуч */}
+                  <button className="btn btn--secondary btn--lg" type="button" onClick={p.back.onClick}>{p.back.label}</button>
+                  <button className="btn btn--primary btn--lg" type="button" onClick={p.again.onClick}><i className="i i-play" />{p.again.label}</button>
+                </>
+              : host && <span className="hold res__hold"><span className="av-wrap"><Av a={host.avatar} /><span className="host" aria-hidden="true"><i className="i i-crown" /></span></span><span className="hold__t">{S.resDecides(host.name)}</span></span>}
+          </div>
+        </div>
+      </div>
+    </dialog>
+  );
+}
