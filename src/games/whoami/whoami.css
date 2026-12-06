@@ -177,6 +177,7 @@ button.wh-pc:active{transform:translateY(2px)}
 .wh-pl.is-away>.wh-pc{--pe:2px;transform:translateY(3px);opacity:.5}
 .wh-lobby .wh-dock__in{justify-content:space-between}
 .wh-lobby .wh-dock .wh-decks{flex-wrap:nowrap}
+@media (min-width:768px){.wh-dock__in>.btn--primary{flex:none}.wh-lobby .wh-dock__in>:is(.btn--primary,.hold,.live){margin-left:auto}}   /* 768: колоди не стискають «Запросити +2» (WebKit, аудит 06.12) */
 .wh-watch{display:flex;flex-wrap:wrap;gap:8px}
 .wh-watch li{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:10px;background:var(--s1);border:1px solid var(--line);font:600 15px/1 var(--font-body);max-width:220px}
 .wh-watch .av{--size:28px}

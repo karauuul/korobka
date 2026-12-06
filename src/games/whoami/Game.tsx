@@ -150,6 +150,8 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
   const side = peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} />
     : short > 0 ? <InviteMore id={room.id} need={short} /> : isHost ? start : <Hold m={host} text={S.whStarts} />;
   const phone = useMedia(PHONE);
+  // колоди в доці лише від 1024: на 768 п’ять фішок і «Запросити +2» не вміщаються в один рядок (WebKit, аудит 06.12)
+  const deckUp = useMedia('(max-width: 1023px)');
   const decks = (
     <div className="wh-decks" role="radiogroup" aria-label={S.whDecks}>
       {DECKS.map((d) => (
@@ -171,7 +173,7 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
           {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
           <Rules />
         </div>
-        {phone && decks}
+        {deckUp && decks}
         <Err text={err} />
       </section>
       <div className="wh-stage">
@@ -184,7 +186,7 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
           {watchers.map((m) => <li key={m.id}><Av a={m.avatar} me={m.id === me} /><span><Nick name={m.name} /></span></li>)}
         </ul>
       )}
-      <footer className="wh-dock"><div className="wh-dock__in">{!phone && decks}{side}</div></footer>
+      <footer className="wh-dock"><div className="wh-dock__in">{!deckUp && decks}{side}</div></footer>
     </main>
   );
 }
