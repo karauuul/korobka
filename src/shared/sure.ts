@@ -6,21 +6,28 @@ const ARM = 4000, SETTLE = 400;
 
 /** scope: поки той самий, озброєння живе; змінився (нова сесія, хід, партія): скидається, а кнопка лишається тим самим вузлом (фокус на ній). */
 export function useSure(scope?: unknown): [armed: boolean, tap: (confirm: () => void) => void] {
-  const [at, setAt] = useState(0), [was, setWas] = useState(scope);
+  const [key, tap] = useSureKey(scope);
+  return [key !== null, (confirm) => tap('', confirm)];
+}
+
+/** Кілька дій з повторним тапом поруч (меню корони: пропустити, анулювати, завершити): озброєна лише та, яку тапнули першою.
+ *  Тап по іншій озброює вже її, а не підтверджує (раніше одне озброєння на меню: «Завершити», потім «Точно пропустити?» пропускало хід). */
+export function useSureKey(scope?: unknown): [armed: string | null, tap: (key: string, confirm: () => void) => void] {
+  const [st, setSt] = useState<{ key: string; at: number } | null>(null), [was, setWas] = useState(scope);
   if (!Object.is(was, scope)) {
     setWas(scope);
-    if (at) setAt(0);
+    if (st) setSt(null);
   }
   useEffect(() => {
-    if (!at) return;
-    const t = setTimeout(() => setAt(0), ARM);
+    if (!st) return;
+    const t = setTimeout(() => setSt(null), ARM);
     return () => clearTimeout(t);
-  }, [at]);
-  const tap = (confirm: () => void) => {
-    if (!at) return setAt(Date.now());
-    if (Date.now() - at < SETTLE) return;
-    setAt(0);   // підтвердили: наступна партія (Play лишається змонтованим через «Ще раз») починає без озброєної кнопки
+  }, [st]);
+  const tap = (key: string, confirm: () => void) => {
+    if (!st || st.key !== key) return setSt({ key, at: Date.now() });
+    if (Date.now() - st.at < SETTLE) return;
+    setSt(null);   // підтвердили: наступна партія (Play лишається змонтованим через «Ще раз») починає без озброєної кнопки
     confirm();
   };
-  return [at > 0, tap];
+  return [st?.key ?? null, tap];
 }
