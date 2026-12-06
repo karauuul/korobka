@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
+import { entered } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -28,9 +29,11 @@ const flying = (p: Page) => p.evaluate(() => document.documentElement.getAnimati
 const names = (p: Page) => p.evaluate(() => [...document.querySelectorAll('*')]
   .filter((e) => e.getClientRects().length > 0).map((e) => getComputedStyle(e).viewTransitionName).filter((n) => n !== 'none'));
 
-// Свій IP на кожен вхід (сервер вірить X-Real-IP з loopback): ліміт 10 кімнат на хвилину лишається іншим спекам
+// Свій IP на кожен вхід (сервер вірить X-Real-IP з loopback): ліміт 10 кімнат на хвилину лишається іншим спекам.
+// Третій байт від номера воркера: воркер, що замінив упалий, починає лічбу знову і без нього повторював би ті самі IP
 let ip = 0;
-const own = (o: BrowserContextOptions = {}): BrowserContextOptions => ({ ...o, extraHTTPHeaders: { 'x-real-ip': `10.77.0.${++ip}` } });
+const net = Number(process.env.TEST_WORKER_INDEX ?? 0) % 256;
+const own = (o: BrowserContextOptions = {}): BrowserContextOptions => ({ ...o, extraHTTPHeaders: { 'x-real-ip': `10.77.${net}.${++ip}` } });
 // Контексти закриваємо після кожного тесту: сторінки з уповільненими анімаціями, тротлінгом CPU й мережі, що лишались
 // відкритими, сповільнювали в 3–5 разів усі наступні спеки (room.spec після цієї впирався в 30 с)
 const opened: BrowserContext[] = [];
@@ -47,6 +50,7 @@ async function enter(browser: Browser, o: BrowserContextOptions = {}) {
   const host = await page(browser, o);
   await host.addInitScript(SWAP);
   await host.goto('/');
+  await entered(host);
   await host.fill('#nick', 'Іван');
   expect(await names(host)).toEqual([]);
   await painted(host);
@@ -64,9 +68,6 @@ async function slow(p: Page) {
   await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
   return cdp;
 }
-/** Перехід справді відбувся, а не обірвався (обірваний не дає жодної анімації, а його помилку глушить вбудований скрипт). */
-const transitioned = (p: Page, name = '::view-transition-group(table)') =>
-  expect.poll(() => flying(p), { intervals: [20], timeout: 15_000 }).toContain(name);
 /** Ширина групи столу на початку й у кінці: різна, коли стіл є на обох знімках і перелітає. */
 const groupWidths = (p: Page) => p.evaluate(() => document.documentElement.getAnimations({ subtree: true })
   .filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement === '::view-transition-group(table)')
@@ -79,7 +80,10 @@ async function tapNick(p: Page, mid = true) {
   const b = (await nick.boundingBox())!;
   await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   if (mid) expect((await flying(p)).length).toBeGreaterThan(0);   // натиск таки посеред переходу
-  await p.keyboard.press('End');
+  await expect(nick).toBeFocused();
+  // каретка в кінець без клавіші End: Playwright на macOS дає їй scrollToEndOfDocument (каретка стоїть), а на 390 нік
+  // по центру, тож натиск ставить її посеред слова
+  await nick.evaluate((e: HTMLInputElement) => e.setSelectionRange(e.value.length, e.value.length));
   await p.keyboard.type(ch);
   await expect(nick).toHaveValue(`${before}${ch}`);
 }
@@ -94,12 +98,27 @@ for (const w of [1440, 390] as const) {
     await slow(host);
     await host.evaluate(() => location.assign('/'));
     await host.waitForURL(/\/$/);
-    // у кімнаті сцени входу немає (кімната це підготовка гри з полем), тож на головній вона лише з’являється
-    await transitioned(host, '::view-transition-new(table)');
-    await tapNick(host);
+    // стіл головної (плита гри) будує її модуль, у HTML його немає, а перехід знімає новий стан з першого кадру. Під навантаженням
+    // перший кадр бував раніше за модуль (6 з 12 на VPS): тоді на знімку лише старе коло без пари, воно зникає одразу (0 с, base.css),
+    // а перехід однаково доходить до кінця, як і в гостя нижче. Тож чекаємо або стола, що летить, або кінця переходу; натиск посеред
+    // перельоту, коли він є
+    await expect.poll(async () => (await flying(host)).includes('::view-transition-new(table)') || await revealed(host) === 'done',
+      { intervals: [20], timeout: 15_000 }).toBe(true);
+    const flew = (await flying(host)).includes('::view-transition-new(table)');
+    await tapNick(host, flew);
     await happened(host);
     await settled(host);
     expect(await names(host)).toEqual([]);
+    // без перельоту стіл однаково на місці: під html.is-nav-vt ім’я table несе саме плита гри
+    if (!flew) {
+      const named = await host.evaluate(() => {
+        document.documentElement.classList.add('is-nav-vt');
+        const n = [...document.querySelectorAll('*')].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).viewTransitionName === 'table');
+        document.documentElement.classList.remove('is-nav-vt');
+        return n.map((e) => e.className);
+      });
+      expect(named).toEqual([expect.stringMatching(/\bgs\b/)]);
+    }
   });
 
   // Рев’ю PR #16: з профілем кімната до першого room.state без стола, тож на знімку лише старе коло; воно мало б 420 мс
@@ -183,6 +202,7 @@ test('reduced-motion: переходу немає, вхід у кімнату т
 test('правила з головної відкриваються шторкою поверх сторінки без переходу, обкладинка не накриває «Правила»', async ({ browser }) => {
   const p = await page(browser, { viewport: { width: 1440, height: 900 } });
   await p.goto('/');
+  await entered(p);
   await p.fill('#nick', 'Іван');
   await painted(p);
   // обкладинка гри (збільшена scale) не накриває «Правила»

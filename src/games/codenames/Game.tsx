@@ -824,9 +824,19 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     // звук (audio.ts): плитка клацає, щойно перевертається; чорна б’є штампом, коли лягла, бо раніше звук видав би її колір
     play('snap');
     if (key === 'x') r.timers.push(setTimeout(() => play('stamp'), LAND));
-    // запобіжник: кінець перевороту приходить подією animationend (прихована вкладка її затримує), а ключ у тексті й хід чекають на нього
+    // запобіжник: кінець перевороту приходить подією animationend (прихована вкладка її затримує), а ключ у тексті й хід чекають на нього.
+    // У видимій вкладці під навантаженням кадри спізнюються, а годинник анімації рушає з першого кадру, не з коміту: запобіжник
+    // чекає, скільки переворотові лишилось за його власним часом. Коли час вийшов, animationend прийде в найближчому кадрі
+    // (події анімацій кадр розсилає раніше за колбеки rAF), тож запобіжник закінчує в rAF і не обриває переворот перед подією
     const hero = cssMs(cssVar('--d-hero')) ?? 640;
-    r.timers.push(setTimeout(() => unflip(flipBeat), hero + 200));
+    const guard = (ms: number) => r.timers.push(setTimeout(() => {
+      if (document.hidden) return unflip(flipBeat);
+      const a = tileAt(last)?.getAnimations().find((x) => (x as CSSAnimation).animationName === 'cn-flip');
+      const left = a && a.playState !== 'finished' ? hero - Number(a.currentTime ?? 0) : 0;
+      if (left > 0) guard(left + 200);
+      else requestAnimationFrame(() => unflip(flipBeat));
+    }, ms));
+    guard(hero + 200);
     if (key !== 'a' && key !== 'b') return setHeld(null);
     setHeld(was.found);
     const at = phone ? LAND : LAND + FLY;
