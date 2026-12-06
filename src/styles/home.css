@@ -133,7 +133,7 @@ button.ps-g{cursor:pointer}
 .slot .hcode:focus-within .hkeys{outline:2px solid var(--t1);outline-offset:3px;border-radius:var(--r4)}
 .call{position:relative;flex:1;min-width:0;height:var(--ctl);border-radius:var(--r3);display:block}
 .call::before{content:"";position:absolute;inset:var(--eb) 0 0;border-radius:var(--r3);background:var(--acc-edge);box-shadow:var(--sh-vol)}
-.call span{position:absolute;inset:0 0 var(--eb);border-radius:var(--r3);background:var(--acc);color:var(--on-acc);display:flex;align-items:center;justify-content:center;font:600 16px/1 var(--fd);letter-spacing:-.035em;white-space:nowrap;box-shadow:inset 0 1px 0 rgb(255 255 255/.36),inset 0 -1px 0 rgb(0 0 0/.18);transition:transform 90ms var(--ease-out)}
+.call span{position:absolute;inset:0 0 var(--eb);border-radius:var(--r3);background:var(--acc);color:var(--on-acc);display:flex;align-items:center;justify-content:center;font:600 16px/1 var(--fd);letter-spacing:-.035em;word-spacing:.12em;white-space:nowrap;box-shadow:inset 0 1px 0 rgb(255 255 255/.36),inset 0 -1px 0 rgb(0 0 0/.18);transition:transform 90ms var(--ease-out)}
 .call:active span{transform:translateY(2px)}
 @media (hover:hover){.call:hover span{background-color:#ff7a50}}
 .call[aria-busy] span{opacity:.7}

@@ -171,6 +171,9 @@
 /* відмова буфера: посилання виділеним полем під «Запросити», копіюють руками */
 .invite{position:relative}
 .invite__url{position:absolute;left:0;top:calc(100% + 8px);z-index:30;width:min(320px,calc(100vw - 32px));height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--s1);color:var(--t1);font:500 15px/1 var(--font-body);box-shadow:var(--sh-pop)}
+:is(.dock,.lob-dock,.mk-ldock,.wh-dock) .invite__url{top:auto;bottom:calc(100% + 8px)}
+@media (max-width:767px){:is(.dock,.wh-dock) .invite__url{left:0;right:0;width:auto} .wh-dock .invite__url{left:var(--page-pad);right:var(--page-pad)}}
+@media (min-width:768px){:is(.dock,.lob-dock,.mk-ldock,.wh-dock) .invite__url{left:auto;right:0}}
 @media (hover:hover){.invite .btn:hover{background:var(--s3)}}
 .invite .code-inline{display:inline-flex;align-items:center;padding:0 14px;border-left:1px solid var(--line)}
 .me-chip{position:relative;height:40px;flex:none;border-radius:10px;background:var(--s2);border:1px solid var(--line);border-top-color:var(--line-2);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3);display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;
@@ -320,6 +323,7 @@
 .dock>*{pointer-events:auto}
 .dock__in{max-width:448px;margin:0 auto;display:flex;align-items:flex-start;gap:8px;padding:0 0 4px;border:0;background:none;box-shadow:none}
 .dock__in .btn--primary,.dock__in .hold{flex:1;min-width:0}
+.dock__in .btn--more{flex:1 0 auto}
 .dock__in .btn,.dock__in .hold{--h:52px;height:52px;border-radius:14px}
 .dock .btn--icon .i{--s:22px}
 

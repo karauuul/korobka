@@ -173,7 +173,7 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
             const m = who(p)!;
             const body = <>
               <Badged m={m} me={p === me} host={p === room.hostId} vt />
-              <span className="mk-place__n"><Nick name={m.name} />{p === me && <span className="pill-me">{S.you}</span>}</span>
+              <span className="mk-place__n"><span className="mk-nm"><Nick name={m.name} /></span>{p === me && <span className="pill-me">{S.you}</span>}</span>
               <span className="mk-place__s">{m.online ? <span className="mk-cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span> : S.away}</span>
             </>;
             return <li key={p}>{canPick(p)

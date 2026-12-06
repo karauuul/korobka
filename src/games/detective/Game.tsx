@@ -267,10 +267,9 @@ function Lobby(c: Ctx) {
             if (!m) return null;
             const body = <>
               <span className="dc-place__i num">{i + 1}</span>
-              <Av m={m} me={p === me} />
-              <span className="dc-place__n"><span className="dc-nm"><Nick name={m.name} /></span>{p === me && <span className="pill-me">{S.you}</span>}</span>
-              <span className="dc-place__s">{m.online ? <><i className="i i-cup" />{m.wins}</> : S.away}</span>
-              {p === room.hostId && <i className="i i-crown dc-place__host" role="img" aria-label={S.hostTitle(m.name)} />}
+              <span className="av-wrap"><Av m={m} me={p === me} />{p === room.hostId && <span className="host" role="img" aria-label={S.hostTitle(m.name)}><i className="i i-crown" /></span>}</span>
+              <span className="dc-place__n"><span className="dc-nm"><Nick name={m.name} /></span></span>
+              <span className="dc-place__s">{m.online ? <><i className="i i-cup" />{m.wins}</> : S.away}{p === me && <span className="pill-me">{S.you}</span>}</span>
             </>;
             return (
               <li key={p} data-me={p === me || undefined} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} {...vtAv(m.id)}>

@@ -627,12 +627,12 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .m-team .score__n small{display:none}   /* «ще» лишається в імені рахунку для скрінрідера */
 }
 @media (max-width:767px){
-  /* телефон: пігулка ходу стоїть між діями шапки («←», корона ліворуч, звук праворуч), а не по центру екрана:
+  /* телефон: пігулка ходу стоїть між діями шапки («←», корона ліворуч, чат і звук праворуч), а не по центру екрана:
      «Хід помаранчевих 1:30» інакше лягав би на корону. Фішки профілю в партії немає (room.css), профіль лишається кімнаті */
-  .turn{--tl:52px;top:16px;height:36px;left:calc(var(--page-pad) + var(--tl));right:calc(var(--page-pad) + 52px);translate:none;width:fit-content;
-    max-width:calc(100% - 2*var(--page-pad) - var(--tl) - 52px);margin-inline:auto;justify-content:center;padding:0 12px;gap:6px;font-size:14px;overflow:hidden}
+  .turn{--tl:52px;--tr:104px;top:16px;height:36px;left:calc(var(--page-pad) + var(--tl));right:calc(var(--page-pad) + var(--tr));translate:none;width:fit-content;
+    max-width:calc(100% - 2*var(--page-pad) - var(--tl) - var(--tr));margin-inline:auto;justify-content:center;padding:0 12px;gap:6px;font-size:14px;overflow:hidden}
   .app.has-crown .turn{--tl:104px}
-  @media (max-width:359px){.turn{font-size:13px;padding:0 6px}.turn::before{display:none}}
+  @media (max-width:359px){.turn{--tr:52px;font-size:13px;padding:0 6px}.turn::before{display:none}}   /* праворуч чат і звук, вужче 360 лише чат (chat.css) */
   /* дошка сама плита на всю ширину екрана: відступ плити до плиток і є жолоб дошки (--board-gutter, own.ts TILE), слова не меншають */
   .cn-board{--tile-cap:13px;--pe:4px;flex:none;grid-template-rows:repeat(5,min(92px,var(--row-fit,64px)));margin:0 calc(-1 * var(--page-pad));
     padding:10px var(--board-gutter) calc(10px + var(--pe));border-radius:22px}
