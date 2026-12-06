@@ -264,10 +264,10 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await expect.poll(() => sfx(g1)).toContain('snap');
     await expect.poll(() => sfx(cap2)).toContain('snap');
     for (const s of ['whff', 'tick', 'thup']) expect(await sfx(g1)).not.toContain(s);
-    // прод-збірка пише --d-hero як `.64s`: запобіжник перевороту не обриває його раніше, переворот іде всю тривалість
+    // прод-збірка пише --cn-flip як `.58s`: запобіжник перевороту не обриває його раніше, переворот іде всю тривалість
     const f1 = await flips(g1);
     expect(f1.map(([t]) => t), 'переворот без обриву').toEqual(['start', 'end']);
-    expect(f1[1][1], 'переворот на всю тривалість --d-hero').toBeGreaterThanOrEqual(600);
+    expect(f1[1][1], 'переворот на всю тривалість --cn-flip').toBeGreaterThanOrEqual(570);
 
     // обрив: сокет падає одразу, рядок зв’язку за 1.5 с, гра під inert; хід іде без нього
     await setOffline(g2.ctx, true);

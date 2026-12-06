@@ -196,12 +196,18 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
 .dc-dos.is-x .dc-dos__in{outline-color:var(--dc-amb)}
 .dc-stamp{position:absolute;left:50%;top:56%;translate:-50% -50%;rotate:-9deg;padding:6px 10px 5px;border:3px solid var(--dc-amb);border-radius:8px;background:var(--dc-wine);
   font:700 15px/1 var(--font-display);letter-spacing:.04em;text-transform:uppercase;color:var(--dc-amb);white-space:nowrap;pointer-events:none}
-.is-verdict .dc-stamp{animation:dc-stamp 420ms var(--ease-pop) 200ms backwards}
+.is-verdict .dc-stamp{animation:dc-stamp 420ms var(--ease-pop) var(--dc-at,200ms) backwards}
 @keyframes dc-stamp{from{opacity:0;transform:scale(1.8)}}
 .dc-play:has(.dc-plate.is-recap) .dc-dos:not(.is-x){opacity:.62}
-.dc-play.is-verdict:has(.dc-plate.is-recap) .dc-dos:not(.is-x){animation:dc-dim 420ms var(--ease-out) backwards}
+.dc-play.is-verdict:has(.dc-plate.is-recap) .dc-dos:not(.is-x){animation:dc-dim 420ms var(--ease-out) var(--dc-at,0ms) backwards}
 @keyframes dc-dim{from{opacity:1}}
-.is-verdict .dc-delta{animation:dc-drop var(--d-slow) var(--ease-pop) 520ms backwards}
+/* дріб вердикту (verdictBeat): досьє без голосів тьмяніють одразу, жетони падають по одному в порядку місць, пауза, штамп;
+   кільце змовника, решта досьє й дельти очок разом зі штампом */
+.dc-play.is-verdict:has(.dc-plate.is-recap) .dc-dos:not(.is-x):not(:has(.dc-token)){animation-delay:0ms}
+.is-verdict .dc-token{animation-delay:calc(300ms + var(--i,0) * var(--dc-step,320ms))}
+.is-verdict .dc-dos.is-x .dc-dos__in{animation:dc-ring 1ms linear var(--dc-at,0ms) backwards}
+@keyframes dc-ring{from{outline-color:transparent}}
+.is-verdict .dc-delta{animation:dc-drop var(--d-slow) var(--ease-pop) calc(var(--dc-at,200ms) + 300ms) backwards}
 
 /* рука: шість карток рядком; на телефоні прокручується вбік всередині себе, сторінка не їде */
 .dc-hand{scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom));margin:0 calc(-1*var(--page-pad));padding:4px var(--page-pad) 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity}
@@ -229,20 +235,6 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
 
 /* ================= фінал ================= */
 .dc-final{display:flex;flex-direction:column;gap:20px}
-.dc-score{display:flex;flex-direction:column;gap:8px}
-.dc-score li{--pe:4px;position:relative;isolation:isolate;display:flex;align-items:center;gap:12px;min-height:calc(52px + var(--pe));padding:0 16px var(--pe) 10px;border-radius:16px}
-.dc-score li::before{content:"";position:absolute;z-index:-2;inset:var(--pe) 0 0;border-radius:inherit;background:var(--dc-dos-e);box-shadow:var(--sh-vol)}
-.dc-score li::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--pe);border-radius:inherit;background:var(--dc-dos);box-shadow:inset 0 1px 0 rgb(255 255 255/.08)}
-.dc-score li.is-win{color:var(--dc-amb-t)}
-.dc-score li.is-win::before{background:var(--dc-amb-e)}
-.dc-score li.is-win::after{background:var(--dc-amb);box-shadow:inset 0 1px 0 rgb(255 255 255/.4)}
-.dc-score .av{--size:32px;--on:var(--dc-dos)}
-.dc-score li.is-win .av{--on:var(--dc-amb)}
-.dc-score__n{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font:600 17px/1.2 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dc-score__n .i{--s:18px}
-.dc-score__tie{font:500 13px/1 var(--font-body);opacity:.7}
-.dc-score__v{font:700 28px/1 var(--font-display);letter-spacing:-.03em}
-.dc-score li[data-me]{outline:2px solid var(--t1);outline-offset:3px}
 /* галерея раундів: слово, картки ведучого й змовника */
 .dc-gallery{display:flex;flex-direction:column;gap:10px}
 .dc-gallery li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"w w v" "a x x";align-items:end;gap:10px 14px;padding:14px;border-radius:18px;background:var(--s1);border:1px solid var(--line)}
@@ -294,31 +286,24 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
   .dc-hand{grid-area:hand;margin:0;padding:0;overflow:visible}
   .dc-hand__row{width:auto;justify-content:center;gap:12px;padding:12px 0 0}
   .dc-hand .dc-card{width:calc(clamp(90px,16dvh,190px) * 2 / 3)}
-  .dock.dc-act,.dock.dc-dock,.dock.dc-final__act{position:static;padding:0;background:none}
+  .dock.dc-act,.dock.dc-dock{position:static;padding:0;background:none}
   /* низьке вікно ноута: док лобі лишається в кадрі, сторінка гортається під ним (codenames.css .lob-dock) */
   .dock.dc-dock{position:sticky;bottom:16px;z-index:4}
   .dock.dc-dock::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:50%;bottom:-24px;background:var(--bg)}
   .dc-act{grid-area:act}
   .dc-act .dock__in{max-width:640px;margin:0 auto;padding:0}
-  .dc-dock .dock__in,.dc-final__act .dock__in{max-width:none;margin:0}
-  .dc-dock .dock__in .btn--primary,.dc-final__act .dock__in .btn--primary{flex:none;padding:0 28px}
-  .dc-dock .dock__in .hold,.dc-final__act .dock__in .hold{flex:none}
-  .dc-final__act .dock__in{justify-content:flex-end}
+  .dc-dock .dock__in{max-width:none;margin:0}
+  .dc-dock .dock__in .btn--primary{flex:none;padding:0 28px}
+  .dc-dock .dock__in .hold{flex:none}
   .dc-lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"band plate" "seats seats" "dock dock";column-gap:32px;row-gap:24px}
   .dc-band{grid-area:band;align-self:center}
   .dc-plate--lobby{grid-area:plate;height:260px}
   .dc-seats{grid-area:seats}
   .dc-dock{grid-area:dock}
-  /* підсумки: рахунок і галерея прокручуються кожен у себе, сторінка стоїть */
-  .dc-final{grid-area:final;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:minmax(0,1fr) auto;
-    grid-template-areas:"score gallery" "act gallery";column-gap:28px;row-gap:16px}
-  .dc-score{grid-area:score;min-height:0;overflow-y:auto;padding:5px;margin:-5px;scrollbar-width:thin}
-  .dc-score li{flex:none}
-  .dc-gallery{grid-area:gallery;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  /* підсумки: галерея раундів прокручується в себе, сторінка стоїть; рахунок і дії несе аркуш (room/Results.tsx) */
+  .dc-final{grid-area:final;min-height:0;display:flex;flex-direction:column}
+  .dc-gallery{min-height:0;overflow-y:auto;scrollbar-width:thin}
   .dc-gallery li{flex:none}
-  .dc-final__act{grid-area:act}
-  /* партію завершили до першого раунду: галереї немає, рахунок і дії стовпцем посередині, а не ліва половина з порожньою правою */
-  .dc-final:not(:has(.dc-gallery)){grid-template-columns:minmax(0,560px);grid-template-areas:"score" "act";justify-content:center}
 }
 @media (min-width:1280px){
   .dc-plate__c{width:min(calc(50cqw - 16px),calc((100cqh - 60px) * 2 / 3),250px)}
@@ -334,5 +319,5 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
   .dc-hand .dc-card{width:92px}
 }
 @media (prefers-reduced-motion:reduce){
-  .dc-token,.is-verdict .dc-stamp,.is-verdict .dc-delta,.dc-play.is-verdict .dc-dos,.dc-env__card.is-on{animation:none}
+  .dc-token,.is-verdict .dc-stamp,.is-verdict .dc-delta,.dc-play.is-verdict .dc-dos,.is-verdict .dc-dos.is-x .dc-dos__in,.dc-env__card.is-on{animation:none}
 }

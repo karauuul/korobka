@@ -16,8 +16,9 @@ import { GAMES } from '../meta.ts';
 import { blockers } from './blockers.ts';
 import { sound } from './sound.ts';
 import type { Action, PlayView, Recap, View } from './types.ts';
-import { cardUrl, cardsOf, current, shown, standings, tally, type Shown } from './ui.ts';
+import { cardUrl, cardsOf, current, shown, standings, tally, verdictBeat, type Shown } from './ui.ts';
 import { cleanWord } from './word.ts';
+import { Results, useEnding } from '../../room/Results.tsx';
 import './detective.css';
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
@@ -135,6 +136,7 @@ function Viewer({ z, sealed, onClose }: { z: Zoom; sealed: boolean; onClose: () 
       const to = card.getBoundingClientRect();
       card.animate([{ transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px,${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${from.width / to.width})` }, { transform: 'none' }],
         { duration: 260, easing: cssVar('--ease-out') });
+      d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: cssVar('--ease-out'), pseudoElement: '::backdrop' });
     } else card?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 });
     return () => { if (d.open) d.close(); };
   }, []);
@@ -142,8 +144,10 @@ function Viewer({ z, sealed, onClose }: { z: Zoom; sealed: boolean; onClose: () 
     const d = ref.current, card = d?.querySelector('.dc-zoom__card'), from = z.from?.getBoundingClientRect();
     if (!d || !card || calm() || !from || !z.from?.isConnected) return onClose();
     const to = card.getBoundingClientRect();
+    // вихід дзеркалить вхід: картка летить назад з прискоренням, тло гасне
+    d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EIN, pseudoElement: '::backdrop', fill: 'forwards' });
     card.animate([{ transform: 'none' }, { transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px,${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${from.width / to.width})` }],
-      { duration: 200, easing: cssVar('--ease-in-out'), fill: 'forwards' }).finished.then(onClose, onClose);
+      { duration: 180, easing: EIN, fill: 'forwards' }).finished.then(onClose, onClose);
   };
   return (
     <dialog ref={ref} className="dc-zoom" inert={sealed} aria-label={z.caption} onCancel={(e) => { e.preventDefault(); close(); }} onClick={close}
@@ -331,23 +335,28 @@ function Lobby(c: Ctx) {
 /* ---------- стіл ---------- */
 
 /** Нова подія зі знімків одного сокета: ключ змінився після першого рендеру (перший знімок не анімується). */
-function useFresh(key: string | number | null): boolean {
+/** Вердикт щойно прийшов: on, поки йде дріб жетонів і штамп (at + 1 с), stamped з миті штампа. Перший знімок і reduced motion
+ *  нічого не відкладають: вердикт уже стоїть. */
+function useVerdict(key: string | number | null, at: number) {
   const seen = useRef(key);
-  const [fresh, setFresh] = useState(false);
+  const [st, setSt] = useState({ on: false, stamped: true });
   useLayoutEffect(() => {
     if (seen.current === key) return;
     seen.current = key;
-    if (key === null) return setFresh(false);
-    setFresh(true);
-    const t = setTimeout(() => setFresh(false), 1600);
-    return () => clearTimeout(t);
+    if (key === null || calm()) return setSt({ on: false, stamped: true });
+    setSt({ on: true, stamped: false });
+    const t1 = setTimeout(() => setSt({ on: true, stamped: true }), at);
+    const t2 = setTimeout(() => setSt({ on: false, stamped: true }), at + 1000);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [key]);
-  return fresh;
+  return st;
 }
 
 function Table(c: Ctx & { endSession: () => void }) {
   const { v, room, me, act, who, err } = c;
   const glow = useGlow();
+  // кінець наживо стежить стіл, що живе всю партію: Final з аркушем монтується вже з over і переходу не побачив би
+  const ending = useEnding(v.phase === 'over');
   const isHost = room.hostId === me;
   const sh = shown(v);
   const recap = sh?.recap ?? null;
@@ -367,13 +376,20 @@ function Table(c: Ctx & { endSession: () => void }) {
 
   // звуки подій (spec 6.7, audio.ts): усі картки перевернулись, вердикт, кінець; окремі картки й голоси мовчать, твій хід стукає оболонка
   const plays = v.plays.length, votes = v.voted.length;
+  const stampT = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(stampT.current), []);
   const prev = useRef({ plays, votes, phase: v.phase, round: v.last?.round ?? -1, turn: v.turn });
   useEffect(() => {
     const p = prev.current;
     prev.current = { plays, votes, phase: v.phase, round: v.last?.round ?? -1, turn: v.turn };
     if (v.turn <= p.turn && plays === p.plays && votes === p.votes && v.phase === p.phase) return;
     if (v.phase === 'over' && p.phase !== 'over') return sound('end');
-    if ((v.last?.round ?? -1) > p.round && v.last) return sound('stamp');
+    // штамп звучить разом із картинкою, після дробу жетонів (verdictBeat), а не в мить знімка
+    if ((v.last?.round ?? -1) > p.round && v.last) {
+      const at = calm() ? 0 : verdictBeat(v.last, v.seats).at;
+      stampT.current = setTimeout(() => sound('stamp'), at);
+      return;
+    }
     if (v.phase === 'discuss' && p.phase === 'play') return sound('snap');
   }, [v.turn, plays, votes, v.phase]);
 
@@ -412,12 +428,14 @@ function Table(c: Ctx & { endSession: () => void }) {
     void send({ type: 'chooseWord', card: sel, word: clean });
   };
 
-  const verdict = useFresh(recap ? recap.round : null);
+  const beat = recap ? verdictBeat(recap, v.seats) : null;
+  const { on: verdict, stamped } = useVerdict(recap ? recap.round : null, beat?.at ?? 0);
   const name = (id: UserId | null | undefined) => who(id)?.name ?? '';
 
   // рядок статусу: коротко, без пояснень
   const status = (() => {
     if (v.phase === 'over') return v.over?.reason === 'few' ? S.dcOverFew : S.dcResults;
+    if (recap && v.phase === 'word' && !myTurn && !stamped) return S.dcVotes;
     if (recap && v.phase === 'word' && !myTurn) return recap.caught ? S.dcCaught(name(recap.conspirator)) : S.dcMissed(name(recap.conspirator));
     if (v.phase === 'word') return myTurn ? S.dcYourWord : S.dcSeeks(name(v.ap));
     if (v.phase === 'play') return myTurn ? S.dcYourTurn : S.dcPlays(name(cur));
@@ -458,7 +476,8 @@ function Table(c: Ctx & { endSession: () => void }) {
   }
 
   return (
-    <main className={`dc dc-play${verdict ? ' is-verdict' : ''}${glow ? ' is-glow' : ''}`} data-game="detective" data-phase={v.phase} data-role={v.role}>
+    <main className={`dc dc-play${verdict ? ' is-verdict' : ''}${glow ? ' is-glow' : ''}`} data-game="detective" data-phase={v.phase} data-role={v.role}
+      style={beat ? { '--dc-step': `${beat.step}ms`, '--dc-at': `${beat.at}ms` } as CSSProperties : undefined}>
       <h1 className="sr-only" tabIndex={-1}>{GAMES.detective.title}</h1>
       <header className="dc-strip">
         <div className="dc-strip__l">
@@ -468,7 +487,7 @@ function Table(c: Ctx & { endSession: () => void }) {
         {v.phase !== 'over' && <Envelope v={v} />}
       </header>
 
-      {v.phase === 'over' ? <Final {...c} endSession={c.endSession} /> : sh && <>
+      {v.phase === 'over' ? <Final {...c} endSession={c.endSession} live={ending} /> : sh && <>
         <section className={`dc-plate dc-plate--table${recap ? ' is-recap' : ''}`} aria-label={S.dcApCards}>
           <ApSeat {...c} sh={sh} zoomOf={zoomOf} round={round} />
         </section>
@@ -535,6 +554,7 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
   const [a, b] = cardsOf(sh.plays, p);
   const x = r?.conspirator === p;
   const votes = r ? (tally(r)[p] ?? []) : [];
+  const order = r ? verdictBeat(r, v.seats).order : [];
   const d = r?.deltas[p];
   const voted = v.phase === 'vote' && v.voted.includes(p);
   const mine = v.phase === 'vote' && v.myVote === p;
@@ -551,7 +571,7 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
     </span>
     <span className="dc-dos__cards">{card(a, 1)}{card(b, 2)}</span>
     {(votes.length > 0 || mine) && <span className="dc-dos__tokens" aria-label={`${S.dcVotes}: ${votes.length || 1}`}>
-      {(mine ? [me] : votes).map((by) => { const vm = who(by); return <i key={by} className="dc-token" data-c={vm?.avatar.c} />; })}
+      {(mine ? [me] : votes).map((by) => { const vm = who(by); return <i key={by} className="dc-token" data-c={vm?.avatar.c} style={r ? { '--i': order.indexOf(by) } as CSSProperties : undefined} />; })}
     </span>}
     {x && <span className="dc-stamp" aria-label={S.dcStamp}>{S.dcStamp}</span>}
   </>;
@@ -566,26 +586,35 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
 
 /* ---------- фінал ---------- */
 
-function Final({ v, room, me, act, who, open, endSession }: Ctx & { endSession: () => void }) {
-  const isHost = room.hostId === me;
+/** Підсумки спільним аркушем (room/Results.tsx): переможці за очками, останній раунд одним рядком, решта з очками. Галерея
+ *  раундів лишається на сторінці під аркушем (ручка згортає аркуш). «До кімнати» закриває сесію для всіх. */
+function DcResults({ v, room, me, act, who, sealed, err, notice, endSession, live }: Ctx & { endSession: () => void; live: boolean }) {
   const rows = standings(v);
-  const name = (id: UserId) => who(id)?.name ?? '';
-  const host = who(room.hostId);
+  const win = rows.filter((r) => r.win), rest = rows.filter((r) => !r.win);
+  const pts = new Map(rows.map((r) => [r.id, r.score]));
+  const names = win.map((r) => who(r.id)?.name).filter(Boolean).join(', ');
+  const one = win.length === 1 ? who(win[0].id) : undefined;
+  const h = v.history.at(-1);
+  const few = v.over?.reason === 'few';
+  const sub = [win.length ? S.dcPts(win[0].score) : null, S.dcRounds(v.history.length), few ? S.dcOverFew : null].filter(Boolean).join(' · ');
   return (
-    <section className="dc-final" aria-label={S.dcResults}>
-      <ol className="dc-score">
-        {rows.map((r) => {
-          const m = who(r.id);
-          return (
-            <li key={r.id} className={r.win ? 'is-win' : undefined} data-me={r.id === me || undefined}>
-              {m ? <Av m={m} me={r.id === me} sm /> : <span className="av av--sm is-away" />}
-              <span className="dc-score__n"><span className="dc-nm">{m ? <Nick name={m.name} /> : ''}</span>{r.win && <i className="i i-cup" role="img" aria-label={S.winsN(1)} />}</span>
-              {r.tie && <span className="dc-score__tie">{S.dcTie}</span>}
-              <b className="dc-score__v num">{r.score}</b>
-            </li>
-          );
-        })}
-      </ol>
+    <Results id="dc-res" room={room} me={me} who={who} sealed={sealed} msg={err ?? notice}
+      label={win.length ? S.resWin : S.resOver} title={win.length ? names : S.dcResults}
+      color={one ? { color: `var(--av-${one.avatar.c})` } : undefined} sub={sub}
+      line={win.length ? `${S.resWin} · ${names} · ${S.dcPts(win[0].score)}` : `${S.resOver} · ${S.dcRounds(v.history.length)}`}
+      move={h && <p className="res__fact"><b className="res__fact-w">{upper(h.word)}</b><span className="nw">{who(h.conspirator)?.name ?? ''} · {h.caught ? S.dcGot : S.dcMiss}</span></p>}
+      winners={win.map((r) => r.id)} winTail={(p) => <span className="res__word">{S.dcPts(pts.get(p) ?? 0)}</span>}
+      rest={rest.map((r) => r.id)} restTail={(p) => <span className="res__pts num">{pts.get(p) ?? 0}</span>}
+      back={{ label: S.dcToRoom, onClick: endSession }} again={{ label: S.dcAgain, onClick: () => act({ type: 'rematch' }) }}
+      live={live} rise={live} at={live ? 600 : 0} fly={!live} />
+  );
+}
+
+function Final(c: Ctx & { endSession: () => void; live: boolean }) {
+  const { v, who, open } = c;
+  const name = (id: UserId) => who(id)?.name ?? '';
+  return (
+    <section className="dc-final" aria-label={S.dcRoundsLog}>
       {v.history.length > 0 && <ol className="dc-gallery" aria-label={S.dcRoundsLog}>
         {v.history.map((h) => {
           const [a1, a2] = cardsOf(h.plays, h.ap), [x1, x2] = cardsOf(h.plays, h.conspirator);
@@ -601,11 +630,7 @@ function Final({ v, room, me, act, who, open, endSession }: Ctx & { endSession: 
           );
         })}
       </ol>}
-      <div className="dock dc-final__act"><div className="dock__in">
-        {isHost
-          ? <><button className="btn btn--secondary" type="button" onClick={endSession}>{S.dcToRoom}</button><button className="btn btn--primary" type="button" onClick={() => act({ type: 'rematch' })}><i className="i i-play" />{S.dcAgain}</button></>
-          : host && <span className="hold"><Av m={host} sm /><span className="hold__t">{S.dcDecides} {host.name}</span></span>}
-      </div></div>
+      <DcResults {...c} />
     </section>
   );
 }

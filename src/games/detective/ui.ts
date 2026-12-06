@@ -54,6 +54,14 @@ export function standings(v: View): { id: PlayerId; score: number; rounds: numbe
 }
 
 /** Голоси проти кожного в розіграному раунді. */
+/** Ритм вердикту (spec 6.5, «барабанний дріб»): жетони падають по одному в порядку місць, пауза, тоді штамп і звук.
+ *  step: крок жетона (від 6 голосів коротший), at: мить штампа від знімка, order: хто голосував, у порядку місць. */
+export function verdictBeat(r: Recap, seats: PlayerId[]) {
+  const order = Object.keys(r.votes).filter((by) => r.votes[by]).sort((a, b) => seats.indexOf(a) - seats.indexOf(b));
+  const step = order.length >= 6 ? 220 : 320;
+  return { order, step, at: 300 + order.length * step + 600 };
+}
+
 export function tally(r: Recap): Record<PlayerId, PlayerId[]> {
   const out: Record<PlayerId, PlayerId[]> = {};
   for (const [by, t] of Object.entries(r.votes)) if (t) (out[t] ??= []).push(by);

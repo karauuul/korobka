@@ -98,9 +98,11 @@ async function fits(all: P[], label: string, more: readonly (readonly [number, n
     expect(await overOf(p), `${p.name} ${was.width}×${was.height}, ${label}: і між замірами жоден кадр не виходив за низ вікна`).toBeLessThanOrEqual(0);
     for (const [width, height] of [[was.width, was.height] as const, ...more]) {
       await p.page.setViewportSize({ width, height });
-      const m = await p.page.evaluate(() => {
+      const m = await p.page.evaluate(async () => {
+        // аркуш підсумків наживо виїжджає після вироку (useEnding): міряємо, коли рух скінчився
+        await Promise.all(document.getAnimations().filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime))).map((a) => a.finished.catch(() => null)));
         const bottom = (q: string) => [...document.querySelectorAll(q)].reduce((b, e) => Math.max(b, e.getBoundingClientRect().bottom), 0);
-        return { sh: document.documentElement.scrollHeight, ih: innerHeight, hand: bottom('.dc-hand .dc-card'), act: bottom('.dc-act .btn, .dc-final__act .btn, .dc-final__act .hold') };
+        return { sh: document.documentElement.scrollHeight, ih: innerHeight, hand: bottom('.dc-hand .dc-card'), act: bottom('.dc-act .btn, .res__cta .btn, .res__cta .hold') };
       });
       const at = `${p.name} ${width}×${height}, ${label}`;
       expect(m.sh, `${at}: без вертикального скролу`).toBeLessThanOrEqual(m.ih);
@@ -325,7 +327,7 @@ test('Змовник: коротка партія на 5 до підсумків
     }
     for (const p of all) await expect.poll(() => phase(p)).toBe('over');
     await fits(all, 'підсумки', [[1280, 720], [1024, 768]]);
-    for (const p of all) await expect(p.page.locator('.dc-score li')).toHaveCount(5);
+    for (const p of all) await expect(p.page.locator('dialog.res .res__win li, dialog.res .res__rest .who')).toHaveCount(5);
     await shotsOf(all, 'final');
     await expect(olia.page.getByRole('button', { name: 'Ще раз' })).toHaveCount(0);
     await host.page.getByRole('button', { name: 'Ще раз' }).click();

@@ -366,7 +366,8 @@ function slabEl(id: GameId) {
   el.setAttribute('aria-labelledby', `g-${id}`);
   el.style.cssText = `--f:${g.paint.face};--g:${g.paint.edge};--ga:${g.paint.accent}`;
   const words = g.title.split(' '), title = words.length > 1 ? `${words.slice(0, -1).join(' ')}<br> ${words.at(-1)}` : g.title;
-  el.innerHTML = `<div class="sl-f"><button class="gs-open" type="button" data-act="open" data-g="${id}" aria-label="${g.title}"></button><div class="gs-h"><div><h3 class="gs-n" id="g-${id}">${title}</h3>${meta(id, !soon)}</div>` +
+  // плівка до лиця: вона в формі плити й лягає під нього, як грань
+  el.innerHTML = `<span class="wins" aria-hidden="true"></span><div class="sl-f"><button class="gs-open" type="button" data-act="open" data-g="${id}" aria-label="${g.title}"></button><div class="gs-h"><div><h3 class="gs-n" id="g-${id}">${title}</h3>${meta(id, !soon)}</div>` +
     `<div class="gs-r">${ORDER.length > 1 ? `<button class="gall" type="button" data-act="games">${ic('back', 20, 2.4)}<span>${S.allGames}</span></button>` : ''}` +
     `<button class="champ" type="button" data-act="rate" data-g="${id}" aria-haspopup="dialog" hidden><span class="cc"></span><i class="i i-cup" aria-hidden="true"></i><b class="num"></b></button></div></div>` +
     `<div class="hfan" aria-hidden="true">${h?.cover() ?? ''}</div>` +
@@ -374,8 +375,7 @@ function slabEl(id: GameId) {
     (soon ? `<div class="gs-b"><span class="seats"></span><i class="tag" data-act="soon">${S.soonTag}</i></div></div>`
       : `<div class="gs-b"><span class="seats"></span><button class="go" type="button" data-act="go" data-g="${id}"><span>${ic('play', 20)}<span class="go-t">${S.play}</span></span></button>` +
         `<button class="by" type="button" data-act="back" hidden><i class="i i-crown" aria-hidden="true"></i><span>${S.startsBy}</span><b class="by-n"></b></button></div>` +
-        `<div class="wcta" hidden><button class="call" type="button" data-act="play-friends" data-g="${id}"><span>${S.playWithFriends}</span></button></div></div>` +
-        `<span class="wins" aria-hidden="true"></span>`);
+        `<div class="wcta" hidden><button class="call" type="button" data-act="play-friends" data-g="${id}"><span>${S.playWithFriends}</span></button></div></div>`);
   return el;
 }
 /** Прев’ю-хід будуємо лише для гри, яку справді видно на весь блок: приховані ігри не створюють зайвий DOM на старті. */
@@ -590,6 +590,7 @@ function paintFilm(many: boolean) {
     const shown = rows.slice(-(ph ? CAP.phone : CAP.wide)), sig = shown.join('|');
     el.classList.toggle('has-wins', shown.length > 0);
     el.style.setProperty('--e', shown.length ? `${Math.max(ph ? 3 : 4, shown.length * (ph ? ROW.phone : ROW.wide))}px` : '');
+    el.style.setProperty('--fr', shown.length ? String(shown.length) : '');
     if (box.dataset.sig === sig) continue;
     const had = box.childElementCount;
     box.dataset.sig = sig;

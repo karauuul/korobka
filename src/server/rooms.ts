@@ -45,6 +45,7 @@ type Room = {
   chat: ChatLine[];                                          // останні CHAT_KEEP рядків чату, лише в пам’яті (рестарт їх губить)
   rate: Map<UserId, { say: number[]; react: number[]; status: number[] }>;   // тротлінг чату, реакцій і статусів на людину, не на сокет
   status: Map<UserId, { s: Status; c: Client }>;             // читає правила чи пише: з якого сокета, щоб його close знімав статус
+  want: { key: string; ids: Set<UserId> };                   // «Ще раз» гостей у підсумках партії key (wantKey), лише в пам’яті
 };
 
 const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
@@ -60,6 +61,7 @@ const Msg: z.ZodType<ClientMsg> = z.discriminatedUnion('t', [
   z.object({ t: z.literal('chat.say'), id: Id, text: z.string().max(CHAT_RAW) }),
   z.object({ t: z.literal('chat.react'), id: Id, e: z.number().int().min(0).max(REACTIONS.length - 1) }),
   z.object({ t: z.literal('chat.status'), id: Id, s: z.enum(STATUSES).nullable() }),
+  z.object({ t: z.literal('room.want'), id: Id, on: z.boolean() }),
   z.object({ t: z.literal('hb') }),
 ]);
 
@@ -216,7 +218,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       stats: new Map(db.stats(id).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
       eveningAt: row.evening_at, evening: db.played(id, row.evening_at).map(played),
       clients: new Set(), away: new Map(), resumed: resumedOf(id), kicked: new Set(memory.kicked), ring: [],
-      chat: [], rate: new Map(), status: new Map(),
+      chat: [], rate: new Map(), status: new Map(), want: { key: '', ids: new Set() },
     };
     legacyEnd(r, row);
     evening(r, clock.now());
@@ -320,6 +322,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
 
   function broadcast(r: Room) {
     if (stopped) return;
+    // нова партія, кімната чи кінець сесії: голоси «Ще раз» минулих підсумків скидаються
+    if (r.want.key && r.want.key !== wantKey(r)) { r.want = { key: '', ids: new Set() }; tellWant(r); }
     const now = clock.now(), ids = byJoined(r), nm = names(ids), hostId = hostOf(r, now);
     // корона пишеться лише коли змінилась: перехід через 30 с без власника не має commit, а рестарт мусить його пам’ятати
     if (hostId !== (r.host ?? '')) db.setHost((r.host = hostId || null), r.id);
@@ -456,10 +460,22 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
 
   /** Чат і реакції столу (decisions-log 2026-12-05): будь-який учасник, і глядач; прибраний сюди не доходить (onMessage, connect).
    *  Публічні для кімнати, тож ідуть усім сокетам однаково. Текст не пишеться ні в ring, ні в лог. */
-  function talk(r: Room, by: UserId, m: Extract<ClientMsg, { t: 'chat.say' | 'chat.react' | 'chat.status' }>, c: Client): string | null {
+  function talk(r: Room, by: UserId, m: Extract<ClientMsg, { t: 'chat.say' | 'chat.react' | 'chat.status' | 'room.want' }>, c: Client): string | null {
     const now = clock.now();
     let rt = r.rate.get(by);
     if (!rt) r.rate.set(by, (rt = { say: [], react: [], status: [] }));
+    if (m.t === 'room.want') {
+      // лише в підсумках партії й лише гість: той, хто керує, сам запускає
+      const key = wantKey(r);
+      if (c.home || !key || by === hostOf(r, now)) return 'BAD_ACTION';
+      if (r.want.key !== key) r.want = { key, ids: new Set() };
+      if (r.want.ids.has(by) === m.on) return null;
+      if (!allow(rt.react, now, RATE.react)) return 'SLOW';
+      if (m.on) r.want.ids.add(by);
+      else r.want.ids.delete(by);
+      tellWant(r);
+      return null;
+    }
     if (m.t === 'chat.status') {
       if (c.home) return 'BAD_ACTION';   // лише стіл: головна про правила нічого не каже
       const cur = r.status.get(by), was = cur?.s ?? null;
@@ -498,6 +514,14 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     for (const x of r.clients) if (!x.home && x.user !== by && x.ws.readyState === x.ws.OPEN) x.ws.send((raw ||= JSON.stringify(msg)));
   }
   const statusAll = (r: Room): ServerMsg => ({ t: 'status.all', all: [...r.status].map(([u, x]) => [u, x.s]) });
+  /** Підсумки поточної партії: «сесія:партія», поза ними порожньо (голосів «Ще раз» немає). */
+  const wantKey = (r: Room) => (r.session && r.session.matchEndedAt !== null ? `${r.session.id}:${r.session.match}` : '');
+  const wantMsg = (r: Room): ServerMsg => ({ t: 'want', key: r.want.key, all: [...r.want.ids] });
+  /** Список «Ще раз» усім столам (і собі: інша вкладка тієї ж людини теж бачить свій голос). */
+  function tellWant(r: Room) {
+    const raw = JSON.stringify(wantMsg(r));
+    for (const x of r.clients) if (!x.home && x.ws.readyState === x.ws.OPEN) x.ws.send(raw);
+  }
 
   function onMessage(r: Room, c: Client, raw: string) {
     if (stopped || c.ws.readyState !== c.ws.OPEN) return;
@@ -510,7 +534,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (m.t === 'hb') return;
     if (!r.members.has(c.user)) return c.ws.close(CLOSE.KICKED);
     // чат і реакції повз рушій: без commit, rev++ і знімка; відмова (тротлінг, порожнє) м’яка, сокет живе
-    if (m.t === 'chat.say' || m.t === 'chat.react' || m.t === 'chat.status') {
+    if (m.t === 'chat.say' || m.t === 'chat.react' || m.t === 'chat.status' || m.t === 'room.want') {
       const code = talk(r, c.user, m, c);
       return send(c.ws, code ? { t: 'ack', id: m.id, ok: false, code } : { t: 'ack', id: m.id, ok: true, rev: r.rev });
     }
@@ -580,6 +604,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     send(ws, { t: 'welcome', me, build, now, ...(db.pendingOf(me.id) ? { pending: true as const } : {}) });
     send(ws, { t: 'chat.history', lines: r.chat });   // і на перепідключення: клієнт замінює список, а не дописує
     if (!home) send(ws, statusAll(r));
+    if (!home && r.want.key && r.want.key === wantKey(r)) send(ws, wantMsg(r));
     // Хто з’являється онлайн під час сесії, іде в def.join() за правилами гри; для того, хто вже за столом, join нічого не робить
     // Головна посеред партії за стіл не підсідає: це зробить сама кімната, коли людина туди зайде. У підготовці головна теж у лобі
     if (r.session && !(home && playing(r)) && !atTable && defs[r.session.game]?.join) run(r, { by: me.id, join: true }, (def, s, cx) => def.join!(s, me.id, cx));

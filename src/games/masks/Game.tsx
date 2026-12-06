@@ -15,6 +15,7 @@ import { sfx } from './sfx.ts';
 import { MaskFan, MaskSvg } from './svg.tsx';
 import { ART } from './art.ts';
 import { CLOCKS, MAX_SEATS, MIN_SEATS, type Action, type LogEntry, type Mask, type Move, type Spot, type View } from './types.ts';
+import { Results, useEnding } from '../../room/Results.tsx';
 import './masks.css';
 
 const media = (q: string) => (typeof matchMedia === 'function' ? matchMedia(q) : null);
@@ -37,6 +38,8 @@ type Who = (id: UserId | undefined | null) => MemberView | undefined;
 type Ctx = { v: View; room: RoomView; me: UserId; act: Act; who: Who; phone: boolean; err: string | null; sealed: boolean; skew: number };
 
 const isChair = (x: Spot) => x.startsWith('#');
+/** Відкриття заявників: крок між переворотами й пауза перед вердиктом (мс). */
+const REV_STEP = 450, REV_HOLD = 350;
 const name = (m: Mask) => S.mkMask[m];
 
 export default function Game({ view: v, room, me, send, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
@@ -78,9 +81,15 @@ function Purse({ n, cls = '' }: { n: number; cls?: string }) {
   return <span className={`mk-purse ${cls}`} role="img" aria-label={S.mkCoins(n)}><Coin /><b className="num">{n}</b></span>;
 }
 /** Картка маски: лицем донизу (back) чи догори. lift: піднята (справжній власник), x: самозванець. */
-function Card({ face, cls = '', label }: { face: Mask | null; cls?: string; label?: string }) {
+function Card({ face, cls = '', label, delay = 0 }: { face: Mask | null; cls?: string; label?: string; delay?: number }) {
+  // переворот в обидва боки: лицем угору його несе CSS (mk-flip на .is-face), назад сорочкою той самий оберт дзеркально
+  const el = useRef<HTMLSpanElement>(null), was = useRef(face);
+  useLayoutEffect(() => {
+    if (was.current && !face) A(el.current?.firstElementChild, [{ transform: 'perspective(600px) rotateY(-90deg)' }, { transform: 'none' }], { duration: 380, easing: EO, delay });
+    was.current = face;
+  }, [face]);
   return (
-    <span className={`mk-card${face ? ' is-face' : ''} ${cls}`} data-m={face ?? undefined} style={face ? { '--mk-bg': ART[face].bg, '--mk-edge': ART[face].edge } as CSSProperties : undefined}
+    <span ref={el} className={`mk-card${face ? ' is-face' : ''} ${cls}`} data-m={face ?? undefined} style={face ? { '--mk-bg': ART[face].bg, '--mk-edge': ART[face].edge } as CSSProperties : undefined}
       role={label ? 'img' : undefined} aria-label={label}>
       <span className="mk-card__f"><MaskSvg m={face ?? 'back'} /></span>
     </span>
@@ -251,6 +260,8 @@ type Fly = { id: number; from: Pos; to: Pos; delay: number };
 function Table({ c }: { c: Ctx }) {
   const { v, room, me, act, who, phone, skew } = c;
   const tall = useTall();
+  // кінець наживо стежить стіл, що живе всю партію: MkResults монтується вже з over і переходу не побачив би
+  const ending = useEnding(v.phase === 'over');
   const stage = useRef<HTMLDivElement>(null), felt = useRef<HTMLDivElement>(null), potRef = useRef<HTMLSpanElement>(null);
   const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
@@ -291,6 +302,11 @@ function Table({ c }: { c: Ctx }) {
   const [eyes, setEyes] = useState<Record<Spot, number>>({});
   const [flies, setFlies] = useState<Fly[]>([]);
   const [dance, setDance] = useState(0);
+  // відкриття заявників наживо: по одній масці з кроком REV_STEP, тим, хто заперечив, спершу, тому, хто оголосив, останнім;
+  // вердикт (обідки, «Справжній» / «Самозванець») лише після останнього перевороту й паузи. Перший знімок показує все одразу
+  const [rev, setRev] = useState<{ step: number; judged: boolean }>({ step: Infinity, judged: true });
+  const revT = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => revT.current.forEach(clearTimeout), []);
   const flyId = useRef(0);
   const purse = (p: Move['from']): Pos | null => {
     if (p === 'pot' || p === 'bank') {
@@ -322,7 +338,20 @@ function Table({ c }: { c: Ctx }) {
           if (e.mask === 'fox' && e.by === me && v.peek) setFlash((f) => ({ ...f, [v.peek!.spot]: { mask: v.peek!.mask, until: now + 2600 } }));
           else if (e.mask === 'fox' && e.target) setEyes((x) => ({ ...x, [e.target!]: now }));
           return;
-        case 'reveal': sfx.reveal(); wait = 420; return;
+        case 'reveal': {
+          const n = e.spots.length;
+          revT.current.forEach(clearTimeout);
+          if (still()) { sfx.reveal(); setRev({ step: Infinity, judged: true }); wait = 420; return; }
+          setRev({ step: 0, judged: false });
+          sfx.reveal();
+          const judge = (n - 1) * REV_STEP + 380 + REV_HOLD;
+          revT.current = [
+            ...Array.from({ length: n - 1 }, (_, k) => setTimeout(() => setRev((r) => ({ ...r, step: k + 1 })), (k + 1) * REV_STEP)),
+            setTimeout(() => { setRev({ step: Infinity, judged: true }); sfx.stamp(); }, judge),
+          ];
+          wait = judge + 300;   // дукати летять після печатки
+          return;
+        }
         case 'polonaise': setDance(now); return;
         case 'over': sfx.end(); return;
         case 'coins': {
@@ -361,7 +390,10 @@ function Table({ c }: { c: Ctx }) {
     return () => clearTimeout(t);
   }, [v.phase, v.turn, v.deadline, skew]);
 
-  const faceOf = (x: Spot): Mask | null => v.faces?.[x] ?? v.reveal?.shown.find((r) => r.spot === x)?.mask ?? flash[x]?.mask ?? null;
+  // черга відкриття: shown іде [той, хто оголосив, ...ті, хто заперечив]; відкриваємо заперечників спершу
+  const revOrder = (x: Spot) => { const i = v.reveal?.shown.findIndex((r) => r.spot === x) ?? -1; return i < 0 ? -1 : i === 0 ? v.reveal!.shown.length - 1 : i - 1; };
+  const waiting = (x: Spot) => { const k = revOrder(x); return k >= 0 && k > rev.step; };
+  const faceOf = (x: Spot): Mask | null => waiting(x) ? null : v.faces?.[x] ?? v.reveal?.shown.find((r) => r.spot === x)?.mask ?? flash[x]?.mask ?? null;
   const under = v.under, cxy = center();
   const actorId = v.phase === 'under' ? under?.by : v.phase === 'power' ? v.power?.owner : v.phase === 'claim' ? v.claim?.by : v.active;
   const cardW = box?.cw ?? 60;
@@ -376,7 +408,7 @@ function Table({ c }: { c: Ctx }) {
               <span className="mk-clock" role="img" aria-label={S.mkClockAria(clockOf(v))}><i className="i i-clock" /><b className="num">{clockOf(v)}</b></span>
               <span className="mk-pot" ref={potRef} role="img" aria-label={`${S.mkPot}: ${S.mkCoins(v.pot)}`}><i className="mk-pot__g" /><b className="num">{v.pot}</b></span>
             </div>
-            <Center c={c} />
+            <Center c={c} pending={!rev.judged} />
           </div>
         </div>
         {box && spots.map((x, i) => {
@@ -389,14 +421,14 @@ function Table({ c }: { c: Ctx }) {
           const dx = u ? cxy.x + (under!.by === x ? -cardW * 0.55 : cardW * 0.55) - cc.x : 0;
           // телефон: нижче центру, годинник і скарбничка над ними; десктоп: посередині смуги між годинником і скарбничкою
           const dy = u ? cxy.y + (box.phone ? cardW * 1.25 : 0) - cc.y : 0;
-          const r = v.reveal?.shown.find((s) => s.spot === x);
+          const r = rev.judged ? v.reveal?.shown.find((s) => s.spot === x) : undefined;
           const st: CSSProperties = { transform: `translate(${p.x}px,${p.y}px)`, '--ux': `${dx}px`, '--uy': `${dy}px` } as CSSProperties;
           const can = choosing === 'spot' ? x !== me : choosing === 'player' ? !isChair(x) && x !== me : false;
           const answered = v.phase === 'claim' && v.claim && !isChair(x) ? v.claim.answers[x] : undefined;
           const label = isChair(x) ? S.mkChair : m?.name ?? '';
           const inner = <>
             <span className={`mk-spot__card${u ? ' is-under' : ''}${u && under!.by === x ? ' is-by' : ''}`}>
-              <Card face={faceOf(x)} cls={`${r ? (r.spot === v.reveal?.owner ? 'is-true' : 'is-false') : ''}`} />
+              <Card face={faceOf(x)} cls={`${r ? (r.spot === v.reveal?.owner ? 'is-true' : 'is-false') : ''}`} delay={i * 35} />
               {x === me && v.mine && !faceOf(x) && <span className="mk-know" role="img" aria-label={`${S.mkMine}: ${name(v.mine)}`}><MaskSvg m={v.mine} /></span>}
               {eyes[x] && <i key={eyes[x]} className="i i-eye mk-eye" aria-hidden="true" />}
             </span>
@@ -416,7 +448,7 @@ function Table({ c }: { c: Ctx }) {
         <div className="mk-flies" aria-hidden="true">{flies.map((f) => <Flyer key={f.id} f={f} done={() => setFlies((xs) => xs.filter((y) => y.id !== f.id))} />)}</div>
       </div>
       <Dock c={c} mode={mode} setMode={setMode} target={target} setTarget={setTarget} />
-      {v.phase === 'over' && <Results c={c} />}
+      {v.phase === 'over' && <MkResults c={c} live={ending} />}
     </main>
   );
 }
@@ -449,7 +481,7 @@ function Flyer({ f, done }: { f: Fly; done: () => void }) {
 }
 
 /** Центр столу: оголошення з таймером, відкриття, сила, підглянуте Лисом, показ. */
-function Center({ c }: { c: Ctx }) {
+function Center({ c, pending }: { c: Ctx; pending: boolean }) {
   const { v, me, who, skew } = c;
   const nick = (id: UserId | null | undefined) => (id ? who(id)?.name ?? '' : '');
   if (v.phase === 'show') return <div className="mk-mid"><span className="mk-mid__t">{S.mkShow}</span>{v.deadline !== null && <Timer deadline={v.deadline} skew={skew} total={15_000} />}</div>;
@@ -482,6 +514,13 @@ function Center({ c }: { c: Ctx }) {
     const owner = v.reveal ? v.reveal.owner : pw && ('owner' in pw ? pw.owner : pw.by);
     const o = owner ? who(owner) : undefined;
     const lp = lastPower?.kind === 'power' ? lastPower : null;
+    // маски ще відкриваються: справжнього не називаємо раніше за обідки на столі
+    if (v.reveal && pending) return (
+      <div className="mk-mid mk-mid--done" key={`d${v.turn}`}>
+        <Card face={claimed} cls="mk-mid__card" label={name(claimed)} />
+        <div className="mk-mid__side"><i className="spark spark--load" aria-hidden="true" /></div>
+      </div>
+    );
     return (
       <div className="mk-mid mk-mid--done" key={`d${v.turn}`}>
         <Card face={claimed} cls="mk-mid__card" label={name(claimed)} />
@@ -569,51 +608,27 @@ function Dock({ c, mode, setMode, target, setTarget }: { c: Ctx; mode: null | 's
 
 /* ---------- підсумки ---------- */
 
-function Results({ c }: { c: Ctx }) {
+/** Підсумки спільним аркушем (room/Results.tsx): переможці з маскою й гаманцем, причина кінця, решта з дукатами.
+ *  «До кімнати» повертає всіх на місця (toSetup). */
+function MkResults({ c, live }: { c: Ctx; live: boolean }) {
   const { v, room, me, act, who, sealed, err } = c;
-  const head = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
-  const seen = useRef(new Map<UserId, MemberView>());
-  for (const m of room.members) seen.current.set(m.id, m);
-  const whom = (p: UserId) => who(p) ?? seen.current.get(p);
   const o = v.over;
-  const box = useRef<HTMLElement>(null);
-  useLayoutEffect(() => { A(box.current, [{ transform: 'translateY(24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: SPR, delay: 500 }); }, []);
   if (!o) return null;
-  const isHost = room.hostId === me, host = who(room.hostId);
   const rows = [...o.players].sort((a, b) => (o.coins[b] ?? 0) - (o.coins[a] ?? 0));
-  const win = o.winners.map(whom).filter(Boolean) as MemberView[];
+  const win = rows.filter((p) => o.winners.includes(p)), rest = rows.filter((p) => !o.winners.includes(p));
+  const names = win.map((p) => who(p)?.name).filter(Boolean).join(', ');
+  const one = win.length === 1 ? who(win[0]) : undefined;
+  const mask = (p: UserId) => v.faces?.[p];
   return (
-    <section className="mk-res glass" ref={box} inert={sealed} aria-labelledby="mk-res">
-      <div className="mk-res__top">
-        <span className="t-label">{o.winners.length ? S.mkWin : S.mkOver}</span>
-        <h1 className="mk-res__t" id="mk-res" tabIndex={-1} ref={head}>{win.length ? win.map((m) => m.name).join(', ') : S.mkNoWinner}</h1>
-        <span className="chip">{o.reason === 'midnight' && <i className="i i-clock" />}{S.mkReason[o.reason]}</span>
-      </div>
-      <ol className="mk-res__l">
-        {rows.map((p, i) => {
-          const m = whom(p), won = o.winners.includes(p), mask = v.faces?.[p];
-          return m && (
-            <li key={p} className={won ? 'is-win' : undefined} style={{ '--i': i } as CSSProperties}>
-              <Av m={m} me={p === me} />
-              <span className="mk-res__n"><Nick name={m.name} /></span>
-              {won && <span className="mk-res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><i className="i i-cup" />{m.wins}</span>}
-              {mask && <span className="mk-res__mask" role="img" aria-label={name(mask)}><Card face={mask} /></span>}
-              <Purse n={o.coins[p] ?? 0} />
-            </li>
-          );
-        })}
-      </ol>
-      <p className="mk-err" role="status">{err}</p>
-      <div className="mk-res__cta">
-        {isHost
-          ? <>
-              <button className="btn btn--secondary btn--lg" type="button" onClick={() => act({ type: 'toSetup' })}>{S.mkToRoom}</button>
-              <button className="btn btn--primary btn--lg" type="button" onClick={() => act({ type: 'rematch' })}><i className="i i-play" />{S.mkAgain}</button>
-            </>
-          : host && <span className="hold"><Badged m={host} host /><span className="hold__t">{S.mkDecides(host.name)}</span></span>}
-      </div>
-    </section>
+    <Results id="mk-res" room={room} me={me} who={who} sealed={sealed} msg={err}
+      label={win.length ? S.mkWin : S.mkOver} title={win.length ? names : S.mkNoWinner}
+      color={one ? { color: `var(--av-${one.avatar.c})` } : undefined}
+      sub={<>{o.reason === 'midnight' && <i className="i i-clock" />}{S.mkReason[o.reason]}</>}
+      line={`${win.length ? S.mkWin : S.mkOver} · ${win.length ? names : S.mkNoWinner} · ${S.mkReason[o.reason]}`}
+      winners={win} winTail={(p) => <span className="res__mk">{mask(p) && <span className="mk-res__mask" role="img" aria-label={name(mask(p)!)}><Card face={mask(p)!} /></span>}<Purse n={o.coins[p] ?? 0} /></span>}
+      rest={rest} restTail={(p) => <Purse n={o.coins[p] ?? 0} />}
+      back={{ label: S.mkToRoom, onClick: () => act({ type: 'toSetup' }) }} again={{ label: S.mkAgain, onClick: () => act({ type: 'rematch' }) }}
+      live={live} rise={live} at={live ? 800 : 0} fly={!live} />
   );
 }
 

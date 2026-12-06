@@ -45,7 +45,6 @@ export const masks = {
   mkReason: { goal: 'Поріг', broke: 'Банкрутство', midnight: 'Північ', ended: 'Завершено' } as Record<string, string>,
   mkAgain: 'Ще раз',
   mkToRoom: 'До кімнати',
-  mkDecides: (name: string) => `Вирішує ${name}`,
   mkSkip: 'Пропустити хід',
   mkSeating: 'Розсадка',
   mkShow: 'Показ',

@@ -118,7 +118,6 @@ export const codenames = {
   cnClueAria: (name: string, word: string, n: string) => `Підказка ${name}: ${word} ${n}`,
   cnToRoom: 'До кімнати',
   // гість у підсумках замість кнопок (spec 2.7)
-  cnDecides: (name: string) => `Вирішує ${name}`,
   // пігулка живої гри (status.ts): поверх кімнати, у шапці й на місці головної дії
   cnSeating: 'Розсадка',
   cnGivesBy: (name: string) => `Підказує ${name}`,
