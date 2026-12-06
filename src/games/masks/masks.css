@@ -268,6 +268,12 @@ button.mk-spot:active .mk-spot__card{transform:translateY(1px)}
   .mk-mid--under{order:0;min-width:calc(var(--cw)*4.4);visibility:hidden}   /* місце для двох масок, що кружляють під столом; хто міняє, видно в доці */
   .mk-spot__card.is-under{transform:translate(var(--ux),var(--uy)) scale(.84)}   /* смуга між рядами нижча за дві картки з кружлянням */
 }
+/* планшет стоячи (820×1180): місця навпіл над і під столом (Game.tsx TALL), картка з ширини ряду, а не 8.6vw: на 8 гравцях
+   було 70 px і напівпорожнє сукно, тепер 115. Підпис місця не ширший за свою частку ряду */
+@media (min-width:768px) and (max-width:1023px) and (orientation:portrait){
+  .mk-stage{--cw:clamp(60px,min(calc((100vw - 2 * var(--page-pad)) / var(--k,3) / 1.6),(100dvh - 560px) * .375),132px);
+    --sw:min(max(184px,calc(var(--cw) * 1.6)),calc((100vw - 2 * var(--page-pad)) / var(--k,3)))}
+}
 /* телефон: ряд над столом, стіл, ряд під столом, док під пальцем */
 @media (max-width:767px){
   .app:has(.mk){height:100dvh;min-height:0;padding-top:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));gap:8px}

@@ -24,6 +24,13 @@ const onPhone = (f: () => void) => {
   return () => PHONE?.removeEventListener('change', f);
 };
 const usePhone = () => useSyncExternalStore(onPhone, () => PHONE?.matches ?? false);
+/** Планшет стоячи: стіл вужчий за висоту, тож місця діляться навпіл, як на телефоні, і картки ростуть з ширини (masks.css). */
+const TALL = media('(min-width: 768px) and (max-width: 1023px) and (orientation: portrait)');
+const onTall = (f: () => void) => {
+  TALL?.addEventListener('change', f);
+  return () => TALL?.removeEventListener('change', f);
+};
+const useTall = () => useSyncExternalStore(onTall, () => TALL?.matches ?? false);
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
 type Who = (id: UserId | undefined | null) => MemberView | undefined;
@@ -205,7 +212,7 @@ type Pos = { x: number; y: number };
 /** Місце: лівий верхній кут коробки місця; up: верхній ряд (підпис над карткою, картка до столу). */
 type Seat = Pos & { up: boolean };
 /** Розміри зі стилю (@property у masks.css віддає px): стіл, місце, картка. */
-type Box = { w: number; h: number; sw: number; sh: number; cw: number; phone: boolean };
+type Box = { w: number; h: number; sw: number; sh: number; cw: number; phone: boolean; half: boolean };
 
 /** Місця за столом: стільці вплетені між гравцями (той самий порядок у всіх), далі коло повернуте так, що я внизу посередині. */
 function spotsOf(v: View, me: UserId): Spot[] {
@@ -218,12 +225,12 @@ function spotsOf(v: View, me: UserId): Spot[] {
   const at = out.indexOf(me);
   return at > 0 ? [...out.slice(at), ...out.slice(0, at)] : out;
 }
-/** Ряд унизу: на десктопі завжди троє (я посередині), решта вгорі; на телефоні навпіл. */
-const lowOf = (n: number, phone: boolean) => (phone ? Math.ceil(n / 2) : Math.min(3, n));
+/** Ряд унизу: на десктопі завжди троє (я посередині), решта вгорі; на телефоні й планшеті стоячи навпіл. */
+const lowOf = (n: number, half: boolean) => (half ? Math.ceil(n / 2) : Math.min(3, n));
 /** Розкладка двома рядами над і під плитою столу, за годинниковою стрілкою від мене (внизу посередині). */
 function layout(n: number, b: Box): Seat[] {
   const idx = Array.from({ length: n }, (_, i) => { const a = Math.PI / 2 + (2 * Math.PI * i) / n; return { i, x: Math.cos(a), y: Math.sin(a) }; });
-  const byY = [...idx].sort((p, q) => q.y - p.y || p.i - q.i), low = lowOf(n, b.phone);
+  const byY = [...idx].sort((p, q) => q.y - p.y || p.i - q.i), low = lowOf(n, b.half);
   const bottom = byY.slice(0, low).sort((p, q) => p.x - q.x), top = byY.slice(low).sort((p, q) => p.x - q.x);
   const out: Seat[] = Array(n);
   const row = (r: typeof idx, y: number, up: boolean) => {
@@ -242,6 +249,7 @@ type Fly = { id: number; from: Pos; to: Pos; delay: number };
 
 function Table({ c }: { c: Ctx }) {
   const { v, room, me, act, who, phone, skew } = c;
+  const tall = useTall();
   const stage = useRef<HTMLDivElement>(null), felt = useRef<HTMLDivElement>(null), potRef = useRef<HTMLSpanElement>(null);
   const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
@@ -249,7 +257,8 @@ function Table({ c }: { c: Ctx }) {
     if (!el) return;
     const measure = () => {
       const cs = getComputedStyle(el), px = (k: string, d: number) => parseFloat(cs.getPropertyValue(k)) || d;
-      setBox({ w: el.clientWidth, h: el.clientHeight, sw: px('--sw', 108), sh: px('--sh', 166), cw: px('--cw', 72), phone: PHONE?.matches ?? false });
+      const phone = PHONE?.matches ?? false;
+      setBox({ w: el.clientWidth, h: el.clientHeight, sw: px('--sw', 108), sh: px('--sh', 166), cw: px('--cw', 72), phone, half: phone || (TALL?.matches ?? false) });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -359,7 +368,7 @@ function Table({ c }: { c: Ctx }) {
   return (
     <main className="mk" data-phase={v.phase}>
       <h1 className="sr-only" tabIndex={-1}>{GAMES.masks.title}</h1>
-      <div className={`mk-stage${choosing ? ' is-choosing' : ''}`} ref={stage} data-n={spots.length} style={{ '--k': spots.length - lowOf(spots.length, false) } as CSSProperties}>
+      <div className={`mk-stage${choosing ? ' is-choosing' : ''}`} ref={stage} data-n={spots.length} style={{ '--k': spots.length - lowOf(spots.length, tall) } as CSSProperties}>
         <div className="mk-felt" ref={felt}>
           <div className="mk-well">
             <div className="mk-felt__top">

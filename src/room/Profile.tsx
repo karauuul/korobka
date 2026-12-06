@@ -134,7 +134,7 @@ export function ProfileStep() {
   const [l1, l2] = S.here(present.length, present[0]?.name ?? '');
   return (
     <div className="app app--invite">
-      <header className="bar"><span className="logo" role="img" aria-label="коробка" /></header>
+      <header className="bar"><a className="logo" href="/" aria-label={S.homeAria} /></header>
       <main className="entry entry--invite">
         <section className={cls('door door--room', landing && 'is-landing')} aria-labelledby="door-t" data-c={p.avatar.c}>
           <Ring me={p.avatar} others={[]} name={name} />
@@ -245,7 +245,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
       <div className="pf-foot">
         <button className={cls('pf-leave', sure && 'is-sure')} type="button" onClick={leave}><i className="i i-leave" />{sure ? S.leaveSure : S.leave}</button>
         <button className="pf-sound" type="button" role="switch" aria-checked={sound} onClick={() => { setMuted(sound); setSound(!sound); }}>
-          <i className={cls('i', sound ? 'i-check' : 'i-close')} />{S.sound}
+          <i className={cls('i', sound ? 'i-sound' : 'i-mute')} />{S.sound}<i className="sw" aria-hidden="true" />
         </button>
       </div>
     </dialog>

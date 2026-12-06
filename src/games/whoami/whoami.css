@@ -74,6 +74,20 @@ button.wh-seat__b{cursor:pointer}
   .wh-play,.wh-write{--cols:3;max-width:880px}
   .wh-play:has(.wh-table:is([data-n="4"],[data-n="7"],[data-n="8"])){--cols:4;max-width:1120px}
   .wh-play:has(.wh-table:is([data-n="9"],[data-n="10"])){--cols:5;max-width:1200px}
+  /* два ряди карток: стіл не ширший, ніж дозволяє висота вікна, інакше на 1024×768 голоси йшли під край (каркас з шапкою, рядком
+     і доком 329 px, підпис і проміжок ряду 68 px, картка 16:11) */
+  .wh-play:has(.wh-table:is([data-n="5"],[data-n="6"])){max-width:min(880px,max(600px,calc((100dvh - 465px) * 24 / 11 + 32px)))}
+  .wh-play:has(.wh-table:is([data-n="7"],[data-n="8"])){max-width:min(1120px,max(720px,calc((100dvh - 465px) * 32 / 11 + 48px)))}
+  .wh-play:has(.wh-table:is([data-n="9"],[data-n="10"])){max-width:min(1200px,max(800px,calc((100dvh - 465px) * 40 / 11 + 64px)))}
+}
+/* планшет стоячи: колонок менше, картки більші й займають висоту, стіл посередині між рядком і доком (а не дрібні картки
+   вгорі й порожні півекрана) */
+@media (min-width:768px) and (max-width:1023px) and (orientation:portrait){
+  .wh-play:has(.wh-table[data-n="4"]){--cols:2}
+  .wh-play:has(.wh-table:is([data-n="7"],[data-n="8"])){--cols:3}
+  .wh-play:has(.wh-table:is([data-n="9"],[data-n="10"])){--cols:4}
+  .wh-play .wh-table{margin-block:auto}
+  .wh-play .wh-dock{margin-top:0}
 }
 
 /* ---------- голоси: тактильні клавіші, лице над гранню ---------- */

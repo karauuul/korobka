@@ -72,7 +72,7 @@ export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, re
   const connOn = offline || restarting || regained;
   return (
     <header className={cls('bar', connOn && 'has-conn')}>
-      <span className="logo" role="img" aria-label="коробка" />
+      <a className="logo" href="/" aria-label={S.homeAria} />
       <div className="capsule" role="group" aria-label={S.roomAria(room.code)}>
         {inGame && <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>}
         {live && <Live status={live} onClick={ret} />}
@@ -96,12 +96,12 @@ export const MBar = memo(function MBar({ room, me, inGame, offline, restarting, 
   const connOn = offline || restarting || regained;
   return (
     <header className={cls('bar mbar', (live || crown) && 'has-act')}>
-      {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /></button>}
+      {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /><span className="back__t" aria-hidden="true">{S.room}</span></button>}
       {live && <Live status={live} onClick={ret} />}
       {crown && <Crown open={crown} />}
       {/* знак · «Запросити» з кодом: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
       <span className={cls('mbar__id', connOn && 'has-conn', offline && 'has-conn-off')}>
-        <span className="logo logo--mark" role="img" aria-label="коробка" />
+        <a className="logo logo--mark" href="/" aria-label={S.homeAria} />
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
       </span>

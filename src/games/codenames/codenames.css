@@ -17,9 +17,10 @@
 
 /* ================= лобі: кімната з підготовкою ================= */
 .app[data-game="codenames"].app--launch{height:100dvh;min-height:760px}
-.launch{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-rows:auto minmax(0,1fr) auto 72px;column-gap:32px;row-gap:32px;
+.launch{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-rows:auto minmax(min-content,1fr) auto 72px;column-gap:32px;row-gap:32px;
   grid-template-areas:"top top games" "a art b" "watch watch watch" "dock dock dock"}
-.launch.no-watch{grid-template-rows:auto minmax(0,1fr) 72px;grid-template-areas:"top top games" "a art b" "dock dock dock"}
+/* ряд команд не нижчий за склад: коли гравців більше, ніж влазить у вікно, док з’їжджає нижче (сторінка гортається), а не лягає на картки */
+.launch.no-watch{grid-template-rows:auto minmax(min-content,1fr) 72px;grid-template-areas:"top top games" "a art b" "dock dock dock"}
 .launch.no-games .band{grid-column:1/-1}
 /* ігри, що будуть: малі картки праворуч угорі, як у макеті; у вузькій рейці стають одна під одною не ширші за неї */
 .band__games{grid-area:games;display:flex;justify-content:flex-end;gap:16px;min-width:0;margin-left:calc(-1*(var(--rail) + 32px))}
@@ -131,7 +132,7 @@ li.place--free{width:auto}
 .launch .team--b .place{grid-template-columns:minmax(0,1fr) auto;text-align:right}
 .launch .team--b .place>.av-wrap,.launch .team--b .place>.place__slot{grid-column:2}
 .launch .team--b .place__h,.launch .team--b .place__s,.launch .team--b .place--free .place__n{grid-column:1;justify-self:end}
-.launch .team--b .place__h{flex-direction:row-reverse}
+.launch .team--b .place__h{flex-direction:row-reverse;justify-self:stretch}   /* на всю ширину: довгий нік скорочується трьома крапками, а не вилазить ліворуч за картку */
 .launch.is-flying .team{overflow:visible}
 
 /* хто дивиться: рядком під полем; той, хто керує, тапом садить у меншу команду */
@@ -163,6 +164,19 @@ li.place--free{width:auto}
   .launch{--rail:192px;column-gap:20px}
   .lob-dock .btn--secondary:not(.btn--icon){padding:0 12px}
   .role{font-size:15px;margin-right:8px}
+  /* команда над роллю двома рядками: в один рядок «Помаранчеві · підказуєш» налазило на «Відгадувати» на 1024 */
+  .role__t{flex-direction:column;align-items:flex-start;gap:5px}
+  .role__t b+span::before{display:none}
+}
+/* низьке вікно (1024×768): четверо й п’ятеро в команді влазять над доком, а не ховаються під нього */
+@media (min-width:1024px) and (max-height:820px){
+  .places{margin-top:16px}
+  .places.is-n4{--ps:44px;--pg:10px}
+  .places.is-n5{--ps:36px;--pg:8px}
+  .places.is-n4>li[data-c]>.place{padding-block:4px}
+  .places.is-n5>li[data-c]>.place{padding-block:2px}
+  .places.is-n4 .place__h{font-size:17px}
+  .places.is-n4 .place{row-gap:6px}
 }
 @media (min-width:768px) and (max-width:1023px){
   .app[data-game="codenames"].app--launch{height:auto;min-height:100dvh}
@@ -229,6 +243,8 @@ li.place--free{width:auto}
 
 /* ================= гра ================= */
 @media (min-width:768px){.app[data-game="codenames"].app--play{height:100dvh;min-height:720px}.tile{contain:layout style}}
+/* рамка переходу поля (.cn-board__vt) ширша за плиту й на підсумках звисала нижче вікна: сторінка гортала на 60 px у порожнечу */
+@media (min-width:1280px){.app[data-game="codenames"].app--play{overflow-y:clip}}
 .cn{--rail:clamp(200px,15.5vw,224px);flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);column-gap:32px}   /* #29: на 1280 рейки 200, поле й док ширші; від 1445 як у макеті */
 /* «Хід синіх» стоїть у шапці по центру (над грою), а не в доці: шапка в грі компактна, док віддано підказці */
 .turn{position:absolute;z-index:2;top:28px;left:50%;translate:-50% 0;height:40px;padding:0 16px;gap:10px;font:600 15px/1 var(--font-body);pointer-events:none}
@@ -529,7 +545,8 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .roster .av{--size:32px}
   .roster .av-wrap{--bs:14px}
   .history{display:none}
-  .cn-board{grid-template-rows:repeat(5,96px)}
+  /* ряди поля ростуть з висотою вікна: на 1024×768 підказка капітана й дії стоять у вікні без прокрутки, на 820×1180 як були */
+  .cn-board{grid-template-rows:repeat(5,clamp(60px,calc((100dvh - 410px) / 5),96px))}
   .marks .av{--size:20px}
 }
 
