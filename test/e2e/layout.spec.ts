@@ -10,10 +10,12 @@ test.afterEach(closeContexts);
 
 const NAMES = ['Іван', 'Оля', 'Марко', 'Наталія-Вікторія', 'Денис', 'Катя', 'Христофор', 'Святослав'];
 const TITLE = { codenames: /Кодові імена/, whoami: /Хто я\?/, masks: /Бал масок/ } as const;
+// свій IP на кожну кімнату: ліміт 10 нових кімнат з адреси інакше ловить інші спеки того ж прогону
+let ip = 0;
 
 /** Кімната на n гравців: той, хто керує, на viewport, решта на 390; обрана гра. */
 async function table(browser: Browser, n: number, game: keyof typeof TITLE, viewport: { width: number; height: number }) {
-  const host = await (await browser.newContext({ viewport })).newPage();
+  const host = await (await browser.newContext({ viewport, extraHTTPHeaders: { 'x-real-ip': `10.89.0.${++ip}` } })).newPage();
   await host.goto('/');
   await host.fill('#nick', NAMES[0]);
   await host.getByRole('button', { name: 'Покликати друзів' }).click();

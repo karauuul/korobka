@@ -74,8 +74,10 @@ const ctxs: [string, BrowserContextOptions][] = [
   ['390 DPR 2', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
 ];
 
+// свій IP на контекст: ліміт 10 нових кімнат з адреси інакше ловить інші спеки того ж прогону
+let ip = 0;
 async function page(browser: Browser, o: BrowserContextOptions) {
-  const ctx = await browser.newContext({ ...o, isMobile: browser.browserType().name() === 'webkit' ? undefined : o.isMobile });
+  const ctx = await browser.newContext({ ...o, extraHTTPHeaders: { 'x-real-ip': `10.90.0.${++ip}` }, isMobile: browser.browserType().name() === 'webkit' ? undefined : o.isMobile });
   return ctx.newPage();
 }
 
