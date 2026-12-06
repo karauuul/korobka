@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
 import { openDb } from '../../src/server/db.ts';
 import { fakeGoogle, type FakeGoogle } from '../fake-google.ts';
-import { clipboard, closeContexts, copied } from './support.ts';
+import { clipboard, closeContexts, copied, openGame } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -87,6 +87,7 @@ test('друзі після спільної партії: «+» у профіл
   // плитка Кодових імен: чемпіон серед друзів замість значка гри, поповер з рейтингом і спільними партіями
   await a.keyboard.press('Escape');
   await a.reload();
+  await openGame(a);
   const champ = a.locator('.gs[data-g="codenames"] .champ');
   await expect(champ).toBeVisible();
   await expect(champ.locator('b')).toHaveText('2');
@@ -135,6 +136,7 @@ test('профіль акаунта: історія партій, друг «н�
   await b.reload();
 
   // кубок стоїть між фішками чемпіонів і числом
+  await openGame(a);
   await expect(a.locator('.gs[data-g="codenames"] .champ .i-cup')).toBeVisible();
   await a.locator('.meb').click();
   const sheet = a.getByRole('dialog');
