@@ -250,12 +250,6 @@ function useNews(v: View, root: RefObject<HTMLElement | null>) {
       }
     }
   }, [v.log]);
-  // новий голос на тому самому питанні: дотик фішкою (перший знімок і нове питання мовчать)
-  const votes = Object.keys(v.votes).length, was = useRef({ q: v.q, votes });
-  useEffect(() => {
-    if (v.q === was.current.q && votes > was.current.votes) sfx.vote();
-    was.current = { q: v.q, votes };
-  }, [v.q, votes]);
   useEffect(() => {
     if (!stamp) return;
     const t = setTimeout(() => setStamp(null), still() ? 900 : 1500);

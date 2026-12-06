@@ -1,0 +1,22 @@
+Звуки столу коробки: записані семпли з паків Kenney, ліцензія CC0 (суспільне надбання).
+
+  Casino Audio (1.1)   https://kenney.nl/assets/casino-audio
+  Impact Sounds (1.0)  https://kenney.nl/assets/impact-sounds
+
+  License (Creative Commons Zero, CC0)
+  http://creativecommons.org/publicdomain/zero/1.0/
+  You may use these assets in personal and commercial projects.
+  Credit (Kenney or www.kenney.nl) would be nice but is not mandatory.
+
+Файл             джерело
+  knock.v1.m4a   Impact Sounds: impactWood_light_002 + impactWood_light_000 через 130 мс
+  end.v1.m4a     Impact Sounds: impactWood_light_001 тричі через 160 мс, 0, +2, +4 півтони
+  snap.v1.m4a    Casino Audio: card-place-1
+  stamp.v1.m4a   Casino Audio: chip-lay-3 (м’який лімітер на кліпнутому фронті, -6 дБ)
+  tuk.v1.m4a     Casino Audio: card-slide-1
+  shuffle.v1.m4a Casino Audio: card-fan-1
+  wood.v1.m4a    Impact Sounds: impactWood_light_003
+
+Обробка (ffmpeg): моно 48 кГц, тиша на початку обрізана (-40 дБ від піку, 2 мс запасу), хвіст до -50 дБ з 20 мс згасання,
+пік -16 dBFS на вже закодованому файлі, AAC 64 кбіт/с у .m4a. Новий звук кладеться з новою версією в імені (.v2), бо
+/sfx/*.vN.* сервер віддає з кешем назавжди.

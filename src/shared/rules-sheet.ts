@@ -1,7 +1,6 @@
 // Спільна шторка правил для головної (vanilla TS), кімнати й ігор (React): один DOM і CSS без React.
 // На телефоні (<= 767 px): bottom sheet зі свайпом униз. На ширших екранах: бічна панель праворуч.
 // Вихід дзеркалить вхід; фокус-пастка, aria-modal, Esc і тап поза межами закривають, сокет під нею не рветься.
-import { play } from './audio.ts';
 import { loadGuide, type GameGuide, type GuideBlock, type GuideItem } from '../games/guide.ts';
 import { GAMES, type GameId } from '../games/meta.ts';
 import { A, EIN, EO, still } from './motion.ts';
@@ -222,7 +221,6 @@ export function closeRulesSheet(fromY = 0) {
   if (!d || closing) return;
   closing = true;
   seq++;
-  play('thup');
   const ret = opener;
   const cb = closeCb;
   opener = null;
@@ -340,7 +338,6 @@ export function openRulesSheet(id: GameId, from?: HTMLElement | null, onClose?: 
   });
 
   d.showModal();
-  play('whff');
   d.focus({ preventScroll: true });
 
   // Вхід: на телефоні знизу, на ширших екранах праворуч; reduced-motion лише короткий фейд

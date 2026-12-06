@@ -305,15 +305,13 @@ function Table({ c }: { c: Ctx }) {
     function handle(e: LogEntry) {
       switch (e.kind) {
         case 'peek':
-          if (e.by === me && v.mine) { setFlash((f) => ({ ...f, [me]: { mask: v.mine!, until: now + 2400 } })); sfx.peek(); }
+          if (e.by === me && v.mine) { setFlash((f) => ({ ...f, [me]: { mask: v.mine!, until: now + 2400 } })); }
           else setEyes((x) => ({ ...x, [e.by]: now }));
           return;
         case 'power':
           if (e.mask === 'fox' && e.by === me && v.peek) setFlash((f) => ({ ...f, [v.peek!.spot]: { mask: v.peek!.mask, until: now + 2600 } }));
           else if (e.mask === 'fox' && e.target) setEyes((x) => ({ ...x, [e.target!]: now }));
           return;
-        case 'claim': sfx.claim(); return;
-        case 'swap': sfx.swap(); return;
         case 'reveal': sfx.reveal(); wait = 420; return;
         case 'polonaise': setDance(now); return;
         case 'over': sfx.end(); return;
@@ -324,7 +322,6 @@ function Table({ c }: { c: Ctx }) {
             if (!a || !b) continue;
             for (let i = 0; i < Math.min(m.n, 4); i++) fl.push({ id: ++flyId.current, from: a, to: b, delay: wait + fl.length * 70 });
           }
-          sfx.coin(e.moves.reduce((s, m) => s + m.n, 0));
           if (fl.length) setFlies((f) => [...f, ...fl]);
           return;
         }

@@ -96,8 +96,6 @@ test('чат і реакції столу: лобі й партія, 4 конт�
       }).observe(document.body, { childList: true, subtree: true });
     })));
     await olia.page.getByRole('button', { name: 'Реакція 🔥' }).click();
-    // реакція на слух (audio.ts tick): у того, хто тапнув, одразу; в інших з приходом; луна власної не дублює
-    for (const p of all) await expect.poll(() => sfx(p), p.name).toEqual(['tick']);
     await Promise.all([host, marko].map(async (p) => {
       const pop = p.page.locator('.tfx__r', { hasText: '🔥' });
       const at = await (await p.page.waitForFunction(() => (window as unknown as { pops: { t: string; x: number; l: number; r: number }[] }).pops
@@ -117,6 +115,8 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     }, undefined, { polling: 'raf', timeout: 10_000 })).jsonValue() as number[];
     expect(new Set(xs.map(Math.round)).size, 'реакції поспіль розходяться віялом').toBe(3);
     await shot(host, 'chat-02-lobby-reactions');
+    // реакції мовчать (audio.ts: часті, їх видно над фішкою)
+    for (const p of all) expect(await sfx(p), p.name).toEqual([]);
 
     // повідомлення: Enter шле, лише текст; у закритих лічильник і бульбашка біля фішки
     await open(host);
@@ -124,7 +124,7 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     await host.page.locator('.chat__in').fill('Привіт <b>усім</b>');
     await hush(all);
     await host.page.keyboard.press('Enter');
-    // повідомлення на слух (audio.ts tuk): в усіх, крім автора
+    // повідомлення на слух (audio.ts tuk, тихо): в усіх, крім автора
     for (const p of [olia, marko, denys]) await expect.poll(() => sfx(p), p.name).toEqual(['tuk']);
     expect(await sfx(host)).toEqual([]);
     await expect(host.page.locator('.chat__in')).toHaveValue('');

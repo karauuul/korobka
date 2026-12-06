@@ -35,7 +35,8 @@ async function player(browser: Browser, name: string, phone: boolean): Promise<P
   return { name, ctx, page: await ctx.newPage() };
 }
 const sfx = (p: P) => p.page.evaluate(() => (window as { __sfx?: string[] }).__sfx ?? []);
-const count = async (p: P, sig: string) => (await sfx(p)).filter((x) => x === sig).length;
+/** Звуки столу без «твій хід» (knock): той іде від оболонки за чергою, а не від подій гри. */
+const heard = async (p: P) => (await sfx(p)).filter((x) => x !== 'knock');
 /** Маски лицем догори на столі цієї сторінки: місце → маска. */
 const faces = (p: P) => p.page.$$eval('.mk-spot', (els) => Object.fromEntries(els.flatMap((e) => {
   const m = e.querySelector<HTMLElement>('.mk-spot__card .mk-card')?.dataset.m;
@@ -130,8 +131,8 @@ test('Бал масок: повна партія на 4, обмін під ст�
     await expect(a1.page.locator(`.mk-spot[data-spot="${a1.id}"] .mk-card[data-m="${deal[a1.id!]}"]`)).toBeVisible();
     for (const p of all.filter((x) => x !== a1)) expect(await faces(p)).toEqual({});
     await expect.poll(() => known(a1)).toBe(mineLabel(deal[a1.id!]));
-    await expect.poll(() => sfx(a1)).toContain('snap');   // підглянув: тихий переворот
-    const shuffles = await Promise.all(all.map((p) => count(p, 'shuffle')));
+    // підглядання, обмін і «Лишити» мовчать (audio.ts: часті, свої видно під пальцем); однакова тиша не видає, чи міняли
+    const before = await Promise.all(all.map(heard));
 
     // хід 2: під стіл з гравцем і «Міняти». Обмін бачать усі однаково; хто втратив маску з очей, її не знає
     const a2 = await actor(a1);
@@ -147,7 +148,6 @@ test('Бал масок: повна партія на 4, обмін під ст�
     await expect.poll(() => known(t2)).toBeNull();
     for (const p of all.filter((x) => x !== a2 && x !== t2)) expect(await known(p)).toBe(mineLabel(deal[p.id!]));
     let truth: Record<string, string> = { ...deal, [a2.id!]: deal[t2.id!], [t2.id!]: deal[a2.id!] };
-    for (const [i, p] of all.entries()) await expect.poll(() => count(p, 'shuffle'), p.name).toBe(shuffles[i] + 1);
 
     // хід 3: під стіл зі стільцем і «Лишити»: для інших так само, як обмін
     const a3 = await actor(a2);
@@ -157,8 +157,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
     await a3.page.getByRole('button', { name: S.mkKeep }).click();
     let prev = await actor(a3);
     if (a3 !== t2) expect(await known(a3)).toBe(mineLabel(truth[a3.id!]));
-    // «Лишити» звучить так само, як обмін: на слух не видно, чи міняли
-    for (const [i, p] of all.entries()) await expect.poll(() => count(p, 'shuffle'), p.name).toBe(shuffles[i] + 2);
+    for (const [i, p] of all.entries()) expect(await heard(p), p.name).toEqual(before[i]);
 
     // доходимо коло підгляданням
     for (let i = 0; i < 8; i++) {
@@ -175,7 +174,6 @@ test('Бал масок: повна партія на 4, обмін під ст�
     await c.page.locator('.mk-fan__b', { hasText: S.mkMask.lion }).click();
     for (const p of all) await expect(p.page.locator('main.mk[data-phase="claim"]')).toBeVisible();
     await expect(c.page.locator('.mk-mid--claim')).toContainText(S.mkMask.lion);
-    for (const p of all) await expect.poll(() => sfx(p), p.name).toContain('wood');   // оголошення
     const [rival, ...rest] = all.filter((p) => p !== c);
     await rival.page.getByRole('button', { name: S.mkItsMe }).click();
     await shot(rest[0], '04-claim', true);
@@ -192,7 +190,8 @@ test('Бал масок: повна партія на 4, обмін під ст�
       for (const [x, m] of Object.entries(f)) if (x !== chair) expect(m).toBe(truth[x]);
     }
     await shot(c, '05-reveal');
-    for (const p of all) await expect.poll(() => sfx(p), p.name).toEqual(expect.arrayContaining(['stamp', 'tick']));   // вирок і штраф
+    // відкриття масок на слух (audio.ts snap) в усіх; оголошення й дукати мовчать
+    for (const [i, p] of all.entries()) await expect.poll(() => heard(p), p.name).toEqual([...before[i], 'snap']);
     truth = {};
 
     // ---------- далі до півночі: кожен хід підглядання (вікно сили, якщо випало, закриває той, хто оголосив) ----------
