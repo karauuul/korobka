@@ -45,10 +45,11 @@
 .launch .art-cn .board .k{--e:#000;--f:var(--cn-black);--dash:rgb(243 241 236/.85)}
 
 /* сегмент: обране піднято тоном */
-.seg{height:40px;padding:4px;border-radius:10px;background:var(--s1);border:1px solid var(--line);display:inline-flex;align-items:center;gap:2px;font:600 15px/1 var(--font-body);flex:none}
+/* вибір одного з кількох: ямка, обраний пункт піднятий лицем над гранню (research.md) */
+.seg{height:40px;padding:4px;border-radius:10px;background:var(--sock-bg);box-shadow:var(--sock);display:inline-flex;align-items:center;gap:2px;font:600 15px/1 var(--font-body);flex:none}
 .seg>.i{color:var(--t3);margin:0 6px 0 8px}
 .seg button{height:30px;padding:0 10px;border-radius:7px;color:var(--t2);white-space:nowrap}
-.seg button.is-on{background:var(--s3);color:var(--t1)}
+.seg button.is-on{background:var(--s3);color:var(--t1);box-shadow:inset 0 1px 0 rgb(255 255 255/.09),0 2px 0 #000;translate:0 -1px}
 @media (hover:hover){.seg button:not(.is-on):hover{color:var(--t1)}}
 .band .meta .seg{margin-left:-8px}
 
@@ -61,6 +62,9 @@
 .team__name::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--tc);flex:none}
 .team__info{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:8px;height:24px;font:500 13px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
 .team__meta b{font-weight:500}
+/* «починають» це факт про команду, а не кнопка: текст кольору команди без обведеної пігулки */
+.team__first{font-weight:600}
+.team__info .sep{color:var(--t3)}
 .launch .team--b .team__name{flex-direction:row-reverse;justify-self:end;grid-column:1/-1}
 .launch .team--b .team__info{justify-content:flex-end}
 /* пігулка з оком і фішкою: хто підказуватиме замість того, кого немає (док гри) */
@@ -145,7 +149,7 @@ li.place--free{width:auto}
 @media (hover:hover){button.who:hover{background:var(--s3)}}
 
 /* док: ліворуч моя роль з діями, праворуч запуск */
-.lob-dock{grid-area:dock;--on:var(--s1);border-radius:var(--r-4);background:var(--s1);border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;min-width:0}
+.lob-dock{grid-area:dock;--on:var(--s1);border-radius:var(--r-4);background:var(--s1);border:1px solid transparent;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;min-width:0}
 .lob-dock .btn--primary{border-radius:12px;padding:0 28px 0 22px}
 .lob-dock__sp{flex:1}
 /* низьке вікно ноута (1366×625, 1280×600: браузер з’їдає 120–150 px висоти): док з «Почати» лишається в кадрі, сторінка
@@ -154,7 +158,7 @@ li.place--free{width:auto}
 @media (min-width:768px){
   .lob-dock{position:sticky;bottom:16px;z-index:4;background:none;border-color:transparent}
   .lob-dock::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:50%;bottom:-24px;background:var(--bg)}
-  .lob-dock::after{content:"";position:absolute;z-index:-1;inset:-1px;border-radius:inherit;background:var(--s1);border:1px solid var(--line)}
+  .lob-dock::after{content:"";position:absolute;z-index:-1;inset:-1px;border-radius:inherit;background:var(--s1);border:1px solid transparent}
 }
 .role{display:flex;align-items:center;gap:12px;margin-right:16px;min-width:0;font:600 20px/1 var(--font-body);letter-spacing:-.01em;white-space:nowrap}
 .role .av{--size:40px}
@@ -217,11 +221,14 @@ li.place--free{width:auto}
   .place>.av-wrap,.places.is-n4 .place>.av-wrap{--bs:18px}
   .place__h{font-size:15px;gap:6px}
   .place__s{gap:8px}
-  .lob-dock{--on:var(--bg);display:flex;flex-wrap:wrap;gap:6px;padding:0;border:0;background:none;border-radius:0;margin-top:4px}
+  .lob-dock{--on:var(--bg);display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;padding:0;border:0;background:none;border-radius:0;margin-top:4px}
   .lob-dock .role{flex:1 0 100%;font-size:17px;gap:10px;margin:0 0 6px}
   .lob-dock .role .av{--size:28px}
   .lob-dock .role .av-wrap{--bs:14px}
   .lob-dock .btn--secondary{--h:44px;border-radius:10px;padding:0 10px;flex:1 1 auto}
+  /* тихі дії ролі рядком під «Сині · відгадуєш»: текст першої на одній лінії з фішкою, ціль 44 px */
+  .lob-dock .btn--quiet{--h:44px;border-radius:10px;padding:0 12px;flex:none}
+  .lob-dock .role+.btn--quiet{margin-left:-12px}
   .lob-dock__sp{display:none}
   .launch .dock .btn--primary:disabled{padding:0 12px;font-size:15px}
   .launch .hold{min-width:0}

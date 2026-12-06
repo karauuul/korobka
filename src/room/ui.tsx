@@ -190,7 +190,7 @@ export const PHONE = '(max-width: 767px)';
 export function Sound() {
   const muted = useSyncExternalStore(onMuted, isMuted);
   return (
-    <button className="btn btn--secondary btn--icon btn--sm snd" type="button" role="switch" aria-checked={!muted} aria-label={S.sound} title={S.sound} onClick={() => setMuted(!muted)}>
+    <button className="btn btn--quiet btn--icon btn--sm snd" type="button" role="switch" aria-checked={!muted} aria-label={S.sound} title={S.sound} onClick={() => setMuted(!muted)}>
       <i className={cls('i', muted ? 'i-mute' : 'i-sound')} />
     </button>
   );

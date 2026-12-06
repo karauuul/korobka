@@ -22,7 +22,7 @@ export const SIDE = '(min-width: 1024px)';
 export function ChatBtn() {
   const { unread, open } = useChat();
   return (
-    <button className={cls('btn btn--secondary btn--icon btn--sm chat-btn', open && 'is-on')} type="button" aria-label={S.chatAria(unread)} title={S.chat}
+    <button className={cls('btn btn--quiet btn--icon btn--sm chat-btn', open && 'is-on')} type="button" aria-label={S.chatAria(unread)} title={S.chat}
       aria-expanded={open} aria-controls="chat" onClick={() => setOpen(!open)}>
       <i className="i i-chat" />
       {unread > 0 && <span key={Math.min(unread, 10)} className="chat-btn__n" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}

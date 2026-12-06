@@ -24,7 +24,7 @@ type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolea
 /** Правила посеред партії для всіх (у лобі вони в рядку гри): забув правило, тап, шторка поверх столу, гра під нею йде далі. */
 /** Шапка memo і на хід не перемальовується, тож view для «Зараз» береться зі стору в мить натиску. */
 const RulesBtn = ({ game }: { game: GameId }) => (
-  <a className="btn btn--secondary btn--icon btn--sm rules-btn" href={`/rules/${game}`} aria-label={S.rules} title={S.rules}
+  <a className="btn btn--quiet btn--icon btn--sm rules-btn" href={`/rules/${game}`} aria-label={S.rules} title={S.rules}
     onClick={(e) => {
       if (!plainClick(e)) return;
       e.preventDefault();
@@ -35,7 +35,7 @@ const RulesBtn = ({ game }: { game: GameId }) => (
 
 /** Корона в шапці: відкриває меню «Керування» від себе. */
 const Crown = ({ open }: { open: (at: Anchor) => void }) => (
-  <button className="btn btn--secondary btn--icon btn--sm crown-btn" type="button" aria-label={S.hostMenu} aria-haspopup="dialog" title={S.hostMenu}
+  <button className="btn btn--quiet btn--icon btn--sm crown-btn" type="button" aria-label={S.hostMenu} aria-haspopup="dialog" title={S.hostMenu}
     onClick={(e) => open(anchorOf(e.currentTarget, () => document.querySelector('.crown-btn')))}><i className="i i-crown" /></button>
 );
 
@@ -88,8 +88,8 @@ export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, re
     <header className={cls('bar', connOn && 'has-conn')}>
       <a className="logo" href="/" aria-label={S.homeAria} />
       <div className="capsule" role="group" aria-label={S.roomAria(room.code)}>
-        {inGame && <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>}
-        {!inGame && <a className="btn btn--secondary btn--sm capsule__home" href="/"><i className="i i-back" />{S.home}</a>}
+        {inGame && <button className="btn btn--quiet btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>}
+        {!inGame && <a className="btn btn--quiet btn--sm capsule__home" href="/"><i className="i i-back" />{S.home}</a>}
         {live && <Live status={live} onClick={ret} />}
         {crown && <Crown open={crown} />}
         <span className="capsule__sep" />
@@ -101,7 +101,7 @@ export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, re
       <div className="me-chip">
         <Av a={me.avatar} />
         <span className="me-chip__t">{sub(room, me, inGame)}</span>
-        <button className="btn btn--secondary btn--icon btn--sm" type="button" aria-label={S.profile} onClick={openProfile}><i className="i i-edit" /></button>
+        <button className="btn btn--quiet btn--icon btn--sm" type="button" aria-label={S.profile} onClick={openProfile}><i className="i i-edit" /></button>
       </div>
       <Conn offline={offline} restarting={restarting} back={regained} />
     </header>
@@ -112,14 +112,14 @@ export const MBar = memo(function MBar({ room, me, inGame, offline, restarting, 
   const connOn = offline || restarting || regained;
   return (
     <header className={cls('bar mbar', crown && 'has-act', offline && 'is-off')}>
-      {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /><span className="back__t" aria-hidden="true">{S.room}</span></button>}
+      {inGame && <button className="btn btn--quiet btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /><span className="back__t" aria-hidden="true">{S.room}</span></button>}
       {/* пігулки живої гри в шапці телефону немає: у підгляді вона вже стоїть великою кнопкою в доку, а в шапці була тьмяною
           крапкою без підпису поруч зі стрілкою «Головна» без підпису (обхід 06.12) */}
       {crown && <Crown open={crown} />}
       {/* знак · «Запросити» з кодом: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
       <span className={cls('mbar__id', connOn && 'has-conn', offline && 'has-conn-off')}>
         {inGame ? <a className="logo logo--mark" href="/" aria-label={S.homeAria} />
-          : <a className="btn btn--secondary btn--sm back back--home" href="/" aria-label={S.home}><i className="i i-back" /><span className="back__t" aria-hidden="true">{S.home}</span></a>}
+          : <a className="btn btn--quiet btn--sm back back--home" href="/" aria-label={S.home}><i className="i i-back" /><span className="back__t" aria-hidden="true">{S.home}</span></a>}
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
       </span>

@@ -73,7 +73,7 @@ function Av({ m, me, sm }: { m: MemberView; me?: boolean; sm?: boolean }) {
 }
 
 const Rules = () => (
-  <a className="btn btn--secondary btn--sm" href="/rules/detective" aria-label={S.rulesAria('detective')}
+  <a className="btn btn--quiet btn--sm" href="/rules/detective" aria-label={S.rulesAria('detective')}
     onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules('detective', e.currentTarget); }}>
     <i className="i i-rules" />{S.rules}
   </a>
@@ -248,10 +248,10 @@ function Lobby(c: Ctx) {
   const more = roomShort(room, MIN);   // людей у кімнаті бракує: головна дія кличе друзів
 
   const start = <button className="btn btn--primary" type="button" disabled={!!block} onClick={() => act({ type: 'start' })}>{!block && <i className="i i-play" />}{label}</button>;
-  const shuffle = <button className="btn btn--secondary btn--icon" type="button" aria-label={S.dcShuffle} title={S.dcShuffle} onClick={() => act({ type: 'shuffleSeats' })}><i className="i i-shuffle" /></button>;
+  const shuffle = <button className="btn btn--quiet btn--icon" type="button" aria-label={S.dcShuffle} title={S.dcShuffle} onClick={() => act({ type: 'shuffleSeats' })}><i className="i i-shuffle" /></button>;
   // «Сісти» живе лише на вільному місці за столом (скрін власника 06.12: те саме «Сісти» стояло і в плитці, і в доці); у доці лише «Дивитися»
   const sit = !seated && !ro && v.seats.length < MAX;
-  const mine = !ro && seated && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', on: false })}>{S.dcWatch}</button>;
+  const mine = !ro && seated && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', on: false })}>{S.dcWatch}</button>;
 
   return (
     <main className="dc dc-lobby" data-game="detective" data-phase={ro ? 'peek' : 'setup'}>

@@ -68,21 +68,21 @@
 .mk-watch .who{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:10px;max-width:220px;background:var(--s2);border:1px solid var(--line);font:600 15px/1 var(--font-body)}
 .mk-watch .who .av{--size:28px}
 .mk-watch .who>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mk-ldock{grid-area:dock;--on:var(--s1);border-radius:var(--r-4);background:var(--s1);border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;min-width:0}
+.mk-ldock{grid-area:dock;--on:var(--s1);border-radius:var(--r-4);background:var(--s1);border:1px solid transparent;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;min-width:0}
 /* низьке вікно ноута: док з «Почати» лишається в кадрі, сторінка гортається під ним (codenames.css .lob-dock) */
 @media (min-width:768px){
   .mk-ldock{position:sticky;bottom:16px;z-index:4;background:none;border-color:transparent}
   .mk-ldock::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:50%;bottom:-24px;background:var(--bg)}
-  .mk-ldock::after{content:"";position:absolute;z-index:-1;inset:-1px;border-radius:inherit;background:var(--s1);border:1px solid var(--line)}
+  .mk-ldock::after{content:"";position:absolute;z-index:-1;inset:-1px;border-radius:inherit;background:var(--s1);border:1px solid transparent}
 }
 .mk-ldock__me{display:flex;align-items:center;gap:12px;margin-right:12px;min-width:0;font:600 20px/1 var(--font-body);letter-spacing:-.01em;white-space:nowrap}
 .mk-ldock__me .av{--size:40px}
 .mk-ldock .btn--primary{border-radius:12px;padding:0 28px 0 22px}
 .mk-sp{flex:1}
-.mk-seg{height:40px;padding:4px;border-radius:10px;background:var(--s1);border:1px solid var(--line);display:inline-flex;align-items:center;gap:2px;font:600 15px/1 var(--font-body);flex:none}
+.mk-seg{height:40px;padding:4px;border-radius:10px;background:var(--sock-bg);box-shadow:var(--sock);display:inline-flex;align-items:center;gap:2px;font:600 15px/1 var(--font-body);flex:none}
 .mk-seg>.i{color:var(--t3);margin:0 6px 0 8px}
 .mk-seg button{height:30px;padding:0 10px;border-radius:7px;color:var(--t2);white-space:nowrap}
-.mk-seg button.is-on{background:var(--s3);color:var(--t1)}
+.mk-seg button.is-on{background:var(--s3);color:var(--t1);box-shadow:inset 0 1px 0 rgb(255 255 255/.09),0 2px 0 #000;translate:0 -1px}
 @media (hover:hover){.mk-seg button:not(.is-on):hover{color:var(--t1)}}
 
 @media (min-width:768px) and (max-width:1023px){
@@ -229,7 +229,7 @@ button.mk-spot:active .mk-spot__card{transform:translateY(1px)}
 /* док: моя маска й дукати, дії ходу */
 .mk-dock{flex:none;display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
 .mk[data-phase="over"] .mk-dock{visibility:hidden}   /* під підсумками порожній док не виглядає з-за картки */
-.mk-dock__in{--on:var(--s1);width:min(100%,640px);padding:12px;border-radius:var(--r-4);background:var(--s1);border:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.mk-dock__in{--on:var(--s1);width:min(100%,640px);padding:12px;border-radius:var(--r-4);background:var(--s1);border:1px solid transparent;display:flex;flex-direction:column;gap:12px}
 .mk-dock__row{display:flex;align-items:center;gap:12px;min-height:52px}
 .mk-acts{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-end}
 .mk-acts>.btn{--h:52px;border-radius:14px;flex:1 1 0;min-width:0;padding:0 14px}

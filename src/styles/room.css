@@ -253,7 +253,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .mbar a.logo--mark{height:44px;min-width:44px;padding:2px;background-origin:content-box;background-position:50% 50%}
 /* смуга зв’язку в грі на телефоні лягає на місце пігулки ходу: пігулка ховається під нею */
 @media (max-width:767px){.app.has-conn .turn{opacity:0}}
-.mbar .invite{height:44px;border-radius:12px;min-width:0;border:0;box-shadow:inset 0 0 0 1px var(--line),inset 0 -2px 0 rgb(0 0 0/.3)}   /* межа тінню: кнопка всередині лишається 44 px під палець */
+.mbar .invite{height:44px;border-radius:12px;min-width:0;border:0}   /* межа тінню: кнопка всередині лишається 44 px під палець */
 .mbar .invite .btn{--h:44px;min-width:44px;border-radius:12px 0 0 12px;padding:0 12px}
 .mbar .invite .code-inline{padding:0 12px}
 /* у партії на телефоні фішки профілю немає: її місце бере пігулка ходу з відліком; профіль лишається кімнаті */
