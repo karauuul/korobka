@@ -172,7 +172,7 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       await expect(page.locator('dialog.res[open]')).toBeVisible();
       await hop(page, 3);
       // підсумки → кімната
-      await page.getByRole('button', { name: 'Змінити склад' }).click();
+      await page.getByRole('button', { name: 'До кімнати' }).click();
       await expect(page.locator('main.launch')).toBeVisible();
       await hop(page, 4);
 

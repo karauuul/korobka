@@ -50,7 +50,7 @@ export const codenames = {
   cnMoveTo: { a: 'До помаранчевих', b: 'До синіх' },
   cnToWatch: 'У глядачі',
   cnPlayerMenu: (name: string) => `${name}: дії`,
-  cnChange: 'Змінити склад',
+  cnChange: 'До кімнати',   // toSetup: місця лишаються; підпис той самий, що в решти ігор
   // таймер ходу в підготовці
   cnTimer: 'Таймер ходу',
   cnTimerOff: 'вимк',

@@ -433,7 +433,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await marko.page.locator('.capsule__back, .mbar .back').click();
     await expect(marko.page.locator('.live--lg')).toHaveText(/^Підсумки · \d+ хв$/);
     await expect(host.page.locator('dialog.res[open]')).toBeVisible();   // гість лише дивиться: підсумки в решти лишаються
-    await host.page.getByRole('button', { name: S.cnChange }).click();   // «Змінити склад»: усі назад у кімнаті на своїх місцях
+    await host.page.getByRole('button', { name: S.cnChange }).click();   // «До кімнати»: усі назад у кімнаті на своїх місцях
     // сесію закрито: мітка «Кінець» схованої вкладки йде разом із нею
     await expect(den.page).toHaveTitle(`коробка ${(await (await den.page.request.get(`${base}/api/boot?room=${url.split('/r/')[1]}`)).json()).code}`);
     await hide(den, false);

@@ -318,7 +318,7 @@ test('підгляд не липкий: «←» не закриває сесію
     await expect(room(guest)).toHaveCount(0);
     await expect(guest.locator('.live')).toHaveCount(0);
 
-    // «Змінити склад» з підсумків: усі в кімнаті, і той, хто підглядав; пігулок немає
+    // «До кімнати» з підсумків: усі в кімнаті, і той, хто підглядав; пігулок немає
     await guest.locator('.mbar .back').click();
     await expect(room(guest)).toBeVisible();
     await host.getByRole('button', { name: S.hostMenu }).click();
