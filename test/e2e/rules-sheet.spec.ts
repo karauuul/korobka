@@ -37,7 +37,7 @@ async function createAndFillLobby(browser: Browser, hostOpts: BrowserContextOpti
   await host.goto('/');
   await entered(host);
   await host.fill('#nick', 'Іван');
-  await host.getByRole('button', { name: 'Покликати друзів' }).click();
+  await host.getByRole('button', { name: 'Створити кімнату' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   await expect(host.locator('.launch')).toBeVisible();
   const url = host.url();

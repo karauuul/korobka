@@ -42,7 +42,7 @@ export type Film = { rows: AvatarColor[][]; band?: { c: AvatarColor; n: number }
 export type IndexBoot = {
   me: Profile | null;
   /** host: я зараз керую (меню гравця на плитах); owner: я власник (лише він передає керування). */
-  room: { id: string; code: string; game: GameId | null; members: HomeMember[]; host: boolean; owner: boolean } | null;
+  room: { id: string; code: string; game: GameId | null; pick: GameId; members: HomeMember[]; host: boolean; owner: boolean } | null;
   /** Посилання вело в закриту кімнату: «Кімната закрита»; цифри лише для старого цифрового посилання. */
   gone?: string;
   /** off: Google не налаштовано, кнопки немає; pending: акаунт є, але злиття з гостем чекає кінця партії (product-v3 розділ 2). */
@@ -87,6 +87,7 @@ export type ServerMsg =
   | { t: 'welcome'; me: Profile; build: string; now: number; pending?: true }
   | { t: 'merge' }                                  // партія, що тримала злиття, скінчилась: те саме HTTP-питання
   | { t: 'room.state'; room: RoomView }
+  | { t: 'gather' }                                 // лише сокету головної: той, хто керує, натиснув «Грати», усі в кімнату
   | { t: 'ack'; id: string; ok: true; rev: number }
   | { t: 'ack'; id: string; ok: false; code: string }   // ErrorCode або код GameError гри
   | { t: 'hb'; now: number }

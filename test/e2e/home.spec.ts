@@ -26,13 +26,10 @@ const noSideScroll = (p: Page) => p.evaluate(() => document.documentElement.scro
 for (const w of [1440, 390] as const) {
   test(`${w}: ігри з маніфесту, хід у шматочку дошки, «Грати з друзями» просить нік і відкриває кімнату`, async ({ browser }) => {
     const p = await open(browser, w);
-    // блок ігор: одна вибрана гра на весь блок, кнопка з числом ігор відкриває всі плитками; дві гри поруч не стоять ніколи
+    // блок ігор поза кімнатою: спершу всі плитками (жодна не вибрана наперед); тап відкриває одну на весь блок, «Усі ігри» назад
     const vis = p.locator('.gs:visible'), det = p.locator('.gs[data-g="detective"]');
-    await expect(vis).toHaveCount(1);
-    await expect(vis.locator('.gs-n')).toHaveText('Кодові імена');
-    await expect(vis.locator('.gall b')).toHaveText('4');
-    await p.getByRole('button', { name: 'Усі ігри' }).click();
     await expect(vis).toHaveCount(4);
+    await expect(p.locator('.gbody')).toHaveClass(/is-all/);
     await expect(p.locator('.gs .well:visible, .gs .go:visible')).toHaveCount(0);
     await expect(det.locator('.tag')).toHaveCount(0);
     expect(await noSideScroll(p)).toBe(true);
@@ -92,7 +89,7 @@ for (const w of [1440, 390] as const) {
   test(`${w}: код кімнати в один рядок, помилки «немає» і «закрита», живий код веде в кімнату`, async ({ browser }) => {
     const host = await open(browser, w);
     await host.locator('#nick').fill('Іван');
-    await host.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.getByRole('button', { name: 'Створити кімнату' }).click();
     await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     const id = host.url().split('/r/')[1];
     const code: string = (await (await host.request.get(`/api/boot?room=${id}`)).json()).code, missing = code === '1000' ? '1001' : '1000';
@@ -130,7 +127,7 @@ for (const w of [1440, 390] as const) {
   test(`${w}: «Повернутися» в кімнату цього вечора, люди з сервера, вихід з головної`, async ({ browser }) => {
     const host = await open(browser, w);
     await host.locator('#nick').fill('Іван');
-    await host.getByRole('button', { name: 'Покликати друзів' }).click();
+    await host.getByRole('button', { name: 'Створити кімнату' }).click();
     await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     const id = host.url().split('/r/')[1];
     const code: string = (await (await host.request.get(`/api/boot?room=${id}`)).json()).code;
@@ -151,7 +148,7 @@ for (const w of [1440, 390] as const) {
     // у кімнаті «Грати» чекає чотирьох: на кнопці скільки бракує
     await expect(host.locator('.gs[data-g="codenames"] .go .need')).toHaveText('+2');
 
-    await slot.getByRole('button', { name: 'Повернутися' }).click();
+    await slot.getByRole('button', { name: 'У кімнату' }).click();
     await host.waitForURL(new RegExp(`/r/${id}$`));
     await host.goto('/');
     // вихід без зв’язку: кімната лишається, вихід можна повторити (рев’ю #34)
@@ -167,7 +164,7 @@ for (const w of [1440, 390] as const) {
     await slot.locator('.leave').click();
     await slot.locator('.leave').click();
     await expect(slot).not.toHaveClass(/is-room/);
-    await expect(slot.getByRole('button', { name: 'Покликати друзів' })).toBeVisible();
+    await expect(slot.getByRole('button', { name: 'Створити кімнату' })).toBeVisible();
     await expect(host.locator('.ps')).toHaveCount(1);
     expect(await (await host.request.get('/api/boot')).json().then((b) => b.room)).toBeNull();
   });
@@ -209,7 +206,7 @@ test('1440: поле коду у фокусі не глушить «Поклик
   await p.goto('/');
   await p.locator('#nick').fill('Іван');
   await p.locator('#code').focus();
-  await p.getByRole('button', { name: 'Покликати друзів' }).click();
+  await p.getByRole('button', { name: 'Створити кімнату' }).click();
   await p.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
 });
 

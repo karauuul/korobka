@@ -128,7 +128,7 @@ test('профіль акаунта: історія партій, друг «н�
   expect((await a.request.post('/api/friends/ask', { data: { id: ib }, headers: { origin: base } })).status()).toBe(200);
   expect((await b.request.post('/api/friends/accept', { data: { id: ia }, headers: { origin: base } })).status()).toBe(200);
   // Аня у своїй кімнаті цього вечора, Богдан на головній
-  await a.getByRole('button', { name: 'Покликати друзів' }).click();
+  await a.getByRole('button', { name: 'Створити кімнату' }).click();
   await a.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   const link = a.url();
   await a.goto('/');

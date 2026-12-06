@@ -117,7 +117,7 @@ async function room(browser: Browser, names: [string, number][], base: string): 
   const host = await player(browser, hn, hw);
   await host.page.goto(base + '/');
   await host.page.fill('#nick', hn);
-  await host.page.getByRole('button', { name: 'Покликати друзів' }).click();
+  await host.page.getByRole('button', { name: 'Створити кімнату' }).click();
   await host.page.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   const url = host.page.url(), id = url.split('/').at(-1)!;
   const st = await host.page.evaluate(async (rid) => (await fetch(`/api/rooms/${rid}/pick`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: 'detective' }) })).status, id);

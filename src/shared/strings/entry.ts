@@ -7,6 +7,8 @@ const CROWD = ['', '', 'Двоє', 'Троє', 'Четверо', 'П’ятер�
 
 export const entry = {
   goBack: 'Повернутися',
+  toRoom: 'У кімнату',
+  newRoom: 'Створити кімнату',
   games: 'Ігри',
   allGames: 'Усі ігри',
   friendSeat: 'Місце для друга',
@@ -75,6 +77,6 @@ export const entry = {
   codeNone: 'Такої кімнати немає',
   codeClosed: 'Кімната закрита',
   codeTooMany: 'Забагато спроб',
-  backRoomAria: (code: string) => `Повернутися в кімнату ${code}`,
+  backRoomAria: (code: string) => `У кімнату ${code}`,
   backAria: (code: string, id: GameId, count: number) => `Повернутися в кімнату ${code}, ${GAMES[id].title}, ${players(count)}`,
 } as const;

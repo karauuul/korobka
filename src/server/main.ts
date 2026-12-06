@@ -401,7 +401,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     return {
       me,
       room: r && {
-        id: r.id, code: r.code, game: r.game, host: r.members.some((m) => m.host && m.id === me!.id), owner: r.owner === me!.id,
+        id: r.id, code: r.code, game: r.game, pick: r.pick, host: r.members.some((m) => m.host && m.id === me!.id), owner: r.owner === me!.id,
         members: r.members.map(({ id: m, name, avatar, online, wins, won, host }) => ({ id: m, name, avatar, online, wins, won, host, me: m === me!.id })),
       },
       // ?gone без цифр: закрита кімната з новим id; цифри лише в старого цифрового посилання
@@ -534,15 +534,16 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
       if (limited(req, 'manage', 30)) return json(res, 429, { error: 'rate' });
       const id = readSid(req.headers.cookie);
-      let body: { user?: unknown; game?: unknown };
+      let body: { user?: unknown; game?: unknown; go?: unknown };
       try { body = (await readJson(req, 256)) as typeof body; } catch { return json(res, 400, { error: 'bad_request' }); }
-      const { user, game } = body ?? {};
+      const { user, game, go } = body ?? {};
       if (!id) return json(res, 400, { error: 'bad_request' });
       let err: string | null;
       if (m[2] === 'pick') {
         // гра поза маніфестом, не готова чи без правил у реєстрі цього сервера: запит хибний, а не відмова кімнати
         if (!isGame(game) || !READY.includes(game) || !games[game]) return json(res, 400, { error: 'bad_request' });
         err = hub.manage(m[1], id, { t: 'room.pick', game });
+        if (err === null && go === true) hub.gather(m[1], id);
       } else {
         if (typeof user !== 'string' || user.length > 64) return json(res, 400, { error: 'bad_request' });
         err = hub.manage(m[1], id, { t: m[2] === 'crown' ? 'room.crown' : 'room.kick', user });
@@ -598,13 +599,13 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     // URL.parse не кидає: кривий upgrade-запит без Origin інакше валив би весь процес
     const u = URL.parse(req.url ?? '/', 'http://localhost');
     if (u?.pathname !== '/ws' || !sameOrigin(req)) return socket.destroy();
-    const code = u.searchParams.get('room') ?? '';
+    const code = u.searchParams.get('room') ?? '', home = u.searchParams.get('home') === '1';
     wss.handleUpgrade(req, socket, head, (ws) => {
       // Кадр понад maxPayload чи кривий UTF-8: ws сам закриває сокет (1009/1007), а без слухача 'error' падав би весь процес
       ws.on('error', (e) => log('ws_error', { msg: e.message }));
       if (!isRoomId(code)) return ws.close(CLOSE.NO_ROOM);
       // Вхід того, хто ще не учасник, іде в той самий кошик кодів, що /r/:code (v2 4.7)
-      try { hub.connect(ws, readSid(req.headers.cookie), code, { over: () => over(req, 'room', CODES), miss: () => charge(req, 'room') }); } catch (e) {
+      try { hub.connect(ws, readSid(req.headers.cookie), code, { over: () => over(req, 'room', CODES), miss: () => charge(req, 'room') }, home); } catch (e) {
         log('error', { ev: 'connect', room: code, msg: (e as Error).message, stack: (e as Error).stack });
         ws.close(1011);
       }

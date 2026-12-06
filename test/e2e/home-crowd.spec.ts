@@ -36,7 +36,7 @@ async function crowd(browser: Browser, baseURL: string) {
   const host = await ctx.newPage();
   await host.goto('/');
   await host.fill('#nick', 'Я-керую-тут-усім');
-  await host.getByRole('button', { name: 'Покликати друзів' }).click();
+  await host.getByRole('button', { name: 'Створити кімнату' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   const id = host.url().split('/r/')[1];
   const socks: WebSocket[] = [];
@@ -184,9 +184,7 @@ test('3–20 ігор: «Усі ігри» показує сітку рівни�
     });
     await p.setViewportSize({ width: WIDTHS[w].width + 1, height: WIDTHS[w].height });   // resize перераховує розкладку з копіями
     await expect(p.locator('.gs')).toHaveCount(20);
-    // одна вибрана гра; кнопка «Усі ігри» розкладає всі плитками в тому самому блоці
-    await expect(p.locator('.gs[data-g="detective"]:visible')).toHaveCount(0);
-    await p.locator('.gs:visible .gall').first().click();
+    // поза кімнатою всі плитками в тому самому блоці
     await expect(p.locator('.gbody')).toHaveClass(/is-all/);
     await expect(p.locator('.gs:visible')).toHaveCount(20);
     await expect.poll(() => noSideScroll(p)).toBe(true);

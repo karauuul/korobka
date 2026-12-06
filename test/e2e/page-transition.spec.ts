@@ -54,7 +54,7 @@ async function enter(browser: Browser, o: BrowserContextOptions = {}) {
   await host.fill('#nick', 'Іван');
   expect(await names(host)).toEqual([]);
   await painted(host);
-  await host.getByRole('button', { name: 'Покликати друзів' }).click();
+  await host.getByRole('button', { name: 'Створити кімнату' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   if (!o.reducedMotion) await happened(host);
   await expect(host.locator('.bar .code-inline')).toHaveText(/^\d{4}$/);
@@ -205,6 +205,8 @@ test('правила з головної відкриваються шторко
   await entered(p);
   await p.fill('#nick', 'Іван');
   await painted(p);
+  await p.locator('.gs[data-g="codenames"] .gs-open').click();
+  await expect(p.locator('.gbody')).toHaveClass(/is-one/);
   // обкладинка гри (збільшена scale) не накриває «Правила»
   await p.locator('a.hrules').first().click({ trial: true, timeout: 2000 });
   await p.locator('a.hrules').first().click();
@@ -220,7 +222,7 @@ test('з профілем з головної в кімнату: плита ст
   const host = await enter(browser, { viewport: VP[1440] });
   const url = host.url();
   await host.goto('/');
-  await expect(host.getByRole('button', { name: 'Повернутися' })).toBeVisible();
+  await expect(host.getByRole('button', { name: 'У кімнату' })).toBeVisible();
   await painted(host);
   // плиту-заступника ставить вбудований скрипт ще до першого кадру кімнати: стежимо від самого початку документа
   await host.addInitScript(() => {
@@ -229,7 +231,7 @@ test('з профілем з головної в кімнату: плита ст
       if (g) (self as unknown as { kbGhost?: string }).kbGhost ??= g.style.background;
     }).observe(document, { childList: true, subtree: true });
   });
-  await host.getByRole('button', { name: 'Повернутися' }).click();
+  await host.getByRole('button', { name: 'У кімнату' }).click();
   await host.waitForURL(url);
   await expect(host.locator('.launch .band__art .art__vt')).toBeVisible();
   // плита була, кольору плити гри; дошка вилітає з неї (рух translate/scale), запис польоту прибрано

@@ -601,12 +601,14 @@ body[data-m="phone"] .slot{padding:12px 12px 15px}
 body[data-m="phone"] .slot,body[data-m="phone"] .sacts,body[data-m="phone"] .racts{gap:8px}
 /* одна гра чи всі: кнопка в шапці плити перемикає блок ігор на плитки всіх ігор */
 .gs-r{display:flex;align-items:flex-start;gap:8px;flex:none}
-.gall{order:2;flex:none;height:calc(56px + var(--eb));padding:0 16px var(--eb);gap:9px;border-radius:var(--r3);background:color-mix(in oklab,var(--f) 62%,#000);box-shadow:inset 0 1px 0 rgb(255 255 255/.14),inset 0 -3px 0 rgb(0 0 0/.3);display:flex;align-items:center;color:var(--t1)}
+.gall{order:2;flex:none;height:calc(56px + var(--eb));padding:0 18px var(--eb) 12px;gap:6px;border-radius:var(--r3);background:color-mix(in oklab,var(--f) 62%,#000);box-shadow:inset 0 1px 0 rgb(255 255 255/.14),inset 0 -3px 0 rgb(0 0 0/.3);display:flex;align-items:center;color:var(--t1)}
 .gall svg{width:22px;height:22px}
-.gall b{font:600 17px/1 var(--fd);letter-spacing:-.03em}
+.gall span{font:700 16px/1 var(--fb);white-space:nowrap}
+.gall[hidden]{display:none}
 .gall:active{transform:translateY(1px)}
 @media (hover:hover){.gall:hover{background-color:color-mix(in oklab,var(--f) 48%,#000)}}
-body[data-m="phone"] .gall{height:calc(48px + var(--eb));padding-inline:12px;gap:7px;border-radius:14px}
+body[data-m="phone"] .gall{height:calc(44px + var(--eb));padding:0 14px var(--eb) 8px;gap:4px;border-radius:14px}
+body[data-m="phone"] .gall span{font-size:15px}
 body[data-m="phone"] .gall svg{width:20px;height:20px}
 
 /* нік на високій картці (main.ts fitName): поза потоком, тож другий рядок довгого ніка не зсуває знак і знаки всіх карток стоять
