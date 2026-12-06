@@ -266,7 +266,7 @@ function useNews(v: View, root: RefObject<HTMLElement | null>) {
   }, [v.log]);
   useEffect(() => {
     if (!stamp) return;
-    const t = setTimeout(() => setStamp(null), still() ? 900 : 1500);
+    const t = setTimeout(() => setStamp(null), still() ? 900 : 1250);
     return () => clearTimeout(t);
   }, [stamp]);
   return stamp;

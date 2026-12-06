@@ -81,11 +81,11 @@ function Purse({ n, cls = '' }: { n: number; cls?: string }) {
   return <span className={`mk-purse ${cls}`} role="img" aria-label={S.mkCoins(n)}><Coin /><b className="num">{n}</b></span>;
 }
 /** Картка маски: лицем донизу (back) чи догори. lift: піднята (справжній власник), x: самозванець. */
-function Card({ face, cls = '', label }: { face: Mask | null; cls?: string; label?: string }) {
+function Card({ face, cls = '', label, delay = 0 }: { face: Mask | null; cls?: string; label?: string; delay?: number }) {
   // переворот в обидва боки: лицем угору його несе CSS (mk-flip на .is-face), назад сорочкою той самий оберт дзеркально
   const el = useRef<HTMLSpanElement>(null), was = useRef(face);
   useLayoutEffect(() => {
-    if (was.current && !face) A(el.current?.firstElementChild, [{ transform: 'perspective(600px) rotateY(-90deg)' }, { transform: 'none' }], { duration: 380, easing: EO });
+    if (was.current && !face) A(el.current?.firstElementChild, [{ transform: 'perspective(600px) rotateY(-90deg)' }, { transform: 'none' }], { duration: 380, easing: EO, delay });
     was.current = face;
   }, [face]);
   return (
@@ -426,7 +426,7 @@ function Table({ c }: { c: Ctx }) {
           const label = isChair(x) ? S.mkChair : m?.name ?? '';
           const inner = <>
             <span className={`mk-spot__card${u ? ' is-under' : ''}${u && under!.by === x ? ' is-by' : ''}`}>
-              <Card face={faceOf(x)} cls={`${r ? (r.spot === v.reveal?.owner ? 'is-true' : 'is-false') : ''}`} />
+              <Card face={faceOf(x)} cls={`${r ? (r.spot === v.reveal?.owner ? 'is-true' : 'is-false') : ''}`} delay={i * 35} />
               {x === me && v.mine && !faceOf(x) && <span className="mk-know" role="img" aria-label={`${S.mkMine}: ${name(v.mine)}`}><MaskSvg m={v.mine} /></span>}
               {eyes[x] && <i key={eyes[x]} className="i i-eye mk-eye" aria-hidden="true" />}
             </span>

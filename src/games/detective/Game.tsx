@@ -136,6 +136,7 @@ function Viewer({ z, sealed, onClose }: { z: Zoom; sealed: boolean; onClose: () 
       const to = card.getBoundingClientRect();
       card.animate([{ transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px,${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${from.width / to.width})` }, { transform: 'none' }],
         { duration: 260, easing: cssVar('--ease-out') });
+      d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: cssVar('--ease-out'), pseudoElement: '::backdrop' });
     } else card?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 });
     return () => { if (d.open) d.close(); };
   }, []);
@@ -143,8 +144,10 @@ function Viewer({ z, sealed, onClose }: { z: Zoom; sealed: boolean; onClose: () 
     const d = ref.current, card = d?.querySelector('.dc-zoom__card'), from = z.from?.getBoundingClientRect();
     if (!d || !card || calm() || !from || !z.from?.isConnected) return onClose();
     const to = card.getBoundingClientRect();
+    // вихід дзеркалить вхід: картка летить назад з прискоренням, тло гасне
+    d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EIN, pseudoElement: '::backdrop', fill: 'forwards' });
     card.animate([{ transform: 'none' }, { transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px,${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${from.width / to.width})` }],
-      { duration: 200, easing: cssVar('--ease-in-out'), fill: 'forwards' }).finished.then(onClose, onClose);
+      { duration: 180, easing: EIN, fill: 'forwards' }).finished.then(onClose, onClose);
   };
   return (
     <dialog ref={ref} className="dc-zoom" inert={sealed} aria-label={z.caption} onCancel={(e) => { e.preventDefault(); close(); }} onClick={close}

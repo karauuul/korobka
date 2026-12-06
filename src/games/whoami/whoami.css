@@ -46,8 +46,9 @@
 .wh-who .av-wrap:has(.wh-vb){--bs:20px;margin-right:calc(var(--bs) * .4)}
 .wh-stamp{position:absolute;z-index:3;left:50%;top:-14px;height:32px;padding:0 14px;border-radius:10px;display:grid;place-items:center;
   font:700 17px/1 var(--font-display);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;background:var(--ink);color:var(--kt);
-  translate:-50% 0;rotate:-7deg;pointer-events:none;animation:wh-stamp 1500ms var(--ease-out) both}   /* на верхній грані: слово, про яке говорять, видно */
-@keyframes wh-stamp{0%{scale:1.6;opacity:0}14%{scale:1;opacity:1}80%{scale:1;opacity:1}100%{scale:1;opacity:0}}
+  translate:-50% 0;rotate:-7deg;pointer-events:none;animation:wh-stamp 1250ms var(--ease-out) both}   /* на верхній грані: слово, про яке говорять, видно */
+/* вихід дзеркалить вхід: штамп стискається й гасне з прискоренням, а не висить напівпрозорою плямою */
+@keyframes wh-stamp{0%{scale:1.6;opacity:0;animation-timing-function:var(--ease-out)}16%{scale:1;opacity:1}82%{scale:1;opacity:1;animation-timing-function:var(--ease-in)}100%{scale:.78;opacity:0}}
 .wh-spark{position:absolute;z-index:3;left:50%;top:50%;--s:16px;color:var(--av-1);pointer-events:none}
 
 /* місце: картка, під нею фішка, нік і лічильник */

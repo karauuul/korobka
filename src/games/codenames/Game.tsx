@@ -167,10 +167,10 @@ const PASS_MS = 1400, DROP_MS = 600;   // передача ходу (залив�
 /** Переворот відкриття: n з useBeat відкриттів, card плитка, from знімок до відкриття (вигляд ходу, поки turned: відкриття
  *  закінчило хід), done плитка лягла чи руху немає, upto n останнього запису логу в ту мить (що прийшло за переворот, чекало на неї). */
 type Flip = { n: number; card: number | null; sock: number; match: string; from: View; turned: boolean; done: boolean; upto: number };
-/** Кінець партії відкриттям: вирішальна плитка лягає (560 мс), далі тиша, коли всі бачать лише її (чорна ще осідає), тоді хвиля
+/** Кінець партії відкриттям: вирішальна плитка лягає (476 мс), далі тиша, коли всі бачать лише її (чорна ще осідає), тоді хвиля
  *  ключа (крок 80 мс на діагональ, codenames.css .is-wave), і посеред хвилі аркуш підсумків разом зі звуком кінця. Шкала та сама
  *  і з переходом між екранами: аркуш не стоїть одразу. END_MS: доки йдуть усі ці рухи. */
-const LAND_AT = 560, WAVE_AT = 900, WAVE_BLACK_AT = 1400, SHEET_AT = 500, END_MS = 4200;
+const LAND_AT = 476, WAVE_AT = 900, WAVE_BLACK_AT = 1400, SHEET_AT = 500, END_MS = 4200;
 const inVt = busy;   // у Play ім’я busy зайняте станом дій
 
 /** Мітка масті: коло сині, ромб помаранчеві, кільце нейтральна, хрестик чорна (не лише кольором, spec 4.10). */
@@ -824,7 +824,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
       return settle();
     }
     const r = flight.current;
-    const LAND = 560, FLY = 520;   // LAND: плитка лягла (.is-flip у codenames.css)
+    const LAND = LAND_AT, FLY = 520;   // LAND: плитка лягла (82% від --cn-flip у codenames.css)
     // звук (audio.ts): плитка клацає, щойно перевертається; чорна б’є штампом, коли лягла, бо раніше звук видав би її колір
     play('snap');
     if (key === 'x') r.timers.push(setTimeout(() => play('stamp'), LAND));
@@ -832,7 +832,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     // У видимій вкладці під навантаженням кадри спізнюються, а годинник анімації рушає з першого кадру, не з коміту: запобіжник
     // чекає, скільки переворотові лишилось за його власним часом. Коли час вийшов, animationend прийде в найближчому кадрі
     // (події анімацій кадр розсилає раніше за колбеки rAF), тож запобіжник закінчує в rAF і не обриває переворот перед подією
-    const hero = cssMs(cssVar('--d-hero')) ?? 640;
+    const hero = cssMs(getComputedStyle(tileEl).getPropertyValue('--cn-flip')) ?? 580;
     const guard = (ms: number) => r.timers.push(setTimeout(() => {
       if (document.hidden) return unflip(flipBeat);
       const a = tileAt(last)?.getAnimations().find((x) => (x as CSSAnimation).animationName === 'cn-flip');

@@ -64,6 +64,9 @@
   border-radius:var(--r-3);color:var(--t1);display:grid;gap:0;background:var(--s3)}
 .pm:not([open]){display:none}
 .pm::backdrop{background:rgb(5 5 8/.6)}
+/* тло діалогу проявляється так само, як гасне в shut() (ui.tsx, 160 мс): без темного спалаху в перший кадр */
+.pm[open]::backdrop,.pf[open]::backdrop{animation:bd-in 200ms var(--ease-out)}
+@keyframes bd-in{from{opacity:0}}
 .pm[open]{animation:pf-in var(--d-base) var(--ease-out)}
 .pm__who{--on:var(--s3);display:flex;align-items:center;gap:12px;padding:8px 10px 10px}
 .pm__who .av{--size:40px}
