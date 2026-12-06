@@ -10,6 +10,7 @@ export type State = {
   me: Profile | null;               // null: крок профілю (немає профілю або сервер закрив 4001)
   present: RoomBoot['present'];     // хто всередині, з boot: для кроку профілю
   game: { id: GameId; since: number } | null;   // гра, що йде, з boot: since у годиннику клієнта
+  pick: GameId | null;              // обрана гра кімнати з boot: гість за посиланням бачить її ще до входу
   landing: boolean;                 // крок профілю дограє посадку, хоча me вже є
   room: RoomView | null;            // останній room.state
   offline: boolean;                 // понад 1.5 с без сокета (10 с, якщо сервер попрощався bye)

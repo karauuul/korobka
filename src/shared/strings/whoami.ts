@@ -24,6 +24,7 @@ export const whoami = {
   whStarts: 'Запускає',
   whWriteFor: 'Картка для',
   whWrite: 'Готово',
+  whWordField: 'Слово',
   whWritten: 'Написано',
   whGoNow: 'Почати без них',
   whSetup: 'Підготовка',

@@ -121,7 +121,7 @@ test('тісний телефон: док Змовника вміщає дії, 
   await expect(start).toHaveText(S.dcStart);
   expect(await spill(dc.host, '.dc-dock .btn--primary')).toBe(false);
   const hold = await dc.guests[0].locator('.dc-dock .hold__t').evaluate((e) => e.scrollWidth <= e.clientWidth);
-  expect(hold, '«Починає Іван» без трьох крапок на 320').toBe(true);
+  expect(hold, '«Запускає Іван» без трьох крапок на 320').toBe(true);
 
   const cn = await table(browser, 4, 'codenames', { width: 360, height: 700 });
   await cn.host.getByRole('button', { name: S.cnStart }).click();

@@ -22,12 +22,12 @@ if (!boot) location.replace(`/?gone=${isCode(id) ? id : ''}`);
 else {
   // startedAt у годиннику сервера: різниця з boot.now не залежить від того, наскільки годинник телефона відстає
   const game = boot.game && boot.startedAt !== null ? { id: boot.game, since: Date.now() - (boot.now - boot.startedAt) } : null;
-  init({ id: boot.id, code: boot.code, me: boot.me, present: boot.present, game, landing: false, room: null, offline: false, restarting: false, back: false, full: false, limited: false, peek: null, arrived: [], skew: Date.now() - boot.now });
+  const pick = tag?.dataset.pick;
+  const pre: GameId | null = boot.game ?? (pick && isGame(pick) ? pick : null);
+  init({ id: boot.id, code: boot.code, me: boot.me, present: boot.present, game, pick: pre, landing: false, room: null, offline: false, restarting: false, back: false, full: false, limited: false, peek: null, arrived: [], skew: Date.now() - boot.now });
   try { localStorage.removeItem(`kb_last_${boot.code}`); } catch { /* «Остання гра» тепер з сервера: прибираємо старий запис */ }
   // екран гри, чий чанк ще в дорозі, перехід чекає (store.ts)
   gate((s) => (s.room?.session ? pending(s.room.session.game) : null));
-  const pick = tag?.dataset.pick;
-  const pre: GameId | null = boot.game ?? (pick && isGame(pick) ? pick : null);
   if (boot.me) {
     if (pre) preloadGame(pre);   // чанк обраної гри паралельно з сокетом, і в підготовці теж
     connect();   // без профілю сокет відкриває крок профілю після POST /api/profile

@@ -38,7 +38,7 @@ export function renderRoom(html: string, boot: RoomBoot, image: string, preload?
     (image ? `<meta property="og:image" content="${esc(image)}">` : '');
   const hints = preload && boot.me
     ? [
-        ...preload.css.filter((c) => !html.includes(`"${c}"`)).map((c) => `<link rel="preload" href="${c}" as="style">`),
+        ...preload.css.filter((c) => !html.includes(`"${c}"`)).map((c) => `<link rel="preload" href="${c}" as="style" crossorigin>`),
         ...preload.js.filter((j) => !html.includes(`"${j}"`)).map((j) => `<link rel="modulepreload" crossorigin href="${j}">`),
       ].join('')
     : '';

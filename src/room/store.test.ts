@@ -29,7 +29,7 @@ const room = (phase?: string): RoomView => ({
   session: phase ? { id: 's1', game: 'codenames', view: { phase } } : null,
 } as unknown as RoomView);
 const tick = () => new Promise((r) => setTimeout(r, 0));
-const base: State = { id: 'Ab3dE9xY2q', code: '4821', me, present: [], game: null, landing: false, room: null, offline: false, restarting: false, back: false,
+const base: State = { id: 'Ab3dE9xY2q', code: '4821', me, present: [], game: null, pick: null, landing: false, room: null, offline: false, restarting: false, back: false,
   full: false, limited: false, peek: null, arrived: [], skew: 0 };
 
 test('ключ екрана: кімната, лобі, гра, підсумки, підгляд; до кімнати null', () => {

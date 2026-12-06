@@ -80,6 +80,12 @@ test('Бал масок: повна партія на 4, обмін під ст�
       await expect(p.page.locator('main.mk-lobby')).toBeVisible();
       await expect(p.page.locator('.mk-places .mk-place:not(.mk-place--free)')).toHaveCount(4);
     }
+    // хто встав, сідає назад з вільного місця: «Сісти» на сторінці одне (скрін власника 06.12); Денис сидить останнім, порядок той самий
+    const den = all[3];
+    await den.page.locator('.mk-ldock').getByRole('button', { name: 'Дивитися' }).click();
+    await expect(den.page.getByRole('button', { name: /Сісти/ })).toHaveCount(1);
+    await den.page.locator('button.mk-place--free').click();
+    for (const p of all) await expect(p.page.locator('.mk-places .mk-place:not(.mk-place--free)')).toHaveCount(4);
     await expect(all[2].page.getByRole('button', { name: S.mkStart })).toHaveCount(0);
     // правила шторкою поверх лобі: сила кожної маски там, сокет живий
     await host.page.locator('.mk-lobby a[href="/rules/masks"]').click();

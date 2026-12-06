@@ -3,19 +3,44 @@ on:
   pull_request:
   push:
     branches: [main]
+# новий пуш у PR зупиняє старий прогін: хвилини Actions обмежені (лист GitHub 06.12: 90 % з 2000)
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+        with:
+          fetch-depth: 2
+      # Мердж PR, що стояв на рівні з main: дерево коміту те саме, що в голови PR, а її test уже зелений. Повтор нічого б не
+      # перевірив, лише з’їв би ~16 хв; autodeploy бачить зелений test і тут. Мердж відсталого PR дає інше дерево й проганяється весь
+      - id: same
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          p2=$(git rev-parse -q --verify 'HEAD^2' || true)
+          [ -n "$p2" ] && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse "$p2^{tree}")" ] || exit 0
+          ok=$(gh api "repos/${{ github.repository }}/commits/$p2/check-runs" --jq '[.check_runs[] | select(.name == "test" and .conclusion == "success")] | length')
+          if [ "$ok" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "дерево $p2 уже зелене в PR"; fi
+      - if: steps.same.outputs.skip != '1'
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run check
-      - run: npm run e2e
+      - if: steps.same.outputs.skip != '1'
+        run: npm ci
+      - if: steps.same.outputs.skip != '1'
+        run: npx playwright install --with-deps chromium
+      - if: steps.same.outputs.skip != '1'
+        run: npm run check
+      - if: steps.same.outputs.skip != '1'
+        run: npm run e2e
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -24,7 +49,9 @@ jobs:
           retention-days: 7
   # Образ, як його збирає deploy.sh на VPS: збирається і стартує так, як у compose.yml (read-only, tmpfs, без root), healthz і головна живі.
   # Деплой не міняє: прод і далі збирається на VPS з main після мерджу.
+  # на main образ уже перевірено в PR, а деплой однаково збирає його на VPS
   image:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

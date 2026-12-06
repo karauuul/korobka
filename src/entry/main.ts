@@ -1004,7 +1004,16 @@ function gone() {
 /** Одна гра ↔ усі ігри, однаково в обидва боки: те, що було, стискається й гасне (120 мс), нове проступає звідти ж (220 мс).
  *  Точка росту це плитка вибраної гри: з неї гра розкривається на весь блок і в неї ж складається назад. */
 let swapping = false;
-function switchGames(id: GameId | null) {
+/** Розгорнута плитка нижче краю: на телефоні «Грати» опинялось за екраном, і людина не бачила, що далі. Докручуємо так,
+ *  щоб низ плитки з дією став у кадр, але верх із назвою не пішов за край. */
+function reveal(id: GameId | null) {
+  if (!id || !phone()) return;
+  const t = $$('.gs', gamesBox).find((x) => x.dataset.g === id);
+  if (!t) return;
+  const r = t.getBoundingClientRect(), by = Math.min(r.bottom - innerHeight + 16, r.top - 12);
+  if (by > 0) scrollBy({ top: by, behavior: still() ? 'auto' : 'smooth' });
+}
+function switchGames(id: GameId | null, tapped = false) {
   if (swapping || st.game === id) return;
   const from = st.game, body = $('.gbody', gamesBox);
   /** Центр плитки героя у відсотках блоку: звідти росте й туди складається. */
@@ -1019,6 +1028,7 @@ function switchGames(id: GameId | null) {
     paintSeats();
     const to = id ? $(`.gs[data-g="${id}"] .gall`, gamesBox) : from ? $(`.gs[data-g="${from}"] .gs-open`, gamesBox) : null;
     to?.focus({ preventScroll: true });
+    if (tapped) reveal(id);   // лише свій тап: зміна гри хостом не крутить сторінку гостя
     return o || origin();
   };
   if (still()) { apply(); A(body, [{ opacity: 0 }, { opacity: 1 }], 120); return; }
@@ -1092,7 +1102,7 @@ document.addEventListener('click', (e) => {
     // у кімнаті гру обирає лише той, хто керує, і вибір одразу спільний; решта бачить обрану, без плиток
     if (inRoom() && !iHost()) return;
     const id = act === 'open' ? a.dataset.g as GameId : null;
-    switchGames(id);
+    switchGames(id, true);
     if (id && inRoom()) void pickGame(id);
   }
   else if (act === 'shuf') {

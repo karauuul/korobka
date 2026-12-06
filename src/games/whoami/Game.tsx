@@ -215,7 +215,7 @@ function Write({ v, room, me, act, err, sealed, who }: Ctx) {
           <span className="wh-pen__to"><span className="wh-pen__l">{S.whWriteFor}</span><Av a={to.avatar} /><b><Nick name={to.name} /></b></span>
           <Card c={null} word={clean || null} />
           <form className="wh-pen__f" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-            <input className="field" value={text} maxLength={OWN_MAX + 8} autoComplete="off" enterKeyHint="done" aria-label={`${S.whWriteFor} ${to.name}`}
+            <input className="field" value={text} maxLength={OWN_MAX + 8} autoComplete="off" enterKeyHint="done" placeholder={S.whWordField} aria-label={`${S.whWriteFor} ${to.name}`}
               onChange={(e) => setText(e.target.value)} />
             <button className="btn btn--primary" type="submit" disabled={!valid || busy || (w.word === clean)}><i className="i i-check" />{S.whWrite}</button>
           </form>

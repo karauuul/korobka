@@ -204,7 +204,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // гра обирається з головної; коли всі ігри готові, карток «скоро» в кімнаті немає
     await expect(host.page.locator('.switch.is-soon')).toHaveCount(0);
     for (const p of all) await expect(p.page.locator('.band__title')).toContainText('Кодові');
-    await expect(marko.page.locator('.starts')).toContainText('Починає Іван');
+    await expect(marko.page.locator('.starts')).toContainText('Запускає Іван');
     await shot(host, '03-room-host');
     await shot(marko, '03-room-guest');
     for (const p of all) await expect(p.page.locator('main.launch')).toBeVisible();
@@ -293,7 +293,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // пігулка живої гри на місці «←» і головної дії: стан партії від гри, хвилини партії поруч
     const live = cap2.page.locator('.live--lg');
     await expect(live).toHaveText(new RegExp(`^${first === 'a' ? 'Хід помаранчевих' : 'Хід синіх'} · \\d+ хв$`));
-    await expect(cap2.page.locator('.live:not(.live--lg)')).toHaveAttribute('data-tone', first);
+    await expect(live).toHaveAttribute('data-tone', first);   // у шапці телефону дубля-крапки вже немає, тон несе велика
     await hide(cap2, true);
     await hide(g2, true);
     await g1.page.keyboard.press('e');   // E: «Завершити хід» (spec 4.9)
@@ -433,7 +433,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await marko.page.locator('.capsule__back, .mbar .back').click();
     await expect(marko.page.locator('.live--lg')).toHaveText(/^Підсумки · \d+ хв$/);
     await expect(host.page.locator('dialog.res[open]')).toBeVisible();   // гість лише дивиться: підсумки в решти лишаються
-    await host.page.getByRole('button', { name: S.cnChange }).click();   // «Змінити склад»: усі назад у кімнаті на своїх місцях
+    await host.page.getByRole('button', { name: S.cnChange }).click();   // «До кімнати»: усі назад у кімнаті на своїх місцях
     // сесію закрито: мітка «Кінець» схованої вкладки йде разом із нею
     await expect(den.page).toHaveTitle(`коробка ${(await (await den.page.request.get(`${base}/api/boot?room=${url.split('/r/')[1]}`)).json()).code}`);
     await hide(den, false);

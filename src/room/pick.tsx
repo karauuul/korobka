@@ -22,6 +22,8 @@ function Menu({ game, onClose }: { game: GameId; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
+    // showModal ставить фокус на першу плитку: на дотику її обвідка стояла поруч з обвідкою обраної, і здавалось, що обрано дві
+    ref.current?.querySelector<HTMLElement>('.switch.is-on')?.focus();
     return undefined;
   }, []);
   const choose = (id: GameId) => shut(ref.current, () => { if (id !== game) void send({ t: 'room.pick', game: id }); });

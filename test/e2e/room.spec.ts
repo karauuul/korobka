@@ -64,12 +64,14 @@ test('кімната на двох: посилання, живий профіл�
     await expect(p.locator('.lob-dock .btn--more')).toBeEnabled();
     await expect(p.locator('.lob-dock .btn--more')).toHaveText('Запросити+2');
   }
-  // «Запросити» в шапці копіює посилання на кімнату
-  const invite = host.locator('.bar .invite .btn');
+  // «Запросити +2» у доці копіює посилання на кімнату; у шапці поки лише код, без другої такої самої кнопки (скрін власника 06.12)
+  await expect(host.locator('.bar .invite .btn')).toBeHidden();
+  await expect(host.locator('.bar .code-inline')).toBeVisible();
+  const invite = host.locator('.lob-dock .btn--more');
   await copied(host, true);
   await invite.click();
   await expect(invite.locator('.i-check')).toHaveCount(1);
-  await expect(host.locator('.bar .invite [role="status"]')).toHaveText('Скопійовано');
+  await expect(host.locator('.lob-dock [role="status"]')).toHaveText('Скопійовано');
   expect(await copied(host)).toBe(url);
 
   // меню гравця з його місця: той, хто керує, передає керування; запуск переходить до гостя
@@ -267,7 +269,7 @@ test('підгляд не липкий: «←» не закриває сесію
     await guest.getByRole('button', { name: 'Увійти' }).click();
     await expect(host.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
     const room = (p: Page) => p.locator('main.launch'), lobby = (p: Page) => p.locator('main.launch'), board = (p: Page) => p.locator('.cn-board .tile');
-    const hostPill = host.locator('.capsule .live'), hostCta = host.locator('.lob-dock .live'), guestPill = guest.locator('.mbar .live'), guestCta = guest.locator('.dock .live');
+    const hostPill = host.locator('.capsule .live'), hostCta = host.locator('.lob-dock .live'), guestCta = guest.locator('.dock .live');
     await expect(host.locator('.live')).toHaveCount(0);   // у підготовці пігулки немає: вона й є кімната
     await expect(lobby(host)).toBeVisible();
     await expect(lobby(guest)).toBeVisible();
@@ -277,10 +279,12 @@ test('підгляд не липкий: «←» не закриває сесію
     await expect(board(guest)).toHaveCount(25);
     const turn = /^(Підказує (Іван|Оля|Марко|Денис)|Хід (синіх|помаранчевих)) · \d+ хв$/;
 
-    // гість підглядає з телефона: у шапці крапка (стан чує скрінрідер), у доці стан і хвилини; місця лише для читання
+    // гість підглядає з телефона: у шапці пігулки немає, лише «← Головна» з підписом; у доці стан і хвилини; місця лише для читання
     await guest.locator('.mbar .back').click();
     await expect(room(guest)).toBeVisible();
-    await expect(guestPill).toHaveAttribute('aria-label', /^Повернутися: /);
+    await expect(guest.locator('.mbar .live')).toHaveCount(0);
+    await expect(guest.locator('.mbar .back--home')).toHaveText('Головна');
+    await expect(guestCta).toHaveAttribute('aria-label', /^Повернутися: /);
     await expect(guestCta).toHaveText(turn);
     await expect(guestCta).toHaveAttribute('data-tone', /^[ab]$/);
     await expect(guest.locator('.lob-dock .btn')).toHaveCount(0);
@@ -316,7 +320,7 @@ test('підгляд не липкий: «←» не закриває сесію
     await expect(room(guest)).toHaveCount(0);
     await expect(guest.locator('.live')).toHaveCount(0);
 
-    // «Змінити склад» з підсумків: усі в кімнаті, і той, хто підглядав; пігулок немає
+    // «До кімнати» з підсумків: усі в кімнаті, і той, хто підглядав; пігулок немає
     await guest.locator('.mbar .back').click();
     await expect(room(guest)).toBeVisible();
     await host.getByRole('button', { name: S.hostMenu }).click();
@@ -477,6 +481,7 @@ test('шапка телефону того, хто керує, на 320 і 375: 
     for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, id, name))());
     await expect(page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
     await check('кімната', 5);   // знак (на головну), «Запросити», чат, звук, я
+    await expect(page.locator('.mbar .invite .btn')).toBeVisible();   // людей досить: док «Почати», посилання повернулось у шапку
     await expect(page.locator('.dock .btn--primary')).toHaveText('Почати');   // ready, а не лише показані онлайн
     // док перші 500 мс тапів не бере (на завантаженій машині малюється пізніше), тож повтор, як у тесті меню корони
     await page.getByRole('button', { name: S.cnStart }).click();
@@ -484,7 +489,7 @@ test('шапка телефону того, хто керує, на 320 і 375: 
     await check('гра', 7);   // «← Кімната», корона, чат, звук; знак, «Запросити» й фішка профілю в партії сховані, але в розмітці
     await page.locator('.mbar .back').click();
     await expect(page.locator('main.launch')).toBeVisible();
-    await check('підгляд', 6);   // пігулка замість «←», знак, «Запросити», чат, звук, я
+    await check('підгляд', 5);   // «← Головна», «Запросити», чат, звук, я; пігулка лише великою в доці (у шапці була дублем без підпису)
     await page.locator('.dock .live').click();
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
     await page.getByRole('button', { name: S.hostMenu }).click();

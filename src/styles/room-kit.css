@@ -176,6 +176,10 @@
 @media (min-width:768px){:is(.dock,.lob-dock,.mk-ldock,.wh-dock) .invite__url{left:auto;right:0}}
 @media (hover:hover){.invite .btn:hover{background:var(--s3)}}
 .invite .code-inline{display:inline-flex;align-items:center;padding:0 14px;border-left:1px solid var(--line)}
+/* людей бракує: «Запросити +N» у доці вже кличе тим самим посиланням, тож у шапці лишається сам код, без другої кнопки «Запросити»
+   (скрін власника 06.12: два місця з кодом). Щойно людей досить, док стає «Почати», а посилання повертається в шапку */
+.app:has(.btn--more) .bar .invite>.btn{display:none}
+.app:has(.btn--more) .bar .invite .code-inline{border-left:0}
 .me-chip{position:relative;height:40px;flex:none;border-radius:10px;background:var(--s2);border:1px solid var(--line);border-top-color:var(--line-2);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3);display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;
   font:600 15px/1 var(--font-body);white-space:nowrap;max-width:260px}
 .me-chip .av{--size:28px}
@@ -314,12 +318,19 @@
 .gpick .i{--s:22px}
 .pm.gpick__m{width:min(456px,calc(100vw - 24px));padding:12px;border-radius:var(--r-4)}
 .pm.gpick__m::backdrop{background:var(--scrim)}
+@media (max-width:767px){.pm.gpick__m{width:auto;border-radius:var(--r-4) var(--r-4) 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}}   /* аркуш на всю ширину, як решта меню телефону, а не притиснутий ліворуч */
 .gpick__l{display:flex;flex-direction:column;gap:8px}
 .gpick__l .switch{width:100%;height:96px}
+
+/* фішка глядача (.who у кожній грі): кільце «це я» щільніше до аватара, інакше лягало на межу фішки (обхід 06.12) */
+.who .av.is-me{outline-offset:1px}
 
 /* ---------- док телефону: головна дія під пальцем, суцільне тло ---------- */
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:12px var(--page-pad) calc(12px + env(safe-area-inset-bottom));
   background:var(--bg);pointer-events:none}
+/* iOS 26: сторінка тягнеться під плаваючу панель Safari, а bottom:0 стоїть над нею, тож під доком просвічувала сторінка (скрін власника 06.12,
+   «Ваня» з глядачів під «Запросити»). Тло доку тягнеться вниз під панель */
+@media (max-width:767px){:is(.dock,.wh-dock)::after{content:"";position:absolute;left:0;right:0;top:100%;height:160px;background:inherit;pointer-events:none}}
 .dock>*{pointer-events:auto}
 .dock__in{max-width:448px;margin:0 auto;display:flex;align-items:flex-start;gap:8px;padding:0 0 4px;border:0;background:none;box-shadow:none}
 .dock__in .btn--primary,.dock__in .hold{flex:1;min-width:0}

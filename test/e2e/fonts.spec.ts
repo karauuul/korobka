@@ -31,8 +31,10 @@ const loaded = (page: Page) => page.evaluate(() => document.fonts.check('600 16p
  *  шрифтів, яких тест навмисно не дає), підрахунок у canvas. */
 async function inked(page: Page, sel: string) {
   const r = (await page.locator(sel).first().boundingBox())!;
+  // clip у CDP рахується від початку документа, а boundingBox від вікна: на телефоні головна вже прокручена до «Грати»
+  const [sx, sy] = await page.evaluate(() => [scrollX, scrollY]);
   const cdp = await page.context().newCDPSession(page);
-  const { data: png } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: r.x, y: r.y, width: r.width, height: r.height, scale: 1 } });
+  const { data: png } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: r.x + sx, y: r.y + sy, width: r.width, height: r.height, scale: 1 } });
   await cdp.detach();
   return page.evaluate(async (src) => {
     const img = new Image();
@@ -93,6 +95,8 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await page.locator('.gs[data-g="codenames"] .gs-open').click();   // поза кімнатою спершу всі ігри плитками
     await page.waitForSelector('.gs[data-g="codenames"] .go');
     await page.evaluate(() => Promise.all(document.querySelector('.gbody')!.getAnimations({ subtree: true }).map((x) => x.finished)));
+    // на телефоні сторінка плавно докручує плитку, щоб «Грати» стало в кадр: знімок області лише після того, як прокрутка стала
+    await page.evaluate(() => new Promise<void>((done) => { let y = -1, n = 0; const f = () => { n = scrollY === y ? n + 1 : 0; y = scrollY; if (n > 8) done(); else requestAnimationFrame(f); }; f(); }));
     expect(await loaded(page)).toBe(false);
     expect(await inked(page, '.gs[data-g="codenames"] .gs-n'), 'назву гри видно запасним шрифтом').toBeGreaterThan(20);
     const boxes = () => page.evaluate(() => ['.top', '.people', '.gs[data-g="codenames"]', '.gs[data-g="codenames"] .gs-n', '.gs[data-g="codenames"] .hmeta', '.gs[data-g="codenames"] .go']
