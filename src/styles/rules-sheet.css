@@ -179,8 +179,9 @@ html.is-rules-open{overflow:hidden}
   font:600 13px/1 var(--font-body);
   white-space:nowrap;
 }
-.rs__tag.is-a{background:var(--ta-key);border-color:color-mix(in oklab,var(--team-a) 45%,transparent);color:var(--ta-t)}
-.rs__tag.is-b{background:var(--tb-key);border-color:color-mix(in oklab,var(--team-b) 45%,transparent);color:var(--tb-t)}
+/* приклад-слово кольором команди, як плитка на дошці: темний текст на лиці команди (AA, 6:1 і більше) */
+.rs__tag.is-a{background:var(--team-a);border-color:var(--ta-edge);color:var(--on-team-a)}
+.rs__tag.is-b{background:var(--team-b);border-color:var(--tb-edge);color:var(--on-team-b)}
 .rs__tag.is-accent{background:color-mix(in oklab,var(--rs-face,var(--s2)) 45%,var(--s1));border-color:color-mix(in oklab,var(--rs-acc,var(--acc)) 50%,transparent);color:var(--rs-acc,var(--acc))}
 
 /* ---------- приклади предметами гри ---------- */
