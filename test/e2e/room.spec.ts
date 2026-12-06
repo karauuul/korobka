@@ -58,11 +58,12 @@ test('кімната на двох: посилання, живий профіл�
   await expect(host.locator('.band__title')).toContainText('Кодові');
   await expect(guest.locator('.band__title')).toContainText('Кодові');
 
-  // гість не запускає: на місці «Почати» видно, хто починає; у того, хто керує, кнопка каже, скільки ще треба
-  await expect(guest.locator('.starts')).toContainText('Починає Іван');
+  // людей бракує: і в того, хто керує, і в гостя головна дія кличе друзів, на значку скільки бракує (не вимкнена «Ще 2 гравці»)
   await expect(guest.getByRole('button', { name: 'Почати' })).toHaveCount(0);
-  await expect(host.locator('.lob-dock .btn--primary')).toBeDisabled();
-  await expect(host.locator('.lob-dock .btn--primary')).toHaveText('Ще 2 гравці');
+  for (const p of [host, guest]) {
+    await expect(p.locator('.lob-dock .btn--more')).toBeEnabled();
+    await expect(p.locator('.lob-dock .btn--more')).toHaveText('Запросити+2');
+  }
   // «Запросити» в шапці копіює посилання на кімнату
   const invite = host.locator('.bar .invite .btn');
   await copied(host, true);
@@ -74,8 +75,8 @@ test('кімната на двох: посилання, живий профіл�
   // меню гравця з його місця: той, хто керує, передає керування; запуск переходить до гостя
   await host.locator('button.place', { hasText: 'Ольга' }).click();
   await host.getByRole('button', { name: 'Передати керування' }).click();
-  await expect(host.locator('.starts')).toContainText('Починає Ольга');
-  await expect(guest.locator('.lob-dock .btn--primary')).toBeDisabled();
+  await expect(host.locator('main.launch .place', { hasText: 'Ольга' }).locator('.host')).toHaveCount(1);
+  await expect(host.locator('main.launch .place', { hasText: 'Іван' }).locator('.host')).toHaveCount(0);
 
   // телефон на 320: та сама кімната без горизонтального скролу
   const narrow = await (await browser.newContext({ viewport: { width: 320, height: 640 }, storageState: await host.context().storageState() })).newPage();

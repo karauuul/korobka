@@ -235,6 +235,10 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
   .app:not(:has(.turn)) .mbar .back{width:auto;padding:0 14px 0 10px;gap:6px;font-size:15px}
   .app:not(:has(.turn)) .mbar .back__t{display:inline}
 }
+/* лобі: на місці знака «‹ Головна» підписом (скрін власника 06.12: знак не читався як дорога назад) */
+.mbar .back--home{width:auto;padding:0 12px 0 8px;gap:4px;font-size:15px;flex:none;text-decoration:none}
+.mbar .back--home .back__t{display:inline}
+.capsule__home{order:-3;text-decoration:none}
 /* поруч з «←», пігулкою живої гри чи короною «Запросити» лише значком, знака немає: шапка влазить і на 375 */
 .app--game .mbar .invite .btn,.mbar.has-act .invite .btn{font-size:0;gap:0;padding:0 13px}
 .mbar.has-act .logo--mark{display:none}
@@ -259,3 +263,8 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .nk{display:inline-flex;max-width:100%;min-width:0;vertical-align:top}
 .nk>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nk>span+span{flex:none;white-space:pre}
+/* телефон у лобі: «‹ Головна» і код кімнати важливіші за звук у шапці (звук лишається в профілі й у шапці гри); 440 з запасом на великий шрифт */
+@media (max-width:439px){.app--launch .mbar .snd{display:none}}
+/* поруч з пігулкою живої гри чи короною (гра вже йде): «‹ Головна» лише стрілкою, щоб шапка влазила на 360 */
+@media (max-width:359px){.mbar .back--home{width:44px;padding:0;justify-content:center}.mbar .back--home .back__t{display:none}}   /* як «← Кімната»: без підпису лише вужче 360 */
+@media (max-width:767px){.mbar.has-act .back--home{width:44px;padding:0;justify-content:center}.mbar.has-act .back--home .back__t{display:none}}

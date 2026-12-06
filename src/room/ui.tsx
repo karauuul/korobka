@@ -245,6 +245,24 @@ export function Invite({ id, icon }: { id: string; icon?: boolean }) {
   );
 }
 
+/** Людей бракує до гри: головна дія лобі кличе друзів (те саме посилання, що «Запросити» в шапці), скільки бракує, на значку.
+ *  Замість вимкненої «Ще 2 гравці», яка нічого не робила (скрін власника 06.12). */
+export function InviteMore({ id, need }: { id: string; need: number }) {
+  const sh = useShare(id);
+  return (
+    <>
+      <button className="btn btn--primary btn--more" type="button" onClick={sh.click} aria-label={`${S.invite}, ${S.needAria(need)}`}>
+        {sh.icon}{S.invite}<i className="need num" aria-hidden="true">{S.need(need)}</i>
+      </button>
+      {sh.status}
+      {sh.field}
+    </>
+  );
+}
+
+/** Скільки людей бракує в кімнаті до мінімуму гри: рахуємо тих, хто справді на зв’язку. */
+export const roomShort = (room: RoomView, min: number) => Math.max(0, min - room.members.filter((m) => m.live).length);
+
 /** Номер хвилини гри, що йде (перша хвилина = 1), від since у годиннику клієнта, зведеному до серверного. */
 const minuteOf = (since: number, now: number) => Math.floor(Math.max(0, now - since) / 60_000) + 1;
 

@@ -46,7 +46,7 @@ test('«Хто я?»: повна партія на 4, своя картка сх
     expect(await host.page.evaluate(async (id) => (await fetch(`/api/rooms/${id}/pick`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: 'whoami' }) })).status, room)).toBe(204);
     await host.page.reload();
     await expect(host.page.locator('main.wh-lobby')).toBeVisible();
-    await expect(host.page.locator('.wh-dock .btn--primary')).toBeDisabled();
+    await expect(host.page.locator('.wh-dock .btn--more')).toHaveText('Запросити+2');   // сам: кличе друзів, а не вимкнена кнопка
     // правила в шторці поверх лобі, сокет живий
     await host.page.locator('.wh-lobby a[href="/rules/whoami"]').click();
     const sheet = host.page.locator('dialog.rs[open]');

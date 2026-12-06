@@ -11,7 +11,7 @@ import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
 import { GamePick } from '../../room/pick.tsx';
-import { Live, Nick, SoonTile, anchorOf, lightDismiss, menuable, softCancel, vtAv, type Anchor } from '../../room/ui.tsx';
+import { InviteMore, Live, Nick, SoonTile, anchorOf, lightDismiss, menuable, roomShort, softCancel, vtAv, type Anchor } from '../../room/ui.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { play } from '../../shared/audio.ts';
 import { openRules, plainClick } from '../../shared/rules.ts';
@@ -292,6 +292,8 @@ function Lobby(c: Ctx) {
         <button key={t} type="button" role="radio" aria-checked={v.timer === t} className={v.timer === t ? 'is-on' : undefined} onClick={() => act({ type: 'timer', sec: t })}>{t ? S.cnSec(t) : S.cnTimerOff}</button>
       ))}</span>
     : v.timer > 0 && <span role="img" aria-label={`${S.cnTimer}: ${S.cnSec(v.timer)}`}><i className="i i-timer" />{S.cnSec(v.timer)}</span>;
+  // людей у кімнаті бракує: головна дія кличе друзів, а не вимкнена кнопка
+  const more = roomShort(room, MIN), invite = more > 0 && <InviteMore id={room.id} need={more} />;
   const wait = host && <span className="starts"><i className="spark spark--load" aria-hidden="true" /><span>{S.cnStarts} <b>{host.name}</b></span></span>;
   // моя роль і що з нею можна зробити самому (дії seat): підказувати, якщо місце вільне, відгадувати, перейти, дивитися
   const my = v.me, myCap = my ? captainOf(v, my.team) : undefined;
@@ -348,13 +350,13 @@ function Lobby(c: Ctx) {
         </div>}
         {roleActs}
         {phone && words}
-        {!phone && <><span className="lob-dock__sp" />{peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : isHost ? <>{shuffle}{start}</> : wait}</>}
+        {!phone && <><span className="lob-dock__sp" />{peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : invite || (isHost ? <>{shuffle}{start}</> : wait)}</>}
       </footer>
 
       {phone && (
         <div className="dock"><div className="dock__in">
           {peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} />
-            : isHost ? <>{shuffle}{start}</> : host && <span className="hold"><Badged m={host} host /><span className="hold__t">{S.cnStarts} {host.name}</span></span>}
+            : invite || (isHost ? <>{shuffle}{start}</> : host && <span className="hold"><Badged m={host} host /><span className="hold__t">{S.cnStarts} {host.name}</span></span>)}
         </div></div>
       )}
       {panel && isHost && <OwnWords words={own} act={act} sealed={c.sealed} onClose={() => setPanel(false)} />}

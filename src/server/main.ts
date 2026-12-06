@@ -119,13 +119,14 @@ export function pickEncoding(header: string | string[] | undefined, avail: { br:
   return best ? best.enc : false;
 }
 
+// Сторінки несуть boot цього гостя (кімната, нік): no-store, щоб «назад» не показав збережену копію без кімнати (скрін власника 06.12)
 function html(req: IncomingMessage, res: ServerResponse, body: string | null) {
   if (!body) return notFound(res);
   const enc = pickEncoding(req.headers['accept-encoding'], { br: true, gzip: true });
   if (enc === false) return send(res, 406, '', TYPES['.txt'], 'no-store', VARY);
-  if (enc === 'br') return send(res, 200, brotliCompressSync(body, BR_FAST), TYPES['.html'], 'no-cache', { ...VARY, 'Content-Encoding': 'br' });
-  if (enc === 'gzip') return send(res, 200, gzipSync(body), TYPES['.html'], 'no-cache', { ...VARY, 'Content-Encoding': 'gzip' });
-  send(res, 200, body, TYPES['.html'], 'no-cache', VARY);
+  if (enc === 'br') return send(res, 200, brotliCompressSync(body, BR_FAST), TYPES['.html'], 'no-store', { ...VARY, 'Content-Encoding': 'br' });
+  if (enc === 'gzip') return send(res, 200, gzipSync(body), TYPES['.html'], 'no-store', { ...VARY, 'Content-Encoding': 'gzip' });
+  send(res, 200, body, TYPES['.html'], 'no-store', VARY);
 }
 // 404: один рядок і локап додому, без пояснень, куди йти далі. Кольори й шрифти «Іскри» (agent/design/v2/tokens.css).
 const NOT_FOUND = '<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +

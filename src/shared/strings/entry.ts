@@ -76,6 +76,7 @@ export const entry = {
   codeLabel: 'Код кімнати',
   codeNone: 'Такої кімнати немає',
   codeClosed: 'Кімната закрита',
+  kickedOut: 'Тебе прибрали з кімнати',
   codeTooMany: 'Забагато спроб',
   backRoomAria: (code: string) => `У кімнату ${code}`,
   backAria: (code: string, id: GameId, count: number) => `Повернутися в кімнату ${code}, ${GAMES[id].title}, ${players(count)}`,

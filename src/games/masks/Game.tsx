@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import type { GameProps } from '../../room/game-props.ts';
 import { GamePick } from '../../room/pick.tsx';
 import { SOON } from '../../room/games.ts';
-import { Live, Nick, SoonTile, anchorOf, menuable, vtAv } from '../../room/ui.tsx';
+import { InviteMore, Live, Nick, SoonTile, anchorOf, menuable, roomShort, vtAv } from '../../room/ui.tsx';
 import { pickup } from '../../shared/fly.ts';
 import { openRules, plainClick } from '../../shared/rules.ts';
 import { A, EO, SPR, still } from '../../shared/motion.ts';
@@ -140,6 +140,8 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
     </button>
   );
   const hold = host && <span className="hold"><Badged m={host} host /><span className="hold__t">{S.mkStarts} {host.name}</span></span>;
+  // людей у кімнаті бракує: головна дія кличе друзів, а не вимкнена кнопка
+  const more = roomShort(room, MIN_SEATS), lead = more > 0 ? <InviteMore id={room.id} need={more} /> : isHost ? start : hold;
   const seatBtn = !ro && (mine
     ? <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', sit: false })}><i className="i i-eye" />{S.mkStand}</button>
     : v.seats.length < MAX_SEATS && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'seat', sit: true })}><i className="i i-plus" />{S.mkSit}</button>);
@@ -171,7 +173,7 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
             const m = who(p)!;
             const body = <>
               <Badged m={m} me={p === me} host={p === room.hostId} vt />
-              <span className="mk-place__n"><Nick name={m.name} />{p === me && <span className="pill-me">{S.you}</span>}</span>
+              <span className="mk-place__n"><span className="mk-nm"><Nick name={m.name} /></span>{p === me && <span className="pill-me">{S.you}</span>}</span>
               <span className="mk-place__s">{m.online ? <span className="mk-cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span> : S.away}</span>
             </>;
             return <li key={p}>{canPick(p)
@@ -199,9 +201,9 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
         {me_ && <span className="mk-ldock__me"><Av m={me_} /><b>{mine ? S.mkPlayers : S.mkStand}</b></span>}
         {seatBtn}
         <span className="mk-sp" />
-        {!phone && (peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : isHost ? start : hold)}
+        {!phone && (peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : lead)}
       </footer>
-      {phone && <div className="dock"><div className="dock__in">{peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : isHost ? start : hold}</div></div>}
+      {phone && <div className="dock"><div className="dock__in">{peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : lead}</div></div>}
     </main>
   );
 }

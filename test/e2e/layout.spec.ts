@@ -9,7 +9,7 @@ test.afterEach(closeContexts);
 // на планшеті стоячи картки не дрібні, на телефоні «← Кімната» з підписом. Справжній сервер, гравці через UI.
 
 const NAMES = ['Іван', 'Оля', 'Марко', 'Наталія-Вікторія', 'Денис', 'Катя', 'Христофор', 'Святослав'];
-const TITLE = { codenames: /Кодові імена/, whoami: /Хто я\?/, masks: /Бал масок/ } as const;
+const TITLE = { codenames: /Кодові імена/, whoami: /Хто я\?/, masks: /Бал масок/, detective: /Змовник/ } as const;
 // свій IP на кожну кімнату: ліміт 10 нових кімнат з адреси інакше ловить інші спеки того ж прогону
 let ip = 0;
 
@@ -72,8 +72,8 @@ test('Бал масок на 8: на планшеті стоячи картки 
 // Низьке вікно ноута (1366×768 і 1280×720 мінус панелі браузера): «Почати» лишається в кадрі, сторінка гортається під доком;
 // поле Кодових імен з підказкою стоїть у вікні без прокрутки
 const inView = async (p: Page, name: string) => {
-  const b = (await p.getByRole('button', { name }).boundingBox())!;
-  expect(b.y + b.height).toBeLessThanOrEqual(await p.evaluate(() => innerHeight));
+  // після зміни вікна «Хто я?» перемикає док (48 → 52 px) і кнопка на мить зникає: чекаємо, поки стане
+  await expect.poll(async () => { const r = await p.getByRole('button', { name }).boundingBox(); return r ? r.y + r.height - await p.evaluate(() => innerHeight) : 1e3; }).toBeLessThanOrEqual(0);
 };
 test('низький ноут: «Почати» в кадрі в лобі кожної гри, поле Кодових імен на 8 без прокрутки', async ({ browser }) => {
   test.setTimeout(150_000);
@@ -95,5 +95,38 @@ test('низький ноут: «Почати» в кадрі в лобі кож
   for (const [width, height] of [[1366, 625], [1280, 600], [1024, 640]]) {
     await host.setViewportSize({ width, height });
     await expect.poll(() => scroll(host)).toBeLessThanOrEqual(0);
+  }
+});
+
+/** Вміст кнопки в її межах (аудит 06.12: «Почати» і «Запросити +3» у доці Змовника ширші за кнопку на 320–390). */
+const spill = (p: Page, sel: string) => p.locator(sel).evaluate((b) => {
+  const r = b.getBoundingClientRect();
+  return [...b.querySelectorAll('*')].filter((k) => k.getClientRects().length && !k.classList.contains('sr-only'))
+    .some((k) => { const q = k.getBoundingClientRect(); return q.left < r.left - 1 || q.right > r.right + 1; });
+});
+
+test('тісний телефон: док Змовника вміщає дії, пігулка ходу не лягає на чат', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const dc = await table(browser, 1, 'detective', { width: 320, height: 640 });
+  await expect(dc.host.locator('.dc-dock .btn--more')).toBeVisible();
+  expect(await spill(dc.host, '.dc-dock .btn--more')).toBe(false);
+  for (let i = 1; i < 4; i++) {
+    const g = await (await browser.newContext({ viewport: { width: 320, height: 640 } })).newPage();
+    await g.goto(dc.host.url()); await g.fill('#nick', NAMES[i]); await g.getByRole('button', { name: 'Увійти' }).click();
+    await expect(g.locator('.play main')).toBeVisible();
+    dc.guests.push(g);
+  }
+  const start = dc.host.locator('.dc-dock .btn--primary');
+  await expect(start).toHaveText(S.dcStart);
+  expect(await spill(dc.host, '.dc-dock .btn--primary')).toBe(false);
+  const hold = await dc.guests[0].locator('.dc-dock .hold__t').evaluate((e) => e.scrollWidth <= e.clientWidth);
+  expect(hold, '«Починає Іван» без трьох крапок на 320').toBe(true);
+
+  const cn = await table(browser, 4, 'codenames', { width: 360, height: 700 });
+  await cn.host.getByRole('button', { name: S.cnStart }).click();
+  for (const p of [cn.host, cn.guests[0]]) {
+    await p.setViewportSize({ width: 360, height: 700 });
+    const turn = await p.locator('.turn').boundingBox(), chat = await p.locator('.mbar .chat-btn').boundingBox();
+    expect(turn!.x + turn!.width, 'пігулка ходу закінчується до чату').toBeLessThanOrEqual(chat!.x);
   }
 });

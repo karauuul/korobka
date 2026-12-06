@@ -194,7 +194,7 @@ function onClose(code: number) {
     stopped = true;
     clearTimeout(dog);
     backOnline();
-    if (code === CLOSE.KICKED) return void location.assign('/');
+    if (code === CLOSE.KICKED) return void location.replace('/?out=1');   // головна скаже, що сталося, а не мовчки покаже порожній слот
     if (code === CLOSE.NO_ROOM) return void location.replace(`/?gone=${isCode(get().id) ? get().id : ''}`);
     // посадку теж скасовує; кешована кімната йде разом із профілем, інакше крок профілю тримав би увагу сесії й Wake Lock
     if (code === CLOSE.NO_PROFILE) return set({ me: null, room: null, peek: null, arrived: [], landing: false, offline: false });

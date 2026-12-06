@@ -372,7 +372,7 @@ function slabEl(id: GameId) {
     `<div class="hfan" aria-hidden="true">${h?.cover() ?? ''}</div>` +
     // гра «скоро»: ті самі місця й той самий низ, але на місці «Грати» вдавлена «Скоро»
     (soon ? `<div class="gs-b"><span class="seats"></span><i class="tag" data-act="soon">${S.soonTag}</i></div></div>`
-      : `<div class="gs-b"><span class="seats"></span><button class="go" type="button" data-act="go" data-g="${id}"><span>${ic('play', 20)}${S.play}</span></button>` +
+      : `<div class="gs-b"><span class="seats"></span><button class="go" type="button" data-act="go" data-g="${id}"><span>${ic('play', 20)}<span class="go-t">${S.play}</span></span></button>` +
         `<button class="by" type="button" data-act="back" hidden><i class="i i-crown" aria-hidden="true"></i><span>${S.startsBy}</span><b class="by-n"></b></button></div>` +
         `<div class="wcta" hidden><button class="call" type="button" data-act="play-friends" data-g="${id}"><span>${S.playWithFriends}</span></button></div></div>` +
         `<span class="wins" aria-hidden="true"></span>`);
@@ -445,10 +445,12 @@ function paintSeats() {
   for (const el of $$('.gs:not(.is-soon)', gamesBox)) {
     const id = el.dataset.g as GameId;
     // у кімнаті гру запускає той, хто керує: решта бачить «Запускає <нік>», пігулка веде в кімнату
+    // партія цієї гри вже йде: у всіх «Повернутися» веде в неї (раніше гість бачив «Запускає <нік>» посеред гри)
+    const playing = inRoom() && st.room!.game === id;
     const by = $('.by', el);
-    by.hidden = mine;
-    $('.go', el).hidden = !mine;
-    if (!mine && host && !el.hidden) {
+    by.hidden = mine || playing;
+    $('.go', el).hidden = !mine && !playing;
+    if (!mine && !playing && host && !el.hidden) {
       nameInto($('.by-n', by), host.name);
       by.setAttribute('aria-label', `${S.startsBy} ${host.name}`);
       // довгий нік: пігулка бере все місце поруч з фішками, далі кегль меншає (до 12); не влазить і так: два рядки,
@@ -464,10 +466,12 @@ function paintSeats() {
       by.classList.toggle('is-2', two);
       by.style.fontSize = px < 15 ? `${px}px` : '';
     }
-    // «Грати»: поза кімною веде створити її; у кімнаті, коли людей мало, лише показує, скільки бракує
-    const go = $('.go', el), need = GAMES[id].min - ppl.length, off = inRoom() && need > 0;
-    const was = go.classList.contains('is-off');
-    go.classList.toggle('is-off', off);
+    // «Грати»: поза кімнатою створює її; у кімнаті, коли людей мало, на значку скільки бракує, а натиск веде в кімнату
+    const go = $('.go', el), need = GAMES[id].min - ppl.length, off = inRoom() && need > 0 && !playing;
+    const was = go.classList.contains('is-short');
+    go.classList.toggle('is-short', off);
+    go.classList.toggle('is-live', playing);
+    text($('.go-t', go), playing ? S.goBack : S.play);
     let badge = go.querySelector('.need');
     if (off) {
       if (!badge) $('span', go).append(badge = Object.assign(document.createElement('i'), { className: 'need num' }));
@@ -984,7 +988,13 @@ function join(v: string, id: string) {
 }
 /** Мертве посилання: сервер шле /r/<id> на /?gone=; старе цифрове посилання показує свої цифри червоними, нове лише «Кімната закрита». */
 function gone() {
-  const g = boot.gone ?? new URLSearchParams(location.search).get('gone');
+  const q = new URLSearchParams(location.search);
+  if (q.get('out') === '1') {
+    history.replaceState(null, '', '/');
+    if (!inRoom()) st.err = S.kickedOut;   // прибрали з кімнати: над порожніми клавішами коду, кнопка лишається «Створити кімнату»
+    return;
+  }
+  const g = boot.gone ?? q.get('gone');
   if (g === null || g === undefined || (g && !isCode(g)) || inRoom()) return;
   st.digits = g;
   st.err = S.codeClosed;
@@ -1058,12 +1068,8 @@ document.addEventListener('click', (e) => {
   else if (act === 'go') {
     const id = a.dataset.g as GameId;
     if (!inRoom()) return needNick(() => void createRoom(id));
-    if (a.classList.contains('is-off')) {
-      bump($('#slot .copy'), 9);
-      for (const s of $$(`.gs[data-g="${id}"] .seats > i`)) bump(s, 6);
-      bump(a.querySelector('.need'), 6);
-      return;
-    }
+    // людей бракує: «Грати» веде в кімнату, де кличуть друзів (раніше лише здригалась, і з головної не було дороги назад)
+    if (a.classList.contains('is-short') || a.classList.contains('is-live')) return void go(`/r/${st.room!.id}`);
     void play(id);
   } else if (act === 'back') void go(`/r/${st.room!.id}`);
   else if (act === 'copy') void copyLink();
@@ -1249,10 +1255,12 @@ addEventListener('pageshow', (e) => {
   st.manual = '';
   const code = document.getElementById('code') as HTMLInputElement | null;
   if (code) code.value = '';
-  void refresh();
+  void refresh(true);
 });
 
 // ---------- старт ----------
+// «назад» з кімнати без bfcache: браузер міг узяти сторінку з кешу історії зі старим boot, свіжий стан одразу, а не за 10 с
+if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward') void refresh(true);
 wakeOnGesture();   // звук з першого тапу (audio.ts); синтез вантажиться лише тоді
 gone();
 buildGames();

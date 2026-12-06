@@ -133,7 +133,7 @@ button.ps-g{cursor:pointer}
 .slot .hcode:focus-within .hkeys{outline:2px solid var(--t1);outline-offset:3px;border-radius:var(--r4)}
 .call{position:relative;flex:1;min-width:0;height:var(--ctl);border-radius:var(--r3);display:block}
 .call::before{content:"";position:absolute;inset:var(--eb) 0 0;border-radius:var(--r3);background:var(--acc-edge);box-shadow:var(--sh-vol)}
-.call span{position:absolute;inset:0 0 var(--eb);border-radius:var(--r3);background:var(--acc);color:var(--on-acc);display:flex;align-items:center;justify-content:center;font:600 16px/1 var(--fd);letter-spacing:-.035em;white-space:nowrap;box-shadow:inset 0 1px 0 rgb(255 255 255/.36),inset 0 -1px 0 rgb(0 0 0/.18);transition:transform 90ms var(--ease-out)}
+.call span{position:absolute;inset:0 0 var(--eb);border-radius:var(--r3);background:var(--acc);color:var(--on-acc);display:flex;align-items:center;justify-content:center;font:600 16px/1 var(--fd);letter-spacing:-.035em;word-spacing:.12em;white-space:nowrap;box-shadow:inset 0 1px 0 rgb(255 255 255/.36),inset 0 -1px 0 rgb(0 0 0/.18);transition:transform 90ms var(--ease-out)}
 .call:active span{transform:translateY(2px)}
 @media (hover:hover){.call:hover span{background-color:#ff7a50}}
 .call[aria-busy] span{opacity:.7}
@@ -233,11 +233,9 @@ button.ps-g{cursor:pointer}
 .by.is-2>span{font-size:12px}
 .by.is-2 .by-n{grid-column:1/-1}
 .go:active>span{transform:translateY(2px)}
-.go.is-off::before{display:none}
-.go.is-off>span{height:var(--ctl);background:rgb(0 0 0/.3);color:rgb(255 255 255/.62);box-shadow:inset 0 2px 0 rgb(0 0 0/.4),inset 0 -1px 0 rgb(255 255 255/.15)}
 .need{height:22px;padding:0 7px;border-radius:7px;background:var(--t1);color:var(--ink);font:700 13px/22px var(--fb);font-style:normal}
 .wcta[hidden]+*,.gs-b[hidden]{display:none}
-.go.is-off:active>span{transform:none}
+.go.is-short .need{background:var(--ink);color:var(--t1)}   /* живий «Грати»: скільки бракує, темним значком на кремовому */
 
 /* Детектив клуб: слово ведучого й три картки, одну поклав змовник. Віконце тієї ж висоти, що й у сусідньої гри */
 .well-dc{background:color-mix(in oklab,var(--f) 52%,#000);padding-bottom:14px}
