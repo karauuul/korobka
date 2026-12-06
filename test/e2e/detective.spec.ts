@@ -98,7 +98,9 @@ async function fits(all: P[], label: string, more: readonly (readonly [number, n
     expect(await overOf(p), `${p.name} ${was.width}×${was.height}, ${label}: і між замірами жоден кадр не виходив за низ вікна`).toBeLessThanOrEqual(0);
     for (const [width, height] of [[was.width, was.height] as const, ...more]) {
       await p.page.setViewportSize({ width, height });
-      const m = await p.page.evaluate(() => {
+      const m = await p.page.evaluate(async () => {
+        // аркуш підсумків наживо виїжджає після вироку (useEnding): міряємо, коли рух скінчився
+        await Promise.all(document.getAnimations().filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime))).map((a) => a.finished.catch(() => null)));
         const bottom = (q: string) => [...document.querySelectorAll(q)].reduce((b, e) => Math.max(b, e.getBoundingClientRect().bottom), 0);
         return { sh: document.documentElement.scrollHeight, ih: innerHeight, hand: bottom('.dc-hand .dc-card'), act: bottom('.dc-act .btn, .res__cta .btn, .res__cta .hold') };
       });
