@@ -18,7 +18,7 @@ async function table(browser: Browser, n: number, game: keyof typeof TITLE, view
   const host = await (await browser.newContext({ viewport, extraHTTPHeaders: { 'x-real-ip': `10.89.0.${++ip}` } })).newPage();
   await host.goto('/');
   await host.fill('#nick', NAMES[0]);
-  await host.getByRole('button', { name: 'Покликати друзів' }).click();
+  await host.getByRole('button', { name: 'Створити кімнату' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   const guests: Page[] = [];
   for (let i = 1; i < n; i++) {

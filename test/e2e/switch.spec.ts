@@ -96,7 +96,7 @@ for (const [label, o] of ctxs) {
     const p = await page(browser, o);
     await p.goto('/');
     await p.fill('#nick', 'Іван');
-    await p.getByRole('button', { name: 'Покликати друзів' }).click();
+    await p.getByRole('button', { name: 'Створити кімнату' }).click();
     await p.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     await p.getByRole('button', { name: o.isMobile ? S.profileOf('Іван') : S.profile, exact: true }).click();
     const sw = p.locator('.pf-sound');
