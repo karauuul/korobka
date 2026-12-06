@@ -79,6 +79,9 @@ html{-webkit-tap-highlight-color:transparent}
 .bar{height:var(--bar-h);flex:none;display:flex;align-items:center;gap:8px;min-width:0}
 /* viewport-fit=cover: у ландшафті телефона сторінка не заходить під виріз */
 .app{padding-left:max(var(--page-pad),env(safe-area-inset-left));padding-right:max(var(--page-pad),env(safe-area-inset-right))}
+/* те, що на мить виходить за край екрана (кільце «моє місце» з scale, переліт картки), не розширює сторінку: clip на body для кореня
+   стає hidden, а мобільний Chromium однаково розширює в’юпорт під ширину вмісту й лишається вужче масштабованим (як .mk у masks.css) */
+.app{overflow-x:clip}
 .bar>.logo{margin-right:auto}
 @media (max-width:767px){.app{padding-top:12px;padding-bottom:12px;gap:16px}}
 

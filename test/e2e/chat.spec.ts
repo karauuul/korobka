@@ -36,11 +36,18 @@ const open = async (p: P) => {
   await btn(p).click();
   await expect(panel(p)).toHaveClass(/\bis-open\b/);
 };
-/** Що вилазить за 390 на телефоні: порожньо, коли сторінка не ширша за вікно. */
-const wide = (p: P) => p.page.evaluate(() => (document.documentElement.scrollWidth <= 390 && innerWidth === 390 ? [] :
-  [`${innerWidth}/${document.documentElement.scrollWidth}`, ...[...document.querySelectorAll<HTMLElement>('body *')]
-    .filter((e) => e.getBoundingClientRect().right > 390.01 && ![...function* up(x: Element | null): Generator<Element> { for (; x; x = x.parentElement) yield x; }(e)].some((x) => getComputedStyle(x).position === 'fixed'))
-    .map((e) => `${e.tagName}.${e.className}:${e.getBoundingClientRect().right.toFixed(2)}`).slice(0, 8)]));
+/** Що вилазить за 390 на телефоні: порожньо, коли сторінка не ширша за вікно. Інакше найглибші елементи, чия коробка або вміст
+ *  (текст, ::before/::after, перетворені нащадки: їх видно лише через scrollWidth) за краєм; fixed іде за вікном і не винен. */
+const wide = (p: P) => p.page.evaluate(() => {
+  if (document.documentElement.scrollWidth <= 390 && innerWidth === 390) return [];
+  const fixed = (e: Element | null): boolean => !!e && (getComputedStyle(e).position === 'fixed' || fixed(e.parentElement));
+  const depth = (e: Element | null): number => (e ? 1 + depth(e.parentElement) : 0);
+  const out = [...document.querySelectorAll<HTMLElement>('body *')]
+    .filter((e) => { const r = e.getBoundingClientRect(); return (r.right > 390.01 || r.left + e.scrollWidth > 390.5) && !fixed(e); })
+    .sort((a, b) => depth(b) - depth(a)).slice(0, 4)
+    .map((e) => { const r = e.getBoundingClientRect(); return `${e.tagName}.${e.className}:${r.left.toFixed(0)}..${r.right.toFixed(0)} вміст ${e.scrollWidth}/${e.clientWidth}`; });
+  return [`${innerWidth}/${document.documentElement.scrollWidth}`, ...out];
+});
 const rect = (p: P, sel: string) => p.page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; });
 const hit = (a: { l: number; r: number; t: number; b: number }, b: typeof a) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1;
 
@@ -75,28 +82,39 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     await open(olia);
     await shot(olia, 'chat-01-lobby-sheet');
     await hush(all);
+    // реакція живе 1.5 с, а між тапом і заміром ще й перевірка звуку: на завантаженій машині вона встигає згаснути.
+    // Тож місце реакції й фішки Олі записує спостерігач у мить появи
+    await Promise.all([host, marko].map((p) => p.page.evaluate(() => {
+      const w = window as unknown as { pops: { t: string; x: number; l: number; r: number }[] };
+      w.pops = [];
+      new MutationObserver((ms) => {
+        for (const m of ms) for (const n of m.addedNodes) {
+          if (!(n instanceof HTMLElement) || !n.matches('.tfx__r')) continue;
+          const av = [...document.querySelectorAll('.place')].find((x) => x.textContent?.includes('Оля'))?.querySelector('[data-who]')?.getBoundingClientRect();
+          w.pops.push({ t: n.textContent ?? '', x: parseFloat(n.style.left), l: av?.left ?? NaN, r: av?.right ?? NaN });
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    })));
     await olia.page.getByRole('button', { name: 'Реакція 🔥' }).click();
     // реакція на слух (audio.ts tick): у того, хто тапнув, одразу; в інших з приходом; луна власної не дублює
     for (const p of all) await expect.poll(() => sfx(p), p.name).toEqual(['tick']);
     await Promise.all([host, marko].map(async (p) => {
       const pop = p.page.locator('.tfx__r', { hasText: '🔥' });
-      // реакція живе 1.5 с, на завантаженій машині може згаснути між кроками: місце й фішку міряємо одним знімком
-      const at = await (await p.page.waitForFunction(() => {
-        const e = [...document.querySelectorAll<HTMLElement>('.tfx__r')].find((x) => x.textContent?.includes('🔥'));
-        const av = [...document.querySelectorAll('.place')].find((x) => x.textContent?.includes('Оля'))?.querySelector('[data-who]');
-        if (!e || !av) return null;
-        const r = av.getBoundingClientRect();
-        return { x: parseFloat(e.style.left), l: r.left, r: r.right };
-      })).jsonValue() as { x: number; l: number; r: number };
+      const at = await (await p.page.waitForFunction(() => (window as unknown as { pops: { t: string; x: number; l: number; r: number }[] }).pops
+        .find((x) => x.t.includes('🔥')), undefined, { timeout: 10_000 })).jsonValue() as { x: number; l: number; r: number };
       expect(at.x, `${p.name}: реакція над фішкою Олі`).toBeGreaterThanOrEqual(at.l);
       expect(at.x).toBeLessThanOrEqual(at.r);
       await expect(pop).toHaveCount(0, { timeout: 3000 });   // тане за 1.5 с
     }));
     // кілька поспіль розходяться, не лягають одна на одну
     await olia.page.evaluate(() => { for (const b of [...document.querySelectorAll<HTMLButtonElement>('.chat__e')].slice(0, 3)) b.click(); });   // три тапи поспіль
-    await expect(host.page.locator('.tfx__r')).toHaveCount(3);
-    // центр, а не лівий край: емодзі посеред анімації масштабу, і край зсувається від scale, а центр лише від зсуву віяла
-    const xs = await host.page.locator('.tfx__r').evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }));
+    // центр, а не лівий край: емодзі посеред анімації масштабу, і край зсувається від scale, а центр лише від зсуву віяла.
+    // Усі три одним знімком, щойно з’явились, і з межею часу: живуть 1.5 с
+    const xs = await (await host.page.waitForFunction(() => {
+      const es = [...document.querySelectorAll('.tfx__r')];
+      const going = es.every((e) => e.getAnimations().some((a) => Number(a.currentTime) > 80));   // віяло вже розкрилось
+      return es.length === 3 && going ? es.map((e) => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }) : null;
+    }, undefined, { polling: 'raf', timeout: 10_000 })).jsonValue() as number[];
     expect(new Set(xs.map(Math.round)).size, 'реакції поспіль розходяться віялом').toBe(3);
     await shot(host, 'chat-02-lobby-reactions');
 
@@ -158,11 +176,14 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     // новенька могла сісти підказувати, і її команда тепер без того, хто підказує: той, хто керує, перемішує, доки не можна почати
     await olia.page.getByRole('button', { name: 'Закрити' }).click();
     const start = host.page.getByRole('button', { name: 'Почати' });
-    for (let i = 0; i < 6 && !(await start.isVisible()); i++) {
+    // хоч раз: перемішування пересаджує, і кільце «моє місце» на правій картці телефона не має розширювати сторінку (.app clip)
+    for (let i = 0; i < 6 && (i === 0 || !(await start.isVisible())); i++) {
       await host.page.getByRole('button', { name: 'Перемішати' }).click();
       await host.page.waitForTimeout(400);
     }
     await expect(start).toBeEnabled();
+    await shot(olia, 'chat-04-phone-shuffle');
+    await expect.poll(() => wide(olia), { timeout: 5000 }).toEqual([]);
     await open(olia);
 
     // сторінка телефона не ширша за вікно (інакше мобільний в’юпорт зменшує масштаб і клавіатура рахується криво); у звіті те, що вилазить
