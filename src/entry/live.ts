@@ -44,7 +44,8 @@ export function linkRoom(id: string, on: Hooks) {
         const started = !first && !!now && !setupOf(now) && (!was || was.id !== now.id || setupOf(was) || was.match !== now.match);
         last = m.room;
         if (started) on.enter();
-        else if (k !== lastSig && !(first && !lastSig)) on.changed();
+        // і перший знімок: між boot сторінки й відкриттям сокета хтось міг зайти чи гра змінитись
+        else if (k !== lastSig) on.changed();
         lastSig = k;
         first = false;
       }
