@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import { GamePick } from '../../room/pick.tsx';
-import { Av, Live, Nick, PHONE, Who, anchorOf, cls, useMedia } from '../../room/ui.tsx';
+import { Av, InviteMore, Live, Nick, PHONE, Who, anchorOf, cls, useMedia } from '../../room/ui.tsx';
 import { upperEm } from '../../shared/fit.ts';
 import { pickup } from '../../shared/fly.ts';
 import { A, EO, SOFT, SPR, still } from '../../shared/motion.ts';
@@ -147,7 +147,8 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
       {short <= 0 && <i className="i i-play" />}{short > 0 ? S.whNeed(short) : S.whStart}
     </button>
   );
-  const side = peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : isHost ? start : <Hold m={host} text={S.whStarts} />;
+  const side = peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} />
+    : short > 0 ? <InviteMore id={room.id} need={short} /> : isHost ? start : <Hold m={host} text={S.whStarts} />;
   const phone = useMedia(PHONE);
   const decks = (
     <div className="wh-decks" role="radiogroup" aria-label={S.whDecks}>

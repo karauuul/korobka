@@ -1,0 +1,47 @@
+import { expect, test } from '@playwright/test';
+import { closeContexts } from './support.ts';
+
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
+
+// Скрін власника 06.12 (iPhone): сам натиснув «Грати» на «Хто я?», опинився в порожній кімнаті з вимкненою «Ще 2 гравці» і без
+// дороги назад; свайпом назад на головну, а там «Грати +2» лише здригалась, і в кімнату вже не потрапити. Кожен крок тут:
+// головна дія жива й щось робить, дорога назад підписана й видна без прокрутки.
+
+for (const [name, viewport] of [['телефон', { width: 390, height: 664 }], ['ноут', { width: 1366, height: 625 }]] as const) {
+  test(`сам на ${name}: «Грати» → кімната з «Запросити» і «‹ Головна» → назад → «Грати +2» веде в ту саму кімнату`, async ({ browser }) => {
+    const phone = viewport.width < 768;
+    const p = await (await browser.newContext({ viewport, ...(phone ? { isMobile: true, hasTouch: true } : {}), extraHTTPHeaders: { 'x-real-ip': `10.91.0.${viewport.width % 250}` } })).newPage();
+    await p.goto('/');
+    await p.fill('#nick', 'Ваня');
+    await p.locator('#nick').press('Enter');
+    await p.locator('.gs[data-g="whoami"] .gs-open').click();
+    await p.locator('.gs[data-g="whoami"] [data-act="go"]').click();
+    await p.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
+    const room = p.url();
+
+    // лобі: головна дія кличе друзів і жива, дорога на головну підписана й у вікні
+    const more = p.getByRole('button', { name: /^Запросити, Бракує: 2 гравці$/ });
+    await expect(more).toBeEnabled();
+    await expect(more).toBeInViewport();
+    const home = p.getByRole('link', { name: 'Головна', exact: true });
+    await expect(home).toBeVisible();
+    await expect(home).toBeInViewport();
+    await expect(home).toHaveText('Головна');
+    // шапка не налазить сама на себе
+    expect(await p.evaluate(() => { const h = document.querySelector('.mbar, .bar')!; return h.scrollWidth - h.clientWidth; })).toBeLessThanOrEqual(0);
+
+    // назад жестом чи кнопкою браузера: головна, і «Грати» на плиті гри веде в ту саму кімнату
+    await p.goBack();
+    await p.waitForURL((u) => u.pathname === '/');
+    const go = p.locator('.gs[data-g="whoami"] [data-act="go"]');
+    await expect(go.locator('.need')).toHaveText('+2');
+    await go.click();
+    await p.waitForURL(room);
+
+    // підписана дорога на головну працює
+    await p.getByRole('link', { name: 'Головна', exact: true }).click();
+    await p.waitForURL((u) => u.pathname === '/');
+    await expect(p.getByRole('button', { name: /^У кімнату/ })).toBeVisible();
+  });
+}

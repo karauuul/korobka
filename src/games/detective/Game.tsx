@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
-import { Live, Nick, anchorOf, menuable, vtAv, type Anchor } from '../../room/ui.tsx';
+import { InviteMore, Live, Nick, anchorOf, menuable, roomShort, vtAv, type Anchor } from '../../room/ui.tsx';
 import { useGlow } from '../../shared/attention.ts';
 import { upperEm } from '../../shared/fit.ts';
 import { calm, cssVar, motion } from '../../shared/flip.ts';
@@ -225,6 +225,7 @@ function Lobby(c: Ctx) {
   const rounds = v.seats.length <= 5 && v.length === 'standard' ? 2 * Math.max(v.seats.length, MIN) : Math.max(v.seats.length, MIN);
   const canPick = (p: UserId) => !!pick && (!ro || menuable(room, me, p));
   const free = Math.max(0, MIN - v.seats.length);
+  const more = roomShort(room, MIN);   // людей у кімнаті бракує: головна дія кличе друзів
 
   const start = <button className="btn btn--primary" type="button" disabled={!!block} onClick={() => act({ type: 'start' })}>{!block && <i className="i i-play" />}{label}</button>;
   const shuffle = <button className="btn btn--secondary btn--icon" type="button" aria-label={S.dcShuffle} title={S.dcShuffle} onClick={() => act({ type: 'shuffleSeats' })}><i className="i i-shuffle" /></button>;
@@ -302,7 +303,7 @@ function Lobby(c: Ctx) {
             : <>
                 {mine}
                 <span className="dc-sp" />
-                {isHost ? <>{shuffle}{start}</> : host && <span className="hold"><Av m={host} sm /><span className="hold__t">{S.dcStarts} {host.name}</span></span>}
+                {more > 0 ? <InviteMore id={room.id} need={more} /> : isHost ? <>{shuffle}{start}</> : host && <span className="hold"><Av m={host} sm /><span className="hold__t">{S.dcStarts} {host.name}</span></span>}
               </>}
         </div>
       </footer>

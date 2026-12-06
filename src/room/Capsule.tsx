@@ -75,6 +75,7 @@ export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, re
       <a className="logo" href="/" aria-label={S.homeAria} />
       <div className="capsule" role="group" aria-label={S.roomAria(room.code)}>
         {inGame && <button className="btn btn--secondary btn--sm capsule__back" type="button" onClick={back}><i className="i i-back" />{S.room}</button>}
+        {!inGame && <a className="btn btn--secondary btn--sm capsule__home" href="/"><i className="i i-back" />{S.home}</a>}
         {live && <Live status={live} onClick={ret} />}
         {crown && <Crown open={crown} />}
         <span className="capsule__sep" />
@@ -101,7 +102,8 @@ export const MBar = memo(function MBar({ room, me, inGame, offline, restarting, 
       {crown && <Crown open={crown} />}
       {/* знак · «Запросити» з кодом: смуга зв’язку лягає поверх них, а не на «←» чи гру */}
       <span className={cls('mbar__id', connOn && 'has-conn', offline && 'has-conn-off')}>
-        <a className="logo logo--mark" href="/" aria-label={S.homeAria} />
+        {inGame ? <a className="logo logo--mark" href="/" aria-label={S.homeAria} />
+          : <a className="btn btn--secondary btn--sm back back--home" href="/" aria-label={S.home}><i className="i i-back" /><span className="back__t" aria-hidden="true">{S.home}</span></a>}
         <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
       </span>

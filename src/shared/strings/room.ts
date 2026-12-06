@@ -26,6 +26,7 @@ export const room = {
   copied: 'Скопійовано',
   copyFailed: 'Не вийшло скопіювати',
   invite: 'Запросити',
+  home: 'Головна',
   linkAria: 'Посилання на кімнату',
   roomCodeAria: (code: string) => `Код кімнати ${code}`,
   chosenGame: 'Обрана гра',

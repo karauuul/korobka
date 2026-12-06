@@ -464,10 +464,10 @@ function paintSeats() {
       by.classList.toggle('is-2', two);
       by.style.fontSize = px < 15 ? `${px}px` : '';
     }
-    // «Грати»: поза кімною веде створити її; у кімнаті, коли людей мало, лише показує, скільки бракує
+    // «Грати»: поза кімнатою створює її; у кімнаті, коли людей мало, на значку скільки бракує, а натиск веде в кімнату
     const go = $('.go', el), need = GAMES[id].min - ppl.length, off = inRoom() && need > 0;
-    const was = go.classList.contains('is-off');
-    go.classList.toggle('is-off', off);
+    const was = go.classList.contains('is-short');
+    go.classList.toggle('is-short', off);
     let badge = go.querySelector('.need');
     if (off) {
       if (!badge) $('span', go).append(badge = Object.assign(document.createElement('i'), { className: 'need num' }));
@@ -1058,12 +1058,8 @@ document.addEventListener('click', (e) => {
   else if (act === 'go') {
     const id = a.dataset.g as GameId;
     if (!inRoom()) return needNick(() => void createRoom(id));
-    if (a.classList.contains('is-off')) {
-      bump($('#slot .copy'), 9);
-      for (const s of $$(`.gs[data-g="${id}"] .seats > i`)) bump(s, 6);
-      bump(a.querySelector('.need'), 6);
-      return;
-    }
+    // людей бракує: «Грати» веде в кімнату, де кличуть друзів (раніше лише здригалась, і з головної не було дороги назад)
+    if (a.classList.contains('is-short')) return void go(`/r/${st.room!.id}`);
     void play(id);
   } else if (act === 'back') void go(`/r/${st.room!.id}`);
   else if (act === 'copy') void copyLink();
@@ -1249,10 +1245,12 @@ addEventListener('pageshow', (e) => {
   st.manual = '';
   const code = document.getElementById('code') as HTMLInputElement | null;
   if (code) code.value = '';
-  void refresh();
+  void refresh(true);
 });
 
 // ---------- старт ----------
+// «назад» з кімнати без bfcache: браузер міг узяти сторінку з кешу історії зі старим boot, свіжий стан одразу, а не за 10 с
+if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward') void refresh(true);
 wakeOnGesture();   // звук з першого тапу (audio.ts); синтез вантажиться лише тоді
 gone();
 buildGames();
