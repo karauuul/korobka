@@ -204,7 +204,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     // гра обирається з головної; коли всі ігри готові, карток «скоро» в кімнаті немає
     await expect(host.page.locator('.switch.is-soon')).toHaveCount(0);
     for (const p of all) await expect(p.page.locator('.band__title')).toContainText('Кодові');
-    await expect(marko.page.locator('.starts')).toContainText('Починає Іван');
+    await expect(marko.page.locator('.starts')).toContainText('Запускає Іван');
     await shot(host, '03-room-host');
     await shot(marko, '03-room-guest');
     for (const p of all) await expect(p.page.locator('main.launch')).toBeVisible();

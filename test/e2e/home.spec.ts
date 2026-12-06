@@ -37,6 +37,11 @@ for (const w of [1440, 390] as const) {
     await expect(vis).toHaveCount(1);
     await expect(vis.locator('.gs-n')).toHaveText('Змовник');
     await expect(det.locator('.go')).toBeVisible();
+    // телефон: розгорнута плитка докручується, «Грати» і назва в кадрі (обхід 06.12: «Грати» стояло під краєм)
+    if (w === 390) {
+      await expect(det.locator('.go')).toBeInViewport({ ratio: 1 });
+      await expect(det.locator('.gs-n')).toBeInViewport({ ratio: 1 });
+    }
     // Бал масок: три маски лягають і міняються під столом, коли віконце видно; тап відкриває всі, рівно одна шукана
     await det.locator('.gall').click();
     // поки блок ще перемикається (120 мс), тап ігнорується: повторюємо, доки плита не відкрилась

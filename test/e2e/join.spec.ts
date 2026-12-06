@@ -34,12 +34,18 @@ test('десктоп: каретка вже в «Нік», Enter саджає з
   await phone.goto(url);
   await expect(phone.locator('.door__party')).toContainText('Іван');
   await expect(phone.locator('#nick')).not.toBeFocused();
+  // гра ще не почалась, але обрана видно: рядок під кодом і обведена плитка (обхід 06.12: двері малювали лише дошку Кодових імен)
+  await expect(phone.locator('.door__live')).toHaveText('Кодові імена');
+  await expect(phone.locator('.door__games .switch.is-on')).toContainText('Кодові імена');
+  await expect(phone.locator('.door__games .switch.is-on')).toHaveCount(1);
+  for (const b of await phone.locator('.door__games .switch__l b').all()) expect(await b.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
 
   const guest = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await guest.addInitScript(AUDIO);
   await guest.goto(url);
   await expect(guest.locator('#nick')).toBeFocused();
-  await expect(guest.locator('.door__live')).toHaveCount(0);   // гри ще немає
+  await expect(guest.locator('.door__live')).toHaveText('Кодові імена');   // гри ще немає: лише обрана, без крапки й хвилин
+  await expect(guest.locator('.door__live .dot')).toHaveCount(0);
   // посадка триває, поки летить POST профілю (LAND 600 мс у Profile.tsx лише нижня межа): POST тримаємо, доки посадку не роздивились,
   // інакше під навантаженням дві перевірки поспіль ловлять уже кімнату
   let land!: () => void;

@@ -314,6 +314,7 @@
 .gpick .i{--s:22px}
 .pm.gpick__m{width:min(456px,calc(100vw - 24px));padding:12px;border-radius:var(--r-4)}
 .pm.gpick__m::backdrop{background:var(--scrim)}
+@media (max-width:767px){.pm.gpick__m{width:auto;border-radius:var(--r-4) var(--r-4) 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}}   /* аркуш на всю ширину, як решта меню телефону, а не притиснутий ліворуч */
 .gpick__l{display:flex;flex-direction:column;gap:8px}
 .gpick__l .switch{width:100%;height:96px}
 

@@ -45,7 +45,7 @@
 .is-offline .room,.is-offline .play>*{opacity:.7}
 
 /* кімната це підготовка обраної гри (екран гри: codenames.css .launch); окремого екрана кімнати немає */
-.hold__t{min-width:0;overflow:hidden;text-overflow:ellipsis}   /* «Починає Олександра-Марія» у доці телефона на 360 */
+.hold__t{min-width:0;overflow:hidden;text-overflow:ellipsis}   /* «Запускає Олександра-Марія» у доці телефона на 360 */
 @media (max-width:767px){:root{--dock-h:72px;scroll-padding-bottom:calc(var(--dock-h) + 24px)}}   /* фокус клавіатури не ховається під док */
 
 /* ---------- рух від подій: хто прийшов, сідає; людей досить. Лише transform/opacity ---------- */

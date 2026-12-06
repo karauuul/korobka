@@ -133,8 +133,9 @@
   .door__cta .invite .btn{flex:1}
   .door__msg{order:3}
   .shelf{display:flex;flex-direction:column;gap:20px}
-  .door__games .switcher{height:auto;gap:8px}
-  .door__games .switch{height:168px;grid-template-rows:minmax(0,1fr) 64px;border-radius:var(--r-3)}
+  /* чотири плитки в ряд на 390 давали по 83 px: назва гри не влазила, хвилини лягали другим рядком. Два стовпці */
+  .door__games .switcher{height:auto;gap:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .door__games .switch{max-width:none;height:156px;grid-template-rows:minmax(0,1fr) 64px;border-radius:var(--r-3)}
   .door__games .switch .art-cn{--u:2.6px}
   .door__games .switch .art-dc{--u:4.2px}
   .door__games .switch .art-wh{--u:4.6px}
@@ -143,4 +144,13 @@
   .door__games .switch__soon{right:8px;top:8px}
   .side-b{flex-direction:column}
   .side-b>.btn{width:100%}
+}
+/* телефон боком і інше низьке вікно: заголовок менший і відступи щільніші, щоб «Увійти» стояло в кадрі без прокрутки */
+@media (min-width:768px) and (max-height:520px){
+  .door{min-height:0}
+  .door__t{justify-content:flex-start}
+  .door__title{font-size:44px}
+  .door__room,.door__live{margin-top:8px}
+  .door__t .me{margin-top:16px}
+  .door__t .me+.door__cta{margin-top:12px}
 }

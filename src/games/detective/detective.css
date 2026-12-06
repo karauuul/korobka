@@ -6,7 +6,7 @@
 
 .dc{--ce:4px;display:flex;flex-direction:column;gap:16px;min-width:0;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .dc-sp{flex:1}
-/* док лобі: «Почати» не стискається нижче свого тексту, «Починає …» бере місце в розпірки, а не ділить навпіл */
+/* док лобі: «Почати» не стискається нижче свого тексту, «Запускає …» бере місце в розпірки, а не ділить навпіл */
 .dc-dock .dock__in>.btn--primary{flex:1 0 auto}
 .dc-dock .dock__in>.hold{flex:1 1 auto}
 .dc-err{font:500 var(--fs-small)/1.3 var(--font-body);color:var(--danger)}
@@ -199,7 +199,7 @@ button.dc-place--free .dc-place__slot{border-color:var(--dc-amb);color:var(--dc-
 /* рука: шість карток рядком; на телефоні прокручується вбік всередині себе, сторінка не їде */
 .dc-hand{scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom));margin:0 calc(-1*var(--page-pad));padding:4px var(--page-pad) 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity}
 .dc-hand::-webkit-scrollbar{display:none}
-.dc-hand__row{display:flex;gap:10px;width:max-content;padding:10px 0 4px}
+.dc-hand__row{display:flex;gap:10px;width:max-content;padding:18px 0 4px}   /* 18: піднята обрана картка з обвідкою і лупа над нею не різались краєм прокрутки */
 .dc-hand__c{position:relative;scroll-snap-align:center}
 .dc-hand__pick{display:block;width:100%;padding:0;border-radius:10px;transition:transform var(--d-fast) var(--ease-out)}
 .dc-hand .dc-card{width:104px}

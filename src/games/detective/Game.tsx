@@ -587,7 +587,7 @@ function Final({ v, room, me, act, who, open, endSession }: Ctx & { endSession: 
       <div className="dock dc-final__act"><div className="dock__in">
         {isHost
           ? <><button className="btn btn--secondary" type="button" onClick={endSession}>{S.dcToRoom}</button><button className="btn btn--primary" type="button" onClick={() => act({ type: 'rematch' })}><i className="i i-play" />{S.dcAgain}</button></>
-          : host && <span className="hold"><Av m={host} sm /><span className="hold__t">{S.dcStarts} {host.name}</span></span>}
+          : host && <span className="hold"><Av m={host} sm /><span className="hold__t">{S.dcDecides} {host.name}</span></span>}
       </div></div>
     </section>
   );

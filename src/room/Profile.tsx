@@ -86,7 +86,7 @@ function useKeyboardInset() {
 }
 
 export function ProfileStep() {
-  const { code, present, game, me } = useStore();
+  const { code, present, game, pick, me } = useStore();
   const phone = useMedia(PHONE);
   const [p, setP] = useState<ProfileUpdate>(() => stored() ?? { name: '', avatar: randomAvatar(present.map((x) => x.avatar.c)) });
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [landing, setLanding] = useState(false);
@@ -141,7 +141,8 @@ export function ProfileStep() {
           <div className="door__t">
             <h1 className="door__title" id="door-t">{l1}<br />{l2}</h1>
             <p className="door__room num">{S.roomAria(code ?? '')}</p>
-            {game && <p className="door__live"><i className="dot dot--live" aria-hidden="true" /><span><b>{S.title(game.id)}</b> · {S.minutesN(minutes)}</span></p>}
+            {game ? <p className="door__live"><i className="dot dot--live" aria-hidden="true" /><span><b>{S.title(game.id)}</b> · {S.minutesN(minutes)}</span></p>
+              : pick && <p className="door__live"><b>{S.title(pick)}</b></p>}
             <div className="me">
               <NameBar id="nick" name={p.name} setName={(n) => setP({ ...p, name: n })} onEnter={enter}
                 dice={() => setP({ ...p, avatar: randomAvatar(present.map((x) => x.avatar.c)) })} />
@@ -161,7 +162,7 @@ export function ProfileStep() {
             <h2 className="sr-only">{S.games}</h2>
             <div className="switcher">
               {PLAYABLE.map((id) => (
-                <div className="switch" key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
+                <div className={cls('switch', id === (game?.id ?? pick) && 'is-on')} key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
               ))}
               {SOON.map((id) => <SoonTile key={id} game={id} />)}
             </div>

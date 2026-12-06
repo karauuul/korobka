@@ -289,7 +289,7 @@ test('Змовник: коротка партія на 5 до підсумків
   try {
     all = await room(browser, [['Іван', 1440], ['Оля', 390], ['Марко', 1024], ['Денис', 390], ['Ліна', 375]], base);
     const [host, olia] = all;
-    await expect(olia.page.locator('.hold__t')).toHaveText('Починає Іван');
+    await expect(olia.page.locator('.hold__t')).toHaveText('Запускає Іван');
     await expect(olia.page.getByRole('button', { name: 'Почати' })).toHaveCount(0);
     await host.page.getByRole('radio', { name: 'Коротка' }).click();
     for (const p of all) await expect(p.page.locator('.dc-len__n')).toHaveText('5 раундів');

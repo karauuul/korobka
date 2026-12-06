@@ -17,7 +17,8 @@ export const detective = {
   dcSeats: 'За столом',
   dcStart: 'Почати',
   dcShuffle: 'Перемішати',
-  dcStarts: 'Починає',
+  dcStarts: 'Запускає',
+  dcDecides: 'Вирішує',
   dcNeedPlayers: (n: number) => `Ще ${players(n)}`,
   dcTooMany: 'Максимум 8',
   /** Карток у теці замало: «64 картки». */
@@ -70,7 +71,7 @@ export const detective = {
   dcClose: 'Закрити',
 
   // корона
-  dcSkip: 'Пропустити',
+  dcSkip: 'Пропустити хід',
   dcSkipSure: 'Точно пропустити?',
   dcVoid: 'Анулювати раунд',
   dcVoidSure: 'Точно анулювати?',

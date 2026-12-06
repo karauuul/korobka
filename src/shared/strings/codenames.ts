@@ -26,7 +26,7 @@ export const codenames = {
   cnFirst: 'Починають',
   cnJoin: 'Перейти',
   cnWatchers: 'Дивляться',
-  cnStarts: 'Починає',
+  cnStarts: 'Запускає',
   cnRole: { captain: 'Підказуєш', guesser: 'Відгадуєш', none: 'Дивишся' },
   cnNeedCaptain: 'Нікому підказувати',
   cnNeedGuesser: 'Нікому відгадувати',
