@@ -144,6 +144,8 @@ button.wh-a:active .wh-a__f,.wh-a.is-on .wh-a__f{transform:translateY(3px)}
 .wh-decks{display:flex;flex-wrap:wrap;gap:8px}
 .wh-deck{height:44px;padding:0 16px;border-radius:12px;background:var(--s2);border:1px solid var(--line);border-top-color:var(--line-2);color:var(--t2);
   font:600 15px/1 var(--font-body);box-shadow:inset 0 -2px 0 rgb(0 0 0/.3);transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
+.wh-deck{display:inline-flex;align-items:center;gap:6px}
+.wh-deck .i{--s:16px;color:currentColor}
 .wh-deck.is-on{background:var(--t1);color:var(--ink);border-color:transparent;box-shadow:inset 0 -2px 0 rgb(0 0 0/.18)}
 .wh-deck:disabled{cursor:default}
 .wh-deck:disabled:not(.is-on){opacity:.6;box-shadow:none}
@@ -197,6 +199,11 @@ button.wh-pc:active{transform:translateY(2px)}
 .wh-fan:nth-child(2) b{justify-items:end;padding-right:6%}
 .wh-fan.is-back{background:#060608;transform:translateY(-6%) rotate(-2deg)}
 .wh-fan.is-back b{background:var(--s3);color:var(--av-1);font-size:84px;box-shadow:inset 0 1px 0 rgb(255 255 255/.1)}
+/* новий набір: бічні картки перевертаються з новими словами (key у Game.tsx), друга трохи пізніше */
+.wh-fan:not(.is-back){animation:fan-flip .5s var(--ease-spring) both}
+.wh-fan:nth-child(2){animation-delay:.06s}
+@keyframes fan-flip{from{scale:0 1}}
+.wh-fan b .i{--s:40%;color:var(--ink);opacity:.85}
 
 /* ---------- свої картки ---------- */
 .wh-write{max-width:560px;align-items:stretch}

@@ -13,6 +13,7 @@ import { ChatBtn } from './Chat.tsx';
 import { hostActionsOf } from './games.ts';
 import type { GameStatus, HostAction, PlayerAction } from './game-props.ts';
 import { send } from './net.ts';
+import { get } from './store.ts';
 import { Av, Invite, Live, Nick, Sound, Who, anchorOf, cls, lightDismiss, menuable, shut, softCancel, useMedia, useMenu, type Anchor } from './ui.tsx';
 
 /** pick є лише в того, хто керує: тап по чужому аватару відкриває меню гравця. crown: лише в того, хто керує, поки йде сесія.
@@ -21,9 +22,15 @@ type Props = { room: RoomView; me: Profile; online: MemberView[]; inGame: boolea
   crown?: (at: Anchor) => void; fresh: readonly UserId[]; live?: GameStatus; ret: () => void };
 
 /** Правила посеред партії для всіх (у лобі вони в рядку гри): забув правило, тап, шторка поверх столу, гра під нею йде далі. */
+/** Шапка memo і на хід не перемальовується, тож view для «Зараз» береться зі стору в мить натиску. */
 const RulesBtn = ({ game }: { game: GameId }) => (
   <a className="btn btn--secondary btn--icon btn--sm rules-btn" href={`/rules/${game}`} aria-label={S.rules} title={S.rules}
-    onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules(game, e.currentTarget); }}><i className="i i-rules" /></a>
+    onClick={(e) => {
+      if (!plainClick(e)) return;
+      e.preventDefault();
+      const st = get();
+      openRules(game, e.currentTarget, undefined, { view: st.room?.session?.view, me: st.me?.id });
+    }}><i className="i i-rules" /></a>
 );
 
 /** Корона в шапці: відкриває меню «Керування» від себе. */
@@ -172,7 +179,8 @@ export function HostMenu({ game, sid, view, at, end, onClose }: { game: GameId; 
         if (!plainClick(e)) return;
         e.preventDefault();
         const ret = (at.el.isConnected ? at.el : at.find?.()) as HTMLElement | null;
-        shut(ref.current, () => openRules(game, ret));
+        const st = get();
+        shut(ref.current, () => openRules(game, ret, undefined, { view: st.room?.session?.view, me: st.me?.id }));
       }}><i className="i i-rules" />{S.rules}</a>
     </dialog>
   );

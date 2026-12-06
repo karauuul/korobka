@@ -30,6 +30,13 @@ export const common = {
 
   // правила (поки лише назва й подяка авторам)
   rules: 'Правила',
+  rulesLearn: 'Як грати',
+  rulesFind: 'Знайти відповідь',
+  rulesNow: 'Зараз',
+  rulesSearch: 'Пошук у правилах',
+  rulesNone: 'Не знайшли.',
+  rulesAll: 'Усі запитання',
+  rulesTurn: 'Твій хід',
   rulesAria: (id: GameId) => `Правила: ${GAMES[id].title}`,
   credit: {
     codenames: nb('Кодові імена за мотивами гри Влаади Хватіла.'),

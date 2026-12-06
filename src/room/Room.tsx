@@ -5,6 +5,7 @@ import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState,
 import type { GameId } from '../games/meta.ts';
 import type { UserId } from '../shared/protocol.ts';
 import { useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
+import { rulesTurn } from '../shared/rules.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
 import { S } from '../shared/strings/index.ts';
@@ -115,6 +116,9 @@ export function App() {
   useEffect(() => { if (noBoard) drop(); }, [noBoard]);
   useWakeLock(!!session && (session.view as { phase?: unknown }).phase !== 'setup');   // екран не гасне лише під час партії
   useTurnSignal(session?.id ?? null, session ? turnOf(session.game, session.view) : null);
+  // хід настав, поки людина читає правила: «Твій хід» у шапці шторки (тап закриває)
+  const mineNow = !!session && !!turnOf(session.game, session.view)?.mine;
+  useEffect(() => rulesTurn(mineNow), [mineNow]);
   // Кімната ↔ гра: кнопка, що мала фокус, зникла разом з екраном, тож фокус іде на заголовок нового (spec 4.10), а не на body.
   // Підсумки, що відкрились модально, тримають свій фокус; перший лінивий чанк гри може не встигнути, тоді фокус лишається, як був
   const shown = useRef(false);

@@ -14,7 +14,7 @@ import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { fresh, lastN } from './events.ts';
 import * as sfx from './sfx.ts';
-import { ANSWERS, DECKS, OWN_MAX, OWN_RE, type Action, type Answer, type CardView, type Out, type View } from './types.ts';
+import { ANSWERS, DECKS, OWN_MAX, OWN_RE, type Action, type Answer, type CardView, type Deck, type Out, type View } from './types.ts';
 import './whoami.css';
 
 const MIN = GAMES.whoami.min, MAX = GAMES.whoami.max;
@@ -97,14 +97,19 @@ const Rules = () => (
   </a>
 );
 
-/** Обкладинка: віяло з трьох карток, середня сорочкою (моя). */
-const Art = () => (
-  <div className="wh-art" aria-hidden="true">
-    <span className="wh-fan" data-c="6"><b>КІТ</b></span>
-    <span className="wh-fan" data-c="2"><b>ШРЕК</b></span>
-    <span className="wh-fan is-back"><b>?</b></span>
-  </div>
-);
+/** Слова на віялі з обраного набору; свої слова: олівець на картках, бо слова ще ніхто не написав. */
+const FAN: Record<Deck, [string, string] | null> = { world: ['ЙОДА', 'ФРОДО'], ua: ['МАВКА', 'ЕНЕЙ'], animals: ['КІТ', 'ЛЕВ'], things: ['ЧАЙНИК', 'ЛОЖКА'], own: null };
+/** Обкладинка: віяло з трьох карток, середня сорочкою (моя). Новий набір: бічні картки перевертаються з новими словами. */
+const Art = ({ deck }: { deck: Deck }) => {
+  const w = FAN[deck];
+  return (
+    <div className="wh-art" aria-hidden="true">
+      <span key={`a-${deck}`} className="wh-fan" data-c="6"><b>{w ? w[0] : <i className="i i-edit" />}</b></span>
+      <span key={`b-${deck}`} className="wh-fan" data-c="2"><b>{w ? w[1] : <i className="i i-edit" />}</b></span>
+      <span className="wh-fan is-back"><b>?</b></span>
+    </div>
+  );
+};
 
 const Err = ({ text }: { text: string | null }) => <p className="wh-err" role="status">{text}</p>;
 
@@ -156,7 +161,7 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
     <div className="wh-decks" role="radiogroup" aria-label={S.whDecks}>
       {DECKS.map((d) => (
         <button key={d} type="button" role="radio" aria-checked={v.deck === d} className={cls('wh-deck', v.deck === d && 'is-on')}
-          disabled={!isHost || ro} onClick={() => v.deck !== d && act({ type: 'deck', deck: d })}>{S.whDeck[d]}</button>
+          disabled={!isHost || ro} onClick={() => v.deck !== d && act({ type: 'deck', deck: d })}>{d === 'own' && <i className="i i-edit" />}{S.whDeck[d]}</button>
       ))}
     </div>
   );
@@ -178,8 +183,8 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
       </section>
       <div className="wh-stage">
         {phone
-          ? <><Art /><ul className="wh-pls">{seats.map(player)}</ul></>
-          : <><ul className="wh-pls is-l">{seats.slice(0, half).map(player)}</ul><Art /><ul className="wh-pls is-r">{seats.slice(half).map(player)}</ul></>}
+          ? <><Art deck={v.deck} /><ul className="wh-pls">{seats.map(player)}</ul></>
+          : <><ul className="wh-pls is-l">{seats.slice(0, half).map(player)}</ul><Art deck={v.deck} /><ul className="wh-pls is-r">{seats.slice(half).map(player)}</ul></>}
       </div>
       {watchers.length > 0 && (
         <ul className="wh-watch" aria-label={S.cnWatchers}>

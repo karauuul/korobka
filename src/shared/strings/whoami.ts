@@ -5,7 +5,7 @@ import { players } from './common.ts';
 const Q = { one: 'питання', few: 'питання', many: 'питань', other: 'питання' } as Record<string, string>;
 
 export const whoami = {
-  whDeck: { world: 'Герої', ua: 'Українці', animals: 'Тварини', things: 'Предмети', own: 'Свої' },
+  whDeck: { world: 'Герої', ua: 'Українці', animals: 'Тварини', things: 'Предмети', own: 'Свої слова' },
   whDecks: 'Набір',
   whAnswer: { yes: 'Так', no: 'Ні', idk: 'Не знаю', got: 'Вгадано' },
   whOut: { yes: 'Так', no: 'Ні', idk: 'Не знаю', got: 'Вгадано', split: 'Спірно' },
