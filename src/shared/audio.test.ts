@@ -96,7 +96,7 @@ test('вимкнений звук мовчить, гучність vol множ�
   a.setMuted(false);
   a.play('snap', 0.5);
   assert.ok(Math.abs(started[0].vol - MASTER * VOL.snap * 0.5) < 1e-9);
-  assert.ok(MASTER < 0.35 && Object.values(VOL).every((v) => v > 0 && v <= 1), 'тихіше, ніж синтез (.35), множники не підсилюють');
+  assert.ok(MASTER <= 1 && Object.values(VOL).every((v) => v > 0 && v <= 1), 'майстер і множники не підсилюють понад пік файлу (-16 dBFS)');
 });
 
 test('звук з першого тапу грає, щойно контекст прокинувся', async () => {

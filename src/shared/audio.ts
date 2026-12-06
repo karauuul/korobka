@@ -93,8 +93,9 @@ export function wakeOnGesture() {
 // ---------- відтворення ----------
 export const SIGNALS = ['knock', 'snap', 'stamp', 'end', 'shuffle', 'tuk', 'wood'] as const;
 export type Signal = typeof SIGNALS[number];
-/** Майстер-гучність: файли мають пік -16 dBFS, тож на виході пік близько -26.5 dBFS. Уся гучність сайту міняється цим числом. */
-export const MASTER = 0.3;
+/** Майстер-гучність: файли мають пік -16 dBFS, тож пік на виході теж -16 (запас від кліпінгу й на накладання), а за RMS приблизно на 6 дБ
+ *  тихіше за синтез, що був до семплів. .3 давало «твій хід» близько -44 dBFS RMS: у гомоні його не чути. Уся гучність сайту тут. */
+export const MASTER = 1;
 /** Множник сигналу поверх майстра: «твій хід» і вердикт найчутніші, чат найтихіший. */
 export const VOL: Record<Signal, number> = { knock: 1, stamp: 1, end: 0.9, snap: 0.8, shuffle: 0.7, wood: 0.6, tuk: 0.5 };
 /** Шлях семпла: версія в імені, сервер віддає його immutable (src/server/main.ts); новий звук це нова версія. */
