@@ -40,6 +40,13 @@ export function screen(s: State): 'room' | 'setup' | 'play' | 'over' | null {
   return phase === 'setup' ? 'setup' : phase === 'over' ? 'over' : 'play';
 }
 
+/** Нова збірка сервера: тихо перезавантажитись можна лише там, де нічого не йде (v1 3.4): кімната, тобто підготовка гри (сесія
+ *  в setup є завжди, тож «без сесії» майже не буває), або прихована вкладка. Посеред партії й у підсумках чекаємо. */
+export function reloadable(room: RoomView | null, hidden: boolean): boolean {
+  const ses = room?.session;
+  return hidden || !!room && (!ses || (ses.view as { phase?: unknown }).phase === 'setup');
+}
+
 /** Підгляд не липкий: нова сесія, нова партія («Ще раз»: інший номер партії, і коли сам перехід пропущено офлайн) чи вихід
  *  з підсумків у лобі або гру повертають усіх на екран гри (переходом, бо змінився ключ екрана). Старт партії з лобі
  *  (matchStartedAt теж міняється) підгляд не скидає. true: скинути peek. */

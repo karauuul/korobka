@@ -7,7 +7,7 @@ import { CLOSE, type ClientMsg, type RoomView, type ServerMsg } from '../shared/
 import * as chat from './chat.ts';
 import { skewClock } from './clock.ts';
 import { arrivals } from './presence.ts';
-import { get, set, unpeek, type State } from './store.ts';
+import { get, reloadable, set, unpeek, type State } from './store.ts';
 
 declare const __BUILD__: string;
 
@@ -233,9 +233,9 @@ function skew(now: number): Partial<State> {
 }
 
 // ---------- версія і повернення у вкладку ----------
-/** Нова збірка: перезавантаження лише в кімнаті без сесії або в прихованій вкладці (v1 3.4). */
+/** Нова збірка: перезавантаження лише в кімнаті (підготовка гри) або в прихованій вкладці (v1 3.4, store.ts reloadable). */
 function maybeReload() {
-  if (stale && (get().room?.session === null || document.hidden)) location.reload();
+  if (stale && reloadable(get().room, document.hidden)) location.reload();
 }
 
 function wake() {
