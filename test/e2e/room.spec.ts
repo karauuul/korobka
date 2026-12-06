@@ -390,7 +390,9 @@ test('підсумки аркушем: «Вирішує» за короною, �
     await host.locator('.res__handle').click();
     await expect(host.locator('.res__handle')).toHaveAttribute('aria-expanded', 'true');
     await host.setViewportSize({ width: 1440, height: 900 });
-    await expect(guest.locator('.res__cta button')).toHaveCount(0);
+    // гість не керує партією: лише «Хочу ще» поруч з «Вирішує»
+    await expect(guest.locator('.res__cta button')).toHaveCount(1);
+    await expect(guest.locator('.res__cta button')).toHaveText(S.resWant);
     await expect(guest.locator('.res__hold')).toHaveText('Вирішує Іван');
     // телефон 375×553: розгорнутий аркуш не вищий за 60% екрана, згорнутий лишає над краєм лише ручку в 56 px
     const box = () => sheet(guest).evaluate((e) => { const r = e.getBoundingClientRect(); return { h: r.height, top: r.top }; });
@@ -416,7 +418,7 @@ test('підсумки аркушем: «Вирішує» за короною, �
     await expect(guest.locator('.res__cta .btn--primary')).toHaveText(S.cnAgain);
     await expect(guest.locator('.res__hold')).toHaveCount(0);
     await expect(host.locator('.res__hold')).toHaveText('Вирішує Денис');
-    await expect(host.locator('.res__cta button')).toHaveCount(0);
+    await expect(host.locator('.res__cta button')).toHaveText([S.resWant]);
 
     // «У кімнату» не дійшло (сокет ковтає game.end, ack немає 5 с): відмова в аркуші, біля кнопок; підсумки лишаються
     await guest.evaluate(() => {

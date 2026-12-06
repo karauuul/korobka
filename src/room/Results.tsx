@@ -155,7 +155,7 @@ export function Results(p: ResultsProps) {
                   <button className={cls('btn btn--primary btn--lg res__again', guests.length > 0 && wants.length === guests.length && 'is-all')} type="button" onClick={p.again.onClick}
                     aria-describedby={guests.length ? `${p.id}-want` : undefined}>
                     <i className="i i-play" />{p.again.label}
-                    {guests.length > 0 && <span className="res__socks" aria-hidden="true">
+                    {guests.length > 0 && <span className="res__socks" aria-hidden="true" style={{ '--n': guests.length } as CSSProperties}>
                       {guests.map((_, i) => { const s = socks[i], m = s && p.who(s.id); return <span key={i} className="res__sock">{m && <Av key={s.id} a={m.avatar} className={s.out ? 'is-out' : undefined} />}</span>; })}
                     </span>}
                   </button>

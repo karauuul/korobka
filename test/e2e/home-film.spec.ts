@@ -56,9 +56,10 @@ for (const w of [1440, 390] as const) {
       await expect(cn.locator('.wins > i')).toHaveCount(3);
       await expect(cn.locator('.wins > i').first().locator('b')).toHaveCount(2);
       await expect(p.locator('.gs[data-g="detective"] .wins > i')).toHaveCount(0);
-      // плівка під лицем плити: прев’ю й «Грати» не налазять на неї
+      // плівка в формі плити лягає під лице, як грань: з-під лиця видно всі три рядки (8 px, телефон 6), прев’ю й «Грати» не налазять
       const face = (await cn.locator('.sl-f').boundingBox())!, film = (await cn.locator('.wins').boundingBox())!;
-      expect(face.y + face.height).toBeLessThanOrEqual(film.y + 0.5);
+      expect(film.y + film.height - (face.y + face.height)).toBeGreaterThanOrEqual(3 * (w === 390 ? 6 : 8) - 0.5);
+      expect(Math.abs(film.x - face.x) + Math.abs(film.width - face.width)).toBeLessThanOrEqual(1);
       // кубок між фішками чемпіонів і числом перемог
       await expect(cn.locator('.champ .i-cup')).toBeVisible();
       await expect(cn.locator('.champ b')).toHaveText('2');

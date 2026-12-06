@@ -125,7 +125,10 @@
   .res__cta .btn--primary{min-width:0}
   .res__hold{flex:1;min-width:0}
   .res__hold+.res__want{flex:none}
-  .res__socks{margin-left:8px;gap:3px}
+  /* «Ще раз» бере ширину за вмістом, «У кімнату» решту; гнізда не ширші за 104 px: коли гостей багато, лягають внахлест */
+  .res__cta .res__again{flex:1 0 auto}
+  .res__socks{--w:104px;margin-left:8px;gap:0}
+  .res__sock+.res__sock{margin-left:min(3px,(var(--w) - var(--n)*18px)/(var(--n) - 1))}
   .res__sock,.res__sock .av{width:18px;height:18px;--size:18px}
 }
 /* 375×553: заголовок і переможці над діями без прокрутки в межах 60% */
@@ -136,4 +139,4 @@
   .res__n{margin-top:8px}
   .res__w{margin-top:6px}
 }
-@media (max-width:359px){.res__body,.res__foot{padding-inline:14px}.res__cta{gap:8px}}
+@media (max-width:359px){.res__body,.res__foot{padding-inline:14px}.res__cta{gap:8px}.res__socks{--w:84px}}
