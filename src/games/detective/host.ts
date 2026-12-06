@@ -10,8 +10,8 @@ export function hostActions(v: View): HostAction[] {
   if (v.phase === 'setup' || v.phase === 'over') return [];
   const scope = v.turn;
   return [
-    { key: 'skip', label: S.dcSkip, icon: 'i-right', sure: S.dcSkipSure, scope, msg: act({ type: 'skip' }) },
-    { key: 'void', label: S.dcVoid, icon: 'i-retry', sure: S.dcVoidSure, scope, msg: act({ type: 'voidRound' }) },
+    { key: 'skip', label: S.dcSkip, icon: 'i-right', sure: S.dcSkipSure, scope, msg: act({ type: 'skip', turn: v.turn }) },
+    { key: 'void', label: S.dcVoid, icon: 'i-retry', sure: S.dcVoidSure, scope, msg: act({ type: 'voidRound', turn: v.turn }) },
     { key: 'end', label: S.endGame, icon: 'i-close', sure: S.endGameSure, scope, msg: act({ type: 'endGame' }) },
   ];
 }

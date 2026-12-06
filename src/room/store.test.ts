@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Profile, RoomView } from '../shared/protocol.ts';
-import { CHUNK_WAIT, gate, get, init, screen, set, unpeek, type State } from './store.ts';
+import { CHUNK_WAIT, gate, get, init, reloadable, screen, set, unpeek, type State } from './store.ts';
 
 // Документ з переходом: колбек браузер кличе пізніше, тут вручну
 const pending: (() => void)[] = [];
@@ -128,4 +128,13 @@ test('підгляд не липкий: нова сесія, нова парті
   assert.equal(unpeek(r('s1', 'clue'), r('s2', 'setup')), true, 'нова сесія');
   assert.equal(unpeek(r('s1', 'clue'), r('s1', null)), true, 'сесію закрито');
   assert.equal(unpeek(null, r('s1', 'clue')), true);
+});
+
+test('нова збірка: перезавантаження в кімнаті (підготовка гри, сесія в setup є завжди) і в прихованій вкладці, не посеред партії', () => {
+  assert.equal(reloadable(room('setup'), false), true);
+  assert.equal(reloadable(room(), false), true);
+  assert.equal(reloadable(room('clue'), false), false);
+  assert.equal(reloadable(room('over'), false), false);
+  assert.equal(reloadable(room('clue'), true), true);
+  assert.equal(reloadable(null, false), false);
 });

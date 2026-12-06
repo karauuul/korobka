@@ -7,7 +7,7 @@ import { CLOSE, type ClientMsg, type RoomView, type ServerMsg } from '../shared/
 import * as chat from './chat.ts';
 import { skewClock } from './clock.ts';
 import { arrivals } from './presence.ts';
-import { get, set, unpeek, type State } from './store.ts';
+import { get, reloadable, set, unpeek, type State } from './store.ts';
 
 declare const __BUILD__: string;
 
@@ -29,7 +29,7 @@ const FINAL: number[] = [CLOSE.NO_PROFILE, CLOSE.KICKED, CLOSE.NO_ROOM, CLOSE.BA
 let ws: WebSocket | null = null;
 /** Сесія в підготовці (екран кімнати). */
 const setupOf = (s: NonNullable<RoomView['session']>) => (s.view as { phase?: unknown }).phase === 'setup';
-let tries = 0, seq = 0, heard = 0, stopped = true, stale = false, first = true;
+let tries = 0, seq = 0, heard = 0, stopped = true, stale = false, first = true, build = '';
 const clock = skewClock();   // зсув годинника від серверного, найменший зразок сокета (clock.ts)
 let fresh = false;   // welcome (новий сокет або злиття гостя з акаунтом, тоді й новий me): перший знімок після нього «твій хід» не сигналить
 let retry: ReturnType<typeof setTimeout> | undefined, dog: ReturnType<typeof setTimeout> | undefined, dark: ReturnType<typeof setTimeout> | undefined;
@@ -106,6 +106,7 @@ function onMessage(m: ServerMsg) {
   switch (m.t) {
     case 'welcome':
       stale = m.build !== __BUILD__;
+      build = m.build;
       fresh = true;
       set({ me: m.me, limited: false, ...skew(m.now) });
       if (m.pending) void merge();
@@ -233,9 +234,15 @@ function skew(now: number): Partial<State> {
 }
 
 // ---------- версія і повернення у вкладку ----------
-/** Нова збірка: перезавантаження лише в кімнаті без сесії або в прихованій вкладці (v1 3.4). */
+/** Нова збірка: перезавантаження лише в кімнаті (підготовка гри) або в прихованій вкладці (v1 3.4, store.ts reloadable). */
 function maybeReload() {
-  if (stale && (get().room?.session === null || document.hidden)) location.reload();
+  if (!stale || !reloadable(get().room, document.hidden)) return;
+  // раз на збірку сервера: якщо й після перезавантаження збірки різняться (кеш посередника), не крутимось у петлі
+  try {
+    if (sessionStorage.getItem('korobka:reload') === build) return;
+    sessionStorage.setItem('korobka:reload', build);
+  } catch { return; }
+  location.reload();
 }
 
 function wake() {

@@ -290,6 +290,46 @@ test('skip: ведучий пропускає, випадкова картка, 
   assert.equal(g.s.last!.deltas[r.conspirator!], 5, 'утримання не змінює поріг');
 });
 
+test('skip і анулювання з turn: дія гравця, що встигла раніше, робить їх застарілими, а не пропуском наступного', () => {
+  const g = started(5, 9);
+  word(g);
+  const seen = g.s.turn, next = g.s.r!.queue[1];
+  playNext(g);   // гравець встиг покласти картку, поки той, хто керує, тиснув «Пропустити»
+  no(g, 'p0', { type: 'skip', turn: seen }, 'STALE');
+  no(g, 'p0', { type: 'voidRound', turn: seen }, 'STALE');
+  assert.equal(g.s.r!.queue[g.s.r!.qi], next);
+  ok(g, 'p0', { type: 'skip', turn: g.s.turn });
+  assert.equal(g.s.r!.plays.at(-1)!.by, next);
+  while (g.s.phase === 'play') ok(g, 'p0', { type: 'skip', turn: g.s.turn });
+  ok(g, 'p0', { type: 'skip', turn: g.s.turn });
+  // останній голос розв’язує раунд раніше за пропуск: новий ведучий не втрачає свою чергу
+  const r = g.s.r!, t = g.s.turn;
+  for (const v of r.voters) ok(g, v, { type: 'vote', target: r.voters.find((x) => x !== v)!, turn: g.s.turn });
+  assert.equal(g.s.phase, 'word');
+  const ri = g.s.ri;
+  no(g, 'p0', { type: 'skip', turn: t }, 'STALE');
+  assert.equal(g.s.ri, ri);
+});
+
+test('голос за того, хто пішов посеред голосування, знімається: той, хто так голосував, голосує знову, вердикт його чекає', () => {
+  const g = started(6, 4);
+  word(g);
+  while (g.s.phase === 'play') playNext(g);
+  ok(g, ap(g), { type: 'toVote' });
+  const r = g.s.r!, x = r.conspirator!;
+  const [a, b, ...rest] = r.voters.filter((v) => v !== x);
+  // a голосує за b, решта (і змовник) голосує, b ще ні; b іде
+  ok(g, a, { type: 'vote', target: b, turn: g.s.turn });
+  for (const v of [...rest, x]) ok(g, v, { type: 'vote', target: v === x ? a : x, turn: g.s.turn });
+  leave(g.s, b, ctxOf(g));
+  g.members = g.members.filter((m) => m !== b);
+  assert.equal(g.s.phase, 'vote', 'вердикт чекає на того, чий голос згорів');
+  assert.equal(Object.hasOwn(g.s.r!.votes, a), false);
+  ok(g, a, { type: 'vote', target: x, turn: g.s.turn });
+  assert.equal(g.s.phase, 'word');
+  assert.equal(g.s.last!.votes[a], x);
+});
+
 test('анулювати раунд: без очок, картки в скид, той самий ведучий; новий змовник на новому слові', () => {
   const g = started(5, 10);
   word(g);

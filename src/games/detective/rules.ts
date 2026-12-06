@@ -263,6 +263,7 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
         return vote(s, by, a.target);
       case 'skip':
         host(); phase('word', 'play', 'discuss', 'vote');
+        need(a.turn === undefined || a.turn === s.turn, 'STALE');
         if (s.phase === 'word') {
           // ведучий пропускає свою чергу: раунд без очок, далі наступний
           log(s, { kind: 'skip', ap: r!.ap });
@@ -280,6 +281,7 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
         return resolve(s);
       case 'voidRound':
         host(); phase('word', 'play', 'discuss', 'vote');
+        need(a.turn === undefined || a.turn === s.turn, 'STALE');
         return voidRound(s);
       case 'endGame':
         host(); phase('word', 'play', 'discuss', 'vote');
@@ -387,6 +389,8 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
       r.speaker = Math.min(r.speaker, othersOf(r).length);
       r.voters = r.voters.filter((x) => x !== p);
       delete r.votes[p];
+      // голос за того, хто пішов, нічого не важить: хто так голосував, голосує знову, і вердикт його чекає
+      for (const v of Object.keys(r.votes)) if (r.votes[v] === p) delete r.votes[v];
       if (s.phase === 'play' && r.qi >= r.queue.length) return toDiscuss(s);
       if (s.phase === 'vote' && r.voters.every((v) => Object.hasOwn(r.votes, v))) return resolve(s);
     },

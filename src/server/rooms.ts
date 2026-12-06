@@ -544,8 +544,9 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       const t = clock.now();
       r.away.set(c.user, t);
       if (!r.clients.size) touch(r, t);
-      // ponytail: таймери на межі grace і запасу власника; зайвий broadcast нічого не шле, бо знімок не змінився
-      clock.after(GRACE + 50, () => broadcast(r));
+      // ponytail: таймери на межі grace і запасу власника; зайвий broadcast нічого не шле, бо знімок не змінився.
+      // На межі grace ще й def.away: правила, що чекають на тих, хто на зв’язку, рахують наново без чиєїсь дії
+      clock.after(GRACE + 50, () => { lapse(r, c.user); broadcast(r); });
       if (c.user === r.ownerId) clock.after(hostGrace + 50, () => broadcast(r));
     });
     send(ws, { t: 'welcome', me, build, now, ...(db.pendingOf(me.id) ? { pending: true as const } : {}) });
@@ -556,6 +557,13 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     // перший, хто зайшов у кімнату без сесії (нова кімната, новий вечір): підготовка обраної гри одразу
     else if (!r.session && !ensureSession(r, clock.now()) && r.session) commit(r);
     broadcast(r);
+  }
+
+  /** Людина вже не на зв’язку (grace минув), але учасник: def.away сесії. Повернулась чи пішла насовсім: нічого. */
+  function lapse(r: Room, u: UserId) {
+    const def = r.session && defs[r.session.game];
+    if (stopped || !def?.away || !r.members.has(u) || online(r, u, clock.now())) return;
+    run(r, { by: u, away: true }, (d, s, cx) => d.away!(s, u, cx));
   }
 
   /** Профіль змінився (POST /api/profile): новий знімок у кожну живу кімнату, де людина учасник. */
