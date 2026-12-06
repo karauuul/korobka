@@ -82,6 +82,25 @@ test('createStaticCache: білий список dist не кешує 404 і б�
   }
 });
 
+test('createStaticCache: семпли звуку (public/sfx) з версією в імені кешуються назавжди, без стиснення, як audio/mp4', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'korobka-static-'));
+  try {
+    mkdirSync(join(dir, 'sfx'), { recursive: true });
+    writeFileSync(join(dir, 'sfx', 'knock.v1.m4a'), Buffer.alloc(3000, 7));
+    writeFileSync(join(dir, 'sfx', 'License.txt'), 'CC0');
+    const cache = createStaticCache(dir);
+    const a = cache.get('/sfx/knock.v1.m4a');
+    assert.ok(a);
+    assert.equal(a.type, 'audio/mp4');
+    assert.equal(a.cache, 'public, max-age=31536000, immutable');
+    assert.equal(a.br, null);
+    assert.equal(a.gz, null);
+    assert.equal(cache.get('/sfx/License.txt')?.cache, 'no-cache');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const rawGet = (port: number, path: string, ae?: string) => new Promise<{ status: number; enc: string | undefined }>((resolve, reject) => {
   const req = request({ hostname: '127.0.0.1', port, path, headers: ae === undefined ? {} : { 'accept-encoding': ae } }, (res) => {
     res.resume();

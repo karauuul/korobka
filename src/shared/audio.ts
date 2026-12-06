@@ -1,26 +1,23 @@
-// Звуки столу (spec v1 1.7): сухі, близькі, тихі. Папір, картон, дерево, штамп; без музики, біпів і реверберації.
-// Синтез у рантаймі без аудіофайлів: кожен сигнал один раз рахується семплами (sfx.ts, лінивий чанк з першим жестом; той
-// самий код рендерить WAV для перевірки) в AudioBuffer і грає через AudioBufferSourceNode з playbackRate ±4%. Майстер-гучність .35,
-// не частіше одного звуку на 120 мс (knock проходить завжди), у прихованій вкладці грає лише knock.
+// Звуки столу (spec v1 1.7): записані семпли CC0 з паків Kenney (Casino Audio, Impact Sounds), public/sfx/<сигнал>.v1.m4a, ліцензія
+// поруч. Моно AAC, пік кожного файлу -16 dBFS, тиша на початку обрізана (і ще раз на декодованому буфері: затримка енкодера).
+// Вантажаться всі разом з першим жестом (fetch + decodeAudioData), кешуються назавжди (версія в імені). Майстер MASTER, поверх нього
+// множник сигналу VOL (≤1), playbackRate ±4%, не частіше одного звуку на 120 мс (knock проходить завжди), у прихованій вкладці лише knock.
+// Правило: краще тихо й рідко, ніж часто. Жодних звуків на шторках, hover, звичайних кнопках, своїх мітках, голосах і реакціях.
 //
 // Який сигнал на яку подію (нова гра бере звідси, а не вигадує свій):
-//   whff     аркуш виїхав: велика шторка відкрилась (правила, профіль, список), нова підказка лягла на смугу
-//   thup     аркуш ліг назад: велика шторка закрилась
-//   snap     картку чи плитку перевернуто (відкриття слова, роль показано)
-//   wood     дерев’яний предмет: натиск на плиту гри, голос чи жетон ліг на місце
-//   tick     легкий дотик фішкою: своя мітка, реакція, вибір без наслідків
-//   stamp    вердикт: правильний код кімнати, чорна картка, вирок
-//   knock    твій хід (єдиний, що грає в прихованій вкладці)
-//   tuk      хтось прийшов, нове повідомлення в чаті
-//   shuffle  картон: кришка коробки, запуск гри
-//   end      кінець партії, усім однаково: три дерев’яні удари вгору
-// Приклад гри зі своїми точками звуку: src/games/masks/sfx.ts (кілька подій однієї пачки логу розведено на 140 мс).
-// Сигнали однакові для всіх ролей. Виклик: play('snap'); тихіше: play('tick', .5). Жодних звуків на hover і звичайних кнопках.
+//   knock    твій хід: два легкі удари по дереву (attention.ts; єдиний, що грає в прихованій вкладці)
+//   snap     карту відкрито: слово в Кодових іменах, маски в Балу, усі картки Змовника, роль у «Хто я?» без вгадування
+//   stamp    вердикт: фішку поставлено (чорна картка, вирок Змовника, «Хто я?» вгадано, правильний код кімнати на головній)
+//   end      кінець партії, усім однаково: три легкі удари вгору
+//   shuffle  роздача: партія почалась (віяло карт)
+//   tuk      чуже повідомлення в чаті, тихо (картку підсунули); своє мовчить
+//   wood     натиск на плиту гри на головній (один легкий тук)
+// Виклик: play('snap'); тихіше: play('snap', .5). Точки звуку ігор: src/games/*/sfx.ts, sound.ts.
 const KEY = 'kb_sound';
 let ctx: AudioContext | null = null;
 let out: GainNode;
 let waking: Promise<void> | null = null;
-let kit: typeof import('./sfx.ts') | null = null, loading: Promise<void> | null = null;
+let loading: Promise<void> | null = null;
 let muted = (() => { try { return localStorage.getItem(KEY) === 'off'; } catch { return false; } })();
 
 export const isMuted = () => muted;
@@ -48,8 +45,8 @@ export function setStill(v: boolean) {
 }
 export function buzz(ms: number) { if (!still) navigator.vibrate?.(ms); }
 
-/** AudioContext уже грає й синтез приїхав: жести більше не потрібні. */
-export const unlocked = () => ctx?.state === 'running' && !!kit;
+/** AudioContext уже грає й усі семпли декодовано: жести більше не потрібні. */
+export const unlocked = () => ctx?.state === 'running' && bufs.size === SIGNALS.length;
 
 function ensureCtx(): boolean {
   if (ctx) return true;
@@ -57,7 +54,7 @@ function ensureCtx(): boolean {
   try {
     ctx = new AudioContext();
     out = ctx.createGain();
-    out.gain.value = 0.35;
+    out.gain.value = MASTER;
     out.connect(ctx.destination);
     return true;
   } catch {
@@ -75,8 +72,8 @@ export function warmAudio() {
 export function unlock(): Promise<void> {
   if (!ensureCtx()) return Promise.resolve();
   const c = ctx!;
-  // синтез окремим чанком: головна до першого жесту його не вантажує
-  loading ??= import('./sfx.ts').then((m) => { kit = m; warm(0); }, () => { loading = null; });
+  // семпли з першим жестом: головна до нього їх не вантажує; якщо щось не приїхало, наступний жест довантажить
+  loading ??= fetchAll(c).then((ok) => { if (!ok) loading = null; });
   if (c.state !== 'suspended') return Promise.resolve();
   // resume() у кожному жесті, поки контекст не грає: жест без активації (модифікатор, Safari) лишає попередній завислим
   const w: Promise<void> = waking = c.resume().catch(() => {}).finally(() => { if (waking === w) waking = null; });
@@ -94,52 +91,66 @@ export function wakeOnGesture() {
 }
 
 // ---------- відтворення ----------
-export const SIGNALS = ['whff', 'thup', 'snap', 'wood', 'tick', 'stamp', 'knock', 'tuk', 'shuffle', 'end'] as const;
+export const SIGNALS = ['knock', 'snap', 'stamp', 'end', 'shuffle', 'tuk', 'wood'] as const;
 export type Signal = typeof SIGNALS[number];
-const bufs = new Map<Signal, AudioBuffer>();
+/** Майстер-гучність: файли мають пік -16 dBFS, тож пік на виході теж -16 (запас від кліпінгу й на накладання), а за RMS приблизно на 6 дБ
+ *  тихіше за синтез, що був до семплів. .3 давало «твій хід» близько -44 dBFS RMS: у гомоні його не чути. Уся гучність сайту тут. */
+export const MASTER = 1;
+/** Множник сигналу поверх майстра: «твій хід» і вердикт найчутніші, чат найтихіший. */
+export const VOL: Record<Signal, number> = { knock: 1, stamp: 1, end: 0.9, snap: 0.8, shuffle: 0.7, wood: 0.6, tuk: 0.5 };
+/** Шлях семпла: версія в імені, сервер віддає його immutable (src/server/main.ts); новий звук це нова версія. */
+export const sfxUrl = (sig: Signal) => `/sfx/${sig}.v1.m4a`;
+
+type Buf = { buf: AudioBuffer; at: number };
+const bufs = new Map<Signal, Buf>();
 let last = -1e9;
 const now = () => performance.now();
 
-function bufOf(sig: Signal): AudioBuffer {
-  const c = ctx!;
-  let buf = bufs.get(sig);
-  if (!buf) {
-    const s = kit!.synth(sig, c.sampleRate);
-    buf = c.createBuffer(1, s.length, c.sampleRate);
-    buf.getChannelData(0).set(s);
-    bufs.set(sig, buf);
-  }
-  return buf;
+/** Перший семпл над -40 дБ від піку мінус 1 мс: MP3 і AAC додають тишу енкодера, і декодери прибирають її по-різному. */
+function lead(b: AudioBuffer): number {
+  const d = b.getChannelData(0);
+  let pk = 0;
+  for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i]));
+  const thr = pk * 0.01;
+  for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > thr) return Math.max(0, i / b.sampleRate - 0.001);
+  return 0;
 }
-/** Буфери наперед, по одному між кадрами: синтез не стоїть посеред обробника події чи перевороту плитки. */
-function warm(i: number) {
-  if (i < SIGNALS.length) setTimeout(() => { bufOf(SIGNALS[i]); warm(i + 1); }, 16);
+/** Усі семпли паралельно; true, якщо декодовано всі (інакше наступний жест довантажить відсутні). */
+async function fetchAll(c: AudioContext): Promise<boolean> {
+  const got = await Promise.all(SIGNALS.map(async (sig) => {
+    if (bufs.has(sig)) return true;
+    try {
+      const r = await fetch(sfxUrl(sig));
+      if (!r.ok) return false;
+      const buf = await c.decodeAudioData(await r.arrayBuffer());
+      bufs.set(sig, { buf, at: lead(buf) });
+      return true;
+    } catch { return false; }
+  }));
+  return got.every(Boolean);
 }
 
 function fire(sig: Signal, vol: number) {
-  const c = ctx!, buf = bufOf(sig);
+  const c = ctx!, b = bufs.get(sig);
+  if (!b) return;
   const src = c.createBufferSource();
-  src.buffer = buf;
+  src.buffer = b.buf;
   src.playbackRate.value = 1 + (Math.random() * 2 - 1) * 0.04;   // ±4%: той самий звук двічі не однаковий
-  let to: AudioNode = out;
-  if (vol < 1) {
-    const g = c.createGain();
-    g.gain.value = vol;
-    g.connect(out);
-    to = g;
-  }
-  src.connect(to);
-  src.start();
+  const g = c.createGain();
+  g.gain.value = Math.min(1, VOL[sig] * vol);
+  g.connect(out);
+  src.connect(g);
+  src.start(0, b.at);
 }
 
 /** Звук події. Мовчить без розблокованого контексту, з вимкненим звуком, у прихованій вкладці (крім knock) і частіше 120 мс.
- *  Сигнал з першого ж тапу (контекст прокидається, синтез ще в дорозі) грає, щойно обидва готові, якщо встигли за 300 мс. */
+ *  Сигнал з першого ж тапу (контекст прокидається, семпли ще в дорозі) грає, щойно обидва готові, якщо встигли за 300 мс. */
 export function play(sig: Signal, vol = 1) {
   (globalThis as { __sfx?: string[] }).__sfx?.push(sig);   // e2e-шпигун
   if (!ctx || muted || (sig !== 'knock' && typeof document !== 'undefined' && document.hidden)) return;
   const t = now();
   if (sig !== 'knock' && t - last < 120) return;
   last = t;
-  if (ctx.state === 'running' && kit) return fire(sig, vol);
-  void Promise.all([waking, loading]).then(() => { if (ctx?.state === 'running' && kit && now() - t < 300 && !muted) fire(sig, vol); });
+  if (ctx.state === 'running' && bufs.has(sig)) return fire(sig, vol);
+  void Promise.all([waking, loading]).then(() => { if (ctx?.state === 'running' && now() - t < 300 && !muted) fire(sig, vol); });
 }

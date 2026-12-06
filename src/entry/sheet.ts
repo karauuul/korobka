@@ -1,6 +1,5 @@
 // Профіль гостя (прототип home-pitch/zrist-v2, acctHtml): нік, знак, колір, візерунок, звук, вібрація на телефоні.
 // На ПК віконце біля фішки в шапці, на телефоні аркуш знизу. Кожна зміна одразу (як на плиті), без «Зберегти».
-import { play } from '../shared/audio.ts';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { GLYPH } from '../shared/glyph.ts';
 import { A, EIN, EO, SPR, still } from '../shared/motion.ts';
@@ -116,8 +115,7 @@ export function openSheet(from: HTMLElement) {
   opener = from;
   root.innerHTML = `<div class="hscrim"></div><div class="panel acct" role="dialog" aria-modal="true" aria-label="${S.profile}">${html()}</div>`;
   const panel = root.querySelector<HTMLElement>('.panel')!, scrim = root.querySelector<HTMLElement>('.hscrim')!;
-  // аркуш знизу на телефоні шурхотить папером; віконце біля фішки на ПК це меню, воно німе
-  if (api.phone()) { document.body.classList.add('is-lock'); play('whff'); }
+  if (api.phone()) document.body.classList.add('is-lock');
   A(scrim, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
   A(panel, api.phone() ? [{ transform: 'translateY(100%)' }, { transform: 'none' }] : [{ transform: 'translateY(-12px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }],
     { duration: api.phone() ? 300 : 280, easing: api.phone() ? SPR : EO });
@@ -200,7 +198,6 @@ export function closeSheet() {
   document.body.classList.remove('is-lock');
   opener?.focus({ preventScroll: true });
   const ph = api.phone();
-  if (ph) play('thup');
   const a = A(panel, ph ? [{ transform: 'none' }, { transform: 'translateY(105%)' }] : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-10px) scale(.98)', opacity: 0 }],
     { duration: ph ? 240 : 200, easing: EIN, fill: 'forwards' });
   A(scrim, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });

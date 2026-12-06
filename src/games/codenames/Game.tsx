@@ -573,7 +573,6 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
   // рух від подій: хід перейшов (смуга заливається кольором нової команди, рейка тих, чий хід, світлішає), нова підказка падає на смугу
   const passBeat = useBeat(team, era, PASS_MS), dropBeat = useBeat(d.clues.length, era, DROP_MS);
   const fx = `${beat(passBeat, 'is-pass')}${beat(dropBeat, 'is-drop')}`;
-  useEffect(() => { if (dropBeat.on) play('whff'); }, [dropBeat.n]);   // підказка лягла на смугу аркушем
 
   // мій чип одразу, до знімка з сервера; живе, доки знімок його не наздожене (знімок попереднього тапу чип не скидає)
   const [pend, setPend] = useState<number | null | undefined>(undefined);
@@ -683,7 +682,6 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
 
   const onTile = (i: number) => {
     if (v.board[i].by !== null || flipLive) return;
-    if (composing || guessing) play('tick');   // своя мітка: легкий дотик фішкою
     if (composing) {
       setTargets((ts) => (ts.includes(i) ? ts.filter((x) => x !== i) : ts.length < MAX_TARGETS ? [...ts, i] : ts));
     } else if (guessing) {

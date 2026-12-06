@@ -258,11 +258,12 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     expect(key1.filter((k) => k === first)).toHaveLength(9);
     const t1 = key1.flatMap((k, i) => (k === first ? [i] : [])).slice(0, 2);
     await giveClue(cap1, t1, 'кобзар', all, '05-clue-captain');
-    await expect.poll(() => sfx(g1)).toContain('whff');   // підказка лягла аркушем
     await flips(g1);
     await guess(g1, cap1, t1[0], all, '06-guess');
-    expect(await sfx(g1)).toEqual(expect.arrayContaining(['tick', 'snap']));   // своя мітка й переворот
+    // на слух лише переворот (audio.ts snap); підказка на смузі й своя мітка мовчать
+    await expect.poll(() => sfx(g1)).toContain('snap');
     await expect.poll(() => sfx(cap2)).toContain('snap');
+    for (const s of ['whff', 'tick', 'thup']) expect(await sfx(g1)).not.toContain(s);
     // прод-збірка пише --d-hero як `.64s`: запобіжник перевороту не обриває його раніше, переворот іде всю тривалість
     const f1 = await flips(g1);
     expect(f1.map(([t]) => t), 'переворот без обриву').toEqual(['start', 'end']);

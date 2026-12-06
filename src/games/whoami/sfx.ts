@@ -1,7 +1,6 @@
-// Точки звуку «Хто я?»: екран кличе їх на нових записах логу (events.ts, не на першому знімку) і на новому голосі, звуки столу
-// з shared/audio.ts. turn: питає наступний (аркуш виїхав); vote: голос ліг (дотик фішкою); answer: більшість сказала «так» чи «ні»
-// (переворот), «не знаю» й нічия тихо деревом; open: вгадано це вердикт, здача чи вичерпані питання переворот; end: кінець партії.
-// «Твій хід» стукає оболонка (signal.ts).
+// Точки звуку «Хто я?»: екран кличе їх на нових записах логу (events.ts, не на першому знімку), звуки столу з shared/audio.ts.
+// Звучать лише відкриття картки (вгадано це вердикт, здача чи вичерпані питання переворот) і кінець партії; новий хід, голоси й
+// відповіді на питання мовчать: вони часті, їх видно. «Твій хід» стукає оболонка (signal.ts).
 import { play, type Signal } from '../../shared/audio.ts';
 import type { LogEntry } from './types.ts';
 
@@ -14,14 +13,10 @@ function cue(sig: Signal, vol = 1, after = 0) {
   else setTimeout(() => play(sig, vol), at - now);
 }
 
-export const vote = () => cue('tick', 0.7);
-
-/** Звук запису логу. «Вгадано» звучить відкриттям (штамп), тож сама відповідь got мовчить. */
+/** Звук запису логу: відкриття картки й кінець партії. */
 export function news(e: LogEntry) {
   switch (e.kind) {
-    case 'turn': return cue('whff', 0.7);
-    case 'answer': return e.out === 'yes' || e.out === 'no' ? cue('snap') : e.out === 'got' ? undefined : cue('wood', 0.6);
-    case 'open': return e.status === 'got' ? cue('stamp') : cue('snap', 0.6);
+    case 'open': return e.status === 'got' ? cue('stamp') : cue('snap', 0.7);
     case 'over': return cue('end', 1, 200);
   }
 }

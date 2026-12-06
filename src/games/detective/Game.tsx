@@ -347,7 +347,7 @@ function Table(c: Ctx & { endSession: () => void }) {
   useEffect(() => { setTarget(v.myVote); }, [v.turn, v.myVote]);
   useEffect(() => { if (v.phase !== 'word') setWord(''); }, [v.phase]);
 
-  // звуки й рух подій (spec 6.7): чужа картка, своя, голос, вердикт, твій хід стукає оболонка
+  // звуки подій (spec 6.7, audio.ts): усі картки перевернулись, вердикт, кінець; окремі картки й голоси мовчать, твій хід стукає оболонка
   const plays = v.plays.length, votes = v.voted.length;
   const prev = useRef({ plays, votes, phase: v.phase, round: v.last?.round ?? -1, turn: v.turn });
   useEffect(() => {
@@ -357,8 +357,6 @@ function Table(c: Ctx & { endSession: () => void }) {
     if (v.phase === 'over' && p.phase !== 'over') return sound('end');
     if ((v.last?.round ?? -1) > p.round && v.last) return sound('stamp');
     if (v.phase === 'discuss' && p.phase === 'play') return sound('snap');
-    if (plays > p.plays) return sound(v.plays.at(-1)?.by === me ? 'wood' : 'snap');
-    if (votes > p.votes) sound('wood');
   }, [v.turn, plays, votes, v.phase]);
 
   // телефон: на своєму ході рука виїжджає в поле зору над доком (scroll-margin у detective.css)

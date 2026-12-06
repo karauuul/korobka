@@ -134,9 +134,8 @@ function onMessage(m: ServerMsg) {
       }
       // перший знімок нового сокета міняє екран без переходу (гра скінчилась, поки зв’язку не було)
       set({ ...track(get().room, m.room), room: m.room, offline: false, ...(back ? { back } : {}), ...(renew ? { arrived } : {}) }, still);
-      // звуки столу (audio.ts): партія почалась (з підготовки чи «Ще раз») це кришка коробки, хтось прийшов це тихий стук
+      // звук столу (audio.ts): партія почалась (з підготовки чи «Ще раз») це роздача; прихід гостя мовчить, його видно в смузі
       if (live && now && !setupOf(now) && (!was || was.id !== now.id || setupOf(was) || was.match !== now.match)) play('shuffle');
-      else if (live && came.length) play('tuk');
       for (let i = afterRev.length - 1; i >= 0; i--) if (m.room.rev >= afterRev[i].rev) afterRev.splice(i, 1)[0].done({ ok: true });
       maybeReload();
       break;
