@@ -105,8 +105,10 @@ export const action = z.union([
   z.object({ type: z.literal('speak'), index: z.number().int().min(0).max(8) }),
   z.object({ type: z.literal('toVote') }),
   z.object({ type: z.literal('vote'), target: player, turn }),
-  z.object({ type: z.literal('skip') }),
-  z.object({ type: z.literal('voidRound') }),
+  // turn: хід, на який дивився той, хто керує; дія, що встигла раніше (карта, останній голос), робить пропуск застарілим, а не
+  // пропуском наступного. Без turn (стара вкладка до перезавантаження) як раніше
+  z.object({ type: z.literal('skip'), turn: turn.optional() }),
+  z.object({ type: z.literal('voidRound'), turn: turn.optional() }),
   z.object({ type: z.literal('endGame') }),
   z.object({ type: z.literal('rematch') }),
   z.object({ type: z.literal('toSetup') }),

@@ -263,6 +263,7 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
         return vote(s, by, a.target);
       case 'skip':
         host(); phase('word', 'play', 'discuss', 'vote');
+        need(a.turn === undefined || a.turn === s.turn, 'STALE');
         if (s.phase === 'word') {
           // ведучий пропускає свою чергу: раунд без очок, далі наступний
           log(s, { kind: 'skip', ap: r!.ap });
@@ -280,6 +281,7 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
         return resolve(s);
       case 'voidRound':
         host(); phase('word', 'play', 'discuss', 'vote');
+        need(a.turn === undefined || a.turn === s.turn, 'STALE');
         return voidRound(s);
       case 'endGame':
         host(); phase('word', 'play', 'discuss', 'vote');
