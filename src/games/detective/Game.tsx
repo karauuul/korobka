@@ -6,7 +6,7 @@ import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { Live, Nick, anchorOf, menuable, vtAv, type Anchor } from '../../room/ui.tsx';
 import { useGlow } from '../../shared/attention.ts';
 import { upperEm } from '../../shared/fit.ts';
-import { calm, cssVar, flipFrom } from '../../shared/flip.ts';
+import { calm, cssVar, motion } from '../../shared/flip.ts';
 import { pickup } from '../../shared/fly.ts';
 import { openRules, plainClick } from '../../shared/rules.ts';
 import { S } from '../../shared/strings/index.ts';
@@ -106,6 +106,15 @@ function Card({ id, className, onOpen, label, style }: { id: string | null | und
   if (face && state === 'fail') return <button type="button" className={cl} style={style} aria-label={S.dcTapLoad} onClick={() => setTries((n) => n + 1)}>{body}</button>;
   if (onOpen && face) return <button type="button" className={cl} style={style} aria-label={label ?? S.dcCard} onClick={(e) => onOpen(e.currentTarget)}>{body}</button>;
   return <span className={cl} style={style} role={label ? 'img' : undefined} aria-label={label}>{body}</span>;
+}
+
+/** Переліт картки з руки на її місце: зсув і масштаб від прямокутника в руці, тож перший кадр розміром і місцем як у руці.
+ *  Лише зсув ставив би велику картку плити на місце руки, і вона на мить вилазила за низ вікна (скрол на десктопі). */
+function fly(el: HTMLElement, a: DOMRect) {
+  const b = el.getBoundingClientRect();
+  if (!el.offsetWidth) return;
+  el.animate([{ translate: `${a.left + a.width / 2 - (b.left + b.width / 2)}px ${a.top + a.height / 2 - (b.top + b.height / 2)}px`, scale: `${a.width / el.offsetWidth}` },
+    { translate: '0 0', scale: '1' }], { duration: motion(320), easing: cssVar('--ease-out') });
 }
 
 /** Порожнє місце під картку: ще не покладено. */
@@ -365,7 +374,7 @@ function Table(c: Ctx & { endSession: () => void }) {
     const el = document.querySelector(`[data-card="${CSS.escape(f.card)}"]:not(.is-hand)`);
     if (!el) return;
     flight.current = null;
-    if (!calm()) flipFrom(el, f.r, 320, cssVar('--ease-out'));
+    if (!calm()) fly(el as HTMLElement, f.r);
   });
 
   const send = async (a: Action) => {

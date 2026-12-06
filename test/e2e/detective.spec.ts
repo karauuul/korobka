@@ -71,10 +71,31 @@ const html = (p: P) => p.page.evaluate(() => document.documentElement.outerHTML.
 
 /** Кімната на n гравців зі Змовником: той, хто керує, створює й обирає гру, решта входить посиланням. */
 /** Десктоп (від 1024): партія у вікні без вертикального скролу, рука й головна дія видно цілком. */
+/** Десктоп: на кожному кадрі найбільший вихід сторінки за низ вікна (перельоти й входи карток між замірами теж рахуються). */
+async function watch(all: P[]) {
+  for (const p of all) {
+    if (p.page.viewportSize()!.width < 1024) continue;
+    await p.page.evaluate(() => {
+      const w = window as { over?: number };
+      w.over = 0;
+      const tick = () => { w.over = Math.max(w.over!, document.documentElement.scrollHeight - innerHeight); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+  }
+}
+const overOf = (p: P, reset = false) => p.page.evaluate(async (reset) => {
+  const w = window as { over?: number };
+  if (reset) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const o = w.over ?? 0;
+  if (reset) w.over = 0;
+  return o;
+}, reset);
+
 async function fits(all: P[], label: string, more: readonly (readonly [number, number])[] = []) {
   for (const p of all) {
     const was = p.page.viewportSize()!;
     if (was.width < 1024) continue;
+    expect(await overOf(p), `${p.name} ${was.width}×${was.height}, ${label}: і між замірами жоден кадр не виходив за низ вікна`).toBeLessThanOrEqual(0);
     for (const [width, height] of [[was.width, was.height] as const, ...more]) {
       await p.page.setViewportSize({ width, height });
       const m = await p.page.evaluate(() => {
@@ -87,6 +108,7 @@ async function fits(all: P[], label: string, more: readonly (readonly [number, n
       expect(m.act, `${at}: дія у вікні`).toBeLessThanOrEqual(m.ih);
     }
     await p.page.setViewportSize(was);
+    await overOf(p, true);
   }
 }
 
@@ -275,6 +297,7 @@ test('Змовник: коротка партія на 5 до підсумків
     await shot(olia, 'lobby-guest', [[390, 844]]);
     await host.page.getByRole('button', { name: 'Почати' }).click();
     for (const p of all) await expect(p.page.locator('main.dc-play')).toBeVisible();
+    await watch(all);
     for (const p of all) await expect(p.page.locator('.dc-hand .dc-card')).toHaveCount(6);
     // картка руки на весь екран і назад
     await olia.page.locator('.dc-hand .dc-card').first().waitFor();
@@ -315,6 +338,7 @@ test('Змовник: 8 гравців, на 375 без горизонтальн
     all = await room(browser, ['Іван', 'Оля', 'Марко', 'Денис', 'Ліна', 'Олександра-Марія', 'Тарас', 'Ніна'].map((n) => [n, n === 'Тарас' ? 1440 : 375] as [string, number]), base);
     expect(await noSideScroll(all[0])).toBe(true);
     await all[0].page.getByRole('button', { name: 'Почати' }).click();
+    await watch(all);
     const ap = await turnOf(all, /^Твій хід: слово/);
     await ap.page.locator('.dc-hand button.dc-hand__pick').first().click();
     await ap.page.locator('.dc-compose__f').fill('Маяк');
