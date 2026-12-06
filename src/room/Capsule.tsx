@@ -111,7 +111,7 @@ export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, re
 export const MBar = memo(function MBar({ room, me, inGame, offline, restarting, regained, back, openProfile, crown }: Props) {
   const connOn = offline || restarting || regained;
   return (
-    <header className={cls('bar mbar', crown && 'has-act')}>
+    <header className={cls('bar mbar', crown && 'has-act', offline && 'is-off')}>
       {inGame && <button className="btn btn--secondary btn--icon btn--sm back" type="button" aria-label={S.room} onClick={back}><i className="i i-back" /><span className="back__t" aria-hidden="true">{S.room}</span></button>}
       {/* пігулки живої гри в шапці телефону немає: у підгляді вона вже стоїть великою кнопкою в доку, а в шапці була тьмяною
           крапкою без підпису поруч зі стрілкою «Головна» без підпису (обхід 06.12) */}

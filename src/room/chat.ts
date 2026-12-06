@@ -14,6 +14,8 @@ const subs = new Set<() => void>();
 const set = (p: Partial<Chat>) => { state = { ...state, ...p }; for (const f of subs) f(); };
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const useChat = () => useSyncExternalStore(subscribe, () => state);
+/** Лише відкритість: бульбашкам столу не треба перемальовуватись на кожен рядок. */
+export const useChatOpen = () => useSyncExternalStore(subscribe, () => state.open);
 export const chatState = () => state;
 
 export type Fx = { t: 'react'; by: UserId; e: number } | { t: 'line'; line: ChatLine };
@@ -82,7 +84,9 @@ let own: Status | null = null, ownReq: Status | null = null, ownT: ReturnType<ty
 const wants = { rules: false, typing: false };
 export function setMine(k: Status, on: boolean) {
   wants[k] = on;
-  ownReq = wants.rules ? 'rules' : wants.typing ? 'typing' : null;
+  const next = wants.rules ? 'rules' : wants.typing ? 'typing' : null;
+  if (next === ownReq) return;   // кожна літера каже «пишу» знову: таймер не скидаємо, інакше під час набору статус не йде
+  ownReq = next;
   clearTimeout(ownT);
   ownT = setTimeout(() => {
     if (ownReq === own) return;

@@ -56,8 +56,8 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 .chat--sheet .chat__e{background:var(--s3)}
 @media (hover:hover){.chat__e:hover{background:var(--s3)}.chat--sheet .chat__e:hover{background:color-mix(in oklab,var(--s3),#fff 6%)}}
 .chat__e:active{transform:translateY(1px) scale(.94)}
-.chat__e .stk{width:30px;height:30px;display:block}
-@media (hover:hover){.chat__e:hover .stk{transform:translateY(-2px) rotate(-6deg);transition:transform var(--d-fast) var(--ease-out)}}
+.chat__e .stk{width:30px;height:30px;display:block;transition:transform var(--d-fast) var(--ease-out)}   /* і назад так само плавно */
+@media (hover:hover){.chat__e:hover .stk{transform:translateY(-2px) rotate(-6deg)}}
 .chat__x{flex:none}
 .chat--side .chat__x{display:none}   /* у колонці закриває та сама кнопка в шапці */
 @container (max-width:300px){.chat__react{grid-template-columns:repeat(4,minmax(0,1fr))}}   /* вузька колонка партії: реакції у два ряди */

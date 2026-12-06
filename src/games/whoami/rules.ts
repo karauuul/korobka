@@ -3,7 +3,8 @@ import { GameError, type Ctx, type GameDef, type PlayerId } from '../types.ts';
 import { GAMES } from '../meta.ts';
 import { cleanText } from '../../shared/text.ts';
 import { cardsOf } from './decks.ts';
-import { OWN_MAX, OWN_RE, action, type Action, type Answer, type Code, type LogEvent, type Out, type State, type View } from './types.ts';
+import { OWN_MAX, OWN_RE, type Action, type Answer, type Code, type LogEvent, type Out, type State, type View } from './types.ts';
+import { action } from './action.ts';
 
 const MIN = GAMES.whoami.min;
 const MAX = GAMES.whoami.max;

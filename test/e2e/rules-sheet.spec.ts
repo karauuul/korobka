@@ -93,10 +93,14 @@ test('головна (десктоп): шторка правил, фокус-п�
   await expect(sheet).toBeFocused();
   await p.keyboard.press(tab);
   await expect(closeBtn).toBeFocused();
-  await p.keyboard.press(tab);
-  expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
-  await p.keyboard.press(tab);
-  await expect(closeBtn).toBeFocused();
+  // далі вкладки й усе в тексті; Tab ніколи не виходить зі шторки і врешті повертається на хрестик
+  let back = false;
+  for (let i = 0; i < 80 && !back; i++) {
+    await p.keyboard.press(tab);
+    expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
+    back = await closeBtn.evaluate((b) => b === document.activeElement);
+  }
+  expect(back, 'Tab по колу вертається на хрестик').toBe(true);
   await p.keyboard.press(`Shift+${tab}`);
   expect(await p.evaluate(() => !!document.querySelector('dialog.rs')?.contains(document.activeElement))).toBe(true);
 

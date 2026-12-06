@@ -3,9 +3,10 @@
 // тож чи був обмін під столом, не видно ні з чого: обидві гілки дають той самий публічний лог і ту саму проєкцію для всіх, крім того, хто міняв.
 import { GameError, type Ctx, type GameDef, type PlayerId } from '../types.ts';
 import {
-  action, chairsFor, CLAIM_MS, EARLY_FROM, FINE, GOAL, MASKS, MAX_SEATS, MIN_SEATS, SHOW_MS, START, turnsOf,
+  chairsFor, CLAIM_MS, EARLY_FROM, FINE, GOAL, MASKS, MAX_SEATS, MIN_SEATS, SHOW_MS, START, turnsOf,
   type Action, type Blocker, type Code, type LogEvent, type Mask, type Move, type Need, type OverReason, type Phase, type Purse, type Spot, type State, type View,
 } from './types.ts';
+import { action } from './action.ts';
 
 const PLAY: Phase[] = ['show', 'turn', 'under', 'claim', 'power'];
 /** Маски, що є в кожній партії: Лев дає дукати з банку, Кіт повертає скарбничку в гру. */

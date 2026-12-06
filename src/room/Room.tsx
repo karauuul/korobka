@@ -205,7 +205,7 @@ export function App() {
         </Suspense></Guard> : <Wait />}</div>
       </div>
       <ChatPanel room={room} me={me.id} session={session} />
-      <TableFx room={room} />
+      <TableFx />
       <StatusFx />
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}
       {picked && pick && <PlayerMenu key={picked.id} m={picked} room={room} me={me.id} acts={playerActionsOf(session.game, session.view, picked.id)}

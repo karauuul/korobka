@@ -189,8 +189,10 @@ function renderGuide(body: HTMLElement, tabs: HTMLElement, guide: GameGuide, opt
   const now = opts.view !== undefined && opts.me ? guide.now?.(opts.view, opts.me) ?? null : null;
   if (now) {
     const card = el('section', 'rs__now');
-    card.setAttribute('aria-live', 'polite');
-    card.append(el('span', 'rs__now-e', S.rulesNow), el('b', 'rs__now-h', nb(now.head)), el('p', 'rs__now-t', nb(now.text)));
+    const nh = el('b', 'rs__now-h', nb(now.head));
+    nh.id = 'rs-now-h';
+    card.setAttribute('aria-labelledby', nh.id);
+    card.append(el('span', 'rs__now-e', S.rulesNow), nh, el('p', 'rs__now-t', nb(now.text)));
     const qs = el('div', 'rs__now-q');
     for (const id of now.faq) { const b = ask(id); if (b) qs.append(b); }
     if (qs.childElementCount) card.append(qs);
@@ -203,12 +205,15 @@ function renderGuide(body: HTMLElement, tabs: HTMLElement, guide: GameGuide, opt
   query.setAttribute('aria-label', S.rulesSearch);
   query.enterKeyHint = 'search';
   query.autocomplete = 'off';
-  box.append(el('i', 'i i-search'), query);
+  const icon = el('i', 'i i-search');
+  icon.setAttribute('aria-hidden', 'true');
+  box.append(icon, query);
   // спершу найчастіші (topics), далі решта: список запитань сам і є змістом, окремих кнопок тем не треба
   const order = [...guide.topics.filter((id) => items.has(id)), ...guide.faq.map((f) => f.id).filter((id) => !guide.topics.includes(id))];
   const list = el('div', 'rs__faq');
   for (const id of order) list.append(items.get(id)!);
   const none = el('div', 'rs__none');
+  none.setAttribute('role', 'status');
   const all = el('button', 'btn btn--secondary btn--sm', S.rulesAll);
   all.type = 'button';
   all.addEventListener('click', () => { query.value = ''; filter(); query.focus(); });
@@ -249,9 +254,9 @@ function renderGuide(body: HTMLElement, tabs: HTMLElement, guide: GameGuide, opt
     if (user) body.scrollTop = 0;
   };
   tabs.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
-    const next = tabs.dataset.on === 'learn' ? 'find' : 'learn';
+    const next = e.key === 'Home' ? 'learn' : e.key === 'End' ? 'find' : tabs.dataset.on === 'learn' ? 'find' : 'learn';
     show(next, true);
     (next === 'learn' ? tl : tf).focus();
   });
@@ -276,8 +281,8 @@ function renderError(body: HTMLElement, retry: () => void) {
 /** Фокус-пастка усередині шторки: Tab і Shift+Tab ходять по колу між інтерактивними елементами та зоною прокрутки. */
 function trapFocus(e: KeyboardEvent, d: HTMLDialogElement) {
   if (e.key !== 'Tab') return;
-  const nodes = [...d.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
-    .filter((n) => !n.hidden && n.offsetParent !== null);
+  const nodes = [...d.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), summary, [tabindex]')]
+    .filter((n) => n.tabIndex >= 0 && !n.hidden && n.offsetParent !== null);   // неактивна вкладка tabindex -1: не зупинка Tab
   if (!nodes.length) return;
   const first = nodes[0], last = nodes[nodes.length - 1];
   if (e.shiftKey) {
@@ -294,12 +299,12 @@ function trapFocus(e: KeyboardEvent, d: HTMLDialogElement) {
 /** Драг униз для закриття bottom sheet на телефоні: за шапку завжди, за вміст коли прокручено в самий верх. */
 function attachSwipe(d: HTMLDialogElement, body: HTMLElement, onDragEnd: () => void) {
   let tracking = false, dragging = false, inHead = false;
-  let startX = 0, startY = 0, startT = 0, curY = 0, pid = -1;
+  let startX = 0, startY = 0, startT = 0, curY = 0, pid = -1, dragH = 300;   // висота раз на дотик: не міряти щоподії
 
   const setDrag = (y: number) => {
     curY = Math.max(0, y);
     d.style.transform = curY > 0 ? `translateY(${curY}px)` : '';
-    const ratio = Math.max(0, 1 - curY / Math.max(d.offsetHeight, 300));
+    const ratio = Math.max(0, 1 - curY / dragH);
     d.style.setProperty('--rs-bg', ratio.toFixed(3));
   };
 
@@ -322,6 +327,7 @@ function attachSwipe(d: HTMLDialogElement, body: HTMLElement, onDragEnd: () => v
     startY = e.clientY;
     startT = performance.now();
     curY = 0;
+    dragH = Math.max(d.offsetHeight, 300);
     pid = e.pointerId;
   });
 
@@ -392,8 +398,15 @@ export function setRulesTurn(on: boolean) {
   turnOn = on;
   const b = active?.querySelector<HTMLElement>('.rs__turn');
   if (!b) return;
-  b.hidden = !on;
-  if (on) A(b, [{ transform: 'scale(.4) rotate(-8deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: SPR });
+  const out = [{ transform: 'none', opacity: 1 }, { transform: 'scale(.4) rotate(-8deg)', opacity: 0 }];
+  if (on) {
+    b.hidden = false;
+    A(b, [...out].reverse(), { duration: 380, easing: SPR });
+    return;
+  }
+  const a = A(b, out, { duration: 180, easing: EIN, fill: 'forwards' });   // вихід дзеркалить вхід
+  const hide = () => { if (!turnOn) b.hidden = true; a?.cancel(); };
+  if (a) a.finished.then(hide, hide); else hide();
 }
 
 export function closeRulesSheet(fromY = 0) {

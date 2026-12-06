@@ -30,6 +30,9 @@
 /* те, що смуга накриває, ховається під нею (opacity), а сховане посилання не ловить тап крізь смугу */
 .bar>.logo,.mbar__id>:not(.conn){transition:opacity var(--d-base) var(--ease-out),visibility 0s}
 .bar.has-conn>.logo,.mbar__id.has-conn>.logo,.mbar__id.has-conn-off>:not(.conn){opacity:0;visibility:hidden;transition-delay:0s,var(--d-base)}
+/* телефон без зв’язку: «Немає зв’язку» ширша за знак і лягає й на книжку правил, гра однаково під inert */
+.mbar .rules-btn{transition:opacity var(--d-base) var(--ease-out),visibility 0s}
+.mbar.is-off .rules-btn{opacity:0;visibility:hidden;transition-delay:0s,var(--d-base)}
 [tabindex="-1"]:focus{outline:none}   /* заголовок нового екрана бере фокус програмно (кімната ↔ гра), обвідка там зайва */
 
 /* очікування першого знімка чи чанка гри: знак лише після 300 мс (spec v1 4.7 п. 9); після тапу «Грати» одразу */

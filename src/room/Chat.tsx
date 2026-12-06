@@ -1,7 +1,7 @@
 // Чат і реакції столу (decisions-log 2026-12-05): кнопка в шапці з лічильником непрочитаного, панель праворуч (від 1024, гра
 // посувається й дошку не закрито) чи шторка знизу (телефон, планшет), шар над столом: реакція злітає над фішкою того, хто її
 // кинув, повідомлення коротко спливає бульбашкою біля неї. Текст лише вузлами React, жодного innerHTML.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import type { GameId } from '../games/meta.ts';
 import { CHAT_RAW, REACTIONS, clipChat, type Status } from '../shared/chat.ts';
 import { keyAction } from '../shared/keys.ts';
@@ -9,9 +9,10 @@ import { A, EIN, EO, SPR, shake, still } from '../shared/motion.ts';
 import type { Avatar } from '../shared/avatar.ts';
 import type { ChatLine, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
-import { onFx, say, sendReact, setMine, setOpen, useChat, useStatuses, chatState } from './chat.ts';
+import { onFx, say, sendReact, setMine, setOpen, useChat, useChatOpen, useStatuses, chatState } from './chat.ts';
 import { watchingOf } from './games.ts';
 import { Sticker } from './Sticker.tsx';
+import { get } from './store.ts';
 import { Av, Nick, cls, useMedia } from './ui.tsx';
 import './chat.css';
 
@@ -53,6 +54,7 @@ function useViewport(on: boolean) {
 type Session = { game: GameId; view: unknown } | null;
 
 /** Панель чату: реакції, лог, поле. Живе завжди (чернетка не губиться), закрита лише виїжджає й стає inert. Enter шле, Esc закриває. */
+const PRESS: Keyframe[] = [{ transform: 'none' }, { transform: 'scale(1.22,.8)', offset: 0.25 }, { transform: 'scale(.9,1.14) translateY(-12%)', offset: 0.55 }, { transform: 'none' }];
 export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; session: Session }) {
   const { lines, open } = useChat();
   const side = useMedia(SIDE);
@@ -119,13 +121,15 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
       const i = '12345678'.indexOf(e.key);
       if (i < 0 || e.key.length !== 1) return;
       const t = e.target as HTMLElement | null;
-      if (t?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog')) return;
-      const b = ref.current?.querySelectorAll<HTMLElement>('.chat__e')[i];
-      if (b) tapReact(i, b); else sendReact(i);
+      if (t?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog') || document.querySelector('dialog:modal')) return;
+      const b = chatState().open ? ref.current?.querySelectorAll<HTMLElement>('.chat__e')[i] : undefined;
+      if (!b) return void sendReact(i);
+      if (!sendReact(i)) return void shake(b);
+      A(b.firstElementChild, PRESS, { duration: 320, easing: 'ease-out' });
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
-  });
+  }, []);
 
   useEffect(() => {
     if (!msg) return;
@@ -147,7 +151,7 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
   // натиск: наліпка в кнопці присідає й підстрибує; тротлінг: кнопка хитає головою
   const tapReact = (i: number, el: HTMLElement) => {
     if (!sendReact(i)) return void shake(el);
-    A(el.firstElementChild, [{ transform: 'none' }, { transform: 'scale(1.22,.8)', offset: 0.25 }, { transform: 'scale(.9,1.14) translateY(-12%)', offset: 0.55 }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
+    A(el.firstElementChild, PRESS, { duration: 320, easing: 'ease-out' });
   };
   const watcher = (id: UserId) => !!session && room.members.some((m) => m.id === id) && watchingOf(session.game, session.view, id);
 
@@ -224,16 +228,16 @@ const button = () => {
 /** Реакції й бульбашки: окремий шар поза .play (той inert і тьмяніє без зв’язку), без натисків. Кілька реакцій однієї людини
  *  розходяться віялом (SPREAD) і не лягають одна на одну; без видимої фішки реакція з міні-фішкою злітає з кнопки чату.
  *  Комбо: ту саму наліпку кидають за COMBO_MS (кілька людей чи одна серією), наступна більша з жетоном ×N і віялом іскор. */
-export function TableFx({ room }: { room: RoomView }) {
+export const TableFx = memo(function TableFx() {
   const [fly, setFly] = useState<Fly[]>([]);
-  const seq = useRef(0), members = useRef(room.members), combo = useRef(new Map<number, { at: number; n: number; burst: number }>());
-  members.current = room.members;
+  const seq = useRef(0), combo = useRef(new Map<number, { at: number; n: number; burst: number }>());
   useEffect(() => onFx((x) => {
+    if (document.hidden) return;   // згорнута вкладка: не копимо польоти, що вибухнуть усі разом при поверненні
     const by = x.t === 'react' ? x.by : x.line.by;
     if (x.t === 'line' && chatState().open) return;   // рядок і так видно в панелі
     const r = anchorOf(by), b = r ?? (x.t === 'react' ? button() : null);
     if (!b) return;
-    const av = x.t === 'line' ? x.line.avatar : members.current.find((m) => m.id === by)?.avatar;
+    const av = x.t === 'line' ? x.line.avatar : get().room?.members.find((m) => m.id === by)?.avatar;
     let n = 1, burst = false;
     if (x.t === 'react') {
       const now = performance.now(), c = combo.current.get(x.e);
@@ -257,13 +261,21 @@ export function TableFx({ room }: { room: RoomView }) {
       {fly.map((f) => (f.kind === 'react' ? <Pop key={f.k} f={f} done={done} /> : <Bubble key={f.k} f={f} done={done} />))}
     </div>
   );
-}
+});
 
 /** Реакція: наліпка вистрибує з присіданням, летить угору дугою з похитуванням і тане за 1.7 с, лише transform і opacity.
  *  З кнопки чату летить униз із фішкою. Комбо: більша, з жетоном ×N; перша в серії ще й розкидає іскри. */
 function Pop({ f, done }: { f: Fly; done: (k: number) => void }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
+    let dead = false;
+    const end = () => { if (!dead) done(f.k); };
+    if (still()) {   // без руху: наліпка з’являється, стоїть і гасне, а не блимає за 120 мс
+      const el = ref.current, fade = (k: Keyframe[]) => el?.animate(k, { duration: 160, fill: 'forwards' });
+      fade([{ opacity: 0 }, { opacity: 1 }]);
+      const t = setTimeout(() => { const o = fade([{ opacity: 1 }, { opacity: 0 }]); if (o) o.finished.then(end, end); else end(); }, REACT_MS - 160);
+      return () => { dead = true; clearTimeout(t); };
+    }
     const up = f.under ? 60 : -70, dx = f.dx, z = 1 + Math.min((f.combo ?? 1) - 1, 3) * 0.12;
     const a = A(ref.current, [
       { transform: `translate(${dx * 0.2}px, ${up * -0.1}px) scale(${0.3 * z}) rotate(-24deg)`, opacity: 0 },
@@ -273,9 +285,9 @@ function Pop({ f, done }: { f: Fly; done: (k: number) => void }) {
       { transform: `translate(${dx}px, ${up * 0.72}px) scale(${z}) rotate(-1deg)`, opacity: 1, offset: 0.74 },
       { transform: `translate(${dx * 1.15}px, ${up}px) scale(${0.72 * z}) rotate(8deg)`, opacity: 0 },
     ], { duration: REACT_MS, easing: 'cubic-bezier(.25,.6,.35,1)', fill: 'forwards' });
-    const end = () => done(f.k);
-    if (a) a.finished.then(end, end);
-    else { const t = setTimeout(end, REACT_MS); return () => clearTimeout(t); }
+    if (a) { a.finished.then(end, end); return () => { dead = true; a.cancel(); }; }
+    const t = setTimeout(end, REACT_MS);
+    return () => { dead = true; clearTimeout(t); };
   }, []);
   return (
     <span className={cls('tfx__at', f.av && 'tfx__at--who')} style={{ left: f.x, top: f.y } as CSSProperties}>
@@ -299,7 +311,7 @@ function Burst() {
         { transform: 'translate(0,0) scale(.4) rotate(0deg)', opacity: 1 },
         { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) scale(1) rotate(${i % 2 ? 90 : -90}deg)`, opacity: 1, offset: 0.6 },
         { transform: `translate(${Math.cos(a) * d * 1.2}px, ${Math.sin(a) * d * 1.2}px) scale(.2) rotate(${i % 2 ? 140 : -140}deg)`, opacity: 0 },
-      ], { duration: 550, easing: EO, fill: 'forwards' });
+      ], { duration: 550, easing: EO });   // після кінця іскру ховає CSS (opacity 0)
     });
   }, []);
   return <span ref={ref} className="tfx__burst">{Array.from({ length: 6 }, (_, i) => <i key={i} />)}</span>;
@@ -308,7 +320,7 @@ function Burst() {
 /** Бульбашка повідомлення над фішкою (під нею, якщо згори немає місця) у кольорі фішки автора, хвостиком до неї, ціла у вікні;
  *  вскакує пружинкою, 3.2 с, вихід дзеркалить вхід. Відкрили чат: згортається одразу (рядок уже в панелі, а стіл посунувся). */
 function Bubble({ f, done }: { f: Fly; done: (k: number) => void }) {
-  const ref = useRef<HTMLSpanElement>(null), { open } = useChat();
+  const ref = useRef<HTMLSpanElement>(null), open = useChatOpen();
   const [pos, setPos] = useState<{ left: number; top: number; below: boolean; tail: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -317,20 +329,21 @@ function Bubble({ f, done }: { f: Fly; done: (k: number) => void }) {
     const left = Math.round(Math.min(Math.max(8, f.x - w / 2), innerWidth - w - 8));
     setPos({ left, top: Math.round(below ? f.yb + 14 : f.y - h - 14), below, tail: Math.round(Math.min(Math.max(14, f.x - left), w - 14)) });
   }, []);
-  const out = useRef(false);
+  const out = useRef(false), dy = useRef(8);   // зсув у бік фішки: під нею бульбашка ховається вгору
   const leave = () => {
     if (out.current) return;
     out.current = true;
-    const el = ref.current;
-    const a = A(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(4px) scale(.6)', opacity: 0 }], { duration: 180, easing: EIN, fill: 'forwards' });
+    const a = A(ref.current, [{ transform: 'none', opacity: 1 }, { transform: `translateY(${dy.current}px) scale(.6)`, opacity: 0 }], { duration: 180, easing: EIN, fill: 'forwards' });
     if (a) a.finished.then(() => done(f.k), () => done(f.k));
     else done(f.k);
   };
-  useEffect(() => {
+  // вхід до першого кадру з позицією: інакше бульбашка на мить видна цілою, а тоді стрибає в 0
+  useLayoutEffect(() => {
     if (!pos) return;
-    A(ref.current, [{ transform: 'translateY(8px) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: SPR });
+    dy.current = pos.below ? -8 : 8;
+    const a = A(ref.current, [{ transform: `translateY(${dy.current}px) scale(.6)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: SPR });
     const t = setTimeout(leave, still() ? BUBBLE_MS : BUBBLE_MS - 180);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(t); if (!out.current) a?.cancel(); };
   }, [pos]);
   useEffect(() => { if (open && pos) leave(); }, [open, pos]);
   return (
@@ -354,15 +367,15 @@ function chipOf(id: UserId): DOMRect | null {
 
 /** Наліпки «читає правила» й «пише» над правим верхнім кутом фішки (decisions-log 2026-12-06). Фішки в іграх різні (Av кімнати,
  *  свої аватари ігор, місця Змовника), спільне в них лише data-who, тож шар над столом стежить за ними кадрами, поки є хоч один статус. */
-export function StatusFx() {
+export const StatusFx = memo(function StatusFx() {
   const st = useStatuses();
   const [shown, setShown] = useState<[UserId, Status, boolean][]>([]);   // [хто, що, іде геть]
   // новий статус одразу; знятий ще 260 мс доживає дзеркальним виходом
   useEffect(() => {
     setShown((cur) => {
       const next: [UserId, Status, boolean][] = [...st].map(([u, s]) => [u, s, false]);
-      for (const [u, s, gone] of cur) if (!st.has(u) && !gone) next.push([u, s, true]);
-      return next;
+      for (const [u, s] of cur) if (!st.has(u)) next.push([u, s, true]);   // хто вже виходить, доходить до кінця
+      return next.length || cur.length ? next : cur;
     });
   }, [st]);
   useEffect(() => {
@@ -371,17 +384,24 @@ export function StatusFx() {
     return () => clearTimeout(t);
   }, [shown]);
   const els = useRef(new Map<UserId, HTMLElement>());
+  const last = useRef(new WeakMap<HTMLElement, string>());
+  // фішки їздять анімаціями ігор без жодної події, тож стежимо щокадру; але спершу всі читання, потім лише змінені записи:
+  // кадр без руху не чіпає стилів і не змушує перераховувати розкладку
   useLayoutEffect(() => {
-    if (!shown.length) return;
+    if (!shown.length) return;   // новий бейдж стає на місце в тому ж кадрі, що й з’являється
     let raf = 0;
     const place = () => {
-      for (const [u, el] of els.current) {
-        const r = chipOf(u);
-        if (!r) { el.style.visibility = 'hidden'; continue; }
-        const b = Math.round(Math.min(24, Math.max(18, r.width * 0.42)));
+      const at = [...els.current].map(([u, el]) => [el, chipOf(u)] as const);
+      for (const [el, r] of at) {
+        const b = r && Math.round(Math.min(24, Math.max(18, r.width * 0.42)));
+        const key = r && b ? `${b} ${Math.round(r.right - b * 0.6)} ${Math.round(r.top - b * 0.45)}` : 'h';
+        if (last.current.get(el) === key) continue;
+        last.current.set(el, key);
+        if (key === 'h') { el.style.visibility = 'hidden'; continue; }
+        const [bb, x, y] = key.split(' ');
         el.style.visibility = '';
-        el.style.setProperty('--b', `${b}px`);
-        el.style.transform = `translate(${Math.round(r.right - b * 0.6)}px, ${Math.round(r.top - b * 0.45)}px)`;
+        el.style.setProperty('--b', `${bb}px`);
+        el.style.transform = `translate(${x}px, ${y}px)`;
       }
       raf = requestAnimationFrame(place);
     };
@@ -397,4 +417,4 @@ export function StatusFx() {
       ))}
     </div>
   );
-}
+});
