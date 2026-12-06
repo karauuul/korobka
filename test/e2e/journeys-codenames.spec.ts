@@ -46,13 +46,19 @@ test('Кодові імена: перезавантаження кожної р�
     await expect(c1.page.locator('.cn-board .tile[class*="k-"]')).toHaveCount(25);
     const c2 = cap(st().team === 'a' ? 'b' : 'a');
     for (const p of all.filter((x) => x !== c1 && x !== c2)) await expect(p.page.locator('.cn-board .tile[class*="k-"]')).toHaveCount(0);
-    const clue = async () => {
+    const clue = async (number = 1) => {
       const s = st(), c = cap(s.team), on = s.board.map((t) => t.word);
       const target = s.board.findIndex((t) => t.by === null && t.key === s.team);
-      await c.remote!.must({ type: 'clue', word: CLUES.find((x) => !on.includes(x))!, number: 1, targets: [target] });
+      await c.remote!.must({ type: 'clue', word: CLUES.find((x) => !on.includes(x))!, number, targets: [target] });
       return target;
     };
-    let target = await clue();
+    // підказка зі сторінки капітана після перезавантаження: задумана плитка, слово, «Надіслати»
+    const target = st().board.findIndex((t) => t.by === null && t.key === st().team);
+    await c1.page.locator('.cn-board .tile').nth(target).click();
+    await c1.page.locator('.cmp__word').fill(CLUES.find((x) => !st().board.some((t) => t.word === x))!);
+    await c1.page.locator('button.btn--primary', { hasText: /надіслати/i }).click();
+    await expect.poll(() => st().phase).toBe('guess');
+    expect(st().clues.at(-1)!.targets).toEqual([target]);
     await synced(w, id, all);
 
     // ---------- вхід посеред партії: Таня відгадує в меншій команді, ключа не бачить ----------
@@ -82,40 +88,41 @@ test('Кодові імена: перезавантаження кожної р�
     await expect(off.page.locator('.conn--off.is-on')).toBeVisible({ timeout: 10_000 });
     const t0 = st().turn;
     await by(guessers(st().team)[0].id).remote!.must({ type: 'endTurn', turn: t0 });
-    await clue();
+    await clue(3);   // чотири спроби: двоє одночасних відкриттів нижче хід не закривають
     await setOffline(off.page, false);
     await hide(ivan.page, false);
     await expect(off.page.locator('.conn--off.is-on')).toHaveCount(0, { timeout: 15_000 });
     await synced(w, id, all);
 
     // ---------- дві вкладки одного акаунта: обидві в грі, дія з однієї видна в іншій ----------
-    const tab2 = await olia.ctx.newPage();
-    watchPage(olia, tab2);
-    await enter(w, olia, id, tab2);
-    await synced(w, id, [olia.page, tab2]);
-    if (st().seats[olia.id]?.role === 'guesser' && st().seats[olia.id]?.team === st().team) {
-      const i = st().board.findIndex((t) => t.by === null);
-      await olia.remote!.must({ type: 'mark', card: i });
-      await expect(tab2.locator('.cn-board .tile').nth(i)).toHaveClass(/\bis-mine\b/);
-    }
+    expect(st().phase).toBe('guess');
+    const twin = guessers(st().team)[0];
+    const tab2 = await twin.ctx.newPage();
+    watchPage(twin, tab2);
+    await enter(w, twin, id, tab2);
+    await synced(w, id, [twin.page, tab2]);
+    const mark = st().board.findIndex((t) => t.by === null);
+    await twin.page.locator('.cn-board .tile').nth(mark).click();
+    await expect(tab2.locator('.cn-board .tile').nth(mark)).toHaveClass(/\bis-mine\b/);
     await tab2.close();
-    await synced(w, id, [olia]);
+    await synced(w, id, [twin]);
 
     // ---------- двоє тиснуть одночасно: дві різні плитки й «Завершити хід» разом ----------
     const gs = guessers(st().team);
     const free = st().board.map((t, i) => (t.by === null && t.key === st().team ? i : -1)).filter((i) => i >= 0);
     const turn = st().turn;
-    const res = await Promise.all(gs.map((g, k) => g.remote!.act({ type: 'reveal', card: free[k % free.length], turn })));
-    expect(res.filter((r) => r === null).length).toBeGreaterThan(0);
+    // кожен, хто відгадує, своєю плиткою, і перший ще раз ту саму зі сторінки (подвійний тап двома вкладками)
+    await Promise.all([...gs.map((g, k) => g.remote!.must({ type: 'reveal', card: free[k], turn })),
+      gs[0].page.locator('.cn-board .tile').nth(free[0]).click({ force: true })]);
     await synced(w, id, all);
-    if (st().phase === 'guess') {
-      const t2 = st().turn;
-      const ends = await Promise.all(guessers(st().team).map((g) => g.remote!.act({ type: 'endTurn', turn: t2 })));
-      expect(ends.filter((r) => r === null)).toHaveLength(1);
-      expect(ends.filter((r) => r !== null).every((r) => r === 'STALE' || r === 'PHASE')).toBe(true);
-    }
+    expect(st().board.filter((t) => t.by !== null)).toHaveLength(1 + gs.length);
+    expect(st().phase).toBe('guess');
+    const t2 = st().turn;
+    const ends = await Promise.all([...gs, gs[0]].map((g) => g.remote!.act({ type: 'endTurn', turn: t2 })));
+    expect(ends.filter((r) => r === null)).toHaveLength(1);
+    expect(ends.filter((r) => r !== null).every((r) => r === 'STALE' || r === 'PHASE')).toBe(true);
     await synced(w, id, all);
-    if (st().phase === 'clue') await clue();
+    await clue();
     await say(denys, 'посеред партії');
 
     // ---------- прибрати того, хто відгадує, посеред партії: його сторінка йде на головну й назад не пускає ----------
@@ -166,7 +173,7 @@ test('Кодові імена: перезавантаження кожної р�
     await say(back.find((p) => p !== ivan)!, 'інша гра');
 
     noLeaks(all);
-    await clean(back);
+    await clean(all);
   } finally {
     await w.close();
   }

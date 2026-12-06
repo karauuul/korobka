@@ -1,8 +1,10 @@
-// Подорож Змовника (бриф t3/journeys): 4 люди в браузерах. Перезавантаження ведучого й змовника посеред раунду, глядач посеред
-// раунду, «Пропустити» того, хто керує, навздогін за ходом гравця (застарілий, а не пропуск наступного), змовник іде, хтось
-// втрачає мережу під час голосу; повний стіл 8 і дев’ятий у лобі. Слово змовник і глядач не отримують жодним кадром.
+// Подорож Змовника (бриф t3/journeys): 5 за столом і глядач у браузерах. Перезавантаження ведучого й змовника посеред раунду
+// (змовник далі ходить зі сторінки), глядач посеред раунду, «Пропустити» навздогін за ходом гравця (застарілий, а не пропуск
+// наступного), той, за кого голосували, іде посеред голосування (голос знято, сторінка дає обрати знову), хтось без мережі
+// голосує зі сторінки після повернення, змовник іде; повний стіл 8 і дев’ятий. Слово змовник і глядач не отримують жодним кадром.
 import { expect, test } from '@playwright/test';
 import type { State } from '../../src/games/detective/types.ts';
+import { S } from '../../src/shared/strings/index.ts';
 import { closeContexts, setOffline } from './support.ts';
 import { bot, clean, enter, hide, makeRoom, neverSaw, noLeaks, person, remote, synced, truth, world, type Person } from './journeys-kit.ts';
 
@@ -11,13 +13,14 @@ test.afterEach(closeContexts);
 
 const WORDS = ['туман', 'перон', 'гірчиця', 'ліхтар', 'шепіт', 'кордон', 'пісок', 'вітрило'];
 
-test('Змовник: перезавантаження ведучого й змовника, глядач, пропуск навздогін, змовник іде, обрив під час голосу', async ({ browser }) => {
+test('Змовник: перезавантаження, глядач, пропуск навздогін, голос за того, хто пішов, обрив під час голосу, змовник іде', async ({ browser }) => {
   test.setTimeout(240_000);
   const w = await world();
   try {
-    const people = await Promise.all([['Іван', false], ['Оля', true], ['Марко', false], ['Денис', true], ['Таня', false]].map(([n, ph]) => person(browser, w, n as string, ph as boolean)));
-    const [ivan, , , , tania] = people;
-    let all: Person[] = people.slice(0, 4);
+    const people = await Promise.all([['Іван', false], ['Оля', true], ['Марко', false], ['Денис', true], ['Таня', false], ['Петро', true]]
+      .map(([n, ph]) => person(browser, w, n as string, ph as boolean)));
+    const [ivan, , , , , petro] = people;
+    let all: Person[] = people.slice(0, 5);
     const id = await makeRoom(w, ivan, 'detective');
     for (const p of all) await enter(w, p, id);
     for (const p of all) await remote(w, p, id);
@@ -33,7 +36,14 @@ test('Змовник: перезавантаження ведучого й зм�
       const s = st(), p = by(s.r!.queue[s.r!.qi]);
       await p.remote!.must({ type: 'playCard', card: s.hands[p.id][0], turn: s.turn });
     };
+    /** Голос зі сторінки: досьє того, кого звинувачують, далі кнопка дії. */
+    const accuse = async (p: Person, target: Person) => {
+      await p.page.locator(`button.dc-dos__pick[aria-label="${target.name}"]`).click();
+      await p.page.getByRole('button', { name: S.dcAccuse(target.name) }).click();
+      await expect.poll(() => st().r?.votes[p.id] ?? st().last?.votes[p.id]).toBe(target.id);
+    };
     await synced(w, id, all);
+    expect(st().seats).toHaveLength(5);
     await ivan.remote!.must({ type: 'length', value: 'short' });
     await ivan.remote!.must({ type: 'start' });
     await synced(w, id, all);
@@ -49,22 +59,29 @@ test('Змовник: перезавантаження ведучого й зм�
     const consp = by(st().r!.conspirator!);
     await expect(consp.page.locator('main[data-role]')).toHaveAttribute('data-role', 'conspirator');
 
-    // ---------- змовник перезавантажує посеред ходу: роль та сама, слова немає ----------
+    // ---------- змовник перезавантажує посеред ходу: роль та сама, слова немає, свою картку кладе зі сторінки ----------
     await consp.page.reload();
     await synced(w, id, [consp]);
     await expect(consp.page.locator('main[data-role]')).toHaveAttribute('data-role', 'conspirator');
     neverSaw(consp, [secret]);
+    while (st().r!.queue[st().r!.qi] !== consp.id) await playOne();
+    const plays = st().r!.plays.length;
+    await consp.page.locator('.dc-hand__pick').first().click();
+    await consp.page.getByRole('button', { name: S.dcPlay }).click();
+    await expect.poll(() => st().r!.plays.length).toBe(plays + 1);
+    expect(st().r!.plays.at(-1)!.by).toBe(consp.id);
 
     // ---------- глядач заходить посеред раунду: дивиться, слова не отримує ----------
-    await enter(w, tania, id);
-    await remote(w, tania, id);
-    await expect(tania.page.locator('main[data-role]')).toHaveAttribute('data-role', 'spectator');
-    expect(st().seats).not.toContain(tania.id);
-    neverSaw(tania, [secret]);
-    all = [...all, tania];
+    await enter(w, petro, id);
+    await remote(w, petro, id);
+    await expect(petro.page.locator('main[data-role]')).toHaveAttribute('data-role', 'spectator');
+    expect(st().seats).not.toContain(petro.id);
+    neverSaw(petro, [secret]);
+    all = [...all, petro];
 
     // ---------- «Пропустити» навздогін: гравець встиг покласти картку, пропуск застарів і наступного не чіпає ----------
-    const seen = st().turn, next = st().r!.queue[1];
+    expect(st().r!.qi).toBeLessThan(st().r!.queue.length - 2);
+    const seen = st().turn, next = st().r!.queue[st().r!.qi + 1];
     await playOne();
     expect(await ivan.remote!.act({ type: 'skip', turn: seen })).toBe('STALE');
     expect(st().r!.queue[st().r!.qi]).toBe(next);
@@ -73,27 +90,39 @@ test('Змовник: перезавантаження ведучого й зм�
     // ---------- схована вкладка ведучого, решта ходить ----------
     await hide(by(st().r!.ap).page, true);
     while (st().r!.qi < st().r!.queue.length - 1) await playOne();
-    await expect.poll(() => tania.frames.length).toBeGreaterThan(0);
-    const seenTill = tania.frames.length;
+    await expect.poll(() => petro.frames.length).toBeGreaterThan(0);
+    const seenTill = petro.frames.length;
     await playOne();
     await hide(by(st().r!.ap).page, false);
     await synced(w, id, all);
     expect(st().phase).toBe('discuss');
-    neverSaw(tania, [secret], 0, seenTill);   // до обговорення глядач слова не отримав; з обговорення воно відкрите
+    neverSaw(petro, [secret], 0, seenTill);   // до обговорення глядач слова не отримав; з обговорення воно відкрите
 
-    // ---------- голос: один втрачає мережу, решта голосує, після повернення він голосує сам ----------
+    // ---------- голосування: A звинувачує T зі сторінки, T іде, голос A знято, A обирає знову; off без мережі голосує після ----------
     await by(st().r!.ap).remote!.must({ type: 'toVote' });
     await synced(w, id, all);
-    const voters = st().r!.voters.map(by), off = voters[0];
+    const r = st().r!, x = by(r.conspirator!), voters = r.voters.map(by);
+    const T = voters.find((p) => p !== x)!, A = voters.find((p) => p !== x && p !== T)!, off = voters.find((p) => p !== T && p !== A)!;
     await setOffline(off.page, true);
-    for (const v of voters.slice(1)) await v.remote!.must({ type: 'vote', target: st().r!.voters.find((x) => x !== v.id)!, turn: st().turn });
+    await accuse(A, T);
+    for (const v of voters) if (v !== off && v !== A && v !== T) await v.remote!.must({ type: 'vote', target: v === x ? A.id : x.id, turn: st().turn });
+    expect((await T.remote!.send({ t: 'room.leave' })).ok).toBe(true);
+    await T.page.waitForURL(`${w.base}/`);
+    expect(T.errors).toEqual([]);
+    all = all.filter((p) => p !== T);
+    expect(st().phase).toBe('vote');
+    expect(Object.hasOwn(st().r!.votes, A.id)).toBe(false);
+    await expect(A.page.getByRole('button', { name: S.dcWhom })).toBeDisabled();
+    await accuse(A, x);
+    expect(st().phase).toBe('vote');
     await setOffline(off.page, false);
     await synced(w, id, all);
-    await off.remote!.must({ type: 'vote', target: st().r!.voters.find((x) => x !== off.id)!, turn: st().turn });
+    await accuse(off, off === x ? A : x);
     await synced(w, id, all);
     expect(st().phase).toBe('word');
+    expect(st().last!.votes[A.id]).toBe(x.id);
 
-    // ---------- змовник іде посеред раунду: раунд анулюється, гра йде далі ----------
+    // ---------- змовник іде посеред раунду: раунд анулюється (чи кінець, якщо замало), гра не стоїть ----------
     await word();
     const gone = by(st().r!.conspirator!);
     const ri = st().ri;
@@ -101,17 +130,17 @@ test('Змовник: перезавантаження ведучого й зм�
     await gone.page.waitForURL(`${w.base}/`);
     all = all.filter((p) => p !== gone);
     await synced(w, id, all);
-    expect(st().phase === 'word' || st().phase === 'over').toBe(true);
+    expect(['word', 'over']).toContain(st().phase);
     if (st().phase === 'word') expect(st().ri).toBe(ri);
 
-    // ---------- завершити, «Ще раз» з глядачем, що тепер сідає ----------
+    // ---------- завершити, «Ще раз»: глядач тепер сідає ----------
     const host = by(all[0].remote!.room!.hostId);
     if (st().phase !== 'over') await host.remote!.must({ type: 'endGame' });
     await host.remote!.must({ type: 'rematch' });
     await synced(w, id, all);
-    expect(st().seats).toContain(tania.id);
+    expect(st().seats).toContain(petro.id);
     noLeaks(people);
-    await clean(all);
+    await clean(people);
   } finally {
     await w.close();
   }

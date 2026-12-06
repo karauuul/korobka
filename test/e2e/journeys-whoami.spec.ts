@@ -3,6 +3,7 @@
 // Своєї картки не бачить жоден кадр сокета, ні сторінки, ні сирої вкладки.
 import { expect, test } from '@playwright/test';
 import type { State } from '../../src/games/whoami/types.ts';
+import { S } from '../../src/shared/strings/index.ts';
 import { closeContexts, setOffline } from './support.ts';
 import { bot, clean, enter, makeRoom, neverSaw, noLeaks, person, remote, synced, truth, world, type Person } from './journeys-kit.ts';
 
@@ -42,11 +43,16 @@ test('Хто я?: 3 гравці, свої картки, перезаванта�
     await asker.page.reload();
     await synced(w, id, all);
     const voter = all.find((p) => p !== asker)!, other = all.find((p) => p !== asker && p !== voter)!;
+    const q = st().q;
     await setOffline(voter.page, true);
-    await other.remote!.must({ type: 'vote', q: st().q, answer: 'no' });
+    await other.remote!.must({ type: 'vote', q, answer: 'no' });
     await setOffline(voter.page, false);
     await synced(w, id, all);
-    if (st().phase === 'play' && st().asker === asker.id) await asker.remote!.act({ type: 'next', q: st().q });
+    expect(st().q).toBe(q);   // 1 з 2 не більшість, а той, хто без мережі, повернувся в межах grace
+    // після повернення відповідає зі сторінки: голоси обох, питання закрито, «ні» передає хід
+    await voter.page.getByRole('button', { name: new RegExp(`^${S.whAnswer.no}`) }).click();
+    await expect.poll(() => st().q).toBe(q + 1);
+    expect(st().asker).not.toBe(asker.id);
     await synced(w, id, all);
 
     // ---------- вхід посеред партії: Денис сідає в кінець черги зі стандартною карткою ----------
@@ -73,8 +79,8 @@ test('Хто я?: 3 гравці, свої картки, перезаванта�
     const host = by(all.map((p) => p.id).find((pid) => pid === all[0].remote!.room!.hostId) ?? all[0].id);
     await host.remote!.must({ type: 'rematch' });
     await synced(w, id, all);
-    noLeaks(all);
-    await clean(all);
+    noLeaks([ivan, olia, marko, denys]);
+    await clean([ivan, olia, marko, denys]);
   } finally {
     await w.close();
   }

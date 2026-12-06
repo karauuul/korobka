@@ -1,15 +1,17 @@
-// Подорож Балу масок (бриф t3/journeys): 4 люди в браузерах і бот. Перезавантаження на показі й у свій хід, вікно заперечення
-// закривається за часом, навіть коли той, хто оголосив, сховав вкладку, а хтось без мережі; гравець іде посеред ходу (стілець),
-// глядач посеред балу, той, хто керує, іде назавжди під час оголошення. Лиць масок посеред балу не отримує жоден кадр.
+// Подорож Балу масок (бриф t3/journeys): рівно 4 за столом і глядач, усі в браузерах. Перезавантаження на показі й у свій хід
+// (далі «Готово» і «Підглянути» зі сторінки), вікно заперечення закривається за часом, коли той, хто оголосив, сховав вкладку,
+// а хтось без мережі, «Це я!» зі сторінки; гравець іде посеред свого ходу (стілець), глядач посеред балу, той, хто керує, іде
+// назавжди під час оголошення. Лиць масок посеред балу не отримує жоден кадр.
 import { expect, test } from '@playwright/test';
 import type { State } from '../../src/games/masks/types.ts';
+import { S } from '../../src/shared/strings/index.ts';
 import { closeContexts, setOffline } from './support.ts';
-import { bot, clean, enter, hide, makeRoom, noLeaks, person, remote, synced, truth, world, type Person } from './journeys-kit.ts';
+import { clean, enter, hide, makeRoom, noLeaks, person, remote, synced, truth, world, type Person } from './journeys-kit.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
 
-test('Бал масок: перезавантаження, вікно заперечення без двох, вихід посеред ходу, глядач, корона під час оголошення', async ({ browser }) => {
+test('Бал масок на 4: перезавантаження, вікно заперечення без двох, вихід посеред ходу, глядач, корона під час оголошення', async ({ browser }) => {
   test.setTimeout(240_000);
   const w = await world({ hostGrace: 2500 });
   try {
@@ -19,32 +21,34 @@ test('Бал масок: перезавантаження, вікно запер
     const id = await makeRoom(w, ivan, 'masks');
     for (const p of all) await enter(w, p, id);
     for (const p of all) await remote(w, p, id);
-    const b = await bot(w, 'Бот', id);
     const st = () => truth<State>(w, id);
-    const by = (pid: string) => people.find((p) => p.id === pid) ?? (pid === b.id ? null : undefined);
-    const rem = (pid: string) => by(pid)?.remote ?? b;
+    const by = (pid: string) => people.find((p) => p.id === pid)!;
+    const actor = () => by(st().seats[st().active]);
     await synced(w, id, all);
-    expect(st().seats).toHaveLength(5);
+    expect(st().seats).toHaveLength(4);
     await ivan.remote!.must({ type: 'clock', start: 22 });
     await ivan.remote!.must({ type: 'start' });
     await synced(w, id, all);
 
-    // ---------- показ: перезавантаження не губить показу, «Готово» від усіх ----------
+    // ---------- показ: перезавантаження не губить показу, «Готово» зі сторінки ----------
     await olia.page.reload();
     await synced(w, id, [olia]);
-    for (const p of st().seats) await rem(p).must({ type: 'ready' });
+    await olia.page.getByRole('button', { name: S.mkReady }).click();
+    await expect.poll(() => st().ready).toContain(olia.id);
+    for (const p of all) if (p !== olia) await p.remote!.must({ type: 'ready' });
     await synced(w, id, all);
     expect(st().phase).toBe('turn');
 
-    // ---------- той, чий хід, перезавантажує й підглядає; перше коло обмінами ----------
-    const actor = () => st().seats[st().active];
-    const a0 = by(actor());
-    if (a0) { await a0.page.reload(); await synced(w, id, [a0]); }
-    await rem(actor()).must({ type: 'peek', turn: st().turn });
-    while (st().phase === 'turn' && st().step < st().seats.length) {
-      const me = actor(), target = [...st().seats, ...st().chairs].find((x) => x !== me)!;
-      await rem(me).must({ type: 'under', turn: st().turn, target });
-      await rem(me).must({ type: 'swap', turn: st().turn, did: 0 });
+    // ---------- той, чий хід, перезавантажує й підглядає зі сторінки; перше коло обмінами без обміну ----------
+    const a0 = actor();
+    await a0.page.reload();
+    await synced(w, id, [a0]);
+    await a0.page.getByRole('button', { name: S.mkPeek }).click();
+    await expect.poll(() => st().step).toBe(1);
+    while (st().step < st().seats.length) {
+      const me = actor(), target = [...st().seats, ...st().chairs].find((x) => x !== me.id)!;
+      await me.remote!.must({ type: 'under', turn: st().turn, target });
+      await me.remote!.must({ type: 'swap', turn: st().turn, did: 0 });
     }
     await synced(w, id, all);
 
@@ -55,48 +59,53 @@ test('Бал масок: перезавантаження, вікно запер
     all = [...all, tania];
     await synced(w, id, all);
 
-    // ---------- оголошення: той, хто оголосив, ховає вкладку, один без мережі; вікно закривається за часом ----------
+    // ---------- оголошення: той, хто оголосив, ховає вкладку, один без мережі, один тисне «Це я!» зі сторінки; вікно за часом ----------
     const claimer = actor();
-    await rem(claimer).must({ type: 'claim', turn: st().turn, mask: st().masks[0] });
-    const cp = by(claimer);
-    if (cp) await hide(cp.page, true);
-    const offline = all.find((p) => p.id !== claimer && st().seats.includes(p.id) && p !== ivan)!;
+    await claimer.remote!.must({ type: 'claim', turn: st().turn, mask: st().masks[0] });
+    await hide(claimer.page, true);
+    const [rival, offline] = all.filter((p) => p !== claimer && st().seats.includes(p.id));
     await setOffline(offline.page, true);
+    await rival.page.getByRole('button', { name: S.mkItsMe }).click();
+    await expect.poll(() => st().claim?.answers[rival.id]).toBe(true);
     await expect.poll(() => st().phase, { timeout: 25_000 }).not.toBe('claim');
     await setOffline(offline.page, false);
-    if (cp) await hide(cp.page, false);
+    await hide(claimer.page, false);
     await synced(w, id, all);
+    if (st().phase === 'power') await by(w.srv.hub.live.get(id)!.host!).remote!.must({ type: 'skip', turn: st().turn });
+    await synced(w, id, all);
+    expect(st().phase).toBe('turn');
 
     // ---------- гравець іде посеред свого ходу: стілець з маскою, хід далі ----------
-    if (st().phase === 'power') await ivan.remote!.must({ type: 'skip', turn: st().turn });
+    if (actor() === ivan) await ivan.remote!.must({ type: 'peek', turn: st().turn });
+    const leaver = actor(), chairs = st().chairs.length;
+    expect((await leaver.remote!.send({ t: 'room.leave' })).ok).toBe(true);
+    await leaver.page.waitForURL(`${w.base}/`);
+    expect(leaver.errors).toEqual([]);
+    all = all.filter((p) => p !== leaver);
     await synced(w, id, all);
-    if (st().phase === 'turn') {
-      const leaver = all.find((p) => p.id === actor()) ?? all.find((p) => st().seats.includes(p.id) && p !== ivan)!;
-      const chairs = st().chairs.length;
-      expect((await leaver.remote!.send({ t: 'room.leave' })).ok).toBe(true);
-      await leaver.page.waitForURL(`${w.base}/`);
-      all = all.filter((p) => p !== leaver);
-      await synced(w, id, all);
-      if (st().phase !== 'over') expect(st().chairs.length).toBe(chairs + 1);
-    }
+    expect(st().phase).toBe('turn');
+    expect(st().chairs.length).toBe(chairs + 1);
+    expect(st().seats).toHaveLength(3);
 
-    // ---------- той, хто керує, іде назавжди під час оголошення: вікно однаково закривається, корона переходить ----------
-    if (st().phase === 'turn') await rem(actor()).must({ type: 'claim', turn: st().turn, mask: st().masks[1] });
+    // ---------- той, хто керує, іде назавжди під час оголошення: корона переходить, новий завершує бал ----------
+    await actor().remote!.must({ type: 'claim', turn: st().turn, mask: st().masks[1] });
     ivan.remote!.close();
     await ivan.page.close();
     all = all.filter((p) => p !== ivan);
-    await expect.poll(() => st().phase, { timeout: 25_000 }).not.toBe('claim');
     const heir = all[0];
     await heir.remote!.until((r) => r.hostId !== ivan.id, 'корона пішла від Івана');
-    const hostId = heir.remote!.room!.hostId;
-    const host = all.find((p) => p.id === hostId)?.remote ?? b;
-    if (st().phase !== 'over') await host.must({ type: 'endGame' });
+    const host = by(heir.remote!.room!.hostId);
+    // закрита вкладка не вихід, а власника не прибрати: Іван сидить, і новий хост сам завершує бал
+    expect(st().seats).toContain(ivan.id);
+    expect((await host.remote!.send({ t: 'room.kick', user: ivan.id })).ok).toBe(false);
+    await host.remote!.must({ type: 'endGame' });
+    expect(st().phase).toBe('over');
     await synced(w, id, all);
-    await host.must({ type: 'rematch' });
+    await host.remote!.must({ type: 'rematch' });
     await synced(w, id, all);
+    expect(st().phase).toBe('setup');
     noLeaks(people);
-    await clean(all);
-    b.close();
+    await clean(people);
   } finally {
     await w.close();
   }
