@@ -988,7 +988,13 @@ function join(v: string, id: string) {
 }
 /** Мертве посилання: сервер шле /r/<id> на /?gone=; старе цифрове посилання показує свої цифри червоними, нове лише «Кімната закрита». */
 function gone() {
-  const g = boot.gone ?? new URLSearchParams(location.search).get('gone');
+  const q = new URLSearchParams(location.search);
+  if (q.get('out') === '1') {
+    history.replaceState(null, '', '/');
+    if (!inRoom()) st.err = S.kickedOut;   // прибрали з кімнати: над порожніми клавішами коду, кнопка лишається «Створити кімнату»
+    return;
+  }
+  const g = boot.gone ?? q.get('gone');
   if (g === null || g === undefined || (g && !isCode(g)) || inRoom()) return;
   st.digits = g;
   st.err = S.codeClosed;
