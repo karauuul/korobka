@@ -4,12 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import type { GameProps } from '../../room/game-props.ts';
 import { GamePick } from '../../room/pick.tsx';
 import { Av, InviteMore, Live, Nick, PHONE, Who, anchorOf, cls, useMedia } from '../../room/ui.tsx';
+import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
 import { upperEm } from '../../shared/fit.ts';
 import { pickup } from '../../shared/fly.ts';
 import { A, EO, SOFT, still } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useSure } from '../../shared/sure.ts';
-import { openRules, plainClick } from '../../shared/rules.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { fresh, lastN } from './events.ts';
@@ -92,13 +92,6 @@ function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit,
   );
 }
 
-const Rules = () => (
-  <a className="btn btn--quiet btn--sm" href="/rules/whoami" aria-label={S.rulesAria('whoami')}
-    onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules('whoami', e.currentTarget); }}>
-    <i className="i i-rules" />{S.rules}
-  </a>
-);
-
 /** Слова на віялі з обраного набору; свої слова: олівець на картках, бо слова ще ніхто не написав. */
 const FAN: Record<Deck, [string, string] | null> = { world: ['ЙОДА', 'ФРОДО'], ua: ['МАВКА', 'ЕНЕЙ'], animals: ['КІТ', 'ЛЕВ'], things: ['ЧАЙНИК', 'ЛОЖКА'], own: null };
 /** Обкладинка: віяло з трьох карток, середня сорочкою (моя). Новий набір: бічні картки перевертаються з новими словами. */
@@ -116,9 +109,7 @@ const Art = ({ deck }: { deck: Deck }) => {
 const Err = ({ text }: { text: string | null }) => <p className="wh-err" role="status">{text}</p>;
 
 /** Хто вирішує: фішка того, хто керує, і підпис. */
-const Hold = ({ m, text }: { m: MemberView | undefined; text: string }) => m
-  ? <span className="hold"><Who a={m.avatar} host name={m.name} /><span className="hold__t">{text} <b>{m.name}</b></span></span>
-  : null;
+const Wait = ({ m, text }: { m: MemberView | undefined; text: string }) => m ? <Hold av={<Who a={m.avatar} host name={m.name} />} text={text} name={m.name} /> : null;
 
 /* ---------- підготовка: це кімната ---------- */
 
@@ -146,6 +137,7 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
   const host = who(room.hostId);
   const seats = v.seats.map((p) => who(p)).filter((m) => !!m);
   const watchers = room.members.filter((m) => m.online && !v.seats.includes(m.id));
+  const me_ = who(me);
   // стіл на старті: усі, хто справді на зв’язку (сидять, далі глядачі), до MAX; так само рахує сервер (begin)
   const ready = Math.min(MAX, room.members.filter((m) => m.live).length);
   const short = MIN - ready;
@@ -155,18 +147,11 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
     </button>
   );
   const side = peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} />
-    : short > 0 ? <InviteMore id={room.id} need={short} /> : isHost ? start : <Hold m={host} text={S.whStarts} />;
+    : short > 0 ? <InviteMore id={room.id} need={short} /> : isHost ? start : <Wait m={host} text={S.whStarts} />;
   const phone = useMedia(PHONE);
-  // колоди в доці лише від 1024: на 768 п’ять фішок і «Запросити +2» не вміщаються в один рядок (WebKit, аудит 06.12)
-  const deckUp = useMedia('(max-width: 1023px)');
-  const decks = (
-    <div className="wh-decks" role="radiogroup" aria-label={S.whDecks}>
-      {DECKS.map((d) => (
-        <button key={d} type="button" role="radio" aria-checked={v.deck === d} className={cls('wh-deck', v.deck === d && 'is-on')}
-          disabled={!isHost || ro} onClick={() => v.deck !== d && act({ type: 'deck', deck: d })}>{d === 'own' && <i className="i i-edit" />}{S.whDeck[d]}</button>
-      ))}
-    </div>
-  );
+  // набір слів: той, хто керує, обирає в рядку налаштувань; решта бачить обраний серед фактів
+  const setup = isHost && !ro;
+  const deckText = (d: Deck) => <>{d === 'own' && <i className="i i-edit" />}{S.whDeck[d]}</>;
   const player = (m: MemberView) => <Player key={m.id} m={m} me={m.id === me} host={m.id === room.hostId} onPick={pick ? (el) => pick(m.id, anchorOf(el)) : undefined} />;
   // десктоп: гравці з обох боків віяла, як команди навколо поля Кодових імен; телефон: двома колонками під віялом
   const half = Math.ceil(seats.length / 2);
@@ -174,13 +159,8 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
     <main className="wh wh-lobby" data-game="whoami" data-phase={ro ? 'peek' : 'setup'} data-n={seats.length}>
       <section className="wh-band" aria-labelledby="wh-title">
         <div className="gtitle"><h1 className="wh-title" id="wh-title" tabIndex={-1}>{GAMES.whoami.title}</h1><GamePick game="whoami" host={isHost && !ro} /></div>
-        <div className="meta">
-          <span><i className="i i-users" />{S.gamePlayers('whoami')}</span>
-          <span><i className="i i-clock" />{S.minutes('whoami')}</span>
-          {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
-          <Rules />
-        </div>
-        {deckUp && decks}
+        <Facts game="whoami" watchers={watchers.length}>{!setup && <Fact icon="words" label={`${S.whDecks}: ${S.whDeck[v.deck]}`}>{S.whDeck[v.deck]}</Fact>}</Facts>
+        {setup && <Setup><Seg className="wh-decks" label={S.whDecks} items={DECKS} value={v.deck} text={deckText} onPick={(d) => act({ type: 'deck', deck: d })} /></Setup>}
         <Err text={err} />
       </section>
       <div className="wh-stage">
@@ -193,7 +173,8 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
           {watchers.map((m) => <li key={m.id}><Av a={m.avatar} me={m.id === me} /><span><Nick name={m.name} /></span></li>)}
         </ul>
       )}
-      <footer className="wh-dock"><div className="wh-dock__in">{!deckUp && decks}{side}</div></footer>
+      <LobbyDock className="wh-ldock" phone={phone} me={me_ && !phone && <Me av={<Av a={me_.avatar} />} head={v.seats.includes(me) ? S.seated : S.watchingMe} />} end={side} />
+      {phone && <PhoneDock>{side}</PhoneDock>}
     </main>
   );
 }

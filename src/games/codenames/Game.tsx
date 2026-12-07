@@ -10,10 +10,10 @@ import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
 import { GamePick } from '../../room/pick.tsx';
-import { InviteMore, Live, Nick, SoonTile, anchorOf, lightDismiss, menuable, roomShort, softCancel, vtAv, type Anchor } from '../../room/ui.tsx';
+import { InviteMore, Live, Nick, SoonTile, anchorOf, cls, lightDismiss, menuable, roomShort, softCancel, vtAv, type Anchor } from '../../room/ui.tsx';
+import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { play } from '../../shared/audio.ts';
-import { openRules, plainClick } from '../../shared/rules.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
@@ -126,13 +126,6 @@ function Countdown({ deadline, skew }: { deadline: number; skew: number }) {
   }, [deadline, skew]);
   return <span className={`turn__t num${sec === 0 ? ' is-out' : ''}`} role="timer">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</span>;
 }
-
-const Rules = () => (
-  <a className="btn btn--quiet btn--sm" href="/rules/codenames" aria-label={S.rulesAria('codenames')}
-    onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules('codenames', e.currentTarget); }}>
-    <i className="i i-rules" />{S.rules}
-  </a>
-);
 
 // арт гри в тонах ключа (agent/design/v6 ART_KEY): це не справжній ключ, гру ще не роздано
 const ART = [...'.b...a..b...k.a.ab...a..b'].map((c) => (c === '.' ? '' : c));
@@ -288,22 +281,21 @@ function Lobby(c: Ctx) {
     </button>
   );
   // таймер ходу: той, хто керує, обирає в підготовці; решта бачить обране як факт
-  const timer = isHost && !ro
-    ? <span className="seg" role="radiogroup" aria-label={S.cnTimer}><i className="i i-timer" aria-hidden="true" />{TIMERS.map((t) => (
-        <button key={t} type="button" role="radio" aria-checked={v.timer === t} className={v.timer === t ? 'is-on' : undefined} onClick={() => act({ type: 'timer', sec: t })}>{t ? S.cnSec(t) : S.cnTimerOff}</button>
-      ))}</span>
-    : v.timer > 0 && <span role="img" aria-label={`${S.cnTimer}: ${S.cnSec(v.timer)}`}><i className="i i-timer" />{S.cnSec(v.timer)}</span>;
+  const setup = isHost && !ro;
+  const timer = setup
+    ? <Seg label={S.cnTimer} icon="timer" items={TIMERS} value={v.timer} text={(t) => (t ? S.cnSec(t) : S.cnTimerOff)} onPick={(t) => act({ type: 'timer', sec: t })} />
+    : v.timer > 0 && <Fact icon="timer" label={`${S.cnTimer}: ${S.cnSec(v.timer)}`}>{S.cnSec(v.timer)}</Fact>;
   // людей у кімнаті бракує: головна дія кличе друзів, а не вимкнена кнопка
   const more = roomShort(room, MIN), invite = more > 0 && <InviteMore id={room.id} need={more} />;
-  const wait = host && <span className="starts"><i className="spark spark--load" aria-hidden="true" /><span>{S.cnStarts} <b>{host.name}</b></span></span>;
+  const wait = host && <Hold av={<Badged m={host} host />} text={S.cnStarts} name={host.name} />;
   // моя роль і що з нею можна зробити самому (дії seat): підказувати, якщо місце вільне, відгадувати, перейти, дивитися
   const my = v.me, myCap = my ? captainOf(v, my.team) : undefined;
   const canSwitch = !!my && teamOf(v, other(my.team)).length < TEAM_MAX;
   const roleActs = my && !ro && <>
     {my.role === 'captain'
       ? <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', team: my.team, role: 'guesser' })}>{S.cnBeGuesser}</button>
-      : !myCap && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', team: my.team, role: 'captain' })}>{!phone && <i className="i i-eye" />}{S.cnBeCaptain}</button>}
-    {canSwitch && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', team: other(my.team), role: 'guesser' })}>{!phone && <i className="i i-swap" />}{S.cnSwitchTeam}</button>}
+      : !myCap && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', team: my.team, role: 'captain' })}><i className="i i-eye" />{S.cnBeCaptain}</button>}
+    {canSwitch && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', team: other(my.team), role: 'guesser' })}><i className="i i-swap" />{S.cnSwitchTeam}</button>}
     <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', team: null })}>{S.cnWatch}</button>
   </>;
 
@@ -312,15 +304,11 @@ function Lobby(c: Ctx) {
     <main className={`launch${watchers.length ? '' : ' no-watch'}${showGames ? '' : ' no-games'}`} data-game="codenames" data-phase={ro ? 'peek' : 'setup'} ref={root}>
       <section className="band" aria-labelledby="cn-title">
         <div className="gtitle"><h1 className="band__title" id="cn-title" tabIndex={-1}>{GAMES.codenames.title}</h1><GamePick game="codenames" host={isHost && !ro} /></div>
-        <div className="meta">
-          <span><i className="i i-users" />{S.gamePlayers('codenames')}</span>
-          <span><i className="i i-clock" />{S.cnMinutes(GAMES.codenames.minutes)}</span>
-          {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
+        <Facts game="codenames" watchers={watchers.length}>
           {own.length > 0 && <span className="cn-own-n"><i className="i i-words" />{S.cnOwnN(own.length)}</span>}
-          <Rules />
-          {timer}
-          {!phone && words}
-        </div>
+          {!setup && timer}
+        </Facts>
+        {setup && <Setup>{timer}{words}</Setup>}
         {(err ?? c.notice) && <p className="cn-err" role="status">{err ?? c.notice}</p>}
       </section>
       {/* ігри, що будуть: видно, що вибір є; обрана гра це сама кімната */}
@@ -344,21 +332,16 @@ function Lobby(c: Ctx) {
       )}
 
       {/* док: ліворуч моя роль з діями, праворуч запуск (у того, хто керує) або хто починає */}
-      <footer className="lob-dock">
-        {mine && <div className={`role${my ? ` is-${my.team}` : ''}`}>
-          <Badged m={mine} capt={my?.role === 'captain'} />
-          <span className="role__t">{my ? <><b>{S.cnTeam[my.team]}</b><span>{S.cnRole[my.role]}</span></> : <span>{S.cnRole.none}</span>}</span>
-        </div>}
-        {roleActs}
-        {phone && words}
-        {!phone && <><span className="lob-dock__sp" />{peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : invite || (isHost ? <>{shuffle}{start}</> : wait)}</>}
-      </footer>
+      <LobbyDock className="lob-dock" phone={phone} acts={roleActs}
+        me={mine && <Me className={cls('role', my && `is-${my.team}`)} av={<Badged m={mine} capt={my?.role === 'captain'} />}
+          head={my ? S.cnTeam[my.team] : S.cnRole.none} sub={my && S.cnRole[my.role]} />}
+        end={peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : invite || (isHost ? <>{shuffle}{start}</> : wait)} />
 
       {phone && (
-        <div className="dock"><div className="dock__in">
+        <PhoneDock>
           {peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} />
-            : invite || (isHost ? <>{shuffle}{start}</> : host && <span className="hold"><Badged m={host} host /><span className="hold__t">{S.cnStarts} {host.name}</span></span>)}
-        </div></div>
+            : invite || (isHost ? <>{shuffle}{start}</> : wait)}
+        </PhoneDock>
       )}
       {panel && isHost && <OwnWords words={own} act={act} sealed={c.sealed} onClose={() => setPanel(false)} />}
     </main>

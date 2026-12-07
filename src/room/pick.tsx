@@ -12,7 +12,7 @@ export function GamePick({ game, host }: { game: GameId; host: boolean }) {
   if (!host || PLAYABLE.length < 2) return null;
   return (
     <>
-      <button className="btn btn--ghost btn--icon gpick" type="button" aria-haspopup="dialog" aria-label={S.games} onClick={() => setOpen(true)}><i className="i i-down" /></button>
+      <button className="btn btn--quiet btn--icon gpick" type="button" aria-haspopup="dialog" aria-label={S.games} onClick={() => setOpen(true)}><i className="i i-down" /></button>
       {open && <Menu game={game} onClose={() => setOpen(false)} />}
     </>
   );

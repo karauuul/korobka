@@ -108,19 +108,19 @@ const spill = (p: Page, sel: string) => p.locator(sel).evaluate((b) => {
 test('тісний телефон: док Змовника вміщає дії, пігулка ходу не лягає на чат', async ({ browser }) => {
   test.setTimeout(120_000);
   const dc = await table(browser, 1, 'detective', { width: 320, height: 640 });
-  await expect(dc.host.locator('.dc-dock .btn--more')).toBeVisible();
+  await expect(dc.host.locator('.dc-lobby .dock .btn--more')).toBeVisible();
   await expect(dc.host.locator('.dc-band .gpick'), 'зі Змовника можна змінити гру, як з інших лобі').toBeVisible();
-  expect(await spill(dc.host, '.dc-dock .btn--more')).toBe(false);
+  expect(await spill(dc.host, '.dc-lobby .dock .btn--more')).toBe(false);
   for (let i = 1; i < 4; i++) {
     const g = await (await browser.newContext({ viewport: { width: 320, height: 640 } })).newPage();
     await g.goto(dc.host.url()); await g.fill('#nick', NAMES[i]); await g.getByRole('button', { name: 'Увійти' }).click();
     await expect(g.locator('.play main')).toBeVisible();
     dc.guests.push(g);
   }
-  const start = dc.host.locator('.dc-dock .btn--primary');
+  const start = dc.host.locator('.dc-lobby .dock .btn--primary');
   await expect(start).toHaveText(S.dcStart);
-  expect(await spill(dc.host, '.dc-dock .btn--primary')).toBe(false);
-  const hold = await dc.guests[0].locator('.dc-dock .hold__t').evaluate((e) => e.scrollWidth <= e.clientWidth);
+  expect(await spill(dc.host, '.dc-lobby .dock .btn--primary')).toBe(false);
+  const hold = await dc.guests[0].locator('.dc-lobby .dock .hold__t').evaluate((e) => e.scrollWidth <= e.clientWidth);
   expect(hold, '«Запускає Іван» без трьох крапок на 320').toBe(true);
 
   const cn = await table(browser, 4, 'codenames', { width: 360, height: 700 });

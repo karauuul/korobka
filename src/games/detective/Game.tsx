@@ -4,13 +4,13 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import type { GameProps } from '../../room/game-props.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { GamePick } from '../../room/pick.tsx';
-import { InviteMore, Live, Nick, anchorOf, menuable, roomShort, vtAv, type Anchor } from '../../room/ui.tsx';
+import { InviteMore, Live, Nick, PHONE, anchorOf, menuable, roomShort, useMedia, vtAv, type Anchor } from '../../room/ui.tsx';
+import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
 import { useGlow } from '../../shared/attention.ts';
 import { upperEm } from '../../shared/fit.ts';
 import { calm, cssVar, motion } from '../../shared/flip.ts';
 import { pickup } from '../../shared/fly.ts';
 import { A, EIN } from '../../shared/motion.ts';
-import { openRules, plainClick } from '../../shared/rules.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { blockers } from './blockers.ts';
@@ -72,12 +72,6 @@ function Av({ m, me, sm }: { m: MemberView; me?: boolean; sm?: boolean }) {
     data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} aria-hidden="true" />;
 }
 
-const Rules = () => (
-  <a className="btn btn--quiet btn--sm" href="/rules/detective" aria-label={S.rulesAria('detective')}
-    onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules('detective', e.currentTarget); }}>
-    <i className="i i-rules" />{S.rules}
-  </a>
-);
 
 /**
  * Картка: лице WebP 2:3 або сорочка (вино з бурштиновим колом і паперовим обідком). Лице показується лише після decode(),
@@ -231,6 +225,8 @@ function Envelope({ v }: { v: View }) {
 
 /* ---------- лобі ---------- */
 
+const LENGTHS = ['standard', 'short'] as const;
+
 function Lobby(c: Ctx) {
   const { v, room, me, act, who, peek, pick, err } = c;
   const ro = v.phase !== 'setup';
@@ -248,32 +244,26 @@ function Lobby(c: Ctx) {
   const more = roomShort(room, MIN);   // людей у кімнаті бракує: головна дія кличе друзів
 
   const start = <button className="btn btn--primary" type="button" disabled={!!block} onClick={() => act({ type: 'start' })}>{!block && <i className="i i-play" />}{label}</button>;
-  const shuffle = <button className="btn btn--quiet btn--icon" type="button" aria-label={S.dcShuffle} title={S.dcShuffle} onClick={() => act({ type: 'shuffleSeats' })}><i className="i i-shuffle" /></button>;
+  const phone = useMedia(PHONE);
+  // як у Кодових іменах: на десктопі з підписом, у доці телефона лише знак поруч із «Почати»
+  const shuffle = <button className={`btn btn--quiet${phone ? ' btn--icon' : ''}`} type="button" aria-label={S.dcShuffle} onClick={() => act({ type: 'shuffleSeats' })}><i className="i i-shuffle" />{!phone && S.dcShuffle}</button>;
   // «Сісти» живе лише на вільному місці за столом (скрін власника 06.12: те саме «Сісти» стояло і в плитці, і в доці); у доці лише «Дивитися»
   const sit = !seated && !ro && v.seats.length < MAX;
   const mine = !ro && seated && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', on: false })}>{S.dcWatch}</button>;
+  const me_ = who(me);
+  const lead = peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} />
+    : more > 0 ? <InviteMore id={room.id} need={more} /> : isHost ? <>{shuffle}{start}</> : host && <Hold av={<Av m={host} sm />} text={S.dcStarts} name={host.name} />;
 
   return (
     <main className="dc dc-lobby" data-game="detective" data-phase={ro ? 'peek' : 'setup'}>
       <section className="dc-band" aria-labelledby="dc-title">
         <div className="gtitle"><h1 className="dc-band__t" id="dc-title" tabIndex={-1}>{GAMES.detective.title}</h1><GamePick game="detective" host={isHost && !ro} /></div>
-        <div className="meta">
-          <span><i className="i i-users" />{S.gamePlayers('detective')}</span>
-          <span><i className="i i-clock" />{S.cnMinutes(GAMES.detective.minutes)}</span>
-          {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
-          <Rules />
-        </div>
-        <div className="dc-len">
-          {isHost && !ro
-            ? <span className="dc-seg" role="radiogroup" aria-label={S.dcLength}>
-                {(['standard', 'short'] as const).map((l) => (
-                  <button key={l} type="button" role="radio" aria-checked={v.length === l} className={v.length === l ? 'is-on' : undefined}
-                    onClick={() => act({ type: 'length', value: l })}>{l === 'standard' ? S.dcStandard : S.dcShort}</button>
-                ))}
-              </span>
-            : <span className="dc-len__v">{v.length === 'standard' ? S.dcStandard : S.dcShort}</span>}
-          <span className="dc-len__n">{S.dcRounds(rounds)}</span>
-        </div>
+        <Facts game="detective" watchers={watchers.length}>
+          <Fact icon="retry"><span className="dc-len__n">{S.dcRounds(rounds)}</span></Fact>
+        </Facts>
+        {isHost && !ro && <Setup>
+          <Seg label={S.dcLength} items={LENGTHS} value={v.length} text={(l) => (l === 'standard' ? S.dcStandard : S.dcShort)} onPick={(l) => act({ type: 'length', value: l })} />
+        </Setup>}
         {(err ?? c.notice) && <p className="dc-err" role="status">{err ?? c.notice}</p>}
       </section>
 
@@ -318,16 +308,9 @@ function Lobby(c: Ctx) {
         )}
       </section>
 
-      <footer className="dock dc-dock">
-        <div className="dock__in">
-          {peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} />
-            : <>
-                {mine}
-                <span className="dc-sp" />
-                {more > 0 ? <InviteMore id={room.id} need={more} /> : isHost ? <>{shuffle}{start}</> : host && <span className="hold"><Av m={host} sm /><span className="hold__t">{S.dcStarts} {host.name}</span></span>}
-              </>}
-        </div>
-      </footer>
+      <LobbyDock className="dc-dock" phone={phone} acts={mine}
+        me={me_ && !phone && <Me av={<Av m={me_} />} head={seated ? S.seated : S.watchingMe} />} end={lead} />
+      {phone && <PhoneDock>{lead}</PhoneDock>}
     </main>
   );
 }
