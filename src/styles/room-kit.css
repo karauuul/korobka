@@ -55,7 +55,6 @@
 
 /* ---------- кнопки ---------- */
 /* другорядна: легка випукла кнопка (світліший верх обідка й грань 2 px смугою знизу), розмір коробки той самий */
-.btn--ghost{background:none;border-color:transparent;color:var(--t2);box-shadow:none}
 /* головна дія: лице над гранню кольору дії. Обидва шари псевдоелементами під вмістом, тож розмітка кнопки не міняється;
    грань звисає на --eh нижче коробки кнопки, сусідні кнопки рівняються по лицях */
 .btn--primary{--eh:3px;position:relative;isolation:isolate;padding:0 24px;gap:10px;color:var(--on-action);font:700 20px/1 var(--font-body);letter-spacing:-.01em}
@@ -182,7 +181,7 @@
 .app:has(.btn--more) .bar .invite>.btn{display:none}
 .app:has(.btn--more) .bar .invite .code-inline{border-left:0}
 .me-chip{position:relative;height:40px;flex:none;border-radius:10px;display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;
-  font:600 15px/1 var(--font-body);white-space:nowrap;max-width:260px}
+  font:600 15px/1 var(--font-body);white-space:nowrap;max-width:260px;background:rgb(255 255 255/.075)}   /* профіль натискається: плашка тихої дії */
 .me-chip .av{--size:28px}
 .me-chip__t{display:flex;align-items:center;gap:6px;min-width:0}
 .me-chip__t b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
@@ -191,7 +190,7 @@
 /* уся фішка профілю це кнопка: вона лежить прозорою поверх */
 .me-chip .btn{position:absolute;inset:0;width:auto;min-width:0;height:auto;border-radius:inherit;background:none;border:0;box-shadow:none}
 .me-chip .btn .i{display:none}
-@media (hover:hover){.me-chip:hover{background-color:rgb(255 255 255/.06)}}
+@media (hover:hover){.me-chip:hover{background-color:rgb(255 255 255/.12)}}
 /* у грі шапка компактна: знак, «← Кімната», корона, звук і фішка профілю з роллю; склад стоїть у рейках команд, меню гравця в короні */
 .app--game .bar>.logo{margin-right:8px}
 .app--game .invite{display:none}
@@ -220,9 +219,70 @@
 
 /* ---------- факти гри, картки ігор, стан того, хто керує ---------- */
 /* ---------- сцена обраної гри (кімната до запуску) ---------- */
-.meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 20px;font:500 15px/1 var(--font-body);color:var(--t2)}
+.meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 20px;min-height:36px;font:500 15px/1 var(--font-body);color:var(--t2)}
 .meta>span{display:inline-flex;align-items:center;gap:8px}
 .meta .i{--s:18px;color:var(--t3)}
+/* «Правила» серед фактів: мала плашка, на відстані від останнього факту, щоб не читалась ще одним фактом */
+.meta>.btn{--h:36px;padding:0 12px 0 10px;gap:6px;margin-left:4px}
+.meta>.btn .i{--s:16px}
+
+/* ---------- лобі: налаштування того, хто керує, і док (room/lobby.tsx; однакові в усіх іграх) ---------- */
+.lset{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;min-width:0}
+/* вибір одного з кількох: ямка, обраний пункт піднятий (system: «обране в сегменті піднято тоном») */
+.lseg{height:40px;padding:4px;border-radius:10px;background:var(--sock-bg);box-shadow:var(--sock);display:inline-flex;align-items:center;gap:2px;
+  font:600 15px/1 var(--font-body);flex:none;min-width:0}
+.lseg>.i{--s:18px;color:var(--t3);margin:0 6px 0 8px;flex:none}
+.lseg button{position:relative;height:32px;padding:0 12px;border-radius:7px;color:var(--t2);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.lseg button .i{--s:16px;color:currentColor}
+.lseg button.is-on{background:var(--s3);color:var(--t1);box-shadow:inset 0 1px 0 rgb(255 255 255/.09),0 2px 0 #000;translate:0 -1px}
+@media (hover:hover){.lseg button:not(.is-on):hover{color:var(--t1)}}
+.lseg button:not(.is-on):active{transform:translateY(1px)}
+/* док: десктоп смуга внизу кімнати, ліворуч я й мої дії, праворуч інструменти й головна дія */
+.ldock{--on:var(--s1);min-height:72px;border-radius:var(--r-4);background:var(--s1);display:flex;align-items:center;gap:8px;padding:12px 12px 12px 16px;min-width:0}
+.ldock .btn--primary{border-radius:12px;padding:0 28px 0 22px}
+.ldock__sp{flex:1}
+.ldock__acts{display:flex;align-items:center;gap:8px;min-width:0}
+.ldock__me{display:flex;align-items:center;gap:12px;margin-right:12px;min-width:0;font:600 20px/1 var(--font-body);letter-spacing:-.01em;white-space:nowrap}
+.ldock__me .av{--size:40px}
+.ldock__me .av-wrap{--bs:18px}
+.ldock__t{display:flex;align-items:center;gap:8px;min-width:0}
+.ldock__t b{font-weight:600;color:var(--tc-t,var(--t1))}
+/* другий рядок стану тихіше й звичайною вагою: стан, а не кнопка */
+.ldock__t b+span{font-weight:500;color:var(--t2);text-transform:lowercase}
+.ldock__t b+span::before{content:"·";color:var(--t3);margin-right:8px}
+/* низьке вікно ноута: док з «Почати» лишається в кадрі, сторінка гортається під ним */
+@media (min-width:768px){
+  .ldock{position:sticky;bottom:16px;z-index:4;background:none}
+  .ldock::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:50%;bottom:-24px;background:var(--bg)}
+  .ldock::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--s1)}
+}
+@media (min-width:768px) and (max-width:1279px){
+  .ldock__me{font-size:15px;margin-right:8px}
+  .ldock__me .av{--size:32px}
+  .ldock__t{flex-direction:column;align-items:flex-start;gap:5px}
+  .ldock__t b+span::before{display:none}
+}
+/* телефон: те саме без тла в потоці під місцями; дії рядком плашок, головна дія в доці під пальцем */
+@media (max-width:767px){
+  .ldock{--on:var(--bg);min-height:0;flex-wrap:wrap;align-content:flex-start;gap:8px;padding:0;background:none;border-radius:0}
+  .ldock:empty{display:none}
+  .ldock__me{flex:1 0 100%;font-size:17px;gap:10px;margin:0}
+  .ldock__me .av{--size:28px}
+  .ldock__me .av-wrap{--bs:14px}
+  .ldock__acts{flex-wrap:wrap;gap:8px}
+  .ldock .btn--quiet{--h:44px;border-radius:10px;padding:0 14px}
+  .lset{gap:8px}
+  .lset .lseg{flex:1 0 100%;height:44px;justify-content:space-between}
+  .lset .lseg button{height:34px;flex:1;padding:0 8px}
+  .lset .lseg button::after{content:"";position:absolute;inset:-5px -1px}   /* ціль 44 px, лице 34 */
+  .meta{min-height:20px;gap:8px 14px}
+  .meta .i{--s:16px}
+  /* на телефоні «Правила» знаком на плашці: з підписом рядок фактів переносив її саму на другий рядок */
+  .meta>.btn{position:relative;width:36px;padding:0;margin:-8px 0 -8px 2px}
+  .meta>.btn .i{--s:18px}
+  .meta__l{display:none}
+  .meta>.btn::after{content:"";position:absolute;inset:-4px -2px}   /* ціль 44 px, плашка 36 */
+}
 /* ігри: мала картка з артом на все тло; обрана в світлому кільці */
 .switcher{display:flex;gap:16px}
 .switch{width:208px;height:104px;border-radius:var(--r-3);position:relative;overflow:hidden;flex:none;text-align:left;
@@ -315,7 +375,7 @@
 
 /* назва гри в лобі з шевроном вибору іншої гри (room/pick.tsx): лише в того, хто керує */
 .gtitle{display:flex;align-items:center;gap:6px;min-width:0}
-.gpick{--h:40px;color:var(--t2)}
+.gpick{--h:36px;border-radius:10px;margin-left:4px}
 .gpick .i{--s:22px}
 .pm.gpick__m{width:min(456px,calc(100vw - 24px));padding:12px;border-radius:var(--r-4)}
 .pm.gpick__m::backdrop{background:var(--scrim)}

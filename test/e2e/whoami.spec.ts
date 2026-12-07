@@ -46,7 +46,7 @@ test('«Хто я?»: повна партія на 4, своя картка сх
     expect(await host.page.evaluate(async (id) => (await fetch(`/api/rooms/${id}/pick`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: 'whoami' }) })).status, room)).toBe(204);
     await host.page.reload();
     await expect(host.page.locator('main.wh-lobby')).toBeVisible();
-    await expect(host.page.locator('.wh-dock .btn--more')).toHaveText('Запросити+2');   // сам: кличе друзів, а не вимкнена кнопка
+    await expect(host.page.locator('.wh-lobby .btn--more')).toHaveText('Запросити+2');   // сам: кличе друзів, а не вимкнена кнопка
     // правила в шторці поверх лобі, сокет живий
     await host.page.locator('.wh-lobby a[href="/rules/whoami"]').click();
     const sheet = host.page.locator('dialog.rs[open]');
@@ -73,7 +73,12 @@ test('«Хто я?»: повна партія на 4, своя картка сх
     for (const p of all) await expect(p.page.locator('main.wh-lobby .wh-pl')).toHaveCount(4);
     // набір обирає той, хто керує; інші бачать вибір і не мають «Почати»
     await host.page.getByRole('radio', { name: 'Тварини' }).click();
-    for (const p of all) await expect(p.page.getByRole('radio', { name: 'Тварини' })).toHaveAttribute('aria-checked', 'true');
+    // набір у того, хто керує, ямкою вибору; решта бачить обраний серед фактів (room/lobby.tsx)
+    await expect(host.page.getByRole('radio', { name: 'Тварини' })).toHaveAttribute('aria-checked', 'true');
+    for (const p of all.slice(1)) {
+      await expect(p.page.locator('.wh-band .meta')).toContainText('Тварини');
+      await expect(p.page.getByRole('radio')).toHaveCount(0);
+    }
     await expect(all[2].page.getByRole('button', { name: 'Почати' })).toHaveCount(0);
     await host.page.getByRole('button', { name: 'Почати' }).click();
     for (const p of all) await expect(p.page.locator('main.wh-play[data-phase="play"]')).toBeVisible();

@@ -6,10 +6,9 @@
 
 .dc{--ce:4px;display:flex;flex-direction:column;gap:16px;min-width:0;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .dc-sp{flex:1}
-@media (max-width:767px){.dc-sp:first-child{display:none}}   /* у доці телефону без «Дивитися» головна дія на всю ширину */
-/* док лобі: «Почати» не стискається нижче свого тексту, «Запускає …» бере місце в розпірки, а не ділить навпіл */
-.dc-dock .dock__in>.btn--primary{flex:1 0 auto}
-.dc-dock .dock__in>.hold{flex:1 1 auto}
+/* док лобі телефона: «Почати» не стискається нижче свого тексту, «Запускає …» бере місце, а не ділить навпіл */
+.dc-lobby .dock__in>.btn--primary{flex:1 0 auto}
+.dc-lobby .dock__in>.hold{flex:1 1 auto}
 .dc-err{font:500 var(--fs-small)/1.3 var(--font-body);color:var(--danger)}
 .dc-h{display:flex;align-items:center;gap:8px;font:600 17px/1 var(--font-body);letter-spacing:-.01em}
 .dc-h .num{color:var(--t2);font-weight:500}
@@ -46,18 +45,8 @@ button.dc-card:active{transform:translateY(1px);transition-duration:var(--d-pres
 
 /* ================= лобі ================= */
 .dc-band{display:flex;flex-direction:column;gap:12px;min-width:0}
+@media (min-width:768px) and (max-width:1023px){.app:has(.dc-lobby){min-height:100dvh}.dc-lobby{flex:1}.dc-lobby .dc-dock{margin-top:auto}}
 .dc-band__t{font:600 28px/32px var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
-.dc-band .meta{gap:8px 16px}
-.dc-band .meta .btn{margin:-8px -8px -8px -4px;background:none;border:0;box-shadow:none;padding:0 8px;color:var(--t1)}
-.dc-band .meta .btn .i{color:var(--t3)}
-.dc-len{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.dc-len__v{font:600 15px/1 var(--font-body)}
-.dc-len__n{font:500 15px/1 var(--font-body);color:var(--t2)}
-.dc-seg{height:44px;padding:4px;border-radius:12px;background:var(--sock-bg);box-shadow:var(--sock);display:inline-flex;align-items:center;gap:2px;font:600 15px/1 var(--font-body)}
-.dc-seg button{position:relative;height:34px;padding:0 14px;border-radius:9px;color:var(--t2);white-space:nowrap}
-.dc-seg button::after{content:"";position:absolute;inset:-5px -1px}   /* ціль натиску на всю висоту смуги 44, лице лишається 34 */
-.dc-seg button.is-on{background:var(--s3);color:var(--t1);box-shadow:inset 0 1px 0 rgb(255 255 255/.09),0 2px 0 #000;translate:0 -1px}
-@media (hover:hover){.dc-seg button:not(.is-on):hover{color:var(--t1)}}
 
 /* сорочки віялом на плиті: колода чекає на стіл */
 .dc-plate--lobby{height:188px;overflow:hidden}
@@ -103,7 +92,6 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
 /* без цього аватар глядача брав розмір з codenames.css, лише якщо ті вже вантажились, і без них вилазив з фішки (скрін власника 06.12) */
 .dc .who .av{--size:28px}
 @media (hover:hover){.dc button.who:hover{background:var(--s3)}}
-.dc-dock .btn--secondary:not(.btn--icon){padding:0 14px}
 
 /* ================= стіл ================= */
 /* смуга: раунд і статус ліворуч, конверт праворуч */
@@ -286,17 +274,14 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
   .dc-hand{grid-area:hand;margin:0;padding:0;overflow:visible}
   .dc-hand__row{width:auto;justify-content:center;gap:12px;padding:12px 0 0}
   .dc-hand .dc-card{width:calc(clamp(90px,16dvh,190px) * 2 / 3)}
-  .dock.dc-act,.dock.dc-dock{position:static;padding:0;background:none}
-  /* низьке вікно ноута: док лобі лишається в кадрі, сторінка гортається під ним (codenames.css .lob-dock) */
-  .dock.dc-dock{position:sticky;bottom:16px;z-index:4}
-  .dock.dc-dock::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:50%;bottom:-24px;background:var(--bg)}
+  .dock.dc-act{position:static;padding:0;background:none}
   .dc-act{grid-area:act}
   .dc-act .dock__in{max-width:640px;margin:0 auto;padding:0}
-  .dc-dock .dock__in{max-width:none;margin:0}
-  .dc-dock .dock__in .btn--primary{flex:none;padding:0 28px}
-  .dc-dock .dock__in .hold{flex:none}
-  .dc-lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"band plate" "seats seats" "dock dock";column-gap:32px;row-gap:24px}
-  .dc-band{grid-area:band;align-self:center}
+  /* док внизу вікна, як в інших лобі: між місцями й доком порожньо, а не док посеред сторінки */
+  .app:has(.dc-lobby){min-height:100dvh}
+  .dc-lobby{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto auto minmax(0,1fr) auto;
+    grid-template-areas:"band plate" "seats seats" ". ." "dock dock";column-gap:32px;row-gap:24px}
+  .dc-band{grid-area:band;align-self:start;gap:24px}
   .dc-plate--lobby{grid-area:plate;height:260px}
   .dc-seats{grid-area:seats}
   .dc-dock{grid-area:dock}

@@ -5,8 +5,8 @@ import type { GameProps } from '../../room/game-props.ts';
 import { GamePick } from '../../room/pick.tsx';
 import { SOON } from '../../room/games.ts';
 import { InviteMore, Live, Nick, SoonTile, anchorOf, menuable, roomShort, vtAv } from '../../room/ui.tsx';
+import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
 import { pickup } from '../../shared/fly.ts';
-import { openRules, plainClick } from '../../shared/rules.ts';
 import { A, EO, SPR, still } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { S } from '../../shared/strings/index.ts';
@@ -124,12 +124,6 @@ const clockOf = (v: View) => {
   const start = v.clock * 60, len = (24 - v.clock) * 60, m = Math.min(len, Math.floor((v.step / Math.max(1, v.limit)) * len / 5) * 5) + start;
   return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
-const Rules = () => (
-  <a className="btn btn--quiet btn--sm" href="/rules/masks" aria-label={S.rulesAria('masks')}
-    onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); openRules('masks', e.currentTarget); }}>
-    <i className="i i-rules" />{S.rules}
-  </a>
-);
 
 /* ---------- лобі: кімната з підготовкою ---------- */
 
@@ -148,28 +142,22 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
       {need <= 0 && <i className="i i-play" />}{need > 0 ? S.mkNeed(need) : S.mkStart}
     </button>
   );
-  const hold = host && <span className="hold"><Badged m={host} host /><span className="hold__t">{S.mkStarts} {host.name}</span></span>;
+  const hold = host && <Hold av={<Badged m={host} host />} text={S.mkStarts} name={host.name} />;
   // людей у кімнаті бракує: головна дія кличе друзів, а не вимкнена кнопка
   const more = roomShort(room, MIN_SEATS), lead = more > 0 ? <InviteMore id={room.id} need={more} /> : isHost ? start : hold;
   // сісти можна лише з вільного місця «Сісти за стіл»: друге «Сісти» в доці дублювало його (скрін власника 06.12, Змовник)
-  const seatBtn = !ro && mine && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', sit: false })}><i className="i i-eye" />{S.mkStand}</button>;
-  const clock = isHost && !ro
-    ? <span className="mk-seg" role="radiogroup" aria-label={S.mkClock}><i className="i i-clock" aria-hidden="true" />{CLOCKS.map((t) => (
-        <button key={t} type="button" role="radio" aria-checked={v.clock === t} className={v.clock === t ? 'is-on' : undefined} onClick={() => act({ type: 'clock', start: t })}>{t}:00</button>
-      ))}</span>
-    : <span role="img" aria-label={`${S.mkClock}: ${v.clock}:00`}><i className="i i-clock" />{v.clock}:00</span>;
+  const seatBtn = !ro && mine && <button className="btn btn--quiet" type="button" onClick={() => act({ type: 'seat', sit: false })}>{S.mkStand}</button>;
+  const setup = isHost && !ro;
+  const clock = setup
+    ? <Seg label={S.mkClock} icon="clock" items={CLOCKS} value={v.clock} text={(t) => `${t}:00`} onPick={(t) => act({ type: 'clock', start: t })} />
+    : <Fact icon="clock" label={`${S.mkClock}: ${v.clock}:00`}>{v.clock}:00</Fact>;
   const me_ = who(me);
   return (
     <main className="mk-lobby" data-phase={ro ? 'peek' : 'setup'}>
       <section className="mk-band" aria-labelledby="mk-title">
         <div className="gtitle"><h1 className="band__title" id="mk-title" tabIndex={-1}>{GAMES.masks.title}</h1><GamePick game="masks" host={isHost && !ro} /></div>
-        <div className="meta">
-          <span><i className="i i-users" />{S.gamePlayers('masks')}</span>
-          <span><i className="i i-timer" />{S.cnMinutes(GAMES.masks.minutes)}</span>
-          {watchers.length > 0 && <span><i className="i i-eye" />{S.watching(watchers.length)}</span>}
-          <Rules />
-          {clock}
-        </div>
+        <Facts game="masks" watchers={watchers.length} clock="timer">{!setup && clock}</Facts>
+        {setup && <Setup>{clock}</Setup>}
         {err && <p className="mk-err" role="status">{err}</p>}
       </section>
       {!phone && SOON.length > 0 && <div className="mk-soon">{SOON.map((id) => <SoonTile key={id} game={id} />)}</div>}
@@ -184,7 +172,7 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
               <span className="mk-place__n"><span className="mk-nm"><Nick name={m.name} /></span>{p === me && <span className="pill-me">{S.you}</span>}</span>
               <span className="mk-place__s">{m.online ? <span className="mk-cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span> : S.away}</span>
             </>;
-            return <li key={p}>{canPick(p)
+            return <li key={p} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} data-me={p === me || undefined}>{canPick(p)
               ? <button className="mk-place" type="button" aria-haspopup="dialog" aria-label={S.mkPlayerMenu(m.name)} onClick={(e) => pick!(p, anchorOf(e.currentTarget))}>{body}</button>
               : <div className="mk-place">{body}</div>}</li>;
           })}
@@ -205,13 +193,10 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
             : <span className="who"><Av m={m} me={m.id === me} vt /><span><Nick name={m.name} /></span></span>}</li>)}</ul>
         </section>
       )}
-      <footer className="mk-ldock">
-        {me_ && <span className="mk-ldock__me"><Av m={me_} /><b>{mine ? S.mkPlayers : S.mkStand}</b></span>}
-        {seatBtn}
-        <span className="mk-sp" />
-        {!phone && (peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : lead)}
-      </footer>
-      {phone && <div className="dock"><div className="dock__in">{peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : lead}</div></div>}
+      <LobbyDock className="mk-ldock" phone={phone} acts={seatBtn}
+        me={me_ && !phone && <Me av={<Av m={me_} />} head={mine ? S.mkPlayers : S.watchingMe} />}
+        end={peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : lead} />
+      {phone && <PhoneDock>{peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : lead}</PhoneDock>}
     </main>
   );
 }

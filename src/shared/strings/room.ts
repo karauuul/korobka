@@ -41,6 +41,10 @@ export const room = {
   needPlayers: (n: number) => `Ще ${players(n)}`,
   seatsNeed: (n: number) => `ще ${n}`,
   watching: (n: number) => `${n} ${form(n, 'дивиться', 'дивляться', 'дивляться')}`,
+  /** Мій стан у доці лобі, коли я не за столом. */
+  watchingMe: 'Дивишся',
+  /** Мій стан у доці лобі, коли я за столом. */
+  seated: 'За столом',
   winsLabel: 'Перемоги',
   playersLabel: 'Гравці',
   /** «+2» у капсулі: ті, хто не влізли. */

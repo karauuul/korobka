@@ -45,18 +45,20 @@ html{-webkit-tap-highlight-color:transparent}
   justify-content:center;gap:8px;font:600 15px/1 var(--font-body);white-space:nowrap;
   transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
 /* Чотири рівні дії (korobka-notes/council-12/buttons/research.md): головна (помаранчеве лице над гранню, одна на зону), друга
-   (нейтральне лице над чорною гранню, без рамки: та сама фізика, що в головної, лише без кольору), тиха (текст з іконкою без плашки)
-   і вибір (ямка, обраний пункт піднятий). Обведена плашка була єдиним елементом системи без грані й зрівнювала всі дії між собою */
+   (нейтральне лице над чорною гранню, без рамки: та сама фізика, що в головної, лише без кольору), тиха (пласка світла плашка без
+   грані й рамки) і вибір (ямка, обраний пункт піднятий). Правило читання: усе, що натискається, стоїть на плашці; текст без плашки
+   ніколи не натискається (скрін власника 07.12: тиха дія текстом з іконкою читалась як «4–12 гравців» поруч) */
 .btn--secondary{background:var(--s3);color:var(--t1);border:0;
   box-shadow:inset 0 1px 0 rgb(255 255 255/.09),0 3px 0 #000,0 4px 4px rgb(0 0 0/.3)}
 .btn--secondary .i{color:var(--t2)}
 @media (hover:hover){.btn--secondary:not(:disabled,.is-off):hover{background-color:#2c2c37}}
 .btn--secondary:not(:disabled,.is-off):active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgb(255 255 255/.09),0 1px 0 #000}
-/* тиха: довідка, навігація, необов’язкове (Головна, Правила, чат, звук, Дивитися, Змінити команду); тон лише під пальцем */
-.btn--quiet{background:none;border:0;box-shadow:none;color:var(--t2)}
-.btn--quiet .i{color:var(--t3)}
-@media (hover:hover){.btn--quiet:not(:disabled,.is-off):hover{background-color:rgb(255 255 255/.06);color:var(--t1)}.btn--quiet:hover .i{color:var(--t2)}}
-.btn--quiet:not(:disabled,.is-off):active{background-color:rgb(255 255 255/.09);transform:translateY(1px)}
+/* тиха: довідка, навігація, необов’язкове (Головна, Правила, чат, звук, Дивитися, Змінити команду): плашка тоном, нижче за другу,
+   бо без грані */
+.btn--quiet{background:rgb(255 255 255/.075);border:0;box-shadow:none;color:var(--t1)}
+.btn--quiet .i{color:var(--t2)}
+@media (hover:hover){.btn--quiet:not(:disabled,.is-off):hover{background-color:rgb(255 255 255/.12)}.btn--quiet:hover .i{color:var(--t1)}}
+.btn--quiet:not(:disabled,.is-off):active{background-color:rgb(255 255 255/.15);transform:translateY(1px)}
 .btn--icon{padding:0;width:var(--h)}
 .btn--sm{--h:40px;padding:0 14px;border-radius:10px}
 /* знак Іскри: і в кімнаті, і в шторці правил на головній (очікування її чанка) */

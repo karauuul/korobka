@@ -28,9 +28,6 @@
 
 .band{grid-area:top;display:flex;flex-direction:column;gap:24px;min-width:0}
 .band__title{font:600 32px/40px var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
-.band .meta{min-height:40px;gap:8px 20px}
-.band .meta .btn{margin-left:-8px}
-.band .meta .btn+.btn{margin-left:-12px}
 .band .cn-err{margin-top:-12px}
 .band__art{grid-area:art;position:relative;min-width:0;min-height:0;container-type:size}
 .band__art>.art-cn{position:absolute;inset:0;overflow:visible;--u:min(calc(100cqw / 53),calc(100cqh / 25));--ty:calc(100% - 11.625em - 1.75em)}
@@ -46,12 +43,6 @@
 
 /* сегмент: обране піднято тоном */
 /* вибір одного з кількох: ямка, обраний пункт піднятий лицем над гранню (research.md) */
-.seg{height:40px;padding:4px;border-radius:10px;background:var(--sock-bg);box-shadow:var(--sock);display:inline-flex;align-items:center;gap:2px;font:600 15px/1 var(--font-body);flex:none}
-.seg>.i{color:var(--t3);margin:0 6px 0 8px}
-.seg button{height:30px;padding:0 10px;border-radius:7px;color:var(--t2);white-space:nowrap}
-.seg button.is-on{background:var(--s3);color:var(--t1);box-shadow:inset 0 1px 0 rgb(255 255 255/.09),0 2px 0 #000;translate:0 -1px}
-@media (hover:hover){.seg button:not(.is-on):hover{color:var(--t1)}}
-.band .meta .seg{margin-left:-8px}
 
 /* місця команди */
 .launch .team{display:flex;flex-direction:column;min-width:0;min-height:0;padding:0;border:0;background:none;border-radius:0}
@@ -148,37 +139,10 @@ li.place--free{width:auto}
 .who>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (hover:hover){button.who:hover{background:var(--s3)}}
 
-/* док: ліворуч моя роль з діями, праворуч запуск */
-.lob-dock{grid-area:dock;--on:var(--s1);border-radius:var(--r-4);background:var(--s1);border:1px solid transparent;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;min-width:0}
-.lob-dock .btn--primary{border-radius:12px;padding:0 28px 0 22px}
-.lob-dock__sp{flex:1}
-/* низьке вікно ноута (1366×625, 1280×600: браузер з’їдає 120–150 px висоти): док з «Почати» лишається в кадрі, сторінка
-   гортається під ним. Під доком рівна смуга кольору сторінки (::before) ховає те, що проїжджає під ним і за кутами;
-   лице дока малює ::after, бо від’ємний шар нащадка лягає над власним тлом */
-@media (min-width:768px){
-  .lob-dock{position:sticky;bottom:16px;z-index:4;background:none;border-color:transparent}
-  .lob-dock::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:50%;bottom:-24px;background:var(--bg)}
-  .lob-dock::after{content:"";position:absolute;z-index:-1;inset:-1px;border-radius:inherit;background:var(--s1);border:1px solid transparent}
-}
-.role{display:flex;align-items:center;gap:12px;margin-right:16px;min-width:0;font:600 20px/1 var(--font-body);letter-spacing:-.01em;white-space:nowrap}
-.role .av{--size:40px}
-.role .av-wrap{--bs:18px}
-.role__t{display:flex;align-items:center;gap:8px;min-width:0}
-.role__t b{font-weight:600;color:var(--tc-t,var(--t1))}
-.role__t b+span{text-transform:lowercase}   /* «Сині · підказуєш»; глядач без команди лишається «Дивишся» з великої */
-.role__t b+span::before{content:"·";color:var(--t3);margin-right:8px}
-.starts{display:inline-flex;align-items:center;gap:10px;min-width:0;height:48px;padding:0 6px;font:500 15px/1 var(--font-body);color:var(--t2);white-space:nowrap}
-.starts>span{overflow:hidden;text-overflow:ellipsis}
-.starts b{color:var(--t1);font-weight:600}
-.starts .spark{--s:20px}
+.lob-dock{grid-area:dock}
 
 @media (min-width:768px) and (max-width:1279px){
   .launch{--rail:192px;column-gap:20px}
-  .lob-dock .btn--secondary:not(.btn--icon){padding:0 12px}
-  .role{font-size:15px;margin-right:8px}
-  /* команда над роллю двома рядками: в один рядок «Помаранчеві · підказуєш» налазило на «Відгадувати» на 1024 */
-  .role__t{flex-direction:column;align-items:flex-start;gap:5px}
-  .role__t b+span::before{display:none}
 }
 /* низьке вікно (1024×768): четверо й п’ятеро в команді влазять над доком, а не ховаються під нього */
 @media (min-width:1024px) and (max-height:820px){
@@ -204,14 +168,7 @@ li.place--free{width:auto}
   .launch.no-watch{grid-template-rows:auto 124px auto auto;grid-template-areas:"top top" "art art" "a b" "dock dock"}
   .band{gap:10px;margin-top:4px}
   .band__title{font:600 28px/32px var(--font-display)}
-  .band .meta{min-height:20px;gap:8px 14px}
-  .band .meta .i{--s:16px}
-  .band .meta .btn{--h:44px;margin:-12px -8px;background:none;border:0;box-shadow:none;padding:0 8px;color:var(--t1)}
-  .band .meta .btn .i{color:var(--t3)}
   .team__name{height:20px;gap:8px;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis}
-  .band .meta .seg{flex:1 0 100%;height:44px;margin:4px 0 0;justify-content:space-between}
-  .band .meta .seg button{position:relative;height:34px;flex:1}
-  .band .meta .seg button::after{content:"";position:absolute;inset:-5px -1px}   /* ціль 44 px, лице 34 */
   .team__name::before{width:9px;height:9px}
   .places{--ps:48px;--pg:12px;margin-top:12px}
   .places.is-n4{--ps:40px;--pg:10px}
@@ -221,15 +178,6 @@ li.place--free{width:auto}
   .place>.av-wrap,.places.is-n4 .place>.av-wrap{--bs:18px}
   .place__h{font-size:15px;gap:6px}
   .place__s{gap:8px}
-  .lob-dock{--on:var(--bg);display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;padding:0;border:0;background:none;border-radius:0;margin-top:4px}
-  .lob-dock .role{flex:1 0 100%;font-size:17px;gap:10px;margin:0 0 6px}
-  .lob-dock .role .av{--size:28px}
-  .lob-dock .role .av-wrap{--bs:14px}
-  .lob-dock .btn--secondary{--h:44px;border-radius:10px;padding:0 10px;flex:1 1 auto}
-  /* тихі дії ролі рядком під «Сині · відгадуєш»: текст першої на одній лінії з фішкою, ціль 44 px */
-  .lob-dock .btn--quiet{--h:44px;border-radius:10px;padding:0 12px;flex:none}
-  .lob-dock .role+.btn--quiet{margin-left:-12px}
-  .lob-dock__sp{display:none}
   .launch .dock .btn--primary:disabled{padding:0 12px;font-size:15px}
   .launch .hold{min-width:0}
   .launch .hold__t{overflow:hidden;text-overflow:ellipsis}
@@ -645,9 +593,12 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .turn{--tl:52px;--tr:104px;top:16px;height:36px;left:calc(var(--page-pad) + var(--tl));right:calc(var(--page-pad) + var(--tr));translate:none;width:fit-content;
     max-width:calc(100% - 2*var(--page-pad) - var(--tl) - var(--tr));margin-inline:auto;justify-content:center;padding:0 12px;gap:6px;font-size:14px;overflow:hidden}
   .app.has-crown .turn{--tl:104px;padding:0 8px}
+  /* праворуч у партії лише правила й чат: звук третьою плашкою ліг би під пігулку (тихі дії тепер на плашках, скрін 07.12);
+     у лобі телефона звуку теж немає (room.css) */
+  .app:has(.turn) .mbar .snd{display:none}
   @media (max-width:389px){.app.has-crown .turn{font-size:13px}}   /* 375 (iPhone SE, mini): та сама назва без трикрапки */
   .app.has-crown .turn::before{display:none}   /* з короною «Хід помаранчевих» на 390 різався трикрапкою: крапку команди прибираємо, назва команди й так у тексті */
-  @media (max-width:359px){.turn{--tr:52px;font-size:13px;padding:0 6px}.turn::before{display:none}}   /* праворуч чат і звук, вужче 360 лише чат (chat.css) */
+  @media (max-width:359px){.turn{font-size:13px;padding:0 6px}.turn::before{display:none}}   /* праворуч правила й чат на будь-якій ширині */
   /* дошка сама плита на всю ширину екрана: відступ плити до плиток і є жолоб дошки (--board-gutter, own.ts TILE), слова не меншають */
   .cn-board{--tile-cap:13px;--pe:4px;flex:none;grid-template-rows:repeat(5,min(92px,var(--row-fit,64px)));margin:0 calc(-1 * var(--page-pad));
     padding:10px var(--board-gutter) calc(10px + var(--pe));border-radius:22px}

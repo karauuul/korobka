@@ -36,9 +36,6 @@
 .mk-lobby:not(:has(.mk-watch)){grid-template-rows:auto minmax(0,1fr) 72px;grid-template-areas:"top soon" "seats art" "dock dock"}
 .mk-band{grid-area:top;display:flex;flex-direction:column;gap:24px;min-width:0}
 .mk-band .band__title{font:600 32px/40px var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
-.mk-band .meta{min-height:40px;gap:8px 20px}
-.mk-band .meta .btn{margin-left:-8px}
-.mk-band .meta .mk-seg{margin-left:-8px}
 .mk-band .mk-err{margin-top:-12px}
 .mk-soon{grid-area:soon;display:flex;justify-content:flex-end;gap:16px;min-width:0}
 .mk-soon .switch{width:208px;height:104px}
@@ -62,28 +59,28 @@
 .mk-slot{width:44px;height:44px;border-radius:30%;background:rgb(0 0 0/.25);box-shadow:var(--sock);display:grid;place-items:center;color:var(--t2)}
 .mk-place--free.is-need{border-color:color-mix(in oklab,var(--acc) 40%,transparent)}
 .mk-place--free.is-need .mk-slot{border:1.5px solid color-mix(in oklab,var(--acc) 60%,transparent)}
-@media (hover:hover){button.mk-place:hover{background:var(--s2)}button.mk-place--free:hover{color:var(--t1);background:rgb(0 0 0/.18);border-color:var(--line-3)}}
+@media (hover:hover){button.mk-place--free:hover{color:var(--t1);background:rgb(0 0 0/.18);border-color:var(--line-3)}}
+/* місце гравця: картка його кольору з візерунком і знаком, як місця Змовника, «Хто я?» і команд Кодових імен (темна обведена
+   картка була єдиною такою серед ігор, скрін власника 07.12 «консистентність») */
+.mk-places>li[data-c]>.mk-place{--pe:4px;--on:var(--av);border:0;border-bottom:var(--pe) solid color-mix(in oklab,var(--av) 54%,#000);color:var(--ink);
+  background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),var(--sh-vol)}
+.mk-places>li[data-pat="dots"]>.mk-place{--pat-size:14px 14px}
+.mk-places>li[data-c] .mk-place__s,.mk-places>li[data-c] .mk-cup .i{color:rgb(16 17 20/.66)}
+.mk-places>li[data-c] .av{--eh:0px}
+.mk-places>li[data-c] .av::before{display:none}
+.mk-places>li[data-c] .av::after{inset:0;background:var(--shape,none) center/62% 62% no-repeat;box-shadow:none}
+.mk-places>li[data-c] .av.is-me{outline:0}
+.mk-places>li[data-c] .pill-me{background:var(--ink);color:var(--t1)}
+.mk-places>li[data-me]>.mk-place{outline:2px solid var(--t1);outline-offset:3px}
+.mk-places>li[data-c]>.mk-place:has(.av.is-away){border-bottom-color:transparent;background-color:color-mix(in oklab,var(--av) 22%,#1c1c24);box-shadow:none;color:var(--t2)}
+.mk-places>li[data-c]>.mk-place:has(.av.is-away) .av::after{opacity:.55}
+
 .mk-watch{grid-area:watch;min-width:0}
 .mk-watch ul{display:flex;flex-wrap:wrap;gap:8px}
 .mk-watch .who{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:10px;max-width:220px;background:var(--s2);border:1px solid var(--line);font:600 15px/1 var(--font-body)}
 .mk-watch .who .av{--size:28px}
 .mk-watch .who>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mk-ldock{grid-area:dock;--on:var(--s1);border-radius:var(--r-4);background:var(--s1);border:1px solid transparent;display:flex;align-items:center;gap:8px;padding:0 12px 0 16px;min-width:0}
-/* низьке вікно ноута: док з «Почати» лишається в кадрі, сторінка гортається під ним (codenames.css .lob-dock) */
-@media (min-width:768px){
-  .mk-ldock{position:sticky;bottom:16px;z-index:4;background:none;border-color:transparent}
-  .mk-ldock::before{content:"";position:absolute;z-index:-1;left:-16px;right:-16px;top:50%;bottom:-24px;background:var(--bg)}
-  .mk-ldock::after{content:"";position:absolute;z-index:-1;inset:-1px;border-radius:inherit;background:var(--s1);border:1px solid transparent}
-}
-.mk-ldock__me{display:flex;align-items:center;gap:12px;margin-right:12px;min-width:0;font:600 20px/1 var(--font-body);letter-spacing:-.01em;white-space:nowrap}
-.mk-ldock__me .av{--size:40px}
-.mk-ldock .btn--primary{border-radius:12px;padding:0 28px 0 22px}
-.mk-sp{flex:1}
-.mk-seg{height:40px;padding:4px;border-radius:10px;background:var(--sock-bg);box-shadow:var(--sock);display:inline-flex;align-items:center;gap:2px;font:600 15px/1 var(--font-body);flex:none}
-.mk-seg>.i{color:var(--t3);margin:0 6px 0 8px}
-.mk-seg button{height:30px;padding:0 10px;border-radius:7px;color:var(--t2);white-space:nowrap}
-.mk-seg button.is-on{background:var(--s3);color:var(--t1);box-shadow:inset 0 1px 0 rgb(255 255 255/.09),0 2px 0 #000;translate:0 -1px}
-@media (hover:hover){.mk-seg button:not(.is-on):hover{color:var(--t1)}}
+.mk-ldock{grid-area:dock}
 
 @media (min-width:768px) and (max-width:1023px){
   .app:has(.mk-lobby){height:auto;min-height:100dvh}
@@ -97,12 +94,6 @@
   .mk-lobby{display:flex;flex-direction:column;gap:16px}
   .mk-band{gap:10px;margin-top:4px}
   .mk-band .band__title{font:600 28px/32px var(--font-display)}
-  .mk-band .meta{min-height:20px;gap:8px 14px}
-  .mk-band .meta .i{--s:16px}
-  .mk-band .meta .btn{--h:44px;margin:-12px -8px;background:none;border:0;box-shadow:none;padding:0 8px;color:var(--t1)}
-  .mk-band .meta .btn .i{color:var(--t3)}
-  .mk-band .meta .mk-seg{flex:1 0 100%;height:44px;margin:4px 0 0;justify-content:space-between}
-  .mk-band .meta .mk-seg button{height:34px;flex:1}
   .mk-art{height:132px;flex:none;--u:5.2px;--fy:80%}
   .mk-seats{gap:12px}
   .mk-h2{font-size:17px}
@@ -112,10 +103,6 @@
   .mk-slot{width:36px;height:36px}
   .mk-place__n{font-size:15px;gap:6px}
   .mk-place .pill-me{display:none}
-  .mk-ldock{--on:var(--bg);flex-wrap:wrap;gap:6px;padding:0;border:0;background:none;border-radius:0}
-  .mk-ldock__me{display:none}
-  .mk-ldock .btn--secondary{--h:44px;border-radius:10px;flex:1 1 auto}
-  .mk-sp{display:none}
   .mk-lobby .hold{min-width:0}
   .mk-lobby .hold__t{overflow:hidden;text-overflow:ellipsis}
 }
