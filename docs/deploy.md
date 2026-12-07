@@ -33,7 +33,7 @@ VPS=root@46.225.58.162 sh deploy.sh   # якщо Tailscale лежить
 
 ## Автодеплой
 
-На VPS systemd-таймер `korobka-autodeploy.timer` кожні 2 хв запускає `scripts/autodeploy.sh` з окремого клону `/root/korobka-src` (сервіс сам клонує його, якщо клону немає, і бере скрипт з `origin/main` у `/run`, тож новий VPS запускається без ручних кроків, а `git checkout` не міняє файл під час виконання). Якщо `origin/main` новіший за `build` у `/healthz` джоб `test` з `ci.yml` для цього коміту зелений, а решта check runs завершились без падіння, клон переходить на коміт і запускає `deploy.sh`. Поки CI біжить, таймер чекає; червоний CI не деплоїться. Робоча копія T3 у `/root/projects/korobka` не чіпається, `gh` бере токен з `/root/.config/gh`.
+На VPS systemd-таймер `korobka-autodeploy.timer` кожні 2 хв запускає `scripts/autodeploy.sh` з окремого клону `/root/korobka-src` (сервіс сам клонує його, якщо клону немає, і бере скрипт з `origin/main` у `/run`, тож новий VPS запускається без ручних кроків, а `git checkout` не міняє файл під час виконання). Якщо `origin/main` новіший за `build` у `/healthz` коміт зелений (статус `local/test` від `scripts/ci-local.sh` на ньому чи на другій батьківській мерджа з тим самим деревом, або джоб `test` з `ci.yml`, коли решта check runs завершились без падіння), клон переходить на коміт і запускає `deploy.sh`. Поки CI біжить, таймер чекає; червоний CI не деплоїться. Робоча копія T3 у `/root/projects/korobka` не чіпається, `gh` бере токен з `/root/.config/gh`.
 
 ```sh
 systemctl list-timers korobka-autodeploy.timer
@@ -186,3 +186,7 @@ server { listen 80; server_name korobka.katr.net; return 301 https://$host$reque
 ## Сусіди
 
 На тому ж nginx живуть `katr.net`, `school.katr.net`, `git.katr.net`, `panel.katr.net`, у Docker ще `portfolio-static`. Їх не перезапускати. `docker image prune -f` прибирає лише висячі образи.
+
+## Перевірка на VPS
+
+Безкоштовні хвилини GitHub Actions приватного репо скінчились 07.12, тому `ci.yml` запускається лише вручну, а PR перевіряє `sh scripts/ci-local.sh <гілка|pr/N|sha>` на VPS: окремий клон `/root/korobka-ci`, `npm ci`, `npm run check`, `npm run e2e` (порт 3198) під локом `/root/korobka-notes/agents/e2e.lock`, лог у `/root/korobka-notes/ci-local/<sha>.log`. Результат іде на коміт статусом `local/test` (pending, success або failure), його видно в PR. Мердж PR, що стояв на рівні з `main`, має те саме дерево, тож автодеплой бере зелений статус голови PR без нового прогону.

@@ -1,8 +1,8 @@
 name: ci
+# Лише вручну: безкоштовні хвилини Actions приватного репо скінчились 07.12, PR перевіряє scripts/ci-local.sh на VPS
+# (статус local/test). Повернути pull_request і push на main, коли хвилини знову будуть
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 # новий пуш у PR зупиняє старий прогін: хвилини Actions обмежені (лист GitHub 06.12: 90 % з 2000)
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
