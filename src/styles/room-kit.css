@@ -373,6 +373,17 @@
 .whfan i:nth-child(3)::after{content:"?";font:700 9em/1 var(--font-display)}
 .switch .art-wh{--u:3.2px;--fx:76%;--fy:62%}
 
+/* ---------- арт: Морський бій, поле в клітинку ---------- */
+.art-bs{position:relative;font-size:var(--u,10px);overflow:hidden;background:#123a5c}
+.bsart{position:absolute;left:var(--fx,50%);top:var(--fy,56%);display:grid;grid-template-columns:repeat(6,3.4em);gap:.5em;padding:.9em;border-radius:1.6em;
+  background:#17486e;box-shadow:0 .55em 0 rgb(0 0 0/.45);transform:translate(-50%,-50%) rotate(-6deg)}
+.bsart i{height:3.4em;border-radius:.7em;background:rgb(255 255 255/.08)}
+.bsart i.s{background:#d9e4f2}
+.bsart i.h{background:var(--acc)}
+.bsart i.m{background:rgb(255 255 255/.08);display:grid;place-items:center}
+.bsart i.m::after{content:"";width:1em;height:1em;border-radius:50%;background:var(--av-5)}
+.switch .art-bs{--u:2.6px;--fx:74%;--fy:60%}
+
 /* назва гри в лобі з шевроном вибору іншої гри (room/pick.tsx): лише в того, хто керує */
 .gtitle{display:flex;align-items:center;gap:6px;min-width:0}
 .gpick{--h:36px;border-radius:10px;margin-left:4px}

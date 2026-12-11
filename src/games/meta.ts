@@ -42,6 +42,10 @@ export const GAMES = {
     title: 'Бал масок', min: 4, max: 8, minutes: 20, status: 'ready', format: 'table', result: 'winners', device: 'any', spectators: true,
     paint: { face: '#3b2a63', edge: '#1d1433', accent: '#ffc24a' },
   },
+  battleship: {
+    title: 'Морський бій', min: 2, max: 12, minutes: 15, status: 'ready', format: 'table', result: 'team', device: 'any', spectators: true,
+    paint: { face: '#17486e', edge: '#0b2338', accent: '#ffc24a' },
+  },
 } as const satisfies Record<string, GameMeta>;
 
 export type GameId = keyof typeof GAMES;
