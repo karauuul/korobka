@@ -10,5 +10,6 @@ import { whoami } from './whoami.ts';
 import { detective } from './detective.ts';
 import { masks } from './masks.ts';
 import { battleship } from './battleship.ts';
+import { witness } from './witness.ts';
 
-export const S = { ...common, ...entry, ...room, ...profile, ...codenames, ...detective, ...masks, ...whoami, ...battleship } as const;
+export const S = { ...common, ...entry, ...room, ...profile, ...codenames, ...detective, ...masks, ...whoami, ...battleship, ...witness } as const;

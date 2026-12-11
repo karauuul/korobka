@@ -58,6 +58,7 @@
 .door__games .switch .art-dc{--u:5.4px;--fx:50%;--fy:64%}
 .door__games .switch .art-wh{--u:6px;--fx:50%;--fy:58%}
 .door__games .switch .art-bs{--u:4.4px;--fx:50%;--fy:58%}
+.door__games .switch .art-wt{--u:4.6px;--fx:50%;--fy:56%}
 .door__games .switch__l{position:static;grid-row:2;justify-content:center;gap:10px;padding:0 20px}
 .door__games .switch__l b{font:600 20px/1 var(--font-body);letter-spacing:-.01em}
 .door__games .switch.is-soon .switch__l span{position:static;width:auto;height:auto;clip-path:none}
@@ -141,6 +142,7 @@
   .door__games .switch .art-dc{--u:4.2px}
   .door__games .switch .art-wh{--u:4.6px}
   .door__games .switch .art-bs{--u:3.4px}
+  .door__games .switch .art-wt{--u:3.6px}
   .door__games .switch__l{padding:0 12px;gap:8px}
   .door__games .switch__l b{font-size:15px}
   .door__games .switch__soon{right:8px;top:8px}
