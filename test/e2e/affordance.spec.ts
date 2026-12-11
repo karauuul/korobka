@@ -8,7 +8,7 @@ test.afterEach(closeContexts);
 // Правило читання (base.css): усе, що натискається, стоїть на плашці, а текст без плашки ніколи не натискається. Лобі кожної гри
 // складене з тих самих шарів (room/lobby.tsx): факти, налаштування того, хто керує, док.
 
-const GAMES = { codenames: /Кодові імена/, masks: /Бал масок/, detective: /Змовник/, whoami: /Хто я\?/, battleship: /Морський бій/ } as const;
+const GAMES = { codenames: /Кодові імена/, masks: /Бал масок/, detective: /Змовник/, whoami: /Хто я\?/, battleship: /Морський бій/, witness: /Свідки/ } as const;
 const NAMES = ['Іван', 'Оля', 'Марко', 'Ліна'];
 let ip = 0;
 

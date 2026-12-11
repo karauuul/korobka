@@ -55,6 +55,7 @@ const BS = [...'......sss.m.....h..s.mh..s.....m....'].map((c) => (c === '.' ? '
 export function Art({ game, className, hop }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
   if (game === 'masks') return <MaskFan className={className} />;
   if (game === 'battleship') return <div className={cls(className, 'art-bs')} aria-hidden="true"><div className="bsart">{BS.map((t, i) => <i key={i} className={t || undefined} />)}</div></div>;
+  if (game === 'witness') return <div className={cls(className, 'art-wt')} aria-hidden="true"><div className="wtrack"><i /><i /><i /></div></div>;
   if (game === 'whoami') return <div className={cls(className, 'art-wh')} aria-hidden="true"><div className="whfan"><i /><i /><i /></div></div>;
   return game === 'codenames'
     ? <div className={cls(className, 'art-cn')} aria-hidden="true">{board(hop)}</div>

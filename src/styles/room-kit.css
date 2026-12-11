@@ -384,6 +384,17 @@
 .bsart i.m::after{content:"";width:1em;height:1em;border-radius:50%;background:var(--av-5)}
 .switch .art-bs{--u:2.6px;--fx:74%;--fy:60%}
 
+/* ---------- арт: Свідки, стійка з трьома картками, своя сорочкою ---------- */
+.art-wt{position:relative;font-size:var(--u,10px);overflow:hidden;background:#163b35}
+.wtrack{position:absolute;left:var(--fx,50%);top:var(--fy,56%);display:flex;gap:1.2em;padding:0 1.4em 1.6em;transform:translate(-50%,-50%);
+  border-bottom:2.4em solid #2c6b5f;border-radius:0 0 1em 1em}
+.wtrack i{width:9em;height:12.4em;border-radius:1.4em;box-shadow:0 .55em 0 rgb(0 0 0/.45)}
+.wtrack i:nth-child(1){background:#f06558;rotate:-7deg}
+.wtrack i:nth-child(2){display:grid;place-items:center;background:#24242e;color:#ffc24a}
+.wtrack i:nth-child(2)::after{content:"?";font:700 6em/1 var(--font-display)}
+.wtrack i:nth-child(3){background:#ffc24a;rotate:7deg}
+.switch .art-wt{--u:2.8px;--fx:74%;--fy:60%}
+
 /* назва гри в лобі з шевроном вибору іншої гри (room/pick.tsx): лише в того, хто керує */
 .gtitle{display:flex;align-items:center;gap:6px;min-width:0}
 .gpick{--h:36px;border-radius:10px;margin-left:4px}
