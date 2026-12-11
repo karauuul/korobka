@@ -153,17 +153,22 @@ test('усі кораблі потоплено: перемога команди,
   assert.equal(g.s.turn, other(first));
 });
 
-test('пішла вся команда посеред партії: кінець без переможця; новенький сідає в меншу', () => {
-  const g = room(3);
+test('пішла вся команда посеред партії: кінець без переможця; новенький і той, хто повернувся, посеред партії дивляться', () => {
+  const g = room(4);
   toFire(g);
-  g.members.push('p3');
-  join(g.s, 'p3', ctxOf(g));
-  assert.equal(g.s.teams.p3, 'b');
-  assert.ok(battleship.view(g.s, 'p3').boards.b.ships, 'бачить свій флот');
+  g.members.push('p9');
+  join(g.s, 'p9', ctxOf(g));
+  assert.equal(g.s.teams.p9, undefined);
+  const v = battleship.view(g.s, 'p9');
+  assert.ok(!v.boards.a.ships && !v.boards.b.ships, 'новенький не бачить жодного флоту');
+  // вийшов із синіх і зайшов знову: не сідає до помаранчевих, флот яких бачив би
   leave(g.s, 'p1', ctxOf(g));
-  assert.equal(g.s.phase, 'fire');
+  join(g.s, 'p1', ctxOf(g));
+  assert.equal(g.s.teams.p1, undefined);
   leave(g.s, 'p3', ctxOf(g));
   assert.equal(g.s.phase, 'over');
+  join(g.s, 'p9', ctxOf(g));
+  assert.equal(g.s.teams.p9, 'b', 'на підсумках сідає в меншу');
   assert.equal(result(g.s)!.winners.length, 0);
 });
 
