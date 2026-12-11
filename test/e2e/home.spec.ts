@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { GAME_IDS } from '../../src/games/meta.ts';
 import { closeContexts } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
@@ -10,7 +11,7 @@ const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 
 const open = async (browser: Browser, w: 1440 | 390, path = '/') => {
   const p = await (await browser.newContext({ viewport: VP[w], isMobile: w === 390, hasTouch: w === 390 })).newPage();
   await p.goto(path);
-  await expect(p.locator('.gs')).toHaveCount(4);
+  await expect(p.locator('.gs')).toHaveCount(GAME_IDS.length);
   return p;
 };
 const box = async (l: Locator) => (await l.boundingBox())!;
@@ -28,7 +29,7 @@ for (const w of [1440, 390] as const) {
     const p = await open(browser, w);
     // блок ігор поза кімнатою: спершу всі плитками (жодна не вибрана наперед); тап відкриває одну на весь блок, «Усі ігри» назад
     const vis = p.locator('.gs:visible'), det = p.locator('.gs[data-g="detective"]');
-    await expect(vis).toHaveCount(4);
+    await expect(vis).toHaveCount(GAME_IDS.length);
     await expect(p.locator('.gbody')).toHaveClass(/is-all/);
     await expect(p.locator('.gs .well:visible, .gs .go:visible')).toHaveCount(0);
     await expect(det.locator('.tag')).toHaveCount(0);

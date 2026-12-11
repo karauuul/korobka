@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { GAME_IDS } from '../../src/games/meta.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -105,7 +106,7 @@ test('без налаштованого Google кнопки входу нема�
   try {
     const p = await (await browser.newContext()).newPage();
     await p.goto(`http://127.0.0.1:${off.port}/`);
-    await expect(p.locator('.gs')).toHaveCount(4);
+    await expect(p.locator('.gs')).toHaveCount(GAME_IDS.length);
     await expect(p.locator('a[href^="/auth/google"]')).toHaveCount(0);
     await p.locator('.meb').click();
     await expect(p.getByRole('dialog').locator('a.gbtn')).toHaveCount(0);

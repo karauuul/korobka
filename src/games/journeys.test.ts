@@ -9,6 +9,7 @@ import { codenames } from './codenames/rules.ts';
 import { makeDetective } from './detective/rules.ts';
 import { masks } from './masks/rules.ts';
 import { whoami } from './whoami/rules.ts';
+import { battleship } from './battleship/rules.ts';
 import { seeded, type Rng } from './masks/bots.ts';
 import { MASKS } from './masks/types.ts';
 import { MIN_DECK } from './detective/types.ts';
@@ -16,6 +17,7 @@ import type { State as CnState, View as CnView } from './codenames/types.ts';
 import type { State as DcState, View as DcView } from './detective/types.ts';
 import type { State as MkState, View as MkView } from './masks/types.ts';
 import type { State as WhState, View as WhView } from './whoami/types.ts';
+import type { State as BsState, View as BsView } from './battleship/types.ts';
 
 type Def = GameDef<unknown, unknown, unknown>;
 const CARDS = Array.from({ length: MIN_DECK }, (_, i) => `v1/${String(i + 1).padStart(4, '0')}.webp`);
@@ -104,6 +106,17 @@ const mkCands: Cands = (w, p) => {
   for (const x of spots.slice(0, 3)) out.push({ type: 'under', turn: s.turn, target: x }, { type: 'power', turn: s.turn, target: x, guess: pick(s.masks.length ? s.masks : MASKS, w.rng) });
   return out;
 };
+const bsCands: Cands = (w) => {
+  const s = w.s as BsState;
+  const out: unknown[] = [{ type: 'start' }, { type: 'rematch' }, { type: 'shuffle' }, { type: 'ready', on: true }, { type: 'skip', turns: s.turns },
+    { type: 'team', team: pick(['a', 'b'], w.rng) }, { type: 'mix' }];
+  const target = s.turn === 'a' ? 'b' : 'a';
+  for (let k = 0; k < 4; k++) out.push({ type: 'fire', n: s.n, cell: Math.floor(w.rng() * 100) });
+  // часом цілимо в палубу, інакше партія не доходить до кінця за 300 кроків
+  const deck = s.fleets[target]?.flat().find((i) => !s.shots[target].includes(i));
+  if (deck !== undefined) out.push({ type: 'fire', n: s.n, cell: deck });
+  return out;
+};
 /** Аварійні дії того, хто керує: вони теж рух, а не застрягання. Завершення партії не рахується. */
 const END = new Set(['endGame']);
 
@@ -163,11 +176,22 @@ const mkCheck: Check = (w) => {
   }
 };
 
+const bsCheck: Check = (w) => {
+  const s = w.s as BsState;
+  for (const p of Object.keys(s.teams)) assert.ok(ids(w).includes(p), `у команді той, кого немає: ${p}`);
+  for (const v of [...ids(w), null]) {
+    const view = battleship.view(s, v) as BsView;
+    const me = v === null ? null : s.teams[v] ?? null;
+    if (s.phase !== 'over') for (const t of ['a', 'b'] as const) if (t !== me) assert.equal(view.boards[t].ships, null, `чужий флот видно ${v}`);
+  }
+};
+
 type Game = { name: string; def: Def; min: number; max: number; cands: Cands; check: Check; playing: (s: unknown) => boolean };
 const GAMES_: Game[] = [
   { name: 'codenames', def: codenames as Def, min: 4, max: 12, cands: cnCands, check: cnCheck, playing: (s) => ['clue', 'guess'].includes((s as CnState).phase) },
   { name: 'whoami', def: whoami as Def, min: 3, max: 10, cands: whCands, check: whCheck, playing: (s) => ['write', 'play'].includes((s as WhState).phase) },
   { name: 'detective', def: detective as Def, min: 4, max: 8, cands: dcCands, check: dcCheck, playing: (s) => ['word', 'play', 'discuss', 'vote'].includes((s as DcState).phase) },
+  { name: 'battleship', def: battleship as Def, min: 2, max: 12, cands: bsCands, check: bsCheck, playing: (s) => ['place', 'fire'].includes((s as BsState).phase) },
   { name: 'masks', def: masks as Def, min: 4, max: 8, cands: mkCands, check: mkCheck, playing: (s) => ['show', 'turn', 'under', 'claim', 'power'].includes((s as MkState).phase) },
 ];
 

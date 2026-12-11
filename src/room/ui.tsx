@@ -47,11 +47,14 @@ const TILES = [...'.b...a..b...k.a.ab...a..b'].map((c) => (c === '.' ? '' : c));
 const board = (hop?: { id: UserId; k: number; c: number }) => <div className="art__vt"><div className="board">{TILES.map((t, i) => (hop?.k === i
   ? <i key={`${i}-${hop.id}`} className="hop" data-c={hop.c} />
   : <i key={i} className={t || undefined} />))}</div></div>;
+// арт Морського бою: поле 6 × 6, s палуба, h влучання, m мимо
+const BS = [...'......sss.m.....h..s.mh..s.....m....'].map((c) => (c === '.' ? '' : c));
 /** Арт гри лише CSS (agent/design/v6): поле, що лежить, або віяло карт.
  *  hop: порожня плитка k підскакує кольором фішки того, хто щойно прийшов; новий id дає новий key, тож рух повторюється.
  *  Дошка в рамці `.art__vt` без 3D: під переходом між екранами летить рамка (ім’я на самій дошці сплющило б її). */
 export function Art({ game, className, hop }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
   if (game === 'masks') return <MaskFan className={className} />;
+  if (game === 'battleship') return <div className={cls(className, 'art-bs')} aria-hidden="true"><div className="bsart">{BS.map((t, i) => <i key={i} className={t || undefined} />)}</div></div>;
   if (game === 'whoami') return <div className={cls(className, 'art-wh')} aria-hidden="true"><div className="whfan"><i /><i /><i /></div></div>;
   return game === 'codenames'
     ? <div className={cls(className, 'art-cn')} aria-hidden="true">{board(hop)}</div>

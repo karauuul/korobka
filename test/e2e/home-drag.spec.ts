@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { GAME_IDS } from '../../src/games/meta.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -88,7 +89,7 @@ test('кожна розкладка з localStorage: сам на сам і з т
       }
       expect(b.invite.t < b.people.t, note).toBe(lay.top);
       // блок ігор: сам на сам усі плитками, у кімнаті спільна гра однією плитою; смуга коду лишається смугою з кодом рядком
-      await expect(p.locator('.gs:visible'), note).toHaveCount(friends ? 1 : 4);
+      await expect(p.locator('.gs:visible'), note).toHaveCount(friends ? 1 : GAME_IDS.length);
       const ys = await p.locator('#slot .hkey').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(new Set(ys).size, `${note}: код рядком`).toBe(1);
       // поза телефоном смуга в один ряд: кнопка запрошення стоїть поруч з кодом, а не під ним
@@ -135,7 +136,7 @@ test('Ctrl і тягти мишкою: значок клавіші, пігулк
   await p.locator('.gs[data-g="codenames"] .gs-open').click();
   await expect(p.locator('.gs:visible')).toHaveCount(1);
   await p.getByRole('button', { name: 'Усі ігри' }).click();
-  await expect(p.locator('.gs:visible')).toHaveCount(4);
+  await expect(p.locator('.gs:visible')).toHaveCount(GAME_IDS.length);
 
   // з клавішею: значок унизу, пігулка з назвою блока їде за курсором, ціль вдавлена. На Mac клавіша ⌘, як у застосунку (blocks.ts)
   const key = (await p.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))) ? 'Meta' : 'Control';
@@ -206,7 +207,7 @@ test('телефон: довге натискання тягне блок, ко�
   await p.locator('.gs[data-g="codenames"] .gs-open').tap();
   await expect(p.locator('.gs:visible')).toHaveCount(1);
   await p.getByRole('button', { name: 'Усі ігри' }).tap();
-  await expect(p.locator('.gs:visible')).toHaveCount(4);
+  await expect(p.locator('.gs:visible')).toHaveCount(GAME_IDS.length);
   await ctx.close();
 });
 
