@@ -67,7 +67,7 @@ const PRELOAD: { games: Partial<Record<GameId, Preload>> } = (() => {
   try { return JSON.parse(read('preload.json') ?? '{}'); } catch { return { games: {} }; }
 })();
 const OG_IMAGE = read('index.html')?.match(/property="og:image" content="([^"]+)"/)?.[1];
-const log = (ev: string, data: object = {}) => console.log(JSON.stringify({ ts: Date.now(), ev, ...data }));
+const log = (ev: string, data?: { rooms?: number; port?: number; build?: string }) => console.log(JSON.stringify({ ts: Date.now(), ev, ...data }));
 
 function send(res: ServerResponse, status: number, body: string | Buffer, type = TYPES['.txt'], cache = 'no-store', extra: Record<string, string> = {}) {
   const buf = typeof body === 'string' ? Buffer.from(body) : body;
@@ -149,7 +149,7 @@ function clientIp(req: IncomingMessage) {
 
 function sameOrigin(req: IncomingMessage) {
   const ok = req.headers.origin === (ORIGIN ?? `http://${req.headers.host}`);
-  if (!ok) log('origin_rejected', { origin: req.headers.origin ?? null, url: req.url });
+  if (!ok) log('origin_rejected');
   return ok;
 }
 /** Абсолютна адреса для OG: Discord не розгортає відносні. Host без PUBLIC_URL беремо, лише якщо він схожий на хост. */
@@ -274,7 +274,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       const acc = db.pendingOf(id);
       if (acc && hub.merge(id, acc) === 'done') {
         res.setHeader('Set-Cookie', sidCookie(acc));
-        log('google_merged', { late: true });
+        log('google_merged');
         return acc;
       }
       // підписаний старим секретом (ротація): той самий userId, підпис новим
@@ -299,7 +299,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       if (own) db.dropPending(own);
       else db.putUser({ id, name: '', avatar: randomAvatar() }, now);
       db.setGoogle(sub, id);
-      log('google_linked', { fresh: !own });
+      log('google_linked');
       return id;
     }
     if (!guest || cur === acc || db.isAccount(cur!)) return acc;
@@ -433,7 +433,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     // Колізію коду ловить UNIQUE; 50 промахів поспіль означає, що вільних кодів майже немає
     const made = hub.create(identify(req, res), pick);
     if (!made) return json(res, 503, { error: 'full' });
-    log('room_created', { room: made.id });
+    log('room_created');
     json(res, 201, made);
   }
 
@@ -494,7 +494,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
         const cur = readSid(req.headers.cookie);
         const id = signIn(r.sub, cur);
         cookies.push(sidCookie(id));   // sid наново після входу, навіть той самий id
-      } else log('google_failed', { reason: r.error });
+      } else log('google_failed');
       res.setHeader('Set-Cookie', cookies);
       return send(res, 302, '', TYPES['.txt'], 'no-store', { Location: safeNext(r.next) });
     }
@@ -589,8 +589,8 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   }
 
   const server = createServer((req, res) => {
-    route(req, res).catch((err: Error) => {
-      log('error', { url: req.url, msg: err.message, stack: err.stack });
+    route(req, res).catch(() => {
+      log('http_error');
       if (!res.headersSent) send(res, 500, '');
       else res.destroy();
     });
@@ -604,11 +604,11 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     const code = u.searchParams.get('room') ?? '', home = u.searchParams.get('home') === '1';
     wss.handleUpgrade(req, socket, head, (ws) => {
       // Кадр понад maxPayload чи кривий UTF-8: ws сам закриває сокет (1009/1007), а без слухача 'error' падав би весь процес
-      ws.on('error', (e) => log('ws_error', { msg: e.message }));
+      ws.on('error', () => log('ws_error'));
       if (!isRoomId(code)) return ws.close(CLOSE.NO_ROOM);
       // Вхід того, хто ще не учасник, іде в той самий кошик кодів, що /r/:code (v2 4.7)
-      try { hub.connect(ws, readSid(req.headers.cookie), code, { over: () => over(req, 'room', CODES), miss: () => charge(req, 'room') }, home); } catch (e) {
-        log('error', { ev: 'connect', room: code, msg: (e as Error).message, stack: (e as Error).stack });
+      try { hub.connect(ws, readSid(req.headers.cookie), code, { over: () => over(req, 'room', CODES), miss: () => charge(req, 'room') }, home, u.searchParams.get('v') === '2'); } catch {
+        log('connect_error');
         ws.close(1011);
       }
     });
@@ -621,7 +621,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     for (const [k, h] of hits) if (h.reset <= now) hits.delete(k);
     if (d.getHours() !== 4 || day === lastDaily) return;
     lastDaily = day;
-    try { db.daily(now); log('daily', {}); } catch (e) { log('error', { ev: 'daily', msg: (e as Error).message }); }
+    try { db.daily(now); log('daily'); } catch { log('daily_error'); }
   }, 60_000);
 
   await listen(server, port);

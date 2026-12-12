@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { start } from '../../src/server/main.ts';
 import type { GameId } from '../../src/games/meta.ts';
+import { reader } from '../../src/shared/delta.ts';
 import type { RoomView, ServerMsg } from '../../src/shared/protocol.ts';
 import type { View as CnView } from '../../src/games/codenames/types.ts';
 import type { View as DcView } from '../../src/games/detective/types.ts';
@@ -55,7 +56,15 @@ export function watchPage(p: Person, page: Page) {
   page.on('console', (m) => { if (m.type() === 'error' && !BENIGN.test(m.text())) p.errors.push(`${p.name}: ${m.text()}`); });
   page.on('websocket', (ws) => {
     if (!ws.url().includes('/ws?room=')) return;
-    ws.on('framereceived', (f) => { if (typeof f.payload === 'string') p.frames.push({ at: p.name, m: JSON.parse(f.payload) as ServerMsg }); });
+    const read = reader();
+    ws.on('framereceived', (f) => {
+      if (typeof f.payload !== 'string') return;
+      const m = JSON.parse(f.payload) as ServerMsg;
+      p.frames.push({ at: p.name, m });
+      const full = read(m);
+      if (!full) p.errors.push('пропущений знімок');
+      else if (m.t === 'd') p.frames.push({ at: p.name, m: full });
+    });
   });
 }
 

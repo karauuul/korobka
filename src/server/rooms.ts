@@ -8,10 +8,11 @@ import { GameError, type Ctx, type GameDef, type Memory, type Outcome } from '..
 import { CHAT_KEEP, CHAT_RAW, RATE, REACTIONS, STATUSES, allow, cleanChat, type Status } from '../shared/chat.ts';
 import { CLOSE, type ChatLine, type ClientMsg, type MemberView, type Played, type Profile, type Projected, type RoomView, type ServerMsg, type UserId } from '../shared/protocol.ts';
 import { CODE_LEN } from '../shared/text.ts';
+import { writer } from '../shared/delta.ts';
 import { dedupeOutcome, swapDeep, swapId, type Db, type RoomRow } from './db.ts';
 
 export type Defs = Partial<Record<GameId, GameDef<unknown, unknown, unknown>>>;
-type Log = (ev: string, data?: object) => void;
+type Log = (ev: string, data?: { rooms: number }) => void;
 
 const MAX_MEMBERS = 24;           // В19
 const MAX_SOCKETS = 5;            // на користувача в кімнаті (v1 р. 18)
@@ -30,7 +31,7 @@ const SITE = 45_000;              // головна без сокета: «на 
 // в підсумках, а її matchStartedAt тоді був запуском лобі: справжнього старту немає до наступного (start, rematch, toSetup)
 type Session = { id: string; game: GameId; state: unknown; startedAt: number; matchStartedAt: number; match: number; matchEndedAt: number | null; startUnknown?: true };
 /** home: сокет головної (вона теж «у кімнаті»: присутність, корона, підготовка), а не столу; посеред партії за стіл не рахується. */
-type Client = { ws: WebSocket; user: UserId; seen: number; burst: number; burstAt: number; sent: string; home?: boolean };
+type Client = { ws: WebSocket; user: UserId; seen: number; burst: number; burstAt: number; sent: string; home?: boolean; write?: ReturnType<typeof writer> };
 type Room = {
   id: string; code: string; ownerId: UserId | null; pick: GameId; session: Session | null; memory: Memory; rev: number; updatedAt: number;
   host: UserId | null;                                       // hostId останнього знімка, у SQLite: корона після рестарту
@@ -41,7 +42,6 @@ type Room = {
   away: Map<UserId, number>;                                 // коли закрився останній сокет
   resumed: Set<UserId>;                                      // були онлайн у мить зупинки попереднього процесу: онлайн до bootAt + resume
   kicked: Set<UserId>;                                       // прибрані до нового вечора; у SQLite у memory.kicked, рестарт пам’ятає
-  ring: object[];                                            // останні 100 дій, дамп при неочікуваній помилці
   chat: ChatLine[];                                          // останні CHAT_KEEP рядків чату, лише в пам’яті (рестарт їх губить)
   rate: Map<UserId, { say: number[]; react: number[]; status: number[] }>;   // тротлінг чату, реакцій і статусів на людину, не на сокет
   status: Map<UserId, { s: Status; c: Client }>;             // читає правила чи пише: з якого сокета, щоб його close знімав статус
@@ -66,7 +66,7 @@ const Msg: z.ZodType<ClientMsg> = z.discriminatedUnion('t', [
 ]);
 
 /** Єдине місце, що створює Projected (v1 3.3): стан іде в мережу лише через def.view(). */
-export const project = <V>(def: GameDef<unknown, unknown, V>, state: unknown, viewer: UserId | null) => def.view(state, viewer) as Projected<V>;
+export const project = <V>(def: GameDef<unknown, unknown, V>, state: unknown, viewer: UserId | null, spectator?: () => V) => def.view(state, viewer, spectator) as Projected<V>;
 
 const send = (ws: WebSocket, msg: ServerMsg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); };
 const rng = () => randomInt(2 ** 47) / 2 ** 47;
@@ -199,7 +199,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (at === undefined || now - at < EXPIRE) return false;
     live.delete(id);
     db.dropRoom(id);
-    log('rooms_expired', { rooms: [id] });
+    log('rooms_expired', { rooms: 1 });
     return true;
   }
 
@@ -217,7 +217,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       members: new Map(db.members(id).map((m) => [m.user, m.joined_at])),
       stats: new Map(db.stats(id).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
       eveningAt: row.evening_at, evening: db.played(id, row.evening_at).map(played),
-      clients: new Set(), away: new Map(), resumed: resumedOf(id), kicked: new Set(memory.kicked), ring: [],
+      clients: new Set(), away: new Map(), resumed: resumedOf(id), kicked: new Set(memory.kicked),
       chat: [], rate: new Map(), status: new Map(), want: { key: '', ids: new Set() },
     };
     legacyEnd(r, row);
@@ -253,7 +253,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     });
     if (match) {
       const { log: _, ...m } = match;
-      r.evening.push({ ...m, finishedAt: now });
+      r.evening = [...r.evening, { ...m, finishedAt: now }];
     }
     if (match) for (const id of match.players) {
       const s = r.stats.get(id) ?? { wins: 0, plays: 0 };
@@ -263,27 +263,25 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
   }
 
-  /** Виклик коду гри: GameError дає його код, будь-яка інша помилка лог з кільцем дій і INTERNAL. */
-  function attempt(r: Room, fn: () => void): string | null {
+  /** Повідомлення винятку та дії гри можуть містити таємниці. У журнал потрапляє тільки код події. */
+  function attempt(fn: () => void): string | null {
     try { fn(); return null; } catch (e) {
       if (e instanceof GameError) return e.message;
-      log('game_error', { room: r.id, msg: (e as Error).message, stack: (e as Error).stack, ring: r.ring });
+      log('game_error');
       return 'INTERNAL';
     }
   }
 
   /** Рушій v1 3.3 з дельтами v2 4.5: act/join/leave на клоні, commit, запис матчу рівно раз. */
-  function run(r: Room, label: object, fn: (def: GameDef<unknown, unknown, unknown>, s: unknown, ctx: Ctx) => void): string | null {
+  function run(r: Room, fn: (def: GameDef<unknown, unknown, unknown>, s: unknown, ctx: Ctx) => void): string | null {
     const s = r.session!, def = defs[s.game]!, now = clock.now();
-    r.ring.push({ at: now, ...label });
-    if (r.ring.length > 100) r.ring.shift();
     // Клон через JSON, а не structuredClone: стан однаково живе в SQLite як JSON, тож Map чи Set ламаються одразу, а не після рестарту
     const before = JSON.stringify({ state: s.state, memory: r.memory });
     const draft = JSON.parse(before) as { state: unknown; memory: Memory };
     type Result = ReturnType<NonNullable<typeof def.result>>;
     let prev: Result = null, next: Result = null, matchLog: unknown = null, wasPlaying = false, isPlaying = false;
     // result() і view() теж код гри: їхня помилка дає INTERNAL і лишає кімнату як була
-    const err = attempt(r, () => {
+    const err = attempt(() => {
       prev = def.result?.(s.state) ?? null;
       wasPlaying = def.playing?.(s.state) ?? false;
       fn(def, draft.state, ctx(r, now, draft.memory));
@@ -334,13 +332,22 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const ready = ids.filter((u) => online(r, u, now)).length;
     const base = { id: r.id, code: r.code, rev: r.rev, now: 0, hostId, ownerId: r.ownerId, pick: r.pick, members, ready, evening: r.evening };
     const s = r.session, def = s && defs[s.game];
+    let shared: Projected<unknown> | undefined;
+    const spectator = () => shared ??= project(def!, s!.state, null);
+    const compared = new WeakMap();
     for (const c of r.clients) {
+      if (c.ws.readyState !== c.ws.OPEN || !r.members.has(c.user)) continue;
       let session: RoomView['session'] = null;
-      if (s && def) try { session = { id: s.id, game: s.game, match: s.match, matchStartedAt: s.startUnknown ? null : s.matchStartedAt, matchEndedAt: s.matchEndedAt, view: project(def, s.state, c.user) }; } catch (e) {
-        log('game_error', { room: r.id, msg: (e as Error).message, stack: (e as Error).stack, ring: r.ring });
+      if (s && def) try { session = { id: s.id, game: s.game, match: s.match, matchStartedAt: s.startUnknown ? null : s.matchStartedAt, matchEndedAt: s.matchEndedAt, view: project(def, s.state, c.user, spectator) }; } catch {
+        log('projection_error');
         continue;
       }
       const room: RoomView = { ...base, session };
+      if (c.write) {
+        const msg = c.write(room, now, compared);
+        if (msg) send(c.ws, msg);
+        continue;
+      }
       // Однаковий знімок сокету вдруге не шлемо (v1 3.3); now у порівнянні не бере участі
       const key = JSON.stringify(room);
       if (key === c.sent) continue;
@@ -354,7 +361,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   /** room.leave і room.kick (v2 2.10): def.leave у сесії, рядок members геть. Власник переходить найдавнішому, хто на зв’язку
    *  (product-v3 розділ 1), а коли нікого немає, першому, хто зайде (connect: ownerId ??=). */
   function remove(r: Room, u: UserId) {
-    if (r.session && defs[r.session.game]?.leave) run(r, { by: u, leave: true }, (def, s, cx) => def.leave!(s, u, cx));
+    if (r.session && defs[r.session.game]?.leave) run(r, (def, s, cx) => def.leave!(s, u, cx));
     r.members.delete(u);
     r.away.delete(u);
     r.resumed.delete(u);
@@ -387,7 +394,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const ids = byJoined(r).filter((u) => online(r, u, now));
     const memory = JSON.parse(JSON.stringify(r.memory)) as Memory;
     let state: unknown;
-    const err = attempt(r, () => { state = JSON.parse(JSON.stringify(def.init(ids, ctx(r, now, memory)))); });
+    const err = attempt(() => { state = JSON.parse(JSON.stringify(def.init(ids, ctx(r, now, memory)))); });
     if (err) return err;
     r.memory = memory;
     r.session = { id: randomUUID(), game: r.pick, state, startedAt: now, matchStartedAt: now, match: 0, matchEndedAt: null };
@@ -406,7 +413,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       if (!r.session) return 'NO_SESSION';
       const parsed = defs[r.session.game]!.action.safeParse(m.a);
       if (!parsed.success) return 'BAD_ACTION';
-      return run(r, { by, a: parsed.data }, (def, s, cx) => def.act(s, by, parsed.data, cx));
+      return run(r, (def, s, cx) => def.act(s, by, parsed.data, cx));
     }
     if (m.t === 'room.leave') {
       remove(r, by);
@@ -459,7 +466,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   }
 
   /** Чат і реакції столу (decisions-log 2026-12-05): будь-який учасник, і глядач; прибраний сюди не доходить (onMessage, connect).
-   *  Публічні для кімнати, тож ідуть усім сокетам однаково. Текст не пишеться ні в ring, ні в лог. */
+   *  Публічні для кімнати, тож ідуть усім сокетам однаково. Текст не пишеться в лог. */
   function talk(r: Room, by: UserId, m: Extract<ClientMsg, { t: 'chat.say' | 'chat.react' | 'chat.status' | 'room.want' }>, c: Client): string | null {
     const now = clock.now();
     let rt = r.rate.get(by);
@@ -550,7 +557,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   /** room.join (v2 4.2): відкриття сокета /ws?room=<id>. Reconnect це те саме.
    *  limit: ліміт кодів (v2 4.7) для тих, хто ще не учасник. Перевірка до load, щоб перебір не вантажив кімнати в пам’ять;
    *  рахується лише промах, тож вхід в існуючу кімнату нічого не коштує, а вичерпаний ліміт однаковий для влучань і промахів. */
-  function connect(ws: WebSocket, userId: UserId | null, id: string, limit = { over: () => false, miss: () => {} }, home = false) {
+  function connect(ws: WebSocket, userId: UserId | null, id: string, limit = { over: () => false, miss: () => {} }, home = false, delta = false) {
     const me = profile(userId);
     if (!me) return ws.close(CLOSE.NO_PROFILE);
     const member = live.get(id)?.members.has(me.id) ?? db.members(id).some((m) => m.user === me.id);
@@ -580,13 +587,14 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     db.seen(now, me.id);
 
     const c: Client = { ws, user: me.id, seen: now, burst: 0, burstAt: now, sent: '', ...(home ? { home } : {}) };
+    if (delta) c.write = writer();
     const atTable = mine.some((x) => !x.home);
     r.clients.add(c);
     r.away.delete(me.id);
     r.resumed.delete(me.id);   // повернувся: далі звичайні правила, і новий обрив дає 5 с grace, а не решту запасу рестарту
     ws.on('message', (data) => {
       // Остання сітка: виняток у слухачі ws інакше валив би весь процес
-      try { onMessage(r, c, String(data)); } catch (e) { log('error', { room: r.id, msg: (e as Error).message, stack: (e as Error).stack }); }
+      try { onMessage(r, c, String(data)); } catch { log('message_error'); ws.close(1011); }
     });
     ws.on('close', () => {
       r.clients.delete(c);
@@ -607,7 +615,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (!home && r.want.key && r.want.key === wantKey(r)) send(ws, wantMsg(r));
     // Хто з’являється онлайн під час сесії, іде в def.join() за правилами гри; для того, хто вже за столом, join нічого не робить
     // Головна посеред партії за стіл не підсідає: це зробить сама кімната, коли людина туди зайде. У підготовці головна теж у лобі
-    if (r.session && !(home && playing(r)) && !atTable && defs[r.session.game]?.join) run(r, { by: me.id, join: true }, (def, s, cx) => def.join!(s, me.id, cx));
+    if (r.session && !(home && playing(r)) && !atTable && defs[r.session.game]?.join) run(r, (def, s, cx) => def.join!(s, me.id, cx));
     // перший, хто зайшов у кімнату без сесії (нова кімната, новий вечір): підготовка обраної гри одразу
     else if (!r.session && !ensureSession(r, clock.now()) && r.session) commit(r);
     broadcast(r);
@@ -617,7 +625,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   function lapse(r: Room, u: UserId) {
     const def = r.session && defs[r.session.game];
     if (stopped || !def?.away || !r.members.has(u) || online(r, u, clock.now())) return;
-    run(r, { by: u, away: true }, (d, s, cx) => d.away!(s, u, cx));
+    run(r, (d, s, cx) => d.away!(s, u, cx));
   }
 
   /** Профіль змінився (POST /api/profile): новий знімок у кожну живу кімнату, де людина учасник. */
@@ -741,7 +749,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     for (const r of rooms) {
       const s = r.session, def = s && defs[s.game];
       if (s && def?.leave && JSON.stringify(s.state).includes(qt) && JSON.stringify(s.state).includes(qf)) {
-        run(r, { by: from, leave: true, merge: true }, (d, x, cx) => d.leave!(x, from, cx));
+        run(r, (d, x, cx) => d.leave!(x, from, cx));
       }
     }
     db.mergeUser(from, to);
@@ -771,6 +779,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       const me = profile(to);
       for (const c of r.clients) if (c.user === from) {
         c.user = to; c.sent = '';
+        if (c.write) c.write = writer();
         if (me) send(c.ws, { t: 'welcome', me, build, now: clock.now() });
         if (!c.home) send(c.ws, statusAll(r));   // новий me: свій статус клієнт відфільтрує й поставить знову
       }
@@ -792,7 +801,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const busy = [...live].filter(([, r]) => r.clients.size).map(([id]) => id);
     const gone = db.expire(now - EXPIRE, busy);
     for (const id of gone) live.delete(id);
-    if (gone.length) log('rooms_expired', { rooms: gone });
+    if (gone.length) log('rooms_expired', { rooms: gone.length });
     return gone;
   }
 
@@ -806,7 +815,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       }
     }, HB),
     setInterval(() => {
-      try { sweep(); } catch (e) { log('error', { ev: 'sweep', msg: (e as Error).message }); }
+      try { sweep(); } catch { log('sweep_error'); }
       const now = clock.now();
       for (const [id, at] of visits) if (now - at >= SITE) visits.delete(id);
     }, 60_000),

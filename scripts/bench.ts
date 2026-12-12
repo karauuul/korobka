@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as wait } from 'node:timers/promises';
 import WebSocket from 'ws';
 import type { RoomView, ServerMsg } from '../src/shared/protocol.ts';
+import { reader } from '../src/shared/delta.ts';
 import type { Action, View } from '../src/games/codenames/types.ts';
 
 export const round = (x: number) => Math.round(x * 1000) / 1000;
@@ -77,20 +78,22 @@ export class Player {
   frames = 0;
   n = 0;
   sent: number[] = [];
-  acks = new Map<string, number>();
+  acks = new Map<string, Extract<ServerMsg, { t: 'ack' }>>();
   wake?: () => void;
   constructor(url: string, room: string, cookie: string) { this.url = url; this.room = room; this.cookie = cookie; }
   get view() { return this.state.session!.view as unknown as View; }
   async connect() {
-    const ws = this.ws = new WebSocket(this.url.replace('http', 'ws') + '/ws?room=' + this.room, { headers: { cookie: this.cookie }, origin: this.url });
+    const read = reader();
+    const ws = this.ws = new WebSocket(this.url.replace('http', 'ws') + '/ws?room=' + this.room + (process.env.LEGACY ? '' : '&v=2'), { headers: { cookie: this.cookie }, origin: this.url });
     let ready = false;
     ws.on('message', (raw) => {
       this.bytes += Buffer.byteLength(String(raw));
       this.frames++;
-      const m: ServerMsg = JSON.parse(String(raw));
+      const m = read(JSON.parse(String(raw)) as ServerMsg);
+      assert(m);
       if (m.t === 'welcome') this.me = m.me.id;
       if (m.t === 'room.state') { this.state = m.room; ready = true; }
-      if (m.t === 'ack') { assert(m.ok, m.ok ? '' : m.code); this.acks.set(m.id, m.rev); }
+      if (m.t === 'ack') this.acks.set(m.id, m);
       if (m.t === 'hb') this.write({ t: 'hb' });
       this.wake?.();
     });
@@ -112,9 +115,10 @@ export class Player {
     const id = String(++this.n);
     this.write({ ...msg, id });
     await this.until(() => this.acks.has(id));
-    const rev = this.acks.get(id)!;
+    const ack = this.acks.get(id)!;
     this.acks.delete(id);
-    return rev;
+    assert(ack.ok, ack.ok ? '' : ack.code);
+    return ack.rev;
   }
   async pace() {
     if (this.sent.length >= 16) {

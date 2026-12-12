@@ -1,6 +1,7 @@
 // Сокет кімнати (spec v2 2.9, 4.2; v1 3.4, 3.5): /ws?room=CODE, welcome, room.state, ack, hb, bye,
 // send() з id і обіцянкою ack, перепідключення з backoff, watchdog, visibilitychange, online, pageshow, перевірка build.
 import { rebase } from '../shared/attention.ts';
+import { reader } from '../shared/delta.ts';
 import { play } from '../shared/audio.ts';
 import { isCode } from '../shared/text.ts';
 import { CLOSE, type ClientMsg, type RoomView, type ServerMsg } from '../shared/protocol.ts';
@@ -45,13 +46,19 @@ export function connect() {
   if (get().back) set(noBack());   // зв’язок знову рветься посеред м’ятної смуги: вона ховається одразу
   first = true;   // перший знімок нового сокета без руху: хто прийшов, поки зв’язку не було, просто вже сидить
   clock.reset();
-  const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${get().id}`);
+  const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${get().id}&v=2`);
+  const read = reader();
   ws = s;
   heard = Date.now();
   watch();
   soonOffline();
   s.onopen = () => { tries = 0; };
-  s.onmessage = (e) => { if (ws === s) onMessage(JSON.parse(String(e.data)) as ServerMsg); };
+  s.onmessage = (e) => {
+    if (ws !== s) return;
+    const m = read(JSON.parse(String(e.data)) as ServerMsg);
+    if (m) onMessage(m);
+    else connect();
+  };
   s.onclose = (e) => { if (ws === s) onClose(e.code); };
 }
 
