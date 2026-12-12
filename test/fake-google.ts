@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { listen } from '../src/server/listen.ts';
 
 export type FakeGoogle = Awaited<ReturnType<typeof fakeGoogle>>;
 
@@ -50,7 +51,7 @@ export async function fakeGoogle() {
     }
     res.writeHead(404).end();
   });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  await listen(server, 0, '127.0.0.1');
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     state,

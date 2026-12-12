@@ -83,7 +83,8 @@ class Bot {
   constructor(name: string) { this.name = name; }
 
   async http(method: string, path: string, body?: unknown, origin = base()) {
-    const res = await fetch(base() + path, { method, headers: { origin, cookie: this.cookie, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    // Боти перезапускають сервер на тому самому порту. Наступний запит не має брати з пулу сокет попереднього процесу.
+    const res = await fetch(base() + path, { method, headers: { origin, cookie: this.cookie, connection: 'close', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     const set = res.headers.get('set-cookie');
     if (set) this.cookie = set.split(';')[0];
     return { status: res.status, body: await res.json().catch(() => null) };

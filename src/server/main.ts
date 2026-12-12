@@ -21,6 +21,7 @@ import { createGoogle, googleFromEnv, safeNext, type GoogleConf } from './google
 import { injectBoot, renderRoom, type Preload } from './boot.ts';
 import { openDb } from './db.ts';
 import { VT_HUSH_CSP } from './vt-hush.ts';
+import { listen } from './listen.ts';
 import { createHub, type Clock, type Defs } from './rooms.ts';
 import { CARD_PATH, cardsDir, devCard, listCards } from './cards.ts';
 
@@ -623,7 +624,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     try { db.daily(now); log('daily', {}); } catch (e) { log('error', { ev: 'daily', msg: (e as Error).message }); }
   }, 60_000);
 
-  await new Promise<void>((ok) => server.listen(port, ok));
+  await listen(server, port);
   const actual = (server.address() as AddressInfo).port;
   if (google) oidc = createGoogle({ ...google, publicUrl: google.publicUrl || `http://127.0.0.1:${actual}` }, SESSION_KEY);
   log('start', { port: actual, build: BUILD });
