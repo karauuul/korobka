@@ -601,7 +601,8 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     // URL.parse не кидає: кривий upgrade-запит без Origin інакше валив би весь процес
     const u = URL.parse(req.url ?? '/', 'http://localhost');
     if (u?.pathname !== '/ws' || !sameOrigin(req)) return socket.destroy();
-    const code = u.searchParams.get('room') ?? '', home = u.searchParams.get('home') === '1';
+    const code = u.searchParams.get('room') ?? '';
+    const home = u.searchParams.get('home') === '1' && (u.searchParams.get('signals') === '1' ? 'signals' : true);
     wss.handleUpgrade(req, socket, head, (ws) => {
       // Кадр понад maxPayload чи кривий UTF-8: ws сам закриває сокет (1009/1007), а без слухача 'error' падав би весь процес
       ws.on('error', () => log('ws_error'));

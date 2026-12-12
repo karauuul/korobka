@@ -31,7 +31,7 @@ const SITE = 45_000;              // головна без сокета: «на 
 // в підсумках, а її matchStartedAt тоді був запуском лобі: справжнього старту немає до наступного (start, rematch, toSetup)
 type Session = { id: string; game: GameId; state: unknown; startedAt: number; matchStartedAt: number; match: number; matchEndedAt: number | null; startUnknown?: true };
 /** home: сокет головної (вона теж «у кімнаті»: присутність, корона, підготовка), а не столу; посеред партії за стіл не рахується. */
-type Client = { ws: WebSocket; user: UserId; seen: number; burst: number; burstAt: number; sent: string; home?: boolean; write?: ReturnType<typeof writer> };
+type Client = { ws: WebSocket; user: UserId; seen: number; burst: number; burstAt: number; sent: string; home?: boolean | 'signals'; write?: ReturnType<typeof writer> };
 type Room = {
   id: string; code: string; ownerId: UserId | null; pick: GameId; session: Session | null; memory: Memory; rev: number; updatedAt: number;
   host: UserId | null;                                       // hostId останнього знімка, у SQLite: корона після рестарту
@@ -362,8 +362,21 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     let shared: Projected<unknown> | undefined;
     const spectator = () => shared ??= project(def!, s!.state, null);
     const compared = new WeakMap();
+    let home: { key: string; match: string | null } | undefined;
     for (const c of r.clients) {
       if (c.ws.readyState !== c.ws.OPEN || !r.members.has(c.user)) continue;
+      if (c.home === 'signals') {
+        // Головна читає дані через boot. Сюди не проєктуємо ані гру, ані чат, навіть капітанові.
+        if (!home) {
+          const match = s && !idle(r) ? `${s.id}:${s.match}` : null;
+          const key = JSON.stringify([r.pick, hostId, r.ownerId, members.map(m => [m.id, m.name, m.avatar, m.online, m.wins]),
+            s?.id, s?.match, match, s?.matchEndedAt]);
+          home = { key, match };
+        }
+        if (home.key !== c.sent) send(c.ws, { t: 'home', match: home.match });
+        c.sent = home.key;
+        continue;
+      }
       let session: RoomView['session'] = null;
       if (s && def) try { session = { id: s.id, game: s.game, match: s.match, matchStartedAt: s.startUnknown ? null : s.matchStartedAt, matchEndedAt: s.matchEndedAt, view: project(def, s.state, c.user, spectator) }; } catch {
         log('projection_error');
@@ -513,7 +526,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
     if (m.t === 'chat.react') {
       if (!allow(rt.react, now, RATE.react)) return 'SLOW';
-      for (const c of r.clients) send(c.ws, { t: 'react', by, e: m.e });
+      for (const c of r.clients) if (c.home !== 'signals') send(c.ws, { t: 'react', by, e: m.e });
       return null;
     }
     const text = cleanChat(m.text), p = names(byJoined(r)).get(by);
@@ -522,7 +535,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const line: ChatLine = { n: Math.max(now, (r.chat.at(-1)?.n ?? 0) + 1), by, name: p.name, avatar: p.avatar, text, at: now };
     r.chat.push(line);
     if (r.chat.length > CHAT_KEEP) r.chat.splice(0, r.chat.length - CHAT_KEEP);
-    for (const c of r.clients) send(c.ws, { t: 'chat', line });
+    for (const c of r.clients) if (c.home !== 'signals') send(c.ws, { t: 'chat', line });
     return null;
   }
 
@@ -555,6 +568,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     let m: ClientMsg;
     try { m = Msg.parse(JSON.parse(raw)); } catch { return c.ws.close(CLOSE.BAD_MSG); }
     if (m.t === 'hb') return;
+    if (c.home === 'signals') return c.ws.close(CLOSE.BAD_MSG);
     if (!r.members.has(c.user)) return c.ws.close(CLOSE.KICKED);
     // чат і реакції повз рушій: без commit, rev++ і знімка; відмова (тротлінг, порожнє) м’яка, сокет живе
     if (m.t === 'chat.say' || m.t === 'chat.react' || m.t === 'chat.status' || m.t === 'room.want') {
@@ -573,7 +587,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   /** room.join (v2 4.2): відкриття сокета /ws?room=<id>. Reconnect це те саме.
    *  limit: ліміт кодів (v2 4.7) для тих, хто ще не учасник. Перевірка до load, щоб перебір не вантажив кімнати в пам’ять;
    *  рахується лише промах, тож вхід в існуючу кімнату нічого не коштує, а вичерпаний ліміт однаковий для влучань і промахів. */
-  function connect(ws: WebSocket, userId: UserId | null, id: string, limit = { over: () => false, miss: () => {} }, home = false, delta = false) {
+  function connect(ws: WebSocket, userId: UserId | null, id: string, limit = { over: () => false, miss: () => {} }, home: boolean | 'signals' = false, delta = false) {
     const me = profile(userId);
     if (!me) return ws.close(CLOSE.NO_PROFILE);
     const member = live.get(id)?.members.has(me.id) ?? db.members(id).some((m) => m.user === me.id);
@@ -605,7 +619,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     r.updatedAt = now;
 
     const c: Client = { ws, user: me.id, seen: now, burst: 0, burstAt: now, sent: '', ...(home ? { home } : {}) };
-    if (delta) c.write = writer();
+    if (delta && !home) c.write = writer();
     const atTable = mine.some((x) => !x.home);
     r.clients.add(c);
     r.away.delete(me.id);
@@ -628,7 +642,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       if (c.user === r.ownerId) clock.after(hostGrace + 50, () => broadcast(r));
     });
     send(ws, { t: 'welcome', me, build, now, ...(db.pendingOf(me.id) ? { pending: true as const } : {}) });
-    send(ws, { t: 'chat.history', lines: r.chat });   // і на перепідключення: клієнт замінює список, а не дописує
+    if (home !== 'signals') send(ws, { t: 'chat.history', lines: r.chat });   // і на перепідключення: заміна списку
     if (!home) send(ws, statusAll(r));
     if (!home && r.want.key && r.want.key === wantKey(r)) send(ws, wantMsg(r));
     // Хто з’являється онлайн під час сесії, іде в def.join() за правилами гри; для того, хто вже за столом, join нічого не робить
@@ -801,7 +815,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
         if (me) send(c.ws, { t: 'welcome', me, build, now: clock.now() });
         if (!c.home) send(c.ws, statusAll(r));   // новий me: свій статус клієнт відфільтрує й поставить знову
       }
-      if (r.chat.some((l) => l.by === to)) for (const c of r.clients) send(c.ws, { t: 'chat.history', lines: r.chat });   // свої рядки гостя тепер мої
+      if (r.chat.some((l) => l.by === to)) for (const c of r.clients) if (c.home !== 'signals') send(c.ws, { t: 'chat.history', lines: r.chat });
       r.stats = new Map(db.stats(r.id).map((x) => [x.user, { wins: x.wins, plays: x.plays }]));
       commit(r);
       broadcast(r);

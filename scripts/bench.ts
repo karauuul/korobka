@@ -170,6 +170,16 @@ async function evening(size: number, games: number) {
     const { players } = await table(srv.url, size);
     for (const p of players) await p.connect();
     const host = players[0];
+    // Додаткова вкладка на головній лишається відкритою через увесь вечір.
+    let homeDown = 0, homeFrames = 0;
+    const home = process.env.HOME_TAB ? new WebSocket(srv.url.replace('http', 'ws') + '/ws?room=' + host.room + '&home=1&signals=1',
+      { headers: { cookie: host.cookie }, origin: srv.url }) : null;
+    home?.on('message', (raw) => {
+      homeDown += Buffer.byteLength(String(raw));
+      homeFrames++;
+      if (JSON.parse(String(raw)).t === 'hb') home.send('{"t":"hb"}');
+    });
+    if (home) await once(home, 'message');
     await Promise.all(players.map(p => p.until(() => p.state.members.length === size)));
     const sum = (key: 'bytes' | 'up' | 'frames') => players.reduce((n, p) => n + p[key], 0);
     const down = sum('bytes'), up = sum('up'), frames = sum('frames');
@@ -216,6 +226,7 @@ async function evening(size: number, games: number) {
     }
     const after = await srv.sample(), retained = await srv.sample(true);
     const wallMs = performance.now() - t0;
+    home?.close();
     for (const b of players) b.ws.close();
     const db = new DatabaseSync(path, { readOnly: true });
     const total = (q: string) => Number(db.prepare('SELECT ' + q).get()!.n);
@@ -230,7 +241,7 @@ async function evening(size: number, games: number) {
       ackP95: pct(ack), allP50: pct(lag, 0.5), allP95: pct(lag), allP99: pct(lag, 0.99), markP95: pct(marks),
       cpuGameMs: round((after.cpu - before.cpu) / games), rss: mem.rss, roomHeap: retained.heapUsed - mem.heapUsed, peak: after.peak,
       joinDown: Math.round(down / size), gameDown: avg(sum('bytes') - down), gameUp: avg(sum('up') - up),
-      wal, ...past, rowBytes: Math.round(rowBytes / games) };
+      wal, ...past, ...(home && { homeDown, homeFrames }), rowBytes: Math.round(rowBytes / games) };
   } finally {
     await srv.stop();
     rmSync(dir, { recursive: true, force: true });

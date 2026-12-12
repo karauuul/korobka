@@ -1216,27 +1216,35 @@ function followPick() {
 }
 
 // ---------- сокет кімнати з головної (live.ts): присутність, зміни кімнати, «усі в кімнату» ----------
-let linked = '', unlink: (() => void) | null = null, entering = false;
+let linked = '', link: ReturnType<typeof linkRoom> | null = null, entering = false;
+let refreshId = 0, retryBoot = false;
 let changedTimer: ReturnType<typeof setTimeout> | undefined;
 function syncLink() {
   const id = st.room?.id ?? '';
   if (id === linked) return;
-  unlink?.();
-  unlink = null;
+  link?.close();
+  link = null;
+  clearTimeout(changedTimer);
+  refreshId++;
   linked = id;
   if (!id) return;
-  unlink = linkRoom(id, {
+  link = linkRoom(id, {
     changed: () => { clearTimeout(changedTimer); changedTimer = setTimeout(() => void refresh(true), 120); },
     enter: () => { if (!entering && st.room?.id === id) { entering = true; void go(`/r/${id}`); } },
     gone: () => void refresh(true),
   });
 }
 
-// ---------- компанія вечора: сайт рахує, хто зараз у кімнаті (boot кожні 10 с, поки вкладку видно) ----------
+// ---------- компанія вечора: boot за сигналом з кімнати ----------
 async function refresh(force = false) {
   if (document.hidden && !force) return;
+  const request = ++refreshId;
   try {
-    const b = (await (await fetch('/api/boot', { signal: AbortSignal.timeout(8000) })).json()) as IndexBoot, wasRoom = !!st.room;
+    const reply = await fetch('/api/boot', { signal: AbortSignal.timeout(8000) });
+    if (!reply.ok) throw new Error('boot');
+    const b = await reply.json() as IndexBoot, wasRoom = !!st.room;
+    if (request !== refreshId) return;
+    retryBoot = false;
     const sig = (x: Pick<IndexBoot, 'room' | 'auth' | 'champs' | 'film'>) => JSON.stringify([x.room, x.auth, x.champs, x.film]);
     if (sig(b) === sig(st)) return;
     st.room = b.room;
@@ -1248,11 +1256,14 @@ async function refresh(force = false) {
     paintAll(true);
     followPick();
     syncLink();
-  } catch { /* мережа: лишаємо, що було */ }
+  } catch { if (request === refreshId) retryBoot = true; }
 }
-// у кімнаті кожні 10 с (компанія вечора), акаунт поза кімнатою кожні 20 с: друзі бачать його «на сайті» (присутність без сокета)
+// У кімнаті запасне опитування лише без сигналів або після помилки. Акаунт без сокета позначається «на сайті» кожні 20 с.
 let tick = 0;
-setInterval(() => { tick++; if (inRoom() || (st.auth === 'account' && tick % 2 === 0)) void refresh(); }, 10_000);
+setInterval(() => {
+  tick++;
+  if (!document.hidden && (retryBoot || (inRoom() ? !link?.fresh() : st.auth === 'account' && tick % 2 === 0))) void refresh();
+}, 10_000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
 // Назад з bfcache: знімаємо очікування й беремо свіжий стан
 addEventListener('pageshow', (e) => {
