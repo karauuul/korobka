@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import { injectBoot } from '../src/server/boot.ts';
 
 const out = resolve(process.env.PERF_SHOTS || 'test-results/perf');
 const ref = process.env.PERF_REF;
@@ -15,10 +16,24 @@ try {
   const compare = await browser.newPage();
   for (const [width, height] of [[390, 844], [1440, 900]]) {
     const m = width < 768 ? '-m' : '';
-    for (const [fixture, v6, v2] of [['lobby-host', 'room', '05-launch'], ['guess', 'guesser', '06-codenames'], ['clue-captain', 'captain', '06-codenames']]) {
+    for (const [fixture, v6, v2] of [['invite', '', '01-entry-invite'], ['lobby-host', 'room', '05-launch'], ['guess', 'guesser', '06-codenames'], ['clue-captain', 'captain', '06-codenames']]) {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', isMobile: !!m, hasTouch: !!m });
-      await page.goto(server.resolvedUrls!.local[0] + 'src/games/codenames/fixture.html?f=' + fixture);
-      await page.waitForSelector(fixture.startsWith('lobby') ? 'main.launch' : '.cn-board .tile');
+      const url = server.resolvedUrls!.local[0];
+      if (fixture === 'invite') {
+        const avatar = (c: number) => ({ c, s: 'leaf', p: 'solid' });
+        const boot = { id: '12345abcde', me: null, code: '4372', game: null, startedAt: null, now: Date.now(),
+          present: [1, 2, 3, 4].map(n => ({ name: 'Друг ' + n, avatar: avatar(n), host: n === 1 })) };
+        await page.addInitScript(() => localStorage.setItem('kb_profile', JSON.stringify({ name: 'Марко', avatar: { c: 3, s: 'leaf', p: 'solid' } })));
+        await page.route('**/r/' + boot.id, async route => {
+          const response = await route.fetch();
+          await route.fulfill({ response, body: injectBoot(await response.text(), boot, ' data-pick="codenames"') });
+        });
+        await page.goto(url + 'r/' + boot.id);
+        await page.waitForSelector('#nick');
+      } else {
+        await page.goto(url + 'src/games/codenames/fixture.html?f=' + fixture);
+        await page.waitForSelector(fixture.startsWith('lobby') ? 'main.launch' : '.cn-board .tile');
+      }
       await page.evaluate(() => document.fonts.ready);
       const file = fixture + m + '.png';
       const png = await page.screenshot({ path: join(out, file), animations: 'disabled' });

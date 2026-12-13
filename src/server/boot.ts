@@ -32,6 +32,8 @@ export type Preload = { js: string[]; css: string[] };
 /** GET /r/:code: boot і OG. Ніки задають люди, тож усе в атрибутах екранується. image абсолютний URL або порожній.
  *  preload: чанки обраної гри (JS/CSS) для користувача з профілем, щоб не чекати room.state по сокету. */
 export function renderRoom(html: string, boot: RoomBoot, image: string, preload?: Preload, pick?: string) {
+  // Ідентифікатор з БД, лише учаснику з профілем. Без персональних даних у виконуваному скрипті.
+  if (boot.me) html = html.replace('<html ', () => `<html data-socket="${esc(boot.id)}" `);
   const description = roomDescription(boot);
   const og = `<meta property="og:site_name" content="коробка"><meta property="og:title" content="${esc(S.ogTitle(boot.code, boot.game))}">` +
     (description ? `<meta property="og:description" content="${esc(description)}">` : '') +

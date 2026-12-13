@@ -23,7 +23,14 @@ const FLY_GHOST = "try{const s=JSON.parse(sessionStorage.getItem('kb-fly')||'nul
   "const g=document.createElement('div');g.className='fly-ghost';g.setAttribute('aria-hidden','true');" +
   "g.style.cssText='position:fixed;left:'+s.r[0]+'px;top:'+s.r[1]+'px;width:'+s.r[2]+'px;height:'+s.r[3]+'px;border-radius:'+s.rad+';background:'+s.bg+';z-index:50;pointer-events:none';" +
   "document.documentElement.append(g)}}catch{}";
-export const VT_HUSH = "const c=document.documentElement.classList,q=()=>{};" +
+// Поки їде React, уже йде рукостискання. Лише в пам’яті цього документа, до одного
+// підхоплення в net.ts. Якщо модуль не доїхав або черга велика, з’єднання відкидаємо.
+const EARLY = "try{const id=document.documentElement.dataset.socket;if(id&&!document.prerendering){" +
+  "const ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws?room='+encodeURIComponent(id)+'&v=2'),queue=[];" +
+  "let n=0;const timer=setTimeout(stop,8000);function clear(){delete self.kbSocket;clearTimeout(timer);ws.onclose=ws.onmessage=null}" +
+  "function stop(){clear();ws.close()}ws.onclose=stop;ws.onmessage=e=>{if((n+=e.data.length)>262144||queue.length>=64)stop();else queue.push([e.data,Date.now()])};" +
+  "self.kbSocket=()=>{clear();return{id,ws,queue}}}}catch{}";
+export const VT_HUSH = EARLY + "const c=document.documentElement.classList,q=()=>{};" +
   "addEventListener('pageswap',e=>{const v=e.viewTransition;if(!v)return;c.add('is-nav-vt');for(const k of['ready','finished','updateCallbackDone'])v[k].catch(q)});" +
   "addEventListener('pagereveal',e=>{" + FLY_GHOST + "const v=e.viewTransition;if(!v){c.remove('is-nav-vt');self.kbVt='none';return}c.add('is-nav-vt');self.kbVt='started';" +
   "const no=()=>{self.kbVt='aborted'},end=()=>c.remove('is-nav-vt');v.ready.then(()=>{if(self.kbVt==='started')self.kbVt='ready'},no);" +

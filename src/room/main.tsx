@@ -10,7 +10,7 @@ import { onPreloadError, pending, preloadGame } from './games.ts';
 import { connect } from './net.ts';
 import { isCode } from '../shared/text.ts';
 import { App } from './Room.tsx';
-import { gate, init } from './store.ts';
+import { CHUNK_WAIT, gate, get, init } from './store.ts';
 
 const id = location.pathname.match(/^\/r\/([A-Za-z0-9]{4,24})$/)?.[1] ?? '';
 const tag = document.getElementById('boot');
@@ -40,6 +40,11 @@ else {
   wakeOnGesture();
   addEventListener('vite:preloadError', onPreloadError);
   watchHidden();
+  // Знімок уже тут, а завантажений модуль ще чекає виконання. Без цього lazy монтує
+  // Suspense і лишає знак на екрані навіть тоді, коли всі байти вже приїхали.
+  const gameId = get().room?.session?.game;
+  const loading = gameId && pending(gameId);
+  if (loading) await Promise.race([loading, new Promise<void>(resolve => setTimeout(resolve, CHUNK_WAIT))]);
   // Синхронно: перший кадр (і знімок переходу між сторінками) уже з кроком профілю, а не з порожньою шапкою
   const root = createRoot(document.getElementById('root')!);
   flushSync(() => root.render(<App />));

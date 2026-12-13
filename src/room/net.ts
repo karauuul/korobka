@@ -38,6 +38,14 @@ let calm: ReturnType<typeof setTimeout> | undefined, mint: ReturnType<typeof set
 const pending = new Map<string, { done: (a: Ack) => void; timer: ReturnType<typeof setTimeout> }>();
 const afterRev: { rev: number; done: (a: Ack) => void }[] = [];
 
+type Early = { id: string; ws: WebSocket; queue: [string, number][] };
+function takeEarly() {
+  const early = (window as Window & { kbSocket?: () => Early }).kbSocket?.();
+  if (!early) return;
+  if (early.id === get().id && early.ws.readyState <= WebSocket.OPEN) return early;
+  early.ws.close();
+}
+
 /** Відкриває сокет; старий закривається без обробників, тож запізнілий знімок «зомбі» не перетре свіжий. */
 export function connect() {
   stopped = false;
@@ -46,7 +54,8 @@ export function connect() {
   if (get().back) set(noBack());   // зв’язок знову рветься посеред м’ятної смуги: вона ховається одразу
   first = true;   // перший знімок нового сокета без руху: хто прийшов, поки зв’язку не було, просто вже сидить
   clock.reset();
-  const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${get().id}&v=2`);
+  const early = takeEarly();
+  const s = early?.ws ?? new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${get().id}&v=2`);
   const read = reader();
   ws = s;
   heard = Date.now();
@@ -60,6 +69,20 @@ export function connect() {
     else connect();
   };
   s.onclose = (e) => { if (ws === s) onClose(e.code); };
+  // За час завантаження могли змінитися гра або роль. У React віддаємо лише останній
+  // відновлений знімок, а годиннику зараховуємо час прийому, без очікування JS.
+  if (early) {
+    let latest: RoomView | null = null;
+    for (const [data, at] of early.queue) {
+      const m = read(JSON.parse(data) as ServerMsg);
+      if (!m || m.t === 'bye') return connect();
+      if (m.t === 'room.state') { latest = { ...m.room, now: m.room.now + Date.now() - at }; continue; }
+      if (m.t === 'welcome') { latest = null; m.now += Date.now() - at; }
+      onMessage(m);
+    }
+    early.queue.length = 0;
+    if (latest) onMessage({ t: 'room.state', room: latest });
+  }
 }
 
 /** Гість чекає злиття з акаунтом (вхід Google посеред партії): будь-який HTTP-запит цього браузера дає серверу злити його й видати

@@ -4,8 +4,11 @@
 /* swap: текст видно одразу (без FOIT), поки шрифт вантажиться, системним шрифтом, підігнаним під метрики Onest і Unbounded
    (size-adjust від середньої ширини українського тексту, ascent/descent з hhea): рядки й кнопки не стрибають, коли шрифт приходить.
    Кегль плиток рахується з таблиць метрик (shared/fit.ts), не з відмальованого тексту, тож і він не міняється. */
-@font-face{font-family:"Onest";src:url(/fonts/onest.v1.woff2) format("woff2");font-weight:400 700;font-display:swap}
-@font-face{font-family:"Unbounded";src:url(/fonts/unbounded.v1.woff2) format("woff2");font-weight:500 700;font-display:swap}
+@font-face{font-family:"Onest";src:url(/fonts/onest.v1.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+000D,U+00A1-00AA,U+00AC-00B6,U+00B8-00BA,U+00BC-00D6,U+00D8-03FF,U+0400-0403,U+0405,U+0408-040F,U+042A-042B,U+042D,U+044A-044B,U+044D,U+0450-0453,U+0455,U+0458-045F,U+2000-200F,U+2028-206F,U+2122}
+@font-face{font-family:"Unbounded";src:url(/fonts/unbounded.v1.woff2) format("woff2");font-weight:500 700;font-display:swap;unicode-range:U+000D,U+00A1-00AA,U+00AC-00B6,U+00B8-00BA,U+00BC-00D6,U+00D8-03FF,U+0400-0403,U+0405,U+0408-040F,U+042A-042B,U+042D,U+044A-044B,U+044D,U+0450-0453,U+0455,U+0458-045F,U+2000-200F,U+2028-206F,U+2122}
+/* Ті самі контури для української, ASCII та знаків. Решта літер у ніках бере повний файл вище. */
+@font-face{font-family:"Onest";src:url(./fonts/onest-uk.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0020-007E,U+00A0,U+00AB,U+00BB,U+00B7,U+00D7,U+0404,U+0406,U+0407,U+0410-0429,U+042C,U+042E-0449,U+044C,U+044E-044F,U+0454,U+0456,U+0457,U+0490,U+0491,U+2010-2027,U+2116,U+2190-2193,U+2212,U+221E}
+@font-face{font-family:"Unbounded";src:url(./fonts/unbounded-uk.woff2) format("woff2");font-weight:500 700;font-display:swap;unicode-range:U+0020-007E,U+00A0,U+00AB,U+00BB,U+00B7,U+00D7,U+0404,U+0406,U+0407,U+0410-0429,U+042C,U+042E-0449,U+044C,U+044E-044F,U+0454,U+0456,U+0457,U+0490,U+0491,U+2010-2027,U+2116,U+2190-2193,U+2212,U+221E}
 @font-face{font-family:"Onest Fallback";src:local("Arial"),local("ArialMT"),local("Helvetica"),local("Liberation Sans"),local("Roboto");font-weight:400 500;
   size-adjust:104.9%;ascent-override:92.5%;descent-override:29.1%;line-gap-override:0%}
 @font-face{font-family:"Onest Fallback";src:local("Arial Bold"),local("Arial-BoldMT"),local("Helvetica Bold"),local("Liberation Sans Bold"),local("Roboto Bold");font-weight:600 700;

@@ -17,6 +17,12 @@ pyftsubset "$T/onest-pinned.ttf" --unicodes="$U" --layout-features="$F" --flavor
 fonttools varLib.instancer "$T/unbounded.ttf" wght=500:700 -o "$T/unbounded-pinned.ttf"
 pyftsubset "$T/unbounded-pinned.ttf" --unicodes="$U" --layout-features="$F" --flavor=woff2 --output-file=public/fonts/unbounded.v1.woff2
 
+# Перший вхід. Діапазон такий самий, як unicode-range у tokens.css, метрики з повного файла.
+UK='U+0020-007E,U+00A0,U+00AB,U+00BB,U+00B7,U+00D7,U+0404,U+0406,U+0407,U+0410-0429,U+042C,U+042E-0449,U+044C,U+044E-044F,U+0454,U+0456,U+0457,U+0490,U+0491,U+2010-2027,U+2116,U+2190-2193,U+2212,U+221E'
+for name in onest unbounded; do
+  pyftsubset "public/fonts/$name.v1.woff2" --unicodes="$UK" --layout-features="$F" --flavor=woff2 --output-file="src/styles/fonts/$name-uk.woff2"
+done
+
 rm -rf "$T"
 
 python -P - <<'PY'

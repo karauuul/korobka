@@ -131,6 +131,7 @@ export default defineConfig({
     rolldownOptions: {
       input: ['index.html', 'room.html'],
       output: {
+        assetFileNames: ({ names }) => names.some(n => n.endsWith('.woff2')) ? 'fonts/[name]-[hash][extname]' : 'assets/[name]-[hash][extname]',
         // Дрібні спільні модулі й Vite helpers в один кешований чанк shared, щоб не створювати зайвих HTTP-запитів на 300–1100 байт
         codeSplitting: {
           groups: [
