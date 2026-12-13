@@ -2,7 +2,7 @@
 // Запуск: node --test test/sim.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -18,6 +18,7 @@ import type { View as DcView } from '../src/games/detective/types.ts';
 import { makeDetective } from '../src/games/detective/rules.ts';
 import { listCards } from '../src/server/cards.ts';
 import { start } from '../src/server/main.ts';
+import { createHub } from '../src/server/rooms.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { MIGRATIONS, openDb } from '../src/server/db.ts';
 import { gains, streaks } from '../src/shared/evening.ts';
@@ -64,6 +65,52 @@ const base = () => `http://127.0.0.1:${port}`;
 const AV: Avatar = { c: 1, s: 'leaf', p: 'solid' };
 type Ack = Extract<ServerMsg, { t: 'ack' }>;
 
+test('збій запису перемоги або виходу відкочує і SQLite, і поточний стіл. Повтор рівно один раз', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kb-rollback-')), db = openDb(dir);
+  const hub = createHub(db, { codenames: fake }, () => {}, 'test');
+  const out: ServerMsg[] = [];
+  const connect = (id: string, user: string) => {
+    const socket = Object.assign(new EventEmitter(), {
+      OPEN: 1, readyState: 1, send: (s: string) => out.push(JSON.parse(s)),
+      close() { this.readyState = 3; socket.emit('close'); },
+    });
+    hub.connect(socket as unknown as WebSocket, user, id);
+    return (type: string) => socket.emit('message', JSON.stringify({ t: 'game.action', id: '1', a: { type } }));
+  };
+  try {
+    for (const id of ['one', 'two']) db.putUser({ id, name: id, avatar: AV }, Date.now());
+    const { id } = hub.create('one', 'codenames')!;
+    const act = connect(id, 'one');
+    connect(id, 'two');
+    act('start'); act('point'); act('point');
+    const r = hub.live.get(id)!;
+    const snapshot = () => JSON.stringify([r.rev, r.session, r.memory, r.evening, [...r.members], [...r.stats], [...r.kicked], r.ownerId,
+      db.room(id), db.members(id), db.played(id, 0), db.stats(id)]);
+    const before = snapshot(), add = db.addMatch;
+    db.addMatch = (...args) => { add(...args); throw new Error('disk'); };
+    out.length = 0;
+    act('point');
+    assert(!out.some(m => m.t === 'room.state' || (m.t === 'ack' && m.ok)));
+    assert.equal(snapshot(), before);
+    db.addMatch = add;
+    const retry = connect(id, 'one');
+    retry('point'); retry('point');
+    assert.equal(db.played(id, 0).length, 1);
+    assert.equal(db.stats(id).find(m => m.user === 'one')!.wins, 1);
+    assert.equal(r.stats.get('one')!.wins, 1);
+    const won = snapshot(), remove = db.removeMember;
+    db.removeMember = (...args) => { remove(...args); throw new Error('disk'); };
+    assert.throws(() => hub.manage(id, 'one', { t: 'room.kick', user: 'two' }));
+    assert.equal(snapshot(), won);
+    db.removeMember = remove;
+    assert.equal(hub.manage(id, 'one', { t: 'room.kick', user: 'two' }), null);
+    assert.deepEqual([...r.members.keys()], ['one']);
+  } finally {
+    hub.stop(); db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 class Bot {
   name: string;
   cookie = '';
@@ -83,7 +130,8 @@ class Bot {
   constructor(name: string) { this.name = name; }
 
   async http(method: string, path: string, body?: unknown, origin = base()) {
-    const res = await fetch(base() + path, { method, headers: { origin, cookie: this.cookie, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    // Боти перезапускають сервер на тому самому порту. Наступний запит не має брати з пулу сокет попереднього процесу.
+    const res = await fetch(base() + path, { method, headers: { origin, cookie: this.cookie, connection: 'close', 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
     const set = res.headers.get('set-cookie');
     if (set) this.cookie = set.split(';')[0];
     return { status: res.status, body: await res.json().catch(() => null) };

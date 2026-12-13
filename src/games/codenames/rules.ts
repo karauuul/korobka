@@ -343,18 +343,17 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
   }
 }
 
-function view(s: State, viewer: PlayerId | null): View {
+function view(s: State, viewer: PlayerId | null, spectator?: () => View): View {
   const me = viewer === null ? null : seatOf(s, viewer) ?? null;
   const over = s.phase === 'over';
   const captain = me?.role === 'captain';
-  return {
-    phase: s.phase, me: me && { ...me },
+  const table = spectator?.();
+  const common = table ?? {
+    phase: s.phase,
     seats: structuredClone(s.seats), order: [...s.order], exCaptains: [...s.exCaptains],
-    board: s.board.map((t) => ({ word: t.word, key: over || captain || t.by !== null ? t.key : null, by: t.by, clue: t.clue })),
     maxEm: s.maxEm,
     first: s.first, team: s.team, turn: s.turn,
     guessesLeft: s.guessesLeft, guessesMade: s.guessesMade,
-    clues: s.clues.map((c) => ({ team: c.team, word: c.word, number: c.number, by: c.by, similar: c.similar ?? null, targets: over || c.by === viewer ? [...c.targets] : null })),
     marks: { ...s.marks },
     found: { a: found(s, 'a'), b: found(s, 'b') }, total: { a: total(s, 'a'), b: total(s, 'b') },
     startBlockers: blockers(s.seats),   // без присутності (view її не бачить): лобі звіряє ті самі місця з room.members
@@ -363,6 +362,14 @@ function view(s: State, viewer: PlayerId | null): View {
     words: [...(s.words ?? [])],
     timer: s.timer ?? 0,
     deadline: (s.timer ?? 0) > 0 && (s.phase === 'clue' || s.phase === 'guess') && s.turnAt ? s.turnAt + s.timer * 1000 : null,
+  };
+  return {
+    ...common, me: me && { ...me },
+    board: table && (!captain || over) ? table.board
+      : s.board.map((t) => ({ word: t.word, key: over || captain || t.by !== null ? t.key : null, by: t.by, clue: t.clue })),
+    // Колишній капітан також бачить власні задуми, тому перевіряємо автора, а не поточну роль.
+    clues: table && (over || !s.clues.some(c => c.by === viewer)) ? table.clues
+      : s.clues.map((c) => ({ team: c.team, word: c.word, number: c.number, by: c.by, similar: c.similar ?? null, targets: over || c.by === viewer ? [...c.targets] : null })),
   };
 }
 

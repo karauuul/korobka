@@ -134,8 +134,11 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 /* лобі з колонкою на 1340–1619: гра 1000–1279, тож рейки й смуга «Почати» як на 768–1279 (codenames.css), а не за вікном */
 @media (min-width:1340px) and (max-width:1619px){
   html.chat-side .launch{--rail:192px;column-gap:20px}
-  html.chat-side .lob-dock .btn--secondary:not(.btn--icon){padding:0 12px}
+  html.chat-side .lob-dock .btn--quiet{padding-inline:10px}
   html.chat-side .launch .role{font-size:15px;margin-right:8px}
+  html.chat-side .launch .role .av{--size:32px}
+  html.chat-side .launch .ldock__t{flex-direction:column;align-items:flex-start;gap:5px}
+  html.chat-side .launch .ldock__t b+span::before{display:none}
 }
 
 /* ---------- статус біля фішки (decisions-log 2026-12-06) ----------

@@ -1,6 +1,7 @@
 // Протокол кімнати (spec v2 4.2, 4.3; конверт, ack, heartbeat і версія з v1 3.4).
 // Сокет: wss://<PUBLIC_URL>/ws?room=<id>. Відкриття сокета і є room.join, reconnect це той самий URL. id незмінний, code лише 4 цифри для вводу.
 import type { Status } from './chat.ts';
+import type { Change } from './delta.ts';
 import type { GameId } from '../games/meta.ts';
 import type { Outcome } from '../games/types.ts';
 import type { Avatar, AvatarColor } from './avatar.ts';
@@ -90,6 +91,8 @@ export type ServerMsg =
   | { t: 'welcome'; me: Profile; build: string; now: number; pending?: true }
   | { t: 'merge' }                                  // партія, що тримала злиття, скінчилась: те саме HTTP-питання
   | { t: 'room.state'; room: RoomView }
+  | { t: 'd'; i: number; now: number; d: Change }     // лише ?v=2, після повного знімка цього сокета
+  | { t: 'home'; match: string | null }              // зміни головної, ключ поточної партії або null у підготовці
   | { t: 'gather' }                                 // лише сокету головної: той, хто керує, натиснув «Грати», усі в кімнату
   | { t: 'ack'; id: string; ok: true; rev: number }
   | { t: 'ack'; id: string; ok: false; code: string }   // ErrorCode або код GameError гри

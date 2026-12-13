@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Door } from './src/room/Door.tsx';
 import { renderIndex } from './src/server/boot.ts';
 import { VT_HUSH, VT_OPT_IN } from './src/server/vt-hush.ts';
 import { S } from './src/shared/strings/index.ts';
@@ -56,7 +59,7 @@ const buildArtifacts = (): Plugin => ({
   apply: 'build',
   enforce: 'post',
   // 1) Спільний base.css має йти ПЕРШИМ у каскаді перед page-specific index.css / room.css
-  // 2) Preload шрифтів (80 KB) переносимо після CSS і JS, щоб критичні 15 KB CSS не стояли в черзі за шрифтами
+  // 2) Preload шрифтів переносимо після CSS і JS, щоб критичні стилі не стояли в черзі за шрифтами
   transformIndexHtml: {
     order: 'post',
     handler(html) {
@@ -92,15 +95,18 @@ const buildArtifacts = (): Plugin => ({
       if (meta?.importedCss) for (const c of meta.importedCss) css.add('/' + c);
       for (const imp of item.imports) collect(imp, js, css, seen);
     };
+    const entry: typeof games = {};
     for (const item of Object.values(bundle)) {
       if (item.type !== 'chunk' || !item.facadeModuleId) continue;
-      const m = item.facadeModuleId.replaceAll('\\', '/').match(/\/src\/games\/(\w+)\/Game\.tsx$/);
-      if (!m) continue;
+      const path = item.facadeModuleId.replaceAll('\\', '/');
+      const part = path.match(/\/src\/room\/(main|invite)\.tsx?$/);
+      const key = part?.[1] ?? path.match(/\/src\/games\/(\w+)\/Game\.tsx$/)?.[1];
+      if (!key) continue;
       const js = new Set<string>(), css = new Set<string>();
       collect(item.fileName, js, css, new Set());
-      games[m[1]] = { js: [...js], css: [...css] };
+      (part ? entry : games)[key] = { js: [...js], css: [...css] };
     }
-    this.emitFile({ type: 'asset', fileName: 'preload.json', source: JSON.stringify({ games }) });
+    this.emitFile({ type: 'asset', fileName: 'preload.json', source: JSON.stringify({ games, entry }) });
   },
   // writeBundle: після всіх post-плагінів Vite (зокрема підстановки __VITE_PRELOAD__), стискаємо фінальні файли на диску
   writeBundle(options, bundle) {
@@ -120,7 +126,7 @@ const buildArtifacts = (): Plugin => ({
 
 export default defineConfig({
   plugins: [react(), strings(), vtHush(), devPages(), buildArtifacts()],
-  define: { __BUILD__: JSON.stringify(BUILD) },
+  define: { __DOOR__: JSON.stringify(renderToStaticMarkup(createElement(Door))), __BUILD__: JSON.stringify(BUILD) },
   server: {
     // Об’єктна форма зберігає Host (рядкова вмикає changeOrigin), тож перевірка Origin бачить той самий origin, що й браузер.
     proxy: { '/api': { target: API }, '/auth': { target: API }, '/healthz': { target: API }, '/cards': { target: API }, '/ws': { target: API, ws: true } },
@@ -131,6 +137,7 @@ export default defineConfig({
     rolldownOptions: {
       input: ['index.html', 'room.html'],
       output: {
+        assetFileNames: ({ names }) => names.some(n => n.endsWith('.woff2')) ? 'fonts/[name]-[hash][extname]' : 'assets/[name]-[hash][extname]',
         // Дрібні спільні модулі й Vite helpers в один кешований чанк shared, щоб не створювати зайвих HTTP-запитів на 300–1100 байт
         codeSplitting: {
           groups: [

@@ -21,33 +21,38 @@ const sig = (r: RoomView) => JSON.stringify([r.pick, r.hostId, r.ownerId, r.memb
   r.session && [r.session.id, r.session.match, setupOf(r.session), r.session.matchEndedAt]]);
 
 export function linkRoom(id: string, on: Hooks) {
-  let ws: WebSocket | null = null, tries = 0, stopped = false, last: RoomView | null = null, lastSig = '';
+  let ws: WebSocket | null = null, tries = 0, stopped = false, lastSig = '', heard = 0;
   let retry: ReturnType<typeof setTimeout> | undefined;
 
   function open() {
     clearTimeout(retry);
     if (stopped || ws) return;
-    const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${encodeURIComponent(id)}&home=1`);
+    const s = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?room=${encodeURIComponent(id)}&home=1&signals=1`);
     ws = s;
-    let first = true;
+    heard = Date.now();
+    let last: string | null | undefined;
     s.onopen = () => { tries = 0; };
     s.onmessage = (e) => {
       if (ws !== s) return;
+      heard = Date.now();
       const m = JSON.parse(String(e.data)) as ServerMsg;
       if (m.t === 'hb') s.send(JSON.stringify({ t: 'hb' } satisfies ClientMsg));   // сервер рве сокет без вхідних 60 с
       else if (m.t === 'gather') on.enter();
       else if (m.t === 'bye') { drop(); retry = setTimeout(open, 600); }
-      else if (m.t === 'room.state') {
-        const was = last?.session, now = m.room.session, k = sig(m.room);
-        // партія почалась на очах цього сокета (з підготовки, «Ще раз», нова сесія): усі за стіл. Перший знімок нового сокета
-        // не рахується: хто пішов на головну посеред партії, назад не затягується
-        const started = !first && !!now && !setupOf(now) && (!was || was.id !== now.id || setupOf(was) || was.match !== now.match);
-        last = m.room;
-        if (started) on.enter();
-        // і перший знімок: між boot сторінки й відкриттям сокета хтось міг зайти чи гра змінитись
-        else if (k !== lastSig) on.changed();
-        lastSig = k;
-        first = false;
+      else if (m.t === 'merge') on.changed();
+      else if (m.t === 'home' || m.t === 'room.state') {
+        // Старий сервер ще шле повні знімки. Перший кадр після відкриття не тягне з головної назад у гру.
+        let key: string | null;
+        if (m.t === 'home') key = m.match;
+        else {
+          const now = m.room.session, k = sig(m.room);
+          if (last !== undefined && k === lastSig) return;
+          lastSig = k;
+          key = now && !setupOf(now) ? `${now.id}:${now.match}` : null;
+        }
+        if (last !== undefined && key && last !== key) on.enter();
+        else on.changed();
+        last = key;
       }
     };
     s.onclose = (e) => {
@@ -64,20 +69,26 @@ export function linkRoom(id: string, on: Hooks) {
     ws = null;
   }
   // схована вкладка тримає сокет, доки його не вб’є сама система (телефон); повернення відкриває знову, якщо його немає
-  const vis = () => { if (!document.hidden && !ws) { tries = 0; open(); } };
+  function fresh() {
+    if (ws && Date.now() - heard > 60000) { drop(); open(); }
+    return ws?.readyState === WebSocket.OPEN;
+  }
+  const vis = () => { if (!document.hidden && !fresh() && !ws) { tries = 0; open(); } };
   // bfcache: сторінка з відкритим сокетом туди не потрапляє, тож закриваємо, а повернення відкриває знову
   const hide = () => { clearTimeout(retry); drop(); };
   const show = (e: PageTransitionEvent) => { if (e.persisted && !stopped) open(); };
   document.addEventListener('visibilitychange', vis);
+  addEventListener('online', vis);
   addEventListener('pagehide', hide);
   addEventListener('pageshow', show);
   open();
-  return () => {
+  return { fresh, close() {
     stopped = true;
     clearTimeout(retry);
     drop();
     document.removeEventListener('visibilitychange', vis);
+    removeEventListener('online', vis);
     removeEventListener('pagehide', hide);
     removeEventListener('pageshow', show);
-  };
+  } };
 }

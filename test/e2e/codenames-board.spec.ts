@@ -122,6 +122,23 @@ for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
   });
 }
 
+test('чат збоку: у того, хто керує і підказує, вміщається назва команди з діями', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=lobby-host`);
+  await page.locator('.launch').waitFor();
+  await page.addStyleTag({ url: `${base}/src/room/chat.css?direct` });
+  await page.evaluate(() => { document.documentElement.classList.add('chat-side'); return document.fonts.ready; });
+  for (const team of ['Сині', 'Помаранчеві']) {
+    await page.getByRole('button', { name: 'Перемішати' }).click();
+    await expect(page.locator('.ldock__me')).toContainText(team + 'Підказуєш');
+    for (const width of [1340, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const extra = await page.locator('.lob-dock > *').evaluateAll(els => Math.max(...els.map(el => el.scrollWidth - el.clientWidth)));
+      expect(extra, team + ' ' + width).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 // Лобі боком лишається телефонним (рев’ю #38): дерево широкого екрана бере лише партія, тож у сітці лобі немає зайвих елементів
 for (const [width, height] of [[667, 375], [740, 360]] as const) {
   test(`lobby-host ${width}x${height}: лобі телефонне, без бічної прокрутки`, async ({ browser }) => {

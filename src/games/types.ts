@@ -26,7 +26,8 @@ export interface GameDef<S, A, V> {
   action: z.ZodType<A>;                             // межа довіри: сирий JSON -> A або відмова
   init(members: PlayerId[], ctx: Ctx): S;           // members = онлайн на запуску за joinedAt; стан у 'setup', уже розсаджений
   act(s: S, by: PlayerId, a: A, ctx: Ctx): void;    // мутує КЛОН; throw GameError = відмова
-  view(s: S, viewer: PlayerId | null): V;           // ЄДИНИЙ шлях від стану до мережі; null і чужі id = глядач
+  // Єдиний шлях від стану до мережі. Для спільних полів можна взяти публічну проєкцію глядача цього ж кадру.
+  view(s: S, viewer: PlayerId | null, spectator?: () => V): V;
   join?(s: S, p: PlayerId, ctx: Ctx): void;         // новий учасник кімнати під час сесії
   leave?(s: S, p: PlayerId, ctx: Ctx): void;        // room.leave або room.kick
   /** p випав зі зв’язку (останній сокет закрито, grace минув), але лишився учасником: правила, що чекають на тих, хто на зв’язку

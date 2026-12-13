@@ -169,7 +169,7 @@ export function App() {
       </div>
     );
   }
-  if (!me || s.landing) return <ProfileStep />;
+  if (!me || s.landing) return <ProfileStep retry={<Retry />} />;
   // 4430 до першого знімка: шапки зі смугою зв’язку ще немає, тож причина тут, а net пробує знову за хвилину
   if (!room) return <div className="app"><header className={cls('bar', s.limited && 'has-conn')}><Logo />{s.limited && <p className="conn conn--off is-on" role="status">{S.codeTooMany}</p>}</header>{!s.limited && <Wait />}</div>;
 

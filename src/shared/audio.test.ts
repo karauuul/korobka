@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { MASTER, SIGNALS, VOL, sfxUrl } from './audio.ts';
 
 // Мок Web Audio: лічить запущені джерела, їхній playbackRate, гучність, через яку вони йдуть, і зсув старту (тиша енкодера)
@@ -151,7 +152,7 @@ test('семпл не приїхав: решта грає, наступний ж
 });
 
 test('файли семплів на місці: кожен сигнал має свій .m4a з версією в імені, малий, ліцензія поруч', () => {
-  const pub = new URL('../../public', import.meta.url).pathname;
+  const pub = join(import.meta.dirname, '../../public');
   assert.ok(existsSync(`${pub}/sfx/License.txt`));
   for (const sig of SIGNALS) {
     assert.match(sfxUrl(sig), /^\/sfx\/\w+\.v\d+\.m4a$/);

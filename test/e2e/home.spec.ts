@@ -1,5 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { closeContexts } from './support.ts';
+import { world } from './journeys-kit.ts';
+import { table } from '../../scripts/bench.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -22,6 +24,45 @@ const inside = async (a: Locator, b: Locator) => {
 /** Safari за замовчуванням Tab водить лише по полях; по кнопках і посиланнях Option+Tab (як із «Tab по всіх елементах» у налаштуваннях). */
 const tab = (browserName: string) => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
 const noSideScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+test('головна посеред гри: без дошки, чату й опитувань, повтор невдалого boot, за стіл лише з наступним стартом', async ({ browser }) => {
+  const w = await world();
+  try {
+    const { link, players } = await table(w.base, 4);
+    for (const p of players) await p.connect();
+    const [host, guest] = players;
+    await host.send({ t: 'game.action', a: { type: 'start' } });
+    await host.send({ t: 'chat.say', text: 'вчора' });
+    const page = await browser.newPage({ viewport: VP[390], isMobile: true, hasTouch: true });
+    await page.context().addCookies([{ name: 'sid', value: guest.cookie.slice(4), url: w.base, httpOnly: true }]);
+    await page.clock.install();
+    let boots = 0;
+    const frames: string[] = [];
+    page.on('websocket', ws => {
+      if (ws.url().includes('home=1')) ws.on('framereceived', f => frames.push(String(f.payload)));
+    });
+    await page.route('**/api/boot', route => ++boots === 2 ? route.fulfill({ status: 503 }) : route.continue());
+    await page.goto(w.base);
+    await expect(page.locator('#slot')).toHaveClass(/is-room/);
+    await expect.poll(() => boots).toBe(1);
+    for (let i = 0; i < 3; i++) await page.clock.runFor(10000);
+    await host.send({ t: 'chat.say', text: 'сьогодні' });
+    await host.send({ t: 'chat.react', e: 0 });
+    expect(boots).toBe(1);
+    expect(page.url()).toBe(w.base + '/');
+    await host.send({ t: 'game.action', a: { type: 'endGame' } });
+    await expect.poll(() => boots).toBe(2);
+    await page.clock.runFor(11000);
+    await expect.poll(() => boots).toBe(3);
+    expect(frames.some(f => JSON.parse(f).t === 'home')).toBe(true);
+    for (const f of frames) {
+      expect(['home', 'welcome', 'hb']).toContain(JSON.parse(f).t);
+      expect(f).not.toMatch(/board|targets|secret|вчора|сьогодні/);
+    }
+    await host.send({ t: 'game.action', a: { type: 'rematch' } });
+    await expect(page).toHaveURL(link);
+  } finally { await w.close(); }
+});
 
 for (const w of [1440, 390] as const) {
   test(`${w}: ігри з маніфесту, хід у шматочку дошки, «Грати з друзями» просить нік і відкриває кімнату`, async ({ browser }) => {
