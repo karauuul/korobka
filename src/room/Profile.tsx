@@ -1,180 +1,35 @@
-// Профіль (spec v2 2.5; 01-entry-invite, 04-profile, 04-profile-m): конструктор аватара, нік з кубиком,
-// перший вхід за посиланням (крок профілю перед сокетом) і панель профілю з чіпа (живі зміни, debounce 400 мс).
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
+// Зміни профілю за столом і виняткове повернення у форму, якщо браузер не зберіг cookie.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Avatar } from '../shared/avatar.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
-import { drop } from '../shared/fly.ts';
-import { randomAvatar, store, stored } from '../shared/me.ts';
-import type { Profile, ProfileUpdate } from '../shared/protocol.ts';
+import { randomAvatar, saveProfile, store } from '../shared/me.ts';
+import type { ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
-import { cleanText, clipNick } from '../shared/text.ts';
-import { PLAYABLE, SOON } from './games.ts';
+import { cleanText } from '../shared/text.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
-import { Art, Av, Nick, PHONE, Ring, SoonTile, Who, cls, lightDismiss, shut, softCancel, useMedia, useMinutes } from './ui.tsx';
+import { Av, cls, lightDismiss, shut, softCancel } from './ui.tsx';
+import { Maker, NameBar } from './Door.tsx';
 
-/** POST /api/profile (В17): один шлях для створення і зміни. */
-async function save(p: ProfileUpdate): Promise<Profile> {
-  const r = await fetch('/api/profile', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p), signal: AbortSignal.timeout(8000),
-  });
-  if (!r.ok) throw new Error(String(r.status));
-  return ((await r.json()) as { me: Profile }).me;
-}
-
-// ---------- конструктор (той самий .mk, що на вході) ----------
-function Row({ label, value, grid, children }: { label: string; value: string; grid: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <div className="mk-row" role="group" aria-labelledby={id}>
-      <span className="mk-row__h"><span className="t-label" id={id}>{label}</span><em>{value.toLocaleLowerCase('uk')}</em></span>
-      <div className={cls('mk-grid', grid)}>{children}</div>
-    </div>
-  );
-}
-
-/** Колір, форма, візерунок; гліфи й латки мають колір, обраний зараз (data-c на .mk). children: ряд ніка в панелі 04. */
-function Maker({ a, pick, children }: { a: Avatar; pick: (a: Avatar) => void; children?: ReactNode }) {
-  const opt = (on: boolean, label: string, click: () => void, inner: ReactNode) => (
-    <button key={label} className={cls('opt', on && 'is-on')} type="button" aria-label={label} aria-pressed={on} onClick={click}>{inner}</button>
-  );
-  return (
-    <div className="mk" data-c={a.c}>
-      {children}
-      <Row label={S.avColor} value={S.colorNames[a.c]} grid="mk-grid--sw">
-        {COLORS.map((c) => (
-          <button key={c} className={cls('swatch', a.c === c && 'is-on')} data-c={c} type="button" aria-label={S.colorNames[c]} aria-pressed={a.c === c}
-            onClick={() => pick({ ...a, c })} />
-        ))}
-      </Row>
-      <Row label={S.avShape} value={S.shapeNames[a.s]} grid="">
-        {SHAPES.map((s) => opt(a.s === s, S.shapeNames[s], () => pick({ ...a, s }), <i className="glyph" data-shape={s} />))}
-      </Row>
-      <Row label={S.avPattern} value={S.patternNames[a.p]} grid="mk-grid--pat">
-        {PATTERNS.map((p) => opt(a.p === p, S.patternNames[p], () => pick({ ...a, p }), <i className="patch" data-pat={p === 'solid' ? undefined : p} />))}
-      </Row>
-    </div>
-  );
-}
-
-function NameBar({ id, name, setName, dice, onEnter }: { id: string; name: string; setName: (n: string) => void; dice: () => void; onEnter?: () => void }) {
-  return (
-    <div className="namebar">
-      <input id={id} className="field" value={name} placeholder={S.nick} maxLength={64} autoComplete="nickname" spellCheck={false}
-        enterKeyHint={onEnter ? 'go' : 'done'} onChange={(e) => setName(clipNick(e.target.value))} onKeyDown={(e) => { if (e.key === 'Enter') onEnter?.(); }} />
-      <button className="btn btn--secondary btn--icon" type="button" aria-label={S.dice} onClick={dice}><i className="i i-dice" /></button>
-    </div>
-  );
-}
-
-// ---------- перший вхід за посиланням (01-entry-invite): профіль, далі сокет ----------
-const FINE = '(hover: hover) and (pointer: fine)';   // як поле коду на головній: на телефоні клавіатура сама не вискакує
-const LAND = 600;   // посадка аватара: екран кімнати чекає на неї, але не довше
-
-/** «Увійти» прилипає над клавіатурою телефона (spec v2 3.2): висота клавіатури з visualViewport у --kb. */
-function useKeyboardInset() {
+export function ProfileStep({ retry }: { retry: ReactNode }) {
+  const [failed, setFailed] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const f = () => document.documentElement.style.setProperty('--kb', `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`);
-    vv.addEventListener('resize', f);
-    vv.addEventListener('scroll', f);
-    f();
-    return () => { vv.removeEventListener('resize', f); vv.removeEventListener('scroll', f); };
+    let release: (() => void) | undefined;
+    void import('./invite.ts').then(({ invite }) => {
+      if (!box.current) return;
+      release = invite(box.current, get(), async (me, until) => {
+        set({ me, landing: true });
+        connect();
+        await new Promise<void>(done => setTimeout(done, Math.max(0, until - performance.now())));
+        if (!get().me) throw new Error('cookie');
+        set({ landing: false });
+      });
+    }).catch(() => setFailed(true));
+    return () => release?.();
   }, []);
-}
-
-export function ProfileStep() {
-  const { code, present, game, pick, me } = useStore();
-  const phone = useMedia(PHONE);
-  const [p, setP] = useState<ProfileUpdate>(() => stored() ?? { name: '', avatar: randomAvatar(present.map((x) => x.avatar.c)) });
-  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [landing, setLanding] = useState(false);
-  const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(drop, []);   // гостю стіл перелітає переходом між сторінками, а не з плити (shared/fly.ts)
-  // Сокет закрився 4001 посеред посадки (cookie не збереглась): net скинув me і landing, форма та сама, тож спроба
-  // скидається тут, інакше busy назавжди блокував би наступний Enter
-  useEffect(() => {
-    if (me) return;
-    clearTimeout(hold.current);
-    setBusy(false);
-    setLanding(false);
-  }, [me]);
-  const minutes = useMinutes(game?.since ?? null);
-  useKeyboardInset();
-  useEffect(() => {
-    if (!p.name && matchMedia(FINE).matches) document.getElementById('nick')?.focus({ preventScroll: true });
-  }, []);
-  const name = cleanText(p.name);
-  /** Посадка (аватар підстрибує на світле місце, нік стає в ряд) грає, поки летять POST і сокет; без руху екран міняється одразу. */
-  const enter = async () => {
-    if (!name || busy) return;
-    setBusy(true);
-    setErr('');
-    const move = !matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now();
-    setLanding(move);
-    try {
-      const me = await save({ name, avatar: p.avatar });
-      store({ name: me.name, avatar: me.avatar });
-      set({ me, landing: move });
-      connect();
-      if (move) hold.current = setTimeout(() => set({ landing: false }), Math.max(0, LAND - (performance.now() - t0)));
-    } catch {
-      setErr(S.saveFailed);
-      setBusy(false);
-      setLanding(false);
-    }
-  };
-  const go = (
-    <button className="btn btn--primary btn--lg" type="button" disabled={!name} aria-busy={busy || undefined} onClick={enter}>
-      {name ? S.enter : S.needNick}
-    </button>
-  );
-  // заголовок: хто там зараз, а не код кімнати (бриф v5); код тихим рядком під ним
-  const [l1, l2] = S.here(present.length, present[0]?.name ?? '');
-  return (
-    <div className="app app--invite">
-      <header className="bar"><a className="logo" href="/" aria-label={S.homeAria} /></header>
-      <main className="entry entry--invite">
-        <section className={cls('door door--room', landing && 'is-landing')} aria-labelledby="door-t" data-c={p.avatar.c}>
-          <Ring me={p.avatar} others={[]} name={name} />
-          <div className="door__t">
-            <h1 className="door__title" id="door-t">{l1}<br />{l2}</h1>
-            <p className="door__room num">{S.roomAria(code ?? '')}</p>
-            {game ? <p className="door__live"><i className="dot dot--live" aria-hidden="true" /><span><b>{S.title(game.id)}</b> · {S.minutesN(minutes)}</span></p>
-              : pick && <p className="door__live"><b>{S.title(pick)}</b></p>}
-            <div className="me">
-              <NameBar id="nick" name={p.name} setName={(n) => setP({ ...p, name: n })} onEnter={enter}
-                dice={() => setP({ ...p, avatar: randomAvatar(present.map((x) => x.avatar.c)) })} />
-            </div>
-            {!phone && <div className="door__cta">{go}</div>}
-            <p className="door__msg" role="status">{err}</p>
-          </div>
-          <div className="door__party" role="group" aria-label={S.inRoom(present.length)}>
-            {present.map((m, i) => (
-              <div className="player" key={i}><Who a={m.avatar} host={!!m.host} name={m.name} /><span className="player__n"><Nick name={m.name} /></span></div>
-            ))}
-            {landing && <div className="player player--me"><Who a={p.avatar} host={false} name={name} /><span className="player__n">{name}</span></div>}
-          </div>
-        </section>
-        <section className="shelf">
-          <div className="door__games">
-            <h2 className="sr-only">{S.games}</h2>
-            <div className="switcher">
-              {PLAYABLE.map((id) => (
-                <div className={cls('switch', id === (game?.id ?? pick) && 'is-on')} key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
-              ))}
-              {SOON.map((id) => <SoonTile key={id} game={id} />)}
-            </div>
-          </div>
-          <div className="eside">
-            <Maker a={p.avatar} pick={(avatar) => setP({ ...p, avatar })} />
-          </div>
-        </section>
-      </main>
-      {phone && <div className="dock dock--kb"><div className="dock__in">{go}</div></div>}
-    </div>
-  );
+  return failed ? retry : <div style={{ display: 'contents' }} ref={box} />;
 }
 
 // ---------- панель профілю (04): живі зміни без «Зберегти» ----------
@@ -196,7 +51,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
     queued.current = null;
     if (!p) return;
     busy.current = true;
-    save(p).then((saved) => {
+    saveProfile(p).then((saved) => {
       store(p);
       const me = get().me;   // між POST і відповіддю сокет міг закритися 4001: тоді профіль знову крок профілю
       if (!queued.current && me) { setErr(''); set({ me: { ...me, name: saved.name } }); }

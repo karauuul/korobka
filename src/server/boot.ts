@@ -30,20 +30,26 @@ export function roomDescription(boot: RoomBoot) {
 export type Preload = { js: string[]; css: string[] };
 
 /** GET /r/:code: boot і OG. Ніки задають люди, тож усе в атрибутах екранується. image абсолютний URL або порожній.
- *  preload: чанки обраної гри (JS/CSS) для користувача з профілем, щоб не чекати room.state по сокету. */
-export function renderRoom(html: string, boot: RoomBoot, image: string, preload?: Preload, pick?: string) {
-  // Ідентифікатор з БД, лише учаснику з профілем. Без персональних даних у виконуваному скрипті.
-  if (boot.me) html = html.replace('<html ', () => `<html data-socket="${esc(boot.id)}" `);
+ *  preload: чанки обраної гри (JS/CSS) для учасника одразу, для гостя після появи форми. */
+export function renderRoom(html: string, boot: RoomBoot, image: string, preload?: Preload, pick?: string, entry?: Preload) {
+  // Гостеві з’єднання лише після успішного POST, коли браузер уже отримав cookie.
+  html = html.replace('<html ', () => `<html data-socket="${boot.me ? esc(boot.id) : ''}" `);
   const description = roomDescription(boot);
   const og = `<meta property="og:site_name" content="коробка"><meta property="og:title" content="${esc(S.ogTitle(boot.code, boot.game))}">` +
     (description ? `<meta property="og:description" content="${esc(description)}">` : '') +
     (image ? `<meta property="og:image" content="${esc(image)}">` : '');
-  const hints = preload && boot.me
-    ? [
-        ...preload.css.filter((c) => !html.includes(`"${c}"`)).map((c) => `<link rel="preload" href="${c}" as="style" crossorigin>`),
-        ...preload.js.filter((j) => !html.includes(`"${j}"`)).map((j) => `<link rel="modulepreload" crossorigin href="${j}">`),
-      ].join('')
-    : '';
+  const linked = new Set<string>();
+  const fresh = (src: string) => {
+    if (linked.has(src) || html.includes(`"${src}"`)) return false;
+    linked.add(src);
+    return true;
+  };
+  const hints = (p?: Preload) => !p ? '' : [
+    ...p.css.filter(fresh).map(c => `<link rel="preload" href="${c}" as="style" crossorigin>`),
+    ...p.js.filter(fresh).map(j => `<link rel="modulepreload" crossorigin href="${j}">`),
+  ].join('');
   const attrs = pick && /^\w+$/.test(pick) ? ` data-pick="${pick}"` : '';
-  return injectBoot(html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(S.roomTitle(boot.code))}</title>`).replace('<!--og-->', () => og + hints), boot, attrs);
+  const first = hints(entry), game = hints(preload);
+  const links = first + (!boot.me && game ? `<template id="kb-game">${game}</template>` : game);
+  return injectBoot(html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(S.roomTitle(boot.code))}</title>`).replace('<!--og-->', () => og + links), boot, attrs);
 }

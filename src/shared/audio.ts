@@ -69,11 +69,12 @@ export function warmAudio() {
 }
 
 /** Викликати синхронно в обробнику жесту (тап чи клавіша): створює, якщо ще немає, і розблоковує AudioContext (Safari дозволяє лише з жесту). */
-export function unlock(): Promise<void> {
+export function unlock(after?: Promise<unknown>): Promise<void> {
   if (!ensureCtx()) return Promise.resolve();
   const c = ctx!;
   // семпли з першим жестом: головна до нього їх не вантажує; якщо щось не приїхало, наступний жест довантажить
-  loading ??= fetchAll(c).then((ok) => { if (!ok) loading = null; });
+  // Жест одразу дає Safari активацію. На запрошенні сім файлів чекають на модуль столу, щоб не затримувати вхід.
+  loading ??= (after ? after.then(() => fetchAll(c)) : fetchAll(c)).then((ok) => { if (!ok) loading = null; });
   if (c.state !== 'suspended') return Promise.resolve();
   // resume() у кожному жесті, поки контекст не грає: жест без активації (модифікатор, Safari) лишає попередній завислим
   const w: Promise<void> = waking = c.resume().catch(() => {}).finally(() => { if (waking === w) waking = null; });
@@ -82,10 +83,10 @@ export function unlock(): Promise<void> {
 
 /** Перший жест на сторінці розблоковує звук; слухач живе, доки контекст не запрацює (перший жест міг не розблокувати).
  *  Capture і синхронно: обробник тапу, що грає звук, іде вже після unlock(). */
-export function wakeOnGesture() {
+export function wakeOnGesture(after?: Promise<unknown>) {
   const ts = ['pointerdown', 'keydown'];
   const wake = (e: Event) => {
-    if (e.isTrusted) void unlock().then(() => { if (unlocked()) for (const t of ts) removeEventListener(t, wake, true); });
+    if (e.isTrusted && !muted) void unlock(after).then(() => { if (unlocked()) for (const t of ts) removeEventListener(t, wake, true); });
   };
   for (const t of ts) addEventListener(t, wake, true);
 }

@@ -63,7 +63,7 @@ const read = (rel: string) => {
   return textCache.get(rel) ?? null;
 };
 const BUILD = read('build.txt')?.trim() ?? 'dev';
-const PRELOAD: { games: Partial<Record<GameId, Preload>> } = (() => {
+const PRELOAD: { entry?: Record<string, Preload>; games: Partial<Record<GameId, Preload>> } = (() => {
   try { return JSON.parse(read('preload.json') ?? '{}'); } catch { return { games: {} }; }
 })();
 const OG_IMAGE = read('index.html')?.match(/property="og:image" content="([^"]+)"/)?.[1];
@@ -569,7 +569,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       }
       const page = read('room.html'), game = found.boot.game ?? found.pick;
       const pre = PRELOAD.games?.[game];
-      return html(req, res, page && renderRoom(page, found.boot, OG_IMAGE ? absolute(req, OG_IMAGE) : '', pre, game));
+      return html(req, res, page && renderRoom(page, found.boot, OG_IMAGE ? absolute(req, OG_IMAGE) : '', pre, game, PRELOAD.entry?.[found.boot.me ? 'main' : 'invite']));
     }
     if (get && (m = p.match(/^\/rules\/(\w+)$/)) && isGame(m[1])) {
       const page = read('index.html');

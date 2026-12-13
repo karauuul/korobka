@@ -69,6 +69,10 @@ async function measure(page: Page, q: string) {
 async function shot(p: Page, id: string) {
   if (out) await p.screenshot({ path: join(out, id + '.png'), animations: 'disabled' });
 }
+const totals = (p: Page) => p.evaluate(() => {
+  const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')] as PerformanceResourceTiming[];
+  return { cls: window.bench.cls, httpBytes: entries.reduce((n, r) => n + r.transferSize, 0) };
+});
 async function joins() {
   const { players, link } = await table(srv.url, 4);
   for (const p of players) await p.connect();
@@ -79,7 +83,8 @@ async function joins() {
   await page.fill('#nick', 'Оля');
   await page.keyboard.press('Enter');
   const entered = await measure(page, 'main.launch');
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(1000);
+  const guestSettled = await totals(page);
   await shot(page, 'lobby');
   if (out) await page.context().tracing.stop({ path: join(out, 'invite.zip') });
   await page.context().close();
@@ -87,13 +92,13 @@ async function joins() {
   await returning.goto(link, { waitUntil: 'commit' });
   const cold = await measure(returning, 'main.launch');
   await returning.waitForTimeout(750);
-  const settled = await returning.evaluate(() => ({ cls: window.bench.cls, httpBytes: [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')].reduce((a, r) => a + (r as PerformanceResourceTiming).transferSize, 0) }));
+  const settled = await totals(returning);
   if (process.env.WATERFALL) console.error(await returning.evaluate(() => performance.getEntriesByType('resource').map(e => [e.name.split('/').pop(), Math.round(e.startTime), Math.round((e as PerformanceResourceTiming).responseEnd), (e as PerformanceResourceTiming).transferSize])));
   await returning.reload({ waitUntil: 'commit' });
   const warm = await measure(returning, 'main.launch');
   await returning.context().close();
   for (const p of players) p.ws.close();
-  return { guest, entered, cold, settled, warm };
+  return { guest, entered, guestSettled, cold, settled, warm };
 }
 const reset = (page: Page) => page.evaluate(() => { window.bench.frames = []; window.bench.start = performance.now(); });
 async function frames(page: Page) {
@@ -173,7 +178,11 @@ async function game() {
 }
 
 try {
-  for (let i = 0; i < Number(process.env.RUNS ?? 3); i++) console.log(JSON.stringify({ ...await joins(), ...await game() }));
+  for (let i = 0; i < Number(process.env.RUNS ?? 3); i++) {
+    const load = process.argv[2] === 'game' ? {} : await joins();
+    const play = process.argv[2] === 'join' ? {} : await game();
+    console.log(JSON.stringify({ ...load, ...play }));
+  }
 } finally {
   await browser.close();
   await srv.stop();
