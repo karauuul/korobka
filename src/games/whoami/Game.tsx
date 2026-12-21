@@ -11,7 +11,7 @@ import { A, EO, SOFT, still } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useSure } from '../../shared/sure.ts';
 import { S } from '../../shared/strings/index.ts';
-import { GAMES } from '../meta.ts';
+import { GAMES, type GameId } from '../meta.ts';
 import { fresh, lastN } from './events.ts';
 import * as sfx from './sfx.ts';
 import { ANSWERS, DECKS, OWN_MAX, OWN_RE, type Action, type Answer, type CardView, type Deck, type Out, type View } from './types.ts';
@@ -255,7 +255,7 @@ function useNews(v: View, root: RefObject<HTMLElement | null>) {
 
 /** Підсумки спільним аркушем (room/Results.tsx): хто вгадав найшвидше своїм кольором, кількість питань, слово кожного
  *  (і тих, хто не вгадав: його теж хочеться почути). «До кімнати» закриває сесію для всіх. */
-function WhResults({ v, room, me, act, err, sealed, who, endSession, winners, live }: Ctx & { endSession: () => void; winners: UserId[]; live: boolean }) {
+function WhResults({ v, room, me, act, err, sealed, who, endSession, winners, live }: Ctx & { endSession: (next?: GameId) => void; winners: UserId[]; live: boolean }) {
   const o = v.over;
   if (!o) return null;
   const players = o.players.length ? o.players : v.seats;
@@ -272,7 +272,7 @@ function WhResults({ v, room, me, act, err, sealed, who, endSession, winners, li
       line={winners.length ? `${S.resWin} · ${names} · ${S.whQ(asked)}` : `${S.resOver} · ${S.whNobody}`}
       winners={winners} winTail={(p) => word(p) && <span className="res__word">{up(word(p)!)}</span>}
       rest={rest} restTail={(p) => word(p) && <span className="res__word is-rest">{up(word(p)!)}</span>}
-      back={{ label: S.whToRoom, onClick: endSession }} again={{ label: S.whAgain, onClick: () => act({ type: 'rematch' }) }}
+      back={{ label: S.whToRoom, onClick: () => endSession() }} again={{ label: S.whAgain, onClick: () => act({ type: 'rematch' }) }} next={endSession}
       live={live} rise={live} at={live ? 1300 : 0} fly={!live} />
   );
 }
@@ -297,7 +297,7 @@ function burst(seat: HTMLElement) {
   }
 }
 
-function Table(c: Ctx & { endSession: () => void }) {
+function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
   const { v, room, me, act, err, who } = c;
   const root = useRef<HTMLElement>(null);
   const stamp = useNews(v, root);

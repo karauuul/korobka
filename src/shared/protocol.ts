@@ -74,13 +74,13 @@ export type ClientMsg =
   | { t: 'room.pick'; id: string; game: GameId }    // той, хто керує; лише без сесії
   | { t: 'game.launch'; id: string }                // той, хто керує; запускає room.pick
   | { t: 'game.action'; id: string; a: unknown }    // будь-хто; валідує def.action
-  | { t: 'game.end'; id: string }                   // той, хто керує
+  | { t: 'game.end'; id: string; game?: GameId }    // той, хто керує; game: одразу лобі іншої гри (підсумки)
   | { t: 'room.kick' | 'room.crown'; id: string; user: UserId }   // той, хто керує
   | { t: 'room.leave'; id: string }
   | { t: 'chat.say'; id: string; text: string }     // будь-який учасник, і глядач; ack без rev++ і без знімка
   | { t: 'chat.react'; id: string; e: number }      // індекс у REACTIONS (shared/chat.ts)
   | { t: 'chat.status'; id: string; s: Status | null }   // читаю правила, пишу; null: нічого
-  | { t: 'room.want'; id: string; on: boolean }     // гість у підсумках: «Ще раз» (голос, вирішує той, хто керує)
+  | { t: 'room.want'; id: string; on: boolean; game?: GameId }   // гість у підсумках: «Ще раз» або інша гра (голос, вирішує той, хто керує)
   | { t: 'hb' };
 
 /** Рядок чату столу: знімок автора на мить повідомлення (автор міг уже вийти). n росте й через рестарт (від часу), за ним «непрочитане». */
@@ -105,8 +105,9 @@ export type ServerMsg =
   // статуси біля фішок: all одразу після welcome (заміна), далі по одному; null знімає
   | { t: 'status.all'; all: [UserId, Status][] }
   | { t: 'status'; by: UserId; s: Status | null }
-  // хто в підсумках хоче ще раз: увесь список партії key = «сесія:партія», поза RoomView; новий key чи порожній список скидає
-  | { t: 'want'; key: string; all: UserId[] };
+  // хто в підсумках хоче ще раз (all) і хто іншу гру (games): увесь список партії key = «сесія:партія», поза RoomView; новий key чи
+  // порожній список скидає. games немає у сервера старої збірки
+  | { t: 'want'; key: string; all: UserId[]; games?: [UserId, GameId][] };
 
 /** Коди відмов платформи. NOT_HOST і IN_SESSION spec не називає (decisions-log 2026-10-08). */
 export type ErrorCode = 'BAD_ACTION' | 'INTERNAL' | 'NOT_HOST' | 'NO_SESSION' | 'IN_SESSION' | 'NEED_PLAYERS' | 'SLOW';   // SLOW: тротлінг чату й реакцій

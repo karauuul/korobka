@@ -4,11 +4,13 @@
 // live: кінець прийшов наживо (рух), rise: аркуш виїжджає сам, переможці сідають по черзі, at: коли аркуш на місці (мс),
 // fly: аватари з іменами переходу між екранами (shared/vt.ts), лише коли їх не несе власний рух аркуша.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { GAMES, type GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { streaks } from '../shared/evening.ts';
 import { S } from '../shared/strings/index.ts';
 import { Av, Nick, cls } from './ui.tsx';
-import { sendWant, useWant } from './chat.ts';
+import { AGAIN, sendWant, useWant, type Vote } from './chat.ts';
+import { PLAYABLE } from './games.ts';
 import '../styles/results.css';
 
 /** Кінець прийшов наживо (фаза стала over на цьому екрані, не перший знімок): true на ms, поки йде рух аркуша. */
@@ -66,6 +68,7 @@ export type ResultsProps = {
   sealed?: boolean;
   back: { label: string; onClick: () => void }; // другорядна дія того, хто керує
   again: { label: string; onClick: () => void };
+  next: (game: GameId) => void;                 // той, хто керує: одразу лобі іншої гри
   live: boolean; rise: boolean; at: number; fly: boolean;
 };
 
@@ -83,9 +86,12 @@ export function Results(p: ResultsProps) {
   // «Ще раз» спільним жестом: гості на зв’язку голосують, у кнопці того, хто керує, гнізда за їх числом, аватар застрибує в гніздо
   const key = room.session ? `${room.session.id}:${room.session.match}` : '';
   const guests = [...p.winners, ...p.rest].filter((id) => id !== room.hostId && p.who(id)?.online);
-  const wants = useWant(key).filter((id) => guests.includes(id));
-  const mine = wants.includes(me);
-  const vote = () => { sendWant(key, me, !mine); };   // одразу під пальцем; відмова сервера поверне голос назад
+  const votes = useWant(key), mine = votes[me];
+  const wants = Object.keys(votes).filter((id) => votes[id] === AGAIN && guests.includes(id));   // за чергою голосів
+  const vote = (v: Vote) => { sendWant(key, me, mine === v ? undefined : v); };   // одразу під пальцем; відмова сервера поверне голос назад
+  // інші ігри плитками: гість (і глядач) голосує, той, хто керує, одним тапом веде всіх у лобі цієї гри
+  const others = PLAYABLE.filter((g) => g !== room.session?.game);
+  const fans = (g: GameId) => room.members.filter((m) => m.online && m.id !== room.hostId && votes[m.id] === g);
   const socks = useLeaving(wants, 280);
   // серія з історії вечора: партія, що щойно скінчилась, у ній уже є (сервер пише її в мить over)
   const streak = streaks(room.evening);
@@ -144,6 +150,20 @@ export function Results(p: ResultsProps) {
         <div className="res__foot">
           {/* відмова «Ще раз» чи «До кімнати» (без зв’язку, без відповіді): тут, біля кнопок, а не під аркушем */}
           <p className="res__msg" role="status">{p.msg}</p>
+          {others.length > 0 && (
+            <div className="res__next" role="group" aria-label={S.resNext}>
+              {others.map((g) => {
+                const all = fans(g);
+                return (
+                  <button key={g} className="res__game" type="button" aria-pressed={isHost ? undefined : mine === g} style={{ '--f': GAMES[g].paint.face, '--e': GAMES[g].paint.edge } as CSSProperties}
+                    aria-label={all.length ? `${S.title(g)}, ${S.resFans(all.length)}` : undefined} onClick={() => (isHost ? p.next(g) : vote(g))}>
+                    {S.title(g)}
+                    {all.length > 0 && <span className="res__fans" aria-hidden="true" style={{ '--n': all.length } as CSSProperties}>{all.map((m) => <Av key={m.id} a={m.avatar} />)}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="res__cta">
             {isHost
               ? <>
@@ -160,7 +180,7 @@ export function Results(p: ResultsProps) {
                 </>
               : <>
                   {host && <span className="hold res__hold"><span className="av-wrap"><Av a={host.avatar} /><span className="host" aria-hidden="true"><i className="i i-crown" /></span></span><span className="hold__t">{S.resDecides(host.name)}</span></span>}
-                  {guests.includes(me) && <button className={cls('btn btn--secondary btn--lg res__want', mine && 'is-on')} type="button" aria-pressed={mine} onClick={vote}>{S.resWant}</button>}
+                  {guests.includes(me) && <button className={cls('btn btn--secondary btn--lg res__want', mine === AGAIN && 'is-on')} type="button" aria-pressed={mine === AGAIN} onClick={() => vote(AGAIN)}>{S.resWant}</button>}
                 </>}
           </div>
         </div>

@@ -15,7 +15,7 @@ import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../r
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { play } from '../../shared/audio.ts';
 import { S } from '../../shared/strings/index.ts';
-import { GAMES } from '../meta.ts';
+import { GAMES, type GameId } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { ADD_CHARS, ownCheck } from './own.ts';
 import { blockers } from './ready.ts';
@@ -495,7 +495,7 @@ function TeamSeats({ t, v, room, me, act, who, blocks, pick }: Ctx & { t: Team; 
 
 /* ---------- 06 гра і 08 підсумки ---------- */
 
-function Play(c: Ctx & { endSession: () => void; glow: number }) {
+function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
   const { v, room, me, act, play: phone, err, who } = c;   // партія боком: дерево широкого екрана
   const coarse = useCoarse();
   const isHost = room.hostId === me;
@@ -1140,7 +1140,7 @@ const Panel = memo(function Panel({ t, v, me, room, left, total, pick, spot, onS
 
 /** Підсумки (08) спільним аркушем кімнати (room/Results.tsx) над живою дошкою: команда-переможець своїм кольором, рахунок,
  *  вирішальний хід, переможці й решта. «Ще раз» ставить нову партію, «До кімнати» повертає всіх на місця (toSetup). */
-function CnResults({ v, room, me, act, who, sealed, err, notice, live, rise, at, fly }: Ctx & { endSession: () => void; live: boolean; rise: boolean; at: number; fly: boolean }) {
+function CnResults({ v, room, me, act, who, sealed, err, notice, endSession, live, rise, at, fly }: Ctx & { endSession: (next?: GameId) => void; live: boolean; rise: boolean; at: number; fly: boolean }) {
   const seen = useRef(new Map<UserId, MemberView>());
   for (const m of room.members) seen.current.set(m.id, m);
   const whom = (p: UserId) => who(p) ?? seen.current.get(p);
@@ -1170,7 +1170,7 @@ function CnResults({ v, room, me, act, who, sealed, err, notice, live, rise, at,
       describe={finSay} move={move && <Decisive move={move} v={v} whom={whom} />}
       winners={w ? of(w) : []} winTone={w ? `is-${w}` : undefined} capt={(p) => v.seats[p]?.role === 'captain'}
       rest={w ? of(other(w)) : TEAMS.flatMap(of)}
-      back={{ label: S.cnChange, onClick: () => act({ type: 'toSetup' }) }} again={{ label: S.cnAgain, onClick: () => act({ type: 'rematch' }) }}
+      back={{ label: S.cnChange, onClick: () => act({ type: 'toSetup' }) }} again={{ label: S.cnAgain, onClick: () => act({ type: 'rematch' }) }} next={endSession}
       live={live} rise={rise} at={at} fly={fly} />
   );
 }
