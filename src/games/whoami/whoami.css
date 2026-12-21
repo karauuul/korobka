@@ -300,6 +300,7 @@ button.wh-pc:active{transform:translateY(2px)}
 /* низький телефон: два ряди нотаток; четверо стають у два ряди (решта трьома в ряд), восьмеро в три, як і без нотаток */
 @media (max-width:767px) and (max-height:700px){
   .wh-table.is-wide .wh-seat.is-me .wh-card{min-height:90px}
+  .wh-table.is-wide .wh-seat__b{gap:6px}   /* 18 px на три ряди: семеро й восьмеро без прокрутки */
   .wh-table.is-wide[data-n="5"]{--cols:3;gap:14px 8px}
   .wh-table.is-wide[data-n="5"] .wh-seat{--av-s:24px}
   .wh-table.is-wide[data-n="5"] .wh-who{gap:6px;font-size:13px}
