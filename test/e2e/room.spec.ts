@@ -897,7 +897,7 @@ test('код кімнати: аркуш з QR на телефоні, дескт�
   try {
     const code = page.locator('.bar .code-inline'), digits = (await code.textContent())!;
     const matrix = qr(`${base}/r/${id}`)!, n = matrix.length + 8;
-    for (const [width, height] of [[390, 844], [320, 568], [812, 375], [1440, 900]]) {
+    for (const [width, height] of [[390, 844], [320, 568], [812, 375], [640, 480], [568, 500], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       await code.click();
       const sheet = page.getByRole('dialog', { name: S.roomCodeAria(digits) });
