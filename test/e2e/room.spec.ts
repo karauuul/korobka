@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { start } from '../../src/server/main.ts';
+import { qr } from '../../src/shared/qr.ts';
 import { S } from '../../src/shared/strings/index.ts';
 import { clipboard, closeContexts, copied, offlineable, setOffline } from './support.ts';
 
@@ -482,16 +483,16 @@ test('шапка телефону того, хто керує, на 320 і 375: 
   try {
     for (const name of ['Оля', 'Марко', 'Денис']) socks.push((await bot(base, id, name))());
     await expect(page.locator('main.launch .place:not(.place--free)')).toHaveCount(4);
-    await check('кімната', 5);   // знак (на головну), «Запросити», чат, звук, я
+    await check('кімната', 6);   // знак (на головну), «Запросити», код, чат, звук, я
     await expect(page.locator('.mbar .invite .btn')).toBeVisible();   // людей досить: док «Почати», посилання повернулось у шапку
     await expect(page.locator('.dock .btn--primary')).toHaveText('Почати');   // ready, а не лише показані онлайн
     // док перші 500 мс тапів не бере (на завантаженій машині малюється пізніше), тож повтор, як у тесті меню корони
     await page.getByRole('button', { name: S.cnStart }).click();
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
-    await check('гра', 8);   // «← Кімната», корона, правила, чат, звук; знак, «Запросити» й фішка профілю в партії сховані, але в розмітці
+    await check('гра', 9);   // «← Кімната», корона, правила, чат, звук; знак, «Запросити», код і фішка профілю в партії сховані, але в розмітці
     await page.locator('.mbar .back').click();
     await expect(page.locator('main.launch')).toBeVisible();
-    await check('підгляд', 5);   // «← Головна», «Запросити», чат, звук, я; пігулка лише великою в доці (у шапці була дублем без підпису)
+    await check('підгляд', 6);   // «← Головна», «Запросити», код, чат, звук, я; пігулка лише великою в доці (у шапці була дублем без підпису)
     await page.locator('.dock .live').click();
     await expect(page.locator('.cn-board .tile')).toHaveCount(25);
     await page.getByRole('button', { name: S.hostMenu }).click();
@@ -500,7 +501,7 @@ test('шапка телефону того, хто керує, на 320 і 375: 
     await page.waitForTimeout(600);
     await menu.getByRole('button', { name: S.endGameSure }).click();
     await expect(page.locator('dialog.res[open]')).toBeVisible();
-    await check('підсумки', 7);   // «←», правила, чат, звук, я (і сховані знак та «Запросити»): корони в підсумках немає
+    await check('підсумки', 8);   // «←», правила, чат, звук, я (і сховані знак, «Запросити» й код): корони в підсумках немає
   } finally {
     socks.forEach((s) => s.close());
     await page.context().close();
@@ -886,4 +887,38 @@ test.describe('смуга зв’язку', () => {
     await expect(conn).toHaveText(S.offline);
     await expect(room).toHaveAttribute('inert', '');
   });
+});
+
+// Код у шапці відкриває аркуш: великі цифри, QR посилання кімнати (матриця перевірена в src/shared/qr.test.ts) і «Запросити»
+test('код кімнати: аркуш з QR на телефоні, десктопі й у ландшафті влазить у вікно, Escape повертає фокус на код', async ({ browser }) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-qr-'));
+  const srv = await start({ port: 0, dataDir }), base = `http://127.0.0.1:${srv.port}`;
+  const { page, id } = await hostRoom(browser, { viewport: { width: 390, height: 844 }, baseURL: base });
+  try {
+    const code = page.locator('.bar .code-inline'), digits = (await code.textContent())!;
+    const matrix = qr(`${base}/r/${id}`)!, n = matrix.length + 8;
+    for (const [width, height] of [[390, 844], [320, 568], [812, 375], [640, 480], [568, 500], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await code.click();
+      const sheet = page.getByRole('dialog', { name: S.roomCodeAria(digits) });
+      await expect(sheet.locator('.rcode__d span')).toHaveText([...digits]);
+      await expect(sheet.getByRole('button', { name: S.invite })).toBeVisible();
+      // намальоване збігається з матрицею посилання модуль у модуль, разом з тихою зоною
+      expect(await sheet.locator('svg').evaluate((svg: SVGSVGElement, n) => {
+        const p = svg.querySelector('path')!, at = (x: number, y: number) => p.isPointInFill(new DOMPoint(x + 0.5, y + 0.5));
+        return { box: svg.getAttribute('viewBox'), rows: Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => Number(at(x, y))).join('')) };
+      }, n)).toEqual({ box: `0 0 ${n} ${n}`, rows: Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => Number(matrix[y - 4]?.[x - 4] ?? false)).join('')) });
+      await expect.poll(() => sheet.evaluate((d) => {
+        const r = d.getBoundingClientRect(), q = d.querySelector('svg')!.getBoundingClientRect();
+        return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 0.5 && d.scrollHeight <= d.clientHeight && q.width >= 240;
+      }), { message: `${width}×${height}` }).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+      await expect(code).toBeFocused();
+    }
+  } finally {
+    await page.context().close();
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
 });
