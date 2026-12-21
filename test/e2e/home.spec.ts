@@ -74,6 +74,14 @@ for (const w of [1440, 390] as const) {
     await expect(p.locator('.gs .well:visible, .gs .go:visible')).toHaveCount(0);
     await expect(det.locator('.tag')).toHaveCount(0);
     expect(await noSideScroll(p)).toBe(true);
+    if (w === 390) {
+      // телефон, сам: справжнє поле ніка (палець 44 px, кегль від 16, щоб iOS не наближав), третя гра вже ціла на екрані
+      const nick = p.locator('#nick');
+      expect((await nick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await nick.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
+      const g = (await p.locator('.gs').nth(2).boundingBox())!;
+      expect(g.y + g.height).toBeLessThanOrEqual(844);
+    }
     await det.locator('.gs-open').click();
     await expect(vis).toHaveCount(1);
     await expect(vis.locator('.gs-n')).toHaveText('Змовник');

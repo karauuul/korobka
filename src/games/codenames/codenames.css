@@ -600,7 +600,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .app.has-crown .turn::before{display:none}   /* з короною «Хід помаранчевих» на 390 різався трикрапкою: крапку команди прибираємо, назва команди й так у тексті */
   @media (max-width:359px){.turn{font-size:13px;padding:0 6px}.turn::before{display:none}}   /* праворуч правила й чат на будь-якій ширині */
   /* дошка сама плита на всю ширину екрана: відступ плити до плиток і є жолоб дошки (--board-gutter, own.ts TILE), слова не меншають */
-  .cn-board{--tile-cap:13px;--pe:4px;flex:none;grid-template-rows:repeat(5,min(92px,var(--row-fit,64px)));margin:0 calc(-1 * var(--page-pad));
+  .cn-board{--tile-cap:18px;--pe:4px;flex:none;grid-template-rows:repeat(5,min(92px,var(--row-fit,64px)));margin:0 calc(-1 * var(--page-pad));
     padding:10px var(--board-gutter) calc(10px + var(--pe));border-radius:22px}
   .tile{--t-tile:clamp(11px,calc(((100cqi - 4 * var(--board-gap)) / 5 - 2 * (var(--tile-pad) + 1px)) / var(--max-em)),var(--tile-cap));
     --mi:7px;--ms:9px;--pi:5px;font:600 var(--t-tile)/1.15 var(--font-body);text-transform:none}
@@ -632,6 +632,8 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .m-clue .cmp__word{height:44px}
   .cn-acts .btn{--h:44px}
 }
+/* низьке вікно: рядок ~50 px, більше слово лягло б під фішки. Межа від вікна, а не від рядка: той міняється з доком щоходу */
+@media (max-width:767px) and (max-height:600px){.cn-board{--tile-cap:13px}}
 
 /* ================= підсумки: аркуш знизу над живою дошкою ================= */
 /* кінець партії: ключ невідкритих плиток проявляється діагональною хвилею (Game.tsx is-wave, --d = рядок + стовпчик, крок 80 мс):
@@ -679,6 +681,46 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 @media (max-width:767px){
   .res__move{gap:8px 10px;margin-top:0}
   .res__face{height:40px;padding:0 12px}
+}
+/* десктоп: підсумки смугою під дошкою, ключ видно весь, підказки в рейках клацаються. Останній хід лишається в історії, решта гравців у рейках */
+@media (min-width:1024px){
+  .app[data-game="codenames"].is-over{padding-bottom:144px}
+  .app[data-game="codenames"] .res{bottom:20px;width:min(1360px,calc(100% - 2 * var(--page-pad)));max-height:none;border-radius:var(--r-4);border-bottom-width:1px}
+  .app[data-game="codenames"] .res:not(.is-folded) .res__handle{display:none}
+  .app[data-game="codenames"] .res__in{flex-direction:row;align-items:center;min-height:104px;padding:0 20px 0 24px}
+  .app[data-game="codenames"] .res__body{flex:1 1 0;min-width:0;flex-direction:row;align-items:center;gap:28px;padding:12px 0;overflow:visible}
+  .app[data-game="codenames"] .res__top{flex:none;align-items:flex-start;text-align:left;gap:6px}
+  .app[data-game="codenames"] .res__t{font-size:26px}
+  .app[data-game="codenames"] .res__s{font-size:13px}
+  .app[data-game="codenames"] :is(.res__move,.res__rest){display:none}
+  .app[data-game="codenames"] .res__win{flex:1 1 0;min-width:0;justify-content:flex-start;gap:10px}
+  .app[data-game="codenames"] .res__win li{width:auto;flex-direction:row;gap:10px;padding:8px 14px 8px 8px}
+  .app[data-game="codenames"] .res__win .av{--size:36px}
+  .app[data-game="codenames"] :is(.res__n,.res__w){margin:0}
+  .app[data-game="codenames"] .res__n{max-width:120px}
+  .app[data-game="codenames"] .res__foot{border:0;padding:12px 0 12px 20px}
+  .app[data-game="codenames"] .res__cta{padding:0}
+  .app[data-game="codenames"] .res__cta .btn--primary{min-width:0}
+  .app[data-game="codenames"] .res__socks{--w:104px;gap:0}
+  .app[data-game="codenames"] .res__sock+.res__sock{margin-left:min(4px,(var(--w) - var(--n)*22px)/(var(--n) - 1))}
+  /* четверо й більше переможців: нижчі картки у два ряди, смуга не росте */
+  .app[data-game="codenames"] .res__win:has(li:nth-child(4)){gap:8px}
+  .app[data-game="codenames"] .res__win:has(li:nth-child(4)) li{--pe:3px;gap:8px;padding:4px 10px 4px 6px;border-radius:12px}
+  .app[data-game="codenames"] .res__win:has(li:nth-child(4)) .av{--size:28px}
+  .app[data-game="codenames"] .res__win:has(li:nth-child(4)) .av-wrap{--bs:13px}
+  .app[data-game="codenames"] .res__win:has(li:nth-child(4)) .res__n{max-width:76px}
+  .app[data-game="codenames"] .res__win:has(li:nth-child(4)) .delta{display:none}
+}
+/* вужче за 1280 смузі бракує місця: ніки переможців лишаються скрінрідеру, склад видно в рядку команд */
+@media (min-width:1024px) and (max-width:1279px){
+  .app[data-game="codenames"] .res__body{gap:20px}
+  .app[data-game="codenames"] .res__win .res__n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .app[data-game="codenames"] .res__win .delta{display:none}
+  .app[data-game="codenames"] .res__socks{--w:64px}
+  .app[data-game="codenames"] .res__win{gap:8px}
+  .app[data-game="codenames"] .res__win li:nth-child(n){--pe:3px;gap:4px;padding:4px 8px 4px 4px;border-radius:12px}
+  .app[data-game="codenames"] .res__win li .av{--size:28px}
+  .app[data-game="codenames"] .res__win li .av-wrap{--bs:13px}
 }
 
 

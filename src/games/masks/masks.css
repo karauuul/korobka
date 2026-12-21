@@ -263,9 +263,13 @@ button.mk-spot:active .mk-spot__card{transform:translateY(1px)}
 @media (max-width:767px){
   .app:has(.mk){height:100dvh;min-height:0;padding-top:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));gap:8px}
   .mk{gap:8px}
-  .mk-stage{--sw:108px;--sh:166px;--cw:calc(var(--sw)*.62);--rail:6px;--pe:6px;--rr:28px;width:100%}
-  .mk-stage[data-n="7"],.mk-stage[data-n="8"]{--sw:86px;--sh:140px}
-  .mk-felt{inset:calc(var(--sh) + 6px) 0 calc(var(--sh) + 6px - var(--pe))}
+  /* місця лежать на самій плиті: стіл на всю сцену з бортом назовні (margin), картка росте з шириною ряду й висотою екрана */
+  .mk-stage{--kb:3;--cf:.62;--sw:calc((100vw - 2 * var(--page-pad) - 20px)/var(--kb));--cw:clamp(min(67px,calc(var(--sw)*var(--cf))),calc((100dvh - 464px)*.375),min(90px,calc(var(--sw)*.8)));
+    --sh:calc(var(--cw)*4/3 + 52px);--rail:6px;--pe:6px;--rr:28px;width:calc(100% - 20px);margin:16px auto 12px}
+  .mk-stage[data-n="7"],.mk-stage[data-n="8"]{--kb:4;--cf:.7}
+  .mk-felt{inset:-16px -10px -12px}
+  .mk-spot{--on:var(--mk-well)}
+  .mk-spot__card.is-under{transform:translate(var(--ux),var(--uy)) scale(.7)}
   .mk-well{gap:8px}
   .mk-clock,.mk-pot{height:28px;padding:0 10px;font-size:13px}
   .mk-mid{gap:8px}
@@ -278,8 +282,8 @@ button.mk-spot:active .mk-spot__card{transform:translateY(1px)}
   .mk-spot__who .av{--size:18px;grid-row:auto}
   .mk-spot__n{font-size:13px}
   .mk-spot__lab .mk-purse{justify-self:auto;height:22px;padding:0 8px 0 5px;font-size:12px;gap:5px}
-  .mk-spot__chair{width:26px;height:14px;margin-top:8px;border-radius:6px 6px 3px 3px}
-  .mk-know{--kn:28px;right:-8px;border-radius:8px;border-color:var(--bg)}
+  .mk-spot__chair{display:none}   /* стілець це маска без ніка */
+  .mk-know{--kn:28px;right:-8px;border-radius:8px}
   .mk-purse{height:22px;font-size:12px}
   .mk-purse .mk-coin{--cs:12px}
   .mk-dock__in{padding:8px;gap:8px;border-radius:18px}
@@ -298,6 +302,5 @@ button.mk-spot:active .mk-spot__card{transform:translateY(1px)}
 /* вікно нижче за стіл (телефон боком, низький ноут: min-height 620/640): сторінка гортається, дія лишається в кадрі */
 @media (max-height:660px){.mk-dock{position:sticky;bottom:0;z-index:5;padding-top:8px;background:var(--bg)}}
 @media (max-width:359px){
-  .mk-stage{--sw:76px}
   .mk-acts>.btn .i{display:none}
 }

@@ -37,6 +37,9 @@ const subscribe = (m: MediaQueryList | null) => (f: () => void) => {
 const NARROW = media('(max-width: 767px)'), onNarrow = subscribe(NARROW);
 // партія: телефон боком (низький і ширший за 567) грає деревом широкого екрана, команди рейками обабіч дошки (codenames.css «боком»)
 const PHONE = media('(max-width: 767px) and (min-height: 501px), (max-width: 567px)'), onPhone = subscribe(PHONE);
+// від 1024 підсумки смугою під дошкою (codenames.css): гравці лишаються в рейках, тож імена переходу тримають рейки, а не аркуш
+const BAR = media('(min-width: 1024px)'), onBar = subscribe(BAR);
+const useBar = () => useSyncExternalStore(onBar, () => BAR?.matches ?? false);
 const usePhone = () => useSyncExternalStore(onNarrow, () => NARROW?.matches ?? false);
 const usePlayPhone = () => useSyncExternalStore(onPhone, () => PHONE?.matches ?? false);
 // дотиковий екран ширший за 767 (ландшафт телефона, планшет): клавіатура закриває рядок під дошкою
@@ -540,10 +543,10 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
     const t = setTimeout(() => play('end'), wv.at ? wv.at + SHEET_AT : 160);
     return () => clearTimeout(t);
   }, [endBeat.n]);
-  const ending = over && endBeat.on && !calm();
+  const bar = useBar(), ending = over && endBeat.on && !calm();
   const wave = ending ? wv.tiles : [];
   // аркуш після паузи (і з переходом теж): виїжджає сам, переможці сідають самі; імена переходу аватари отримують, коли рух скінчився
-  const sheet = { live: ending, rise: ending && (!wv.vt || wv.at > 0), at: wv.vt && !wv.at ? 0 : wv.at + SHEET_AT, fly: !(ending && wv.at > 0) };
+  const sheet = { live: ending, rise: ending && (!wv.vt || wv.at > 0), at: wv.vt && !wv.at ? 0 : wv.at + SHEET_AT, fly: !bar && !(ending && wv.at > 0) };
   const sink = ending && wv.at > 0 && v.over?.reason === 'black';
   const unflip = (n?: number) => setFlipRun((x) => (x.done || (n !== undefined && x.n !== n) ? x : { ...x, done: true, upto: tailRef.current }));
   // відкриття закінчило хід (чужа чи нейтральна плитка, останню спробу): доки плитка не лягла, хід видно таким, як до відкриття
@@ -1099,7 +1102,7 @@ function Play(c: Ctx & { endSession: () => void; glow: number }) {
 }
 
 const Panel = memo(function Panel({ t, v, me, room, left, total, pick, spot, onSpot, past }: { t: Team; v: View; me: UserId; room: RoomView; left: number; total: number; pick?: (id: UserId, at: Anchor) => void; spot: number | null; onSpot?: (i: number) => void; past: Past[] }) {
-  const ids = teamOf(v, t);
+  const ids = teamOf(v, t), bar = useBar();
   const byId = new Map(room.members.map((m) => [m.id, m]));
   return (
     <aside className={`team team--${t}${v.phase !== 'over' && v.team === t ? ' is-turn' : ''}`} aria-label={S.cnTeam[t]}>
@@ -1110,7 +1113,7 @@ const Panel = memo(function Panel({ t, v, me, room, left, total, pick, spot, onS
       <ul className="roster" aria-label={S.cnRoster}>
         {ids.map((p) => {
           const m = byId.get(p);
-          const inner = <><Badged m={m!} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={v.phase !== 'over'} /><span className="roster__n">{m && <Nick name={m.name} />}</span></>;
+          const inner = <><Badged m={m!} me={p === me} host={p === room.hostId} capt={v.seats[p]?.role === 'captain'} vt={bar || v.phase !== 'over'} /><span className="roster__n">{m && <Nick name={m.name} />}</span></>;
           const liCls = `${p === me ? 'is-me' : ''}${m && !m.online ? ' is-away' : ''}`.trim() || undefined;
           // той, хто керує: меню гравця (передати керування, прибрати) від його місця в рейці
           return m && <li key={p} className={liCls} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>{pick && menuable(room, me, p)

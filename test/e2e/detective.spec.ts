@@ -226,6 +226,8 @@ async function round(all: P[], ri: number, shots: boolean) {
   }
   expect(n).toBe(2 * (all.length - 1) + 1);
   for (const p of all) await expect.poll(() => phase(p)).toBe('discuss');
+  // телефон: з руки вже нічого не зіграти, тож в обговоренні її немає
+  for (const p of all) await expect(p.page.locator('.dc-hand')).toBeVisible({ visible: p.page.viewportSize()!.width >= 768 });
   await fits(all, 'обговорення', ri === 0 ? [[1280, 720], [1920, 1080], [1024, 768], [1440, 900]] : []);
   // обговорення: слово відкрите всім, усі картки лицем
   for (const p of all) {

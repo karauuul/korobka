@@ -20,7 +20,7 @@ test.afterAll(async () => {
   await server?.close();
 });
 
-const SIZES: [number, number][] = [[320, 640], [360, 780], [375, 553], [390, 844], [667, 375], [740, 360], [844, 390], [768, 1024], [1024, 768], [1280, 800], [1440, 900]];
+const SIZES: [number, number][] = [[320, 640], [360, 640], [360, 780], [375, 553], [390, 664], [390, 844], [667, 375], [740, 360], [844, 390], [768, 1024], [1024, 768], [1280, 800], [1440, 900]];
 for (const f of ['wide', 'own-wide', 'guess', 'guess-captain', 'guess-tight', 'guess-all', 'clue-captain']) {
   for (const [width, height] of SIZES) {
     test(`${f} ${width}x${height}`, async ({ browser }) => {
@@ -70,6 +70,22 @@ for (const f of ['wide', 'own-wide', 'guess', 'guess-captain', 'guess-tight', 'g
       await ctx.close();
     });
   }
+}
+
+// Кегль дошки від дока не залежить: слова не міняють розміру щоходу
+for (const [width, height] of [[375, 553], [360, 640], [390, 664]] as const) {
+  test(`кегль дошки ${width}x${height} той самий у кожного ходу`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage(), sizes = new Set<string>();
+    for (const f of ['clue-wait', 'clue-captain', 'guess', 'end']) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.tile');
+      await page.evaluate(() => document.fonts.ready);
+      sizes.add(await page.locator('.tile').first().evaluate((t) => getComputedStyle(t).fontSize));
+    }
+    expect([...sizes]).toHaveLength(1);
+    await ctx.close();
+  });
 }
 
 // Повна кімната посеред партії (#29): на 768–1279 склад команд над полем переноситься, а не ховає тих, хто не влазить;
@@ -345,6 +361,28 @@ for (const width of [320, 375]) {
     expect(r).toMatchObject({ page: 0, res: 0, out: 0 });
     expect(r.clipped).toBeLessThanOrEqual(0);
     expect(r.size).toBeGreaterThanOrEqual(10);
+    await ctx.close();
+  });
+}
+
+// Підсумки на десктопі: смуга під дошкою, жодної плитки ключа не закрито, усе всередині смуги
+for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768]] as const) for (const f of ['end', 'end-guest', 'end-black', 'end-none']) {
+  test(`${f} ${width}: підсумки не закривають поле`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+    await page.waitForSelector('.res');
+    await page.evaluate(() => document.fonts.ready);
+    const r = await page.evaluate(() => {
+      const box = (e: Element) => e.getBoundingClientRect(), bar = box(document.querySelector('.res')!), foot = box(document.querySelector('.res__cta')!);
+      const body = [...document.querySelectorAll('.res__top, .res__win li')].map(box);
+      return {
+        tiles: [...document.querySelectorAll('.cn-board .tile')].filter((t) => box(t).bottom > bar.top).length,
+        out: body.filter((b) => b.top < bar.top || b.bottom > bar.bottom || b.right > foot.left).length,
+        low: bar.bottom <= innerHeight && foot.right <= bar.right,
+      };
+    });
+    expect(r).toEqual({ tiles: 0, out: 0, low: true });
     await ctx.close();
   });
 }

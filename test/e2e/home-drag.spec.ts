@@ -193,7 +193,7 @@ test('телефон: довге натискання тягне блок, ко�
   expect(b0.people.t < b0.invite.t).toBe(true);
   const cdp = await ctx.newCDPSession(p);
   const touch = (type: string, x: number, y: number) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const px = (b0.people.l + b0.people.r) / 2 + 90, py = (b0.people.t + b0.people.b) / 2, iy = b0.invite.t + 18;
+  const px = b0.people.l + 39, py = (b0.people.t + b0.people.b) / 2, iy = b0.invite.t + 18;
   await touch('touchStart', px, py);
   // блок узято (HOLD у blocks.ts): пігулка з назвою з’явилась. Рух раніше за це прокрутка, яка знімає утримання
   await expect(p.locator('.drag-p')).toBeVisible();

@@ -92,6 +92,6 @@ export function layout(n: number, room: boolean): Layout {
     return o;
   }
   cards(Aw, 64, 60);
-  o.th = o.rows > 1 ? 132 : 200;
+  o.th = n < 2 ? 92 : o.rows > 1 ? 132 : 200;   // сам: знак і поле ніка в один рядок, ігри вище
   return o;
 }
