@@ -10,6 +10,7 @@ import { openRules, plainClick } from '../shared/rules.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure, useSureKey } from '../shared/sure.ts';
 import { ChatBtn } from './Chat.tsx';
+import { Code } from './Code.tsx';
 import { hostActionsOf } from './games.ts';
 import type { GameStatus, HostAction, PlayerAction } from './game-props.ts';
 import { send } from './net.ts';
@@ -93,7 +94,7 @@ export const Bar = memo(function Bar({ room, me, inGame, offline, restarting, re
         {live && <Live status={live} onClick={ret} />}
         {crown && <Crown open={crown} />}
         <span className="capsule__sep" />
-        <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
+        <span className="invite"><Invite id={room.id} /><Code id={room.id} code={room.code} /></span>
       </div>
       {inGame && room.session && <RulesBtn game={room.session.game} />}
       <ChatBtn />
@@ -120,7 +121,7 @@ export const MBar = memo(function MBar({ room, me, inGame, offline, restarting, 
       <span className={cls('mbar__id', connOn && 'has-conn', offline && 'has-conn-off')}>
         {inGame ? <a className="logo logo--mark" href="/" aria-label={S.homeAria} />
           : <a className="btn btn--quiet btn--sm back back--home" href="/" aria-label={S.home}><i className="i i-back" /><span className="back__t" aria-hidden="true">{S.home}</span></a>}
-        <span className="invite"><Invite id={room.id} /><span className="code-inline" role="img" aria-label={S.roomCodeAria(room.code)}>{room.code}</span></span>
+        <span className="invite"><Invite id={room.id} /><Code id={room.id} code={room.code} /></span>
         <Conn offline={offline} restarting={restarting} back={regained} />
       </span>
       {inGame && room.session && <RulesBtn game={room.session.game} />}

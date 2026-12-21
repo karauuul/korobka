@@ -228,7 +228,7 @@ export function useShare(id: string) {
   );
   const field = url ? <input className="invite__url" readOnly value={url} aria-label={S.linkAria} autoFocus onFocus={(e) => e.currentTarget.select()}
     onBlur={() => { setUrl(''); setMsg(''); }} onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur(); }} /> : null;
-  return { msg, click, field, icon: <i className={cls('i', msg === S.copied ? 'i-check' : 'i-link')} />, status: <span className="sr-only" role="status">{msg}</span> };
+  return { msg, link, click, field, icon: <i className={cls('i', msg === S.copied ? 'i-check' : 'i-link')} />, status: <span className="sr-only" role="status">{msg}</span> };
 }
 
 /** «Запросити» (капсула) і іконка посилання (шапка телефону): посилання на id, код поруч показує капсула. */

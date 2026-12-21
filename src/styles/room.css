@@ -128,6 +128,21 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
   .pm__act{height:48px}
   .pm[open]{animation:sheet-in 300ms var(--ease-out)}
 }
+/* код кімнати на весь аркуш: цифри клавішами, QR посилання, «Запросити». QR темним по світлому з тихою зоною в 4 модулі */
+.pm.rcode{--w:min(340px,calc(100vw - 32px),calc(100dvh - 236px));width:calc(var(--w) + 34px);padding:16px;gap:16px}
+.rcode__d{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rcode__d span{height:64px;border-radius:14px;display:grid;place-items:center;background:#f3f1ec;color:var(--ink);border-bottom:5px solid #a9a498;box-shadow:var(--sh-vol);
+  font:600 30px/1 var(--font-display);font-variant-numeric:tabular-nums}
+.rcode__q{display:block;width:100%;border-radius:20px;background:#f3f1ec}
+.rcode .invite__url{position:static;width:100%}
+@media (max-width:767px){.pm.rcode{width:auto;justify-items:center;padding:20px 20px calc(16px + env(safe-area-inset-bottom))}.rcode>*{width:100%;max-width:var(--w)}}
+/* низький ландшафт: QR ліворуч, код і кнопка поруч */
+@media (max-height:500px) and (min-width:568px){
+  .pm.rcode{--w:calc(100dvh - 72px);inset:0;margin:auto;width:fit-content;border-radius:var(--r-4);grid-template-columns:var(--w) 240px;align-content:center;align-items:center;padding:16px}
+  .rcode__q{grid-area:1/1/3/2}
+  .rcode__d{align-self:end}
+  .rcode .btn{align-self:start}
+}
 
 /* ---------- профіль: панель поверх кімнати (десктоп), аркуш знизу (телефон). Конструктор не висить на третину екрана ---------- */
 .pf{position:fixed;inset:0;margin:auto;width:min(760px,calc(100vw - 48px));max-width:none;height:fit-content;max-height:calc(100dvh - 48px);overflow-y:auto;
@@ -262,6 +277,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
   .mbar{gap:4px}
   .mbar .invite .btn{font-size:0;gap:0;padding:0 13px}
   .mbar .invite .code-inline{padding:0 9px}
+  .mbar .code-inline .i{display:none}
   .app--game .mbar .invite .code-inline,.mbar.has-act .invite .code-inline{display:none}
   .mbar.has-act .logo--mark{display:none}   /* лобі: «←», корона, посилання, звук і я в 296 px */
   .app:has(.btn--more) .mbar.has-act .invite,.app--game:has(.btn--more) .mbar .invite{display:none}   /* код тут схований, а «Запросити» вже в доці */

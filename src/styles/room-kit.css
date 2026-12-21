@@ -3,6 +3,7 @@
 /* ---------- іконки кімнати й ігор (4 спільні з головною лишаються в base.css) ---------- */
 .i-users{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='9' cy='8' r='3.5'/><path d='M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8'/></svg>")}
 .i-clock{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>")}
+.i-qr{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v.01M14 20h2M20 18v2h-.01'/></svg>")}
 .i-link{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/></svg>")}
 .i-copy{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='8.5' y='8.5' width='12' height='12' rx='3'/><path d='M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5'/></svg>")}
 .i-edit{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/></svg>")}
@@ -175,11 +176,14 @@
 @media (max-width:767px){:is(.dock,.wh-dock) .invite__url{left:0;right:0;width:auto} .wh-dock .invite__url{left:var(--page-pad);right:var(--page-pad)}}
 @media (min-width:768px){:is(.dock,.lob-dock,.mk-ldock,.wh-dock) .invite__url{left:auto;right:0}}
 @media (hover:hover){.invite .btn:hover{background:#2c2c37}}
-.invite .code-inline{display:inline-flex;align-items:center;padding:0 14px;border-left:1px solid var(--line)}
+.invite .code-inline{display:inline-flex;align-items:center;gap:8px;padding:0 14px;border:0;border-left:1px solid var(--line);border-radius:0 9px 9px 0;background:none;cursor:pointer}
+.code-inline .i{--s:16px}
+.code-inline:focus-visible{outline:2px solid var(--t1);outline-offset:2px}
+@media (hover:hover){.invite .code-inline:hover{background:#2c2c37}}
 /* людей бракує: «Запросити +N» у доці вже кличе тим самим посиланням, тож у шапці лишається сам код, без другої кнопки «Запросити»
    (скрін власника 06.12: два місця з кодом). Щойно людей досить, док стає «Почати», а посилання повертається в шапку */
 .app:has(.btn--more) .bar .invite>.btn{display:none}
-.app:has(.btn--more) .bar .invite .code-inline{border-left:0}
+.app:has(.btn--more) .bar .invite .code-inline{border-left:0;border-radius:inherit}
 .me-chip{position:relative;height:40px;flex:none;border-radius:10px;display:flex;align-items:center;gap:10px;padding:0 14px 0 6px;
   font:600 15px/1 var(--font-body);white-space:nowrap;max-width:260px;background:rgb(255 255 255/.075)}   /* профіль натискається: плашка тихої дії */
 .me-chip .av{--size:28px}
