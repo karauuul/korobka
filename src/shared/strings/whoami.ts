@@ -37,6 +37,8 @@ export const whoami = {
   whAgain: 'Ще раз',
   whToRoom: 'До кімнати',
   whMyCard: 'Твоя картка',
+  whNotes: 'Твої нотатки',
+  whNote: 'Нотатка',
   whCardOf: (name: string, word: string | null) => (word ? `${name}: ${word}` : name),
   whVotes: (n: number) => `${n}`,
   whErr: {

@@ -93,6 +93,20 @@ button.wh-seat__b{cursor:pointer}
   .wh-play .wh-dock{margin-top:0}
 }
 
+/* моя картка на два місця, на висоту ряду: на ній нотатки. Телефон: на весь ряд, стіл від того не довший */
+.wh-table.is-wide .wh-seat.is-me{grid-column:span 2;display:flex}
+.wh-table.is-wide .wh-seat.is-me .wh-card{flex:1;aspect-ratio:auto;min-height:140px}
+@media (min-width:768px){.wh-table.is-wide .wh-seat.is-me .wh-card{min-height:120px}}
+@media (min-width:1024px){.wh-play:has(.wh-table.is-full){--cols:6}.wh-table.is-full .wh-seat.is-me .wh-card{min-height:0}}   /* десятеро: два ряди */
+@media (min-width:1024px){.wh-play:has(.wh-table.is-wide[data-n="5"]){--cols:5;max-width:1200px}}   /* четверо: один ряд */
+.wh-card__f:has(.wh-notes){grid-template-columns:auto minmax(0,1fr);gap:14px;padding:0 10px 0 20px}
+.wh-notes{place-self:stretch;margin:10px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));grid-auto-rows:34px;align-content:safe center;gap:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.wh-notes li{position:relative;display:flex;min-width:0}
+.wh-notes .i{position:absolute;left:7px;top:7px;width:20px;height:20px;--s:20px;color:var(--k);pointer-events:none}
+.wh-notes input{width:100%;min-width:0;height:34px;padding:0 8px 0 33px;border:0;border-radius:10px;background:rgb(0 0 0/.3);color:var(--t1);font:600 16px/1 var(--font-body);text-overflow:ellipsis}   /* 16 px: менше поле iOS наближає */
+.wh-notes input::placeholder{color:var(--t3);font-weight:500}
+.wh-notes input:focus{outline:2px solid var(--t1);outline-offset:-2px;background:var(--bg)}
+
 /* ---------- голоси: тактильні клавіші, лице над гранню ---------- */
 .wh-ans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:1;min-width:0}
 .wh-a{--h:56px;position:relative;height:calc(var(--h) + 4px);padding-bottom:4px;border-radius:14px;min-width:0;color:var(--ink);font:700 17px/1 var(--font-body)}
@@ -249,6 +263,7 @@ button.wh-pc:active{transform:translateY(2px)}
   .wh-pc__s{font-size:12px}
   .wh-pc .pill-me{height:18px;padding:0 6px;font-size:12px}
   .wh-table{gap:18px 10px;--cols:2}
+  .wh-table.is-wide .wh-seat.is-me{grid-column:1/-1}
   .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]){--cols:3;gap:14px 8px}
   .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-seat{--av-s:24px}
   .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-who{gap:6px;font-size:13px}

@@ -16,6 +16,7 @@ import { fresh, lastN } from './events.ts';
 import * as sfx from './sfx.ts';
 import { ANSWERS, DECKS, OWN_MAX, OWN_RE, type Action, type Answer, type CardView, type Deck, type Out, type View } from './types.ts';
 import { Results, useEnding } from '../../room/Results.tsx';
+import { answered, load, save, type Notes } from './notes.ts';
 import './whoami.css';
 
 const MIN = GAMES.whoami.min, MAX = GAMES.whoami.max;
@@ -68,14 +69,34 @@ function Card({ c, word, back, stamp, children }: { c: CardView | null; word: st
   );
 }
 
+/** Нотатки на своїй сорочці: кожне моє питання з «Так» чи «Ні» це рядок зі знаком відповіді й полем на слово-два; нові зверху.
+ *  Лише на цьому пристрої (notes.ts): на сервер і до інших не йдуть. id: партія («сесія:партія»). */
+function MyNotes({ id, v, me }: { id: string; v: View; me: UserId }) {
+  const [notes, setNotes] = useState<Notes>(() => load(id));
+  const rows = answered(v.log, me);
+  if (!rows.length) return null;
+  const write = (n: number, text: string) => { const next = { ...notes, [n]: text }; setNotes(next); save(id, next); };
+  return (
+    <ul className="wh-notes" aria-label={S.whNotes}>
+      {rows.map(({ n, out }) => (
+        <li key={n} className={`is-${out}`}>
+          <i className={`i ${out === 'yes' ? 'i-check' : 'i-close'}`} aria-hidden="true" />
+          <input value={notes[n] ?? ''} maxLength={40} placeholder={S.whNote} aria-label={`${S.whAnswer[out]}, ${S.whNote}`} autoComplete="off" enterKeyHint="done"
+            onChange={(e) => write(n, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Місце за столом: картка на лобі, під нею фішка, нік і лічильник питань. */
-function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit, onPick }: {
+function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit, onPick, notes }: {
   p: UserId; c: CardView | null; word: string | null; back?: boolean; m: MemberView; me: boolean; host: boolean; asker?: boolean;
-  stamp?: { out: Out; n: number } | null; vote?: Answer; place?: number; limit?: number; onPick?: (el: Element) => void;
+  stamp?: { out: Out; n: number } | null; vote?: Answer; place?: number; limit?: number; onPick?: (el: Element) => void; notes?: ReactNode;
 }) {
   const label = me && back ? S.whMyCard : S.whCardOf(m.name, back ? null : word);
   const body = <>
-    <Card c={c} word={word} back={back} stamp={stamp} />
+    <Card c={c} word={word} back={back} stamp={stamp}>{notes}</Card>
     <span className="wh-who">
       {vote
         ? <span className="av-wrap"><Av a={m.avatar} me={me} /><span className={`wh-vb is-${vote}`} role="img" aria-label={S.whAnswer[vote]}>{VOTE_MARK[vote]}</span></span>
@@ -313,6 +334,9 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
   for (const a of Object.values(v.votes)) counts[a]++;
   const canVote = v.me && !mine && !over;
   const [armed, tapGiveUp] = useSure(v.q);
+  // моя картка перша й на два місця (на ній нотатки), далі решта за чергою ходу від мене; глядач бачить стіл як є
+  const at = v.seats.indexOf(me), seats = at < 0 ? v.seats : [...v.seats.slice(at), ...v.seats.slice(0, at)];
+  const cellsN = v.seats.length + (at < 0 ? 0 : 1), match = room.session ? `${room.session.id}:${room.session.match}` : '';
 
   const head = over
     ? null   // підсумки несе аркуш (room/Results.tsx)
@@ -346,12 +370,13 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
       <h1 className="sr-only" tabIndex={-1}>{GAMES.whoami.title}</h1>
       {head}
       <Err text={err} />
-      <ul className="wh-table" data-n={Math.max(v.seats.length, 3)}>
-        {v.seats.map((p) => {
+      <ul className={cls('wh-table', at >= 0 && 'is-wide', cellsN > 10 && 'is-full')} data-n={Math.min(Math.max(cellsN, 3), 10)}>
+        {seats.map((p) => {
           const m = who(p), c = v.cards[p];
           if (!m || !c) return null;
           return <Seat key={p} p={p} c={c} word={c.word} back={c.word === null} m={m} me={p === me} host={false} asker={p === v.asker}
-            stamp={stamp && stamp.by === p ? stamp : null} vote={over ? undefined : v.votes[p]} place={place.get(p)} limit={v.limit} />;
+            stamp={stamp && stamp.by === p ? stamp : null} vote={over ? undefined : v.votes[p]} place={place.get(p)} limit={v.limit}
+            notes={p === me && c.word === null && <MyNotes key={match} id={match} v={v} me={me} />} />;
         })}
       </ul>
       {!over && <footer className={cls('wh-dock', mine ? 'is-asker' : 'is-voter')}><div className="wh-dock__in">{dock}</div></footer>}
