@@ -307,7 +307,7 @@ function Lobby(c: Ctx) {
     <main className={`launch${watchers.length ? '' : ' no-watch'}${showGames ? '' : ' no-games'}`} data-game="codenames" data-phase={ro ? 'peek' : 'setup'} ref={root}>
       <section className="band" aria-labelledby="cn-title">
         <div className="gtitle"><h1 className="band__title" id="cn-title" tabIndex={-1}>{GAMES.codenames.title}</h1><GamePick game="codenames" host={isHost && !ro} /></div>
-        <Facts game="codenames" watchers={watchers.length}>
+        <Facts game="codenames" room={room} watchers={watchers.length}>
           {own.length > 0 && <span className="cn-own-n"><i className="i i-words" />{S.cnOwnN(own.length)}</span>}
           {!setup && timer}
         </Facts>

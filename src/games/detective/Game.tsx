@@ -258,7 +258,7 @@ function Lobby(c: Ctx) {
     <main className="dc dc-lobby" data-game="detective" data-phase={ro ? 'peek' : 'setup'}>
       <section className="dc-band" aria-labelledby="dc-title">
         <div className="gtitle"><h1 className="dc-band__t" id="dc-title" tabIndex={-1}>{GAMES.detective.title}</h1><GamePick game="detective" host={isHost && !ro} /></div>
-        <Facts game="detective" watchers={watchers.length}>
+        <Facts game="detective" room={room} watchers={watchers.length}>
           <Fact icon="retry"><span className="dc-len__n">{S.dcRounds(rounds)}</span></Fact>
         </Facts>
         {isHost && !ro && <Setup>

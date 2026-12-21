@@ -54,6 +54,9 @@ export const room = {
   matchesN,
   duration,
   eveningMeta: (n: number, min: number) => `${matchesN(n)} · ${duration(min)}`,
+  eveningCard: 'Вечір картинкою',
+  eveningShare: 'Поділитися',
+  eveningSave: 'Зберегти',
   eveningGain: (n: number) => `+${n} за вечір`,
   streakN: (n: number) => `${n} поспіль`,
   // аркуш підсумків (room/Results.tsx), спільний для всіх ігор

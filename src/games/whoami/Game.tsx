@@ -180,7 +180,7 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
     <main className="wh wh-lobby" data-game="whoami" data-phase={ro ? 'peek' : 'setup'} data-n={seats.length}>
       <section className="wh-band" aria-labelledby="wh-title">
         <div className="gtitle"><h1 className="wh-title" id="wh-title" tabIndex={-1}>{GAMES.whoami.title}</h1><GamePick game="whoami" host={isHost && !ro} /></div>
-        <Facts game="whoami" watchers={watchers.length}>{!setup && <Fact icon="words" label={`${S.whDecks}: ${S.whDeck[v.deck]}`}>{S.whDeck[v.deck]}</Fact>}</Facts>
+        <Facts game="whoami" room={room} watchers={watchers.length}>{!setup && <Fact icon="words" label={`${S.whDecks}: ${S.whDeck[v.deck]}`}>{S.whDeck[v.deck]}</Fact>}</Facts>
         {setup && <Setup><Seg className="wh-decks" label={S.whDecks} items={DECKS} value={v.deck} text={deckText} onPick={(d) => act({ type: 'deck', deck: d })} /></Setup>}
         <Err text={err} />
       </section>

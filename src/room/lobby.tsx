@@ -7,7 +7,9 @@
 import type { ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
 import { openRules, plainClick } from '../shared/rules.ts';
+import type { RoomView } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
+import { Evening } from './Evening.tsx';
 import { cls } from './ui.tsx';
 
 /** «Правила» в лобі: одна кнопка на всі ігри, шторка поверх кімнати; Cmd/Ctrl-клік лишає пряме посилання. */
@@ -19,7 +21,7 @@ export const RulesBtn = ({ game }: { game: GameId }) => (
 );
 
 /** Факти гри: гравці й хвилини з опису гри (clock: іконка хвилин, у Балі масок годинник зайнятий Північчю), глядачі, далі свої факти гри (children), наприкінці «Правила». */
-export function Facts({ game, watchers, children, clock = 'clock' }: { game: GameId; watchers: number; children?: ReactNode; clock?: string }) {
+export function Facts({ game, room, watchers, children, clock = 'clock' }: { game: GameId; room: RoomView; watchers: number; children?: ReactNode; clock?: string }) {
   return (
     <div className="meta">
       <span><i className="i i-users" />{S.gamePlayers(game)}</span>
@@ -27,6 +29,7 @@ export function Facts({ game, watchers, children, clock = 'clock' }: { game: Gam
       {watchers > 0 && <span><i className="i i-eye" />{S.watching(watchers)}</span>}
       {children}
       <RulesBtn game={game} />
+      <Evening room={room} className="btn btn--quiet btn--sm btn--icon" />
     </div>
   );
 }

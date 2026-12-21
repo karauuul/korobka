@@ -11,6 +11,7 @@ import { S } from '../shared/strings/index.ts';
 import { Av, Nick, cls } from './ui.tsx';
 import { AGAIN, sendWant, useWant, type Vote } from './chat.ts';
 import { PLAYABLE } from './games.ts';
+import { Evening } from './Evening.tsx';
 import '../styles/results.css';
 
 /** Кінець прийшов наживо (фаза стала over на цьому екрані, не перший знімок): true на ms, поки йде рух аркуша. */
@@ -162,6 +163,7 @@ export function Results(p: ResultsProps) {
                   </button>
                 );
               })}
+              <Evening room={room} className="res__game res__eve" />
             </div>
           )}
           <div className="res__cta">

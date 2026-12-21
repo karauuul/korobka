@@ -156,7 +156,7 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
     <main className="mk-lobby" data-phase={ro ? 'peek' : 'setup'}>
       <section className="mk-band" aria-labelledby="mk-title">
         <div className="gtitle"><h1 className="band__title" id="mk-title" tabIndex={-1}>{GAMES.masks.title}</h1><GamePick game="masks" host={isHost && !ro} /></div>
-        <Facts game="masks" watchers={watchers.length} clock="timer">{!setup && clock}</Facts>
+        <Facts game="masks" room={room} watchers={watchers.length} clock="timer">{!setup && clock}</Facts>
         {setup && <Setup>{clock}</Setup>}
         {err && <p className="mk-err" role="status">{err}</p>}
       </section>
