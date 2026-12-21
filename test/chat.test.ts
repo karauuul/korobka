@@ -265,3 +265,27 @@ test('«Хочу ще» в підсумках: лише гість і лише �
   await C.waitFor(() => (C.of('want').at(-1)?.all.length === 0 ? true : undefined), 'скинуто');
   assert.equal(code(await B.send({ t: 'room.want', on: true })), 'BAD_ACTION');
 });
+
+test('інша гра в підсумках: голос один на людину, той, хто керує, одразу веде всіх у її лобі', async (t) => {
+  const { bots: [A, B, C] } = await setup(t, ['Іван', 'Оля', 'Марко']);
+  assert.equal(code(await A.send({ t: 'room.pick', game: 'whoami' })), 'ok');
+  assert.equal(code(await A.send({ t: 'game.action', a: { type: 'start' } })), 'ok');
+  assert.equal(code(await A.send({ t: 'game.action', a: { type: 'endGame' } })), 'ok');
+  await B.waitFor(() => (B.of('room.state').at(-1)!.room.session?.matchEndedAt ? true : undefined), 'підсумки');
+  const last = () => { const m = C.of('want').at(-1); return m && { all: m.all, games: m.games }; };
+  const seen = (want: unknown, what: string) => C.waitFor(() => (JSON.stringify(last()) === JSON.stringify(want) ? true : undefined), what);
+  assert.equal(code(await B.send({ t: 'room.want', on: true })), 'ok');
+  await seen({ all: [B.me], games: [] }, '«Хочу ще» Олі');
+  assert.equal(code(await B.send({ t: 'room.want', on: true, game: 'masks' })), 'ok');
+  await seen({ all: [], games: [[B.me, 'masks']] }, 'Оля передумала: Бал масок');
+  assert.equal(code(await B.send({ t: 'room.want', on: true, game: 'whoami' })), 'ok');   // та сама гра це «Ще раз»
+  await seen({ all: [B.me], games: [] }, 'та сама гра');
+  assert.equal(code(await B.send({ t: 'game.end', game: 'masks' })), 'NOT_HOST');
+  assert.equal(code(await A.send({ t: 'room.pick', game: 'masks' })), 'IN_SESSION');   // головна в підсумках гру не міняє, як і раніше
+  assert.equal(code(await A.send({ t: 'game.end', game: 'masks' })), 'ok');
+  const s = await C.waitFor(() => { const r = C.of('room.state').at(-1)!.room; return r.session?.game === 'masks' ? r : undefined; }, 'лобі Балу масок');
+  assert.equal(s.pick, 'masks');
+  assert.equal(s.session!.matchEndedAt, null);
+  assert.equal((s.session!.view as unknown as { phase: string }).phase, 'setup');
+  await seen({ all: [], games: [] }, 'голоси скинуто');
+});

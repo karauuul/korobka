@@ -65,6 +65,8 @@ export const room = {
   resHostBy: (name: string) => `Керує ${name}`,
   resWant: 'Хочу ще',   // гість у підсумках: голос за ще одну партію, запускає той, хто керує
   resWants: (n: number, of: number) => `Хочуть ще ${n} з ${of}`,
+  resNext: 'Інша гра',
+  resFans: (n: number) => `хочуть ${n}`,
   pipNone: 'Без переможця',
   pipBlack: 'Чорна картка',
   winsWord: (n: number) => form(n, 'перемога', 'перемоги', 'перемог'),

@@ -12,7 +12,7 @@ import { calm, cssVar, motion } from '../../shared/flip.ts';
 import { pickup } from '../../shared/fly.ts';
 import { A, EIN } from '../../shared/motion.ts';
 import { S } from '../../shared/strings/index.ts';
-import { GAMES } from '../meta.ts';
+import { GAMES, type GameId } from '../meta.ts';
 import { blockers } from './blockers.ts';
 import { sound } from './sound.ts';
 import type { Action, PlayView, Recap, View } from './types.ts';
@@ -335,7 +335,7 @@ function useVerdict(key: string | number | null, at: number) {
   return st;
 }
 
-function Table(c: Ctx & { endSession: () => void }) {
+function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
   const { v, room, me, act, who, err } = c;
   const glow = useGlow();
   // кінець наживо стежить стіл, що живе всю партію: Final з аркушем монтується вже з over і переходу не побачив би
@@ -571,7 +571,7 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
 
 /** Підсумки спільним аркушем (room/Results.tsx): переможці за очками, останній раунд одним рядком, решта з очками. Галерея
  *  раундів лишається на сторінці під аркушем (ручка згортає аркуш). «До кімнати» закриває сесію для всіх. */
-function DcResults({ v, room, me, act, who, sealed, err, notice, endSession, live }: Ctx & { endSession: () => void; live: boolean }) {
+function DcResults({ v, room, me, act, who, sealed, err, notice, endSession, live }: Ctx & { endSession: (next?: GameId) => void; live: boolean }) {
   const rows = standings(v);
   const win = rows.filter((r) => r.win), rest = rows.filter((r) => !r.win);
   const pts = new Map(rows.map((r) => [r.id, r.score]));
@@ -588,12 +588,12 @@ function DcResults({ v, room, me, act, who, sealed, err, notice, endSession, liv
       move={h && <p className="res__fact"><b className="res__fact-w">{upper(h.word)}</b><span className="nw">{who(h.conspirator)?.name ?? ''} · {h.caught ? S.dcGot : S.dcMiss}</span></p>}
       winners={win.map((r) => r.id)} winTail={(p) => <span className="res__word">{S.dcPts(pts.get(p) ?? 0)}</span>}
       rest={rest.map((r) => r.id)} restTail={(p) => <span className="res__pts num">{pts.get(p) ?? 0}</span>}
-      back={{ label: S.dcToRoom, onClick: endSession }} again={{ label: S.dcAgain, onClick: () => act({ type: 'rematch' }) }}
+      back={{ label: S.dcToRoom, onClick: () => endSession() }} again={{ label: S.dcAgain, onClick: () => act({ type: 'rematch' }) }} next={endSession}
       live={live} rise={live} at={live ? 600 : 0} fly={!live} />
   );
 }
 
-function Final(c: Ctx & { endSession: () => void; live: boolean }) {
+function Final(c: Ctx & { endSession: (next?: GameId) => void; live: boolean }) {
   const { v, who, open } = c;
   const name = (id: UserId) => who(id)?.name ?? '';
   return (

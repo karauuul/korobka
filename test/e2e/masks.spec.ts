@@ -242,6 +242,17 @@ test('Бал масок: повна партія на 4, обмін під ст�
     await voter.click();
     await expect(host.page.locator('.res__again .res__sock .av:not(.is-out)')).toHaveCount(1);
 
+    // голос за іншу гру замінює «Хочу ще» і сидить фішкою на її плитці; повернувся до «Хочу ще»: плитка порожня
+    const tile = (p: P) => p.page.locator('.res__game', { hasText: S.title('whoami') });
+    await expect(host.page.locator('.res__game')).toHaveText([S.title('codenames'), S.title('whoami'), S.title('detective')]);
+    await tile(all[1]).click();
+    await expect(tile(all[1])).toHaveAttribute('aria-pressed', 'true');
+    await expect(voter).toHaveAttribute('aria-pressed', 'false');
+    await expect(tile(host).locator('.av')).toHaveCount(1);
+    await expect(host.page.locator('.res__again .res__sock .av')).toHaveCount(0);
+    await voter.click();
+    await expect(tile(host).locator('.av')).toHaveCount(0);
+
     // «Ще раз»: новий показ у всіх
     await host.page.getByRole('button', { name: S.mkAgain }).click();
     for (const p of all) await expect(p.page.locator('main.mk[data-phase="show"]')).toBeVisible();
@@ -257,6 +268,16 @@ test('Бал масок: повна партія на 4, обмін під ст�
     await host.page.getByRole('button', { name: S.mkToRoom }).click();
     for (const p of all) await expect(p.page.locator('main.mk-lobby')).toBeVisible();
     await expect(host.page.locator('.mk-places .mk-place:not(.mk-place--free)')).toHaveCount(4);
+
+    // інша гра прямо з підсумків: один тап того, хто керує, і всі в її лобі
+    await host.page.getByRole('button', { name: S.mkStart }).click();
+    await expect(host.page.locator('main.mk[data-phase="show"]')).toBeVisible();
+    await host.page.getByRole('button', { name: 'Керування' }).click();
+    await end.click();
+    await host.page.waitForTimeout(450);
+    await end.click();
+    await tile(host).click();
+    for (const p of all) await expect(p.page.locator('main.wh-lobby')).toBeVisible();
   } finally {
     for (const p of all) await p.ctx.close();
     await srv.close();

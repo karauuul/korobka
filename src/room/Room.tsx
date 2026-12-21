@@ -157,7 +157,7 @@ export function App() {
   }, []);
 
   const openProfile = useCallback(() => setProfile(true), []);
-  const endGame = useCallback(() => endSession({ t: 'game.end' }), [endSession]);
+  const endGame = useCallback((game?: GameId) => endSession({ t: 'game.end', game }), [endSession]);
   const host = !!me && room?.hostId === me.id;
   const pick = useMemo(() => (host ? (id: UserId, at: Anchor) => setMenu({ id, at }) : undefined), [host]);   // меню гравця лише в того, хто керує
 

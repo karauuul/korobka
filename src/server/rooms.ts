@@ -45,7 +45,7 @@ type Room = {
   chat: ChatLine[];                                          // останні CHAT_KEEP рядків чату, лише в пам’яті (рестарт їх губить)
   rate: Map<UserId, { say: number[]; react: number[]; status: number[] }>;   // тротлінг чату, реакцій і статусів на людину, не на сокет
   status: Map<UserId, { s: Status; c: Client }>;             // читає правила чи пише: з якого сокета, щоб його close знімав статус
-  want: { key: string; ids: Set<UserId> };                   // «Ще раз» гостей у підсумках партії key (wantKey), лише в пам’яті
+  want: { key: string; ids: Map<UserId, GameId | null> };    // голоси гостей (null: «Ще раз», інакше інша гра) у підсумках партії key (wantKey), лише в пам’яті
 };
 
 const GAME_IDS = Object.keys(GAMES) as [GameId, ...GameId[]];
@@ -54,14 +54,14 @@ const Msg: z.ZodType<ClientMsg> = z.discriminatedUnion('t', [
   z.object({ t: z.literal('room.pick'), id: Id, game: z.enum(GAME_IDS) }),
   z.object({ t: z.literal('game.launch'), id: Id }),
   z.object({ t: z.literal('game.action'), id: Id, a: z.unknown() }),
-  z.object({ t: z.literal('game.end'), id: Id }),
+  z.object({ t: z.literal('game.end'), id: Id, game: z.enum(GAME_IDS).optional() }),
   z.object({ t: z.literal('room.kick'), id: Id, user: Id }),
   z.object({ t: z.literal('room.crown'), id: Id, user: Id }),
   z.object({ t: z.literal('room.leave'), id: Id }),
   z.object({ t: z.literal('chat.say'), id: Id, text: z.string().max(CHAT_RAW) }),
   z.object({ t: z.literal('chat.react'), id: Id, e: z.number().int().min(0).max(REACTIONS.length - 1) }),
   z.object({ t: z.literal('chat.status'), id: Id, s: z.enum(STATUSES).nullable() }),
-  z.object({ t: z.literal('room.want'), id: Id, on: z.boolean() }),
+  z.object({ t: z.literal('room.want'), id: Id, on: z.boolean(), game: z.enum(GAME_IDS).optional() }),
   z.object({ t: z.literal('hb') }),
 ]);
 
@@ -221,7 +221,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       stats: new Map(db.stats(id).map((s) => [s.user, { wins: s.wins, plays: s.plays }])),
       eveningAt: row.evening_at, evening: db.played(id, row.evening_at).map(played),
       clients: new Set(), away: new Map(), resumed: resumedOf(id), kicked: new Set(memory.kicked),
-      chat: [], rate: new Map(), status: new Map(), want: { key: '', ids: new Set() },
+      chat: [], rate: new Map(), status: new Map(), want: { key: '', ids: new Map() },
     };
     legacyEnd(r, row);
     evening(r, clock.now());
@@ -343,7 +343,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   function broadcast(r: Room) {
     if (stopped) return;
     // нова партія, кімната чи кінець сесії: голоси «Ще раз» минулих підсумків скидаються
-    if (r.want.key && r.want.key !== wantKey(r)) { r.want = { key: '', ids: new Set() }; tellWant(r); }
+    if (r.want.key && r.want.key !== wantKey(r)) { r.want = { key: '', ids: new Map() }; tellWant(r); }
     const now = clock.now(), ids = byJoined(r), nm = names(ids), hostId = hostOf(r, now);
     // корона пишеться лише коли змінилась: перехід через 30 с без власника не має commit, а рестарт мусить його пам’ятати
     if (hostId !== (r.host ?? '')) {
@@ -475,7 +475,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       case 'game.end':
         // Партія не в over нікуди не пишеться; та, що дійшла до over, уже записана в run()
         if (!r.session) return 'NO_SESSION';
-        { const err = setup(r, now); if (err) return err; }
+        { const err = setup(r, now, m.game); if (err) return err; }
         nudge(r);
         return null;
       // Передає й прибирає власника лише сам власник: той, хто керує замість нього, не забирає кімнату собі (spec 2.8, decisions-log)
@@ -504,10 +504,11 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       // лише в підсумках партії й лише гість: той, хто керує, сам запускає
       const key = wantKey(r);
       if (c.home || !key || by === hostOf(r, now)) return 'BAD_ACTION';
-      if (r.want.key !== key) r.want = { key, ids: new Set() };
-      if (r.want.ids.has(by) === m.on) return null;
+      if (r.want.key !== key) r.want = { key, ids: new Map() };
+      const game = m.game && m.game !== r.session!.game ? m.game : null;   // голос один: інша гра замінює «Ще раз» і навпаки
+      if (m.on ? r.want.ids.get(by) === game : !r.want.ids.has(by)) return null;
       if (!allow(rt.react, now, RATE.react)) return 'SLOW';
-      if (m.on) r.want.ids.add(by);
+      if (m.on) r.want.ids.set(by, game);
       else r.want.ids.delete(by);
       tellWant(r);
       return null;
@@ -552,7 +553,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   const statusAll = (r: Room): ServerMsg => ({ t: 'status.all', all: [...r.status].map(([u, x]) => [u, x.s]) });
   /** Підсумки поточної партії: «сесія:партія», поза ними порожньо (голосів «Ще раз» немає). */
   const wantKey = (r: Room) => (r.session && r.session.matchEndedAt !== null ? `${r.session.id}:${r.session.match}` : '');
-  const wantMsg = (r: Room): ServerMsg => ({ t: 'want', key: r.want.key, all: [...r.want.ids] });
+  const wantMsg = (r: Room): ServerMsg => ({ t: 'want', key: r.want.key,
+    all: [...r.want.ids].flatMap(([u, g]) => (g ? [] : [u])), games: [...r.want.ids].flatMap(([u, g]) => (g ? [[u, g] as [UserId, GameId]] : [])) });
   /** Список «Ще раз» усім столам (і собі: інша вкладка тієї ж людини теж бачить свій голос). */
   function tellWant(r: Room) {
     const raw = JSON.stringify(wantMsg(r));

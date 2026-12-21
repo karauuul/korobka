@@ -202,7 +202,7 @@ function onMessage(m: ServerMsg) {
       if (m.by !== get().me?.id) chat.status(m.by, m.s);
       break;
     case 'want':
-      chat.setWant(m.key, m.all);
+      chat.setWant(m.key, m.all, m.games);
       break;
     case 'bye':
       clearTimeout(dark);   // таймер 1.5 с від можливого попереднього обриву поступається запасу рестарту

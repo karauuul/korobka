@@ -10,7 +10,7 @@ import { pickup } from '../../shared/fly.ts';
 import { A, EO, SPR, still } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { S } from '../../shared/strings/index.ts';
-import { GAMES } from '../meta.ts';
+import { GAMES, type GameId } from '../meta.ts';
 import { sfx } from './sfx.ts';
 import { MaskFan, MaskSvg } from './svg.tsx';
 import { ART } from './art.ts';
@@ -35,14 +35,14 @@ const useTall = () => useSyncExternalStore(onTall, () => TALL?.matches ?? false)
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
 type Who = (id: UserId | undefined | null) => MemberView | undefined;
-type Ctx = { v: View; room: RoomView; me: UserId; act: Act; who: Who; phone: boolean; err: string | null; sealed: boolean; skew: number };
+type Ctx = { v: View; room: RoomView; me: UserId; act: Act; who: Who; phone: boolean; err: string | null; sealed: boolean; skew: number; endSession: GameProps<View, Action>['endSession'] };
 
 const isChair = (x: Spot) => x.startsWith('#');
 /** Відкриття заявників: крок між переворотами й пауза перед вердиктом (мс). */
 const REV_STEP = 450, REV_HOLD = 350;
 const name = (m: Mask) => S.mkMask[m];
 
-export default function Game({ view: v, room, me, send, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
   const phone = usePhone();
   const [err, setErr] = useState<string | null>(null);
   useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.mk-art') ?? document.querySelector<HTMLElement>('.mk-stage')), []);
@@ -58,7 +58,7 @@ export default function Game({ view: v, room, me, send, sealed = false, notice =
     return r.code;
   };
   const who: Who = (id) => (id ? room.members.find((m) => m.id === id) : undefined);
-  const c: Ctx = { v, room, me, act, who, phone, err: err ?? notice, sealed, skew };
+  const c: Ctx = { v, room, me, act, who, phone, err: err ?? notice, sealed, skew, endSession };
   return v.phase === 'setup' || peek ? <Lobby c={c} peek={peek} pick={pick} /> : <Table c={c} />;
 }
 
@@ -433,7 +433,7 @@ function Table({ c }: { c: Ctx }) {
         <div className="mk-flies" aria-hidden="true">{flies.map((f) => <Flyer key={f.id} f={f} done={() => setFlies((xs) => xs.filter((y) => y.id !== f.id))} />)}</div>
       </div>
       <Dock c={c} mode={mode} setMode={setMode} target={target} setTarget={setTarget} />
-      {v.phase === 'over' && <MkResults c={c} live={ending} />}
+      {v.phase === 'over' && <MkResults c={c} live={ending} next={c.endSession} />}
     </main>
   );
 }
@@ -595,7 +595,7 @@ function Dock({ c, mode, setMode, target, setTarget }: { c: Ctx; mode: null | 's
 
 /** Підсумки спільним аркушем (room/Results.tsx): переможці з маскою й гаманцем, причина кінця, решта з дукатами.
  *  «До кімнати» повертає всіх на місця (toSetup). */
-function MkResults({ c, live }: { c: Ctx; live: boolean }) {
+function MkResults({ c, live, next }: { c: Ctx; live: boolean; next: (game: GameId) => void }) {
   const { v, room, me, act, who, sealed, err } = c;
   const o = v.over;
   if (!o) return null;
@@ -612,7 +612,7 @@ function MkResults({ c, live }: { c: Ctx; live: boolean }) {
       line={`${win.length ? S.mkWin : S.mkOver} · ${win.length ? names : S.mkNoWinner} · ${S.mkReason[o.reason]}`}
       winners={win} winTail={(p) => <span className="res__mk">{mask(p) && <span className="mk-res__mask" role="img" aria-label={name(mask(p)!)}><Card face={mask(p)!} /></span>}<Purse n={o.coins[p] ?? 0} /></span>}
       rest={rest} restTail={(p) => <Purse n={o.coins[p] ?? 0} />}
-      back={{ label: S.mkToRoom, onClick: () => act({ type: 'toSetup' }) }} again={{ label: S.mkAgain, onClick: () => act({ type: 'rematch' }) }}
+      back={{ label: S.mkToRoom, onClick: () => act({ type: 'toSetup' }) }} again={{ label: S.mkAgain, onClick: () => act({ type: 'rematch' }) }} next={next}
       live={live} rise={live} at={live ? 800 : 0} fly={!live} />
   );
 }
