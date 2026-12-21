@@ -370,7 +370,7 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
       <h1 className="sr-only" tabIndex={-1}>{GAMES.whoami.title}</h1>
       {head}
       <Err text={err} />
-      <ul className={cls('wh-table', at >= 0 && 'is-wide', cellsN > 10 && 'is-full')} data-n={Math.min(Math.max(cellsN, 3), 10)}>
+      <ul className={cls('wh-table', at >= 0 && 'is-wide', cellsN > 10 && 'is-full', v.seats.length > 6 && 'is-many')} data-n={Math.min(Math.max(cellsN, 3), 10)}>
         {seats.map((p) => {
           const m = who(p), c = v.cards[p];
           if (!m || !c) return null;
