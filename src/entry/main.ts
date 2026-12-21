@@ -554,6 +554,7 @@ function applyLayout() {
     peopleBox.style.setProperty('--pw', `${L.tw}px`);
   }
   peopleBox.classList.toggle('is-row1', L.rows === 1);
+  peopleBox.classList.toggle('is-solo', L.M === 'phone' && people().length === 1);
   for (const el of $$('.ps, .pm', peopleBox)) el.classList.add('is-flat');
   for (const el of $$('.ps:not(.is-gone)', peopleBox)) fitName(el, el.dataset.k === 'me' ? cleanText(me.name) || S.yourNick : $('.ps-name', el).dataset.n ?? '');
   // смуга коду: напис на кнопці посилання лише коли смуга досить широка (або стовпчиком на телефоні)

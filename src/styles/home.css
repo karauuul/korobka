@@ -626,3 +626,13 @@ body[data-m="phone"] .gall svg{width:20px;height:20px}
 #people .ps.is-flat .nick:focus~.nick-l{visibility:hidden}
 /* на низькій картці (два ряди) корона меншає разом з висотою, щоб між ніком і знаком лишався проміжок з обох боків */
 #people .ps.is-flat .ps-k{--s:clamp(12px,min(16cqi,var(--H)*.1),26px);top:calc(var(--ht,16px) + var(--nf,16px)*1.3*var(--nl,1) + clamp(2px,min(4cqi,var(--H)*.02),10px))}
+/* телефон, сам: низька плита в один рядок, знак ліворуч і справжнє поле ніка (17 px: iOS не наближає сторінку), перемоги праворуч */
+#people.is-solo .ps.is-flat .sl-f{padding:0}
+#people.is-solo .ps.is-flat .ps-g{position:absolute;left:14px;top:calc(50% - 25px);--gw:50px}
+#people.is-solo .ps.is-flat .nick{left:78px;right:14px;top:calc(50% - 26px);height:52px;padding:2px 16px 0;border-radius:var(--r3);background:var(--ink);color:var(--t1);caret-color:var(--t1);
+  text-align:left;font-size:17px;box-shadow:var(--lo)}
+#people.is-solo .ps.is-flat.has-w .nick{right:70px}
+#people.is-solo .ps.is-flat .nick::placeholder{color:#a9a8b4}
+#people.is-solo .ps.is-flat .nick-l{display:none}
+#people.is-solo .ps.is-flat .ps-w{position:absolute;right:0;top:0;bottom:0;width:70px;justify-content:center;padding:0}
+#people.is-solo .ps.is-flat .ps-k{--s:18px;left:57px;top:7px;translate:none}

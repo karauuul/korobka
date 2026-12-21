@@ -405,7 +405,7 @@ function Table({ c }: { c: Ctx }) {
           const cc = cardAt(p, box);
           const dx = u ? cxy.x + (under!.by === x ? -cardW * 0.55 : cardW * 0.55) - cc.x : 0;
           // телефон: нижче центру, годинник і скарбничка над ними; десктоп: посередині смуги між годинником і скарбничкою
-          const dy = u ? cxy.y + (box.phone ? cardW * 1.25 : 0) - cc.y : 0;
+          const dy = u ? cxy.y + (box.phone ? cardW * 0.95 : 0) - cc.y : 0;
           const r = rev.judged ? v.reveal?.shown.find((s) => s.spot === x) : undefined;
           const st: CSSProperties = { transform: `translate(${p.x}px,${p.y}px)`, '--ux': `${dx}px`, '--uy': `${dy}px` } as CSSProperties;
           const can = choosing === 'spot' ? x !== me : choosing === 'player' ? !isChair(x) && x !== me : false;

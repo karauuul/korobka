@@ -297,6 +297,16 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
 @media (max-width:1023px){
   .dc-play:not([data-phase="over"]) .dc-strip{position:sticky;top:0;z-index:20;margin:0 calc(-1*var(--page-pad));padding:8px var(--page-pad);background:var(--bg)}
 }
+/* телефон, обговорення й голосування: зіграти з руки вже нічого не можна, тож її немає, і стіл з картками всіх стає на один екран */
+@media (max-width:767px){
+  .dc-play:is([data-phase="discuss"],[data-phase="vote"]){gap:12px}
+  .dc-play:is([data-phase="discuss"],[data-phase="vote"]):not(:has(.dc-act)){padding-bottom:env(safe-area-inset-bottom)}
+  .dc-play:is([data-phase="discuss"],[data-phase="vote"]) .dc-hand{display:none}
+  .dc-play:is([data-phase="discuss"],[data-phase="vote"]) .dc-plate--table{padding:12px 12px calc(8px + var(--pe));gap:8px}
+  .dc-play:is([data-phase="discuss"],[data-phase="vote"]) .dc-plate__c{width:clamp(80px,calc((100dvh - 618px)*2/3),112px)}
+  .dc-play:is([data-phase="discuss"],[data-phase="vote"]):has(.dc-act) .dc-plate__c{width:clamp(80px,calc((100dvh - 694px)*2/3),112px)}
+  .dc-play:is([data-phase="discuss"],[data-phase="vote"]) .dc-dos__in{padding:8px 8px calc(6px + var(--pe));gap:8px}
+}
 @media (max-width:359px){
   .dc-env__btn{width:112px}
   .dc-dossier{gap:8px}

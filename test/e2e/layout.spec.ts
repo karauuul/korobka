@@ -69,6 +69,21 @@ test('Бал масок на 8: на планшеті стоячи картки 
   expect(await host.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test('Бал масок на 6 на телефоні: маски на столі, більші, центр столу їх не торкається', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const { host } = await table(browser, 6, 'masks', { width: 390, height: 844 });
+  await host.getByRole('button', { name: 'Почати' }).click();
+  await expect(host.locator('.mk-spot')).toHaveCount(6);
+  await expect.poll(async () => (await host.locator('.mk-spot__card').first().boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(88);
+  const r = await host.evaluate(() => {
+    const box = (e: Element) => e.getBoundingClientRect(), felt = box(document.querySelector('.mk-felt')!), mid = [...document.querySelectorAll('.mk-felt__top, .mk-mid')].map(box);
+    const spots = [...document.querySelectorAll('.mk-spot__card, .mk-spot .mk-purse')].map(box);
+    return { off: spots.filter((s) => s.top < felt.top || s.bottom > felt.bottom || s.left < felt.left || s.right > felt.right).length,
+      hit: spots.filter((s) => mid.some((m) => s.bottom > m.top && s.top < m.bottom && s.right > m.left && s.left < m.right)).length };
+  });
+  expect(r).toEqual({ off: 0, hit: 0 });
+});
+
 // Низьке вікно ноута (1366×768 і 1280×720 мінус панелі браузера): «Почати» лишається в кадрі, сторінка гортається під доком;
 // поле Кодових імен з підказкою стоїть у вікні без прокрутки
 const inView = async (p: Page, name: string) => {
