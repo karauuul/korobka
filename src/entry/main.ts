@@ -4,7 +4,7 @@
 // Головна кімнати не тримає й сокета не відкриває: «Покликати друзів», «Грати» і код ведуть туди, а повернення того самого
 // вечора бере кімнату з boot.
 import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
-import { canVibrate, isMuted, isStill, play as sfx, setMuted, setStill, wakeOnGesture } from '../shared/audio.ts';
+import { canVibrate, isMuted, isStill, play as sfx, setMuted, setStill, wakeOnGesture, warmAudio } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import { A, bump, EIN, EIO, EO, pop, shake, SOFT, still, T } from '../shared/motion.ts';
 import { stash } from '../shared/fly.ts';
@@ -152,7 +152,10 @@ function warm(game?: string) {
 }
 const warmFor = (e: Event) => {
   const a = (e.target as Element).closest?.<HTMLElement>('[data-act=open],[data-act=go],[data-act=play-friends],[data-act=call],[data-act=back],#code,.nick');
-  if (a) warm(a.dataset.g ?? st.room?.pick ?? 'codenames');
+  if (!a) return;
+  const g = a.dataset.g ?? st.room?.pick ?? 'codenames';
+  // плитка спершу росте: завантаження не забирає в неї кадрів
+  setTimeout(warm, a.dataset.act === 'open' ? GROW + 100 : 0, g);
 };
 for (const t of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(t, warmFor, { passive: true });
 
@@ -1536,6 +1539,7 @@ if (directRules) {
   }, { topic: decodeURIComponent(location.hash.slice(1)) || undefined });   // /rules/codenames#tries: одразу ця відповідь
 }
 if (!seen && !directRules && !inRoom()) deal();
+setTimeout(warmAudio, 900);   // після роздачі, як у кімнаті: перший тап не чекає запуску аудіосистеми
 if (cleanText(me.name)) setTimeout(() => warm(st.room?.pick), 2000);   // свій: кімната вже під рукою, хоч би звідки він у неї пішов
 /** Коробку відкрито: чотири плити лежать колодою посеред блоку (на телефоні на місці першої), «Кодові імена» зверху, і розлітаються на
  *  свої місця. Непрозорі з першого кадру; моя плита й смуга коду стоять. Тап посеред роздачі одразу відкриває плиту (endSwap). */
