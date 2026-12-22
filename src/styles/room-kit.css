@@ -4,6 +4,7 @@
 .i-users{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='9' cy='8' r='3.5'/><path d='M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8'/></svg>")}
 .i-clock{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>")}
 .i-qr{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v.01M14 20h2M20 18v2h-.01'/></svg>")}
+.i-image{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3.5' y='3.5' width='17' height='17' rx='4'/><circle cx='9' cy='9' r='1.4'/><path d='M4 17l4.6-4.4 3.4 3.2 3.4-3.6L20 16.6'/></svg>")}
 .i-link{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/></svg>")}
 .i-copy{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='8.5' y='8.5' width='12' height='12' rx='3'/><path d='M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5'/></svg>")}
 .i-edit{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/></svg>")}
@@ -229,6 +230,7 @@
 /* «Правила» серед фактів: мала плашка, на відстані від останнього факту, щоб не читалась ще одним фактом */
 .meta>.btn{--h:36px;padding:0 12px 0 10px;gap:6px;margin-left:4px}
 .meta>.btn .i{--s:16px}
+.meta>.btn+.btn{margin-left:-12px;padding:0}   /* картинка вечора впритул до «Правил» */
 
 /* ---------- лобі: налаштування того, хто керує, і док (room/lobby.tsx; однакові в усіх іграх) ---------- */
 .lset{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;min-width:0}
@@ -284,6 +286,9 @@
   /* на телефоні «Правила» знаком на плашці: з підписом рядок фактів переносив її саму на другий рядок */
   .meta>.btn{position:relative;width:36px;padding:0;margin:-8px 0 -8px 2px}
   .meta>.btn .i{--s:18px}
+  .meta>.btn+.btn{margin-left:-2px}
+  .meta:has(.btn+.btn){column-gap:8px}   /* Змовник має ще й раунди: рядок лишається один */
+  .meta:has(.btn+.btn)>span{gap:5px}
   .meta__l{display:none}
   .meta>.btn::after{content:"";position:absolute;inset:-4px -2px}   /* ціль 44 px, плашка 36 */
 }

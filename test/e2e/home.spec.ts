@@ -45,6 +45,7 @@ test('головна посеред гри: без дошки, чату й оп�
     await page.goto(w.base);
     await expect(page.locator('#slot')).toHaveClass(/is-room/);
     await expect.poll(() => boots).toBe(1);
+    await expect.poll(() => frames.length).toBeGreaterThan(0);   // сокет уже чує кімнату: інакше прокручений годинник застає його ще закритим
     for (let i = 0; i < 3; i++) await page.clock.runFor(10000);
     await host.send({ t: 'chat.say', text: 'сьогодні' });
     await host.send({ t: 'chat.react', e: 0 });

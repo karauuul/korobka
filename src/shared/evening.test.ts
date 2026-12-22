@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gains, pip, spanMin, streaks } from './evening.ts';
-import type { Played } from './protocol.ts';
+import { gains, pip, spanMin, standings, streaks } from './evening.ts';
+import type { MemberView, Played } from './protocol.ts';
 import { S } from './strings/index.ts';
 
 const M = (players: string[], winners: string[], o: Partial<Played> = {}, at = 0): Played =>
@@ -15,6 +15,12 @@ test('+N за вечір і серії: програш рве, партія бе
   assert.deepEqual(streaks([M(['a', 'b'], ['a']), M(['b', 'c'], ['c'])]), { a: 1, c: 1 });
   assert.deepEqual(streaks([M(['a', 'b'], ['a']), M(['a', 'b'], []), M(['a', 'b'], ['a'])]), { a: 2 }, 'партія без переможця не рве');
   assert.deepEqual(streaks([]), {});
+});
+
+test('таблиця вечора: за перемогами, рівні за входом, глядача й того, хто вийшов, немає', () => {
+  const ev = [M(['a', 'b', 'c', 'gone'], ['gone']), M(['a', 'b', 'c'], ['c', 'b']), M(['a', 'c'], ['c'])];
+  const members = ['a', 'watcher', 'b', 'c'].map((id) => ({ id }) as MemberView);
+  assert.deepEqual(standings(ev, members).map(({ m, wins }) => [m.id, wins]), [['c', 2], ['b', 1], ['a', 0]]);
 });
 
 test('тривалість вечора і підпис', () => {

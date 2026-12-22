@@ -1,11 +1,17 @@
 // Історія вечора (RoomView.evening, В18): +N за вечір, серії перемог, плитки стрічки «Вечір». Спільне для кімнати, гри й тестів.
-import type { Played, UserId } from './protocol.ts';
+import type { MemberView, Played, UserId } from './protocol.ts';
 
 /** +N за вечір: перемоги кожного в партіях вечора. */
 export function gains(ev: readonly Played[]): Record<UserId, number> {
   const out: Record<UserId, number> = {};
   for (const p of ev) for (const id of p.winners) out[id] = (out[id] ?? 0) + 1;
   return out;
+}
+
+/** Таблиця вечора: хто грав і ще є в кімнаті, за перемогами; рівні в порядку входу. */
+export function standings(ev: readonly Played[], members: readonly MemberView[]) {
+  const won = gains(ev), played = new Set(ev.flatMap((p) => p.players));
+  return members.filter((m) => played.has(m.id)).map((m) => ({ m, wins: won[m.id] ?? 0 })).sort((a, b) => b.wins - a.wins);
 }
 
 /** Поточна серія: перемоги поспіль від останньої партії, яку людина грала. Партії без неї й партії без переможця

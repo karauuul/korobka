@@ -72,13 +72,20 @@
 .res__hold .av{--size:36px}
 /* інші ігри рядком над діями: плитка кольорів гри з маніфесту (--f лице, --e грань), фішки охочих сидять на її верхньому краї, тож
    голоси висоти не міняють; багато фішок лягають внахлест */
-.res__next{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;max-width:480px;margin:0 auto 12px}
-.res__game{position:relative;height:48px;padding:0 6px;border:0;border-bottom:4px solid var(--e);border-radius:12px;background:var(--f);color:#fff;font:600 13px/1.1 var(--font-body);cursor:pointer;
+.res__next{display:flex;gap:10px;max-width:480px;margin:0 auto 12px}
+.res__game{flex:1 1 0;min-width:0;position:relative;height:48px;padding:0 6px;border:0;border-bottom:4px solid var(--e);border-radius:12px;background:var(--f);color:#fff;font:600 13px/1.1 var(--font-body);cursor:pointer;
   box-shadow:inset 0 1px 0 rgb(255 255 255/.2),var(--sh-vol);transition:transform var(--d-fast) var(--ease-out)}
 .res__game:active,.res__game[aria-pressed="true"]{transform:translateY(3px);height:45px;margin-bottom:3px;border-bottom-width:1px;box-shadow:inset 0 1px 0 rgb(255 255 255/.2)}
 .res__game[aria-pressed="true"]{outline:2px solid var(--t1);outline-offset:2px}
 .res__game:focus-visible{outline:2px solid var(--t1);outline-offset:3px}
 @media (hover:hover){.res__game:hover{background:color-mix(in oklab,var(--f) 88%,#fff)}}
+/* вечір картинкою: квадрат у тому ж ряду, без кольору гри */
+.res__eve{--f:var(--s3);--e:#0e0e14;flex:0 0 48px;padding:0;display:grid;place-items:center;color:var(--t1)}
+.res__eve .i{--s:20px}
+.pm.evc{--w:min(400px,calc(100vw - 32px),calc((100dvh - 132px) * .8));width:calc(var(--w) + 34px);padding:16px;gap:16px;justify-items:center}
+.evc>*{width:var(--w)}
+.evc canvas{display:block;height:auto;border-radius:14px}
+@media (max-width:767px){.pm.evc{width:auto}}
 .res__fans{--w:76px;position:absolute;right:6px;top:-11px;display:flex}
 .res__fans .av{--size:20px;--eh:0px;animation:res-hop 280ms var(--ease-out) backwards}
 .res__fans .av+.av{margin-left:min(3px,(var(--w) - var(--n)*20px)/(var(--n) - 1))}
