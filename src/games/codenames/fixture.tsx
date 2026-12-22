@@ -59,7 +59,7 @@ function base(viewer: UserId, seats: Seats, o: Partial<View> = {}): View {
   return {
     phase: 'setup', me: seats[viewer] ?? null, seats, order: Object.keys(seats), exCaptains: [],
     board: [], maxEm: 0, first: 'b', team: 'b', turn: 0, guessesLeft: null, guessesMade: 0, clues: [], marks: {},
-    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], words: [], timer: 0, deadline: null, ...o,
+    found: { a: 0, b: 0 }, total: { a: 0, b: 0 }, startBlockers: [], over: null, log: [], words: [], timer: 0, deadline: null, duo: null, ...o,
   };
 }
 

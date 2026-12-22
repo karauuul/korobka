@@ -62,7 +62,7 @@ function Conn({ offline, restarting, back }: { offline: boolean; restarting: boo
 function sub(room: RoomView, me: Profile, inGame: boolean) {
   const team = inGame && room.session?.game === 'codenames' ? (room.session.view as unknown as CnView).me?.team : undefined;
   const view = inGame && room.session?.game === 'codenames' ? (room.session.view as unknown as CnView) : undefined;
-  if (team && view?.me && view.phase !== 'setup') return <><span className={`t-${team}`}>{S.chipTeam[team]}</span><span className="sep">·</span><b>{S.cnRole[view.me.role].toLocaleLowerCase('uk')}</b></>;
+  if (team && view?.me && !view.duo && view.phase !== 'setup') return <><span className={`t-${team}`}>{S.chipTeam[team]}</span><span className="sep">·</span><b>{S.cnRole[view.me.role].toLocaleLowerCase('uk')}</b></>;
   return <b>{me.name}</b>;
 }
 
@@ -70,7 +70,7 @@ function sub(room: RoomView, me: Profile, inGame: boolean) {
 function subKey(room: RoomView, inGame: boolean) {
   if (!inGame || room.session?.game !== 'codenames') return '';
   const view = room.session.view as unknown as CnView;
-  return view.me && view.phase !== 'setup' ? `${view.me.team}:${view.me.role}` : '';
+  return view.me && !view.duo && view.phase !== 'setup' ? `${view.me.team}:${view.me.role}` : '';
 }
 
 function sameBar(a: Props, b: Props) {

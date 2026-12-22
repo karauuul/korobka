@@ -27,7 +27,7 @@ export type GameMeta = {
 
 export const GAMES = {
   codenames: {
-    title: 'Кодові імена', min: 4, max: 12, minutes: 15, status: 'ready', format: 'table', result: 'team', device: 'any', spectators: true,
+    title: 'Кодові імена', min: 2, max: 12, minutes: 15, status: 'ready', format: 'table', result: 'team', device: 'any', spectators: true,
     paint: { face: '#2a43c4', edge: '#15206b', accent: '#5b82ff' },
   },
   whoami: {

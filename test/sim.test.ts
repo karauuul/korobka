@@ -2141,3 +2141,79 @@ test('Змовник через рушій: колода з теки, слово
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('Кодові імена вдвох через сервер: сирі кадри без ключа партнера, рестарт посеред партії, глядач, перемога обом, поразка нікому', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  let srv = await start({ port: 0, dataDir });
+  port = srv.port;
+  const bots = ['Аня', 'Богдан'].map((n) => new Bot(n)), w = new Bot('Віра');
+  type Duo = { phase: string; team: 'a' | 'b'; turn: number; seats: Record<string, { team: 'a' | 'b' } | null>; board: { by: string | null; key: string }[]; duo: { keys: Record<'a' | 'b', string[]> } };
+  const truth = () => srv.hub.live.get(room)!.session!.state as Duo;
+  const at = (side: string) => bots.find((b) => truth().seats[b.me]?.team === side)!;
+  const cn = (b: Bot) => b.room!.session!.view as unknown as CnView;
+  const turnTo = (p: (v: CnView) => boolean, all = bots) => Promise.all(all.map((b) => b.until((x) => p(x.session!.view as unknown as CnView))));
+  /** Підказка й відкриття всього, що дає pick, за ключем того, хто підказує. */
+  const play = async (pick: (s: Duo) => number[]) => {
+    const s = truth(), by = at(s.team), me = at(s.team === 'a' ? 'b' : 'a');
+    ok(await by.send({ t: 'game.action', a: { type: 'clue', word: 'абвгд', number: 2, targets: [] } }));
+    for (const card of pick(s)) ok(await me.send({ t: 'game.action', a: { type: 'reveal', card, turn: s.turn } }));
+    if (truth().phase === 'guess') ok(await me.send({ t: 'game.action', a: { type: 'endTurn', turn: s.turn } }));
+  };
+  const agents = (s: Duo) => s.duo.keys[s.team].flatMap((k, i) => (k === 'b' && truth().board[i].by === null ? [i] : []));
+  /** Кадри партії: дошка кожного це відкрите й лише його ключ, у глядача нічого; обидва ключі лише в over. */
+  const clean = (keys: Duo['duo']['keys'], sides: Record<string, 'a' | 'b'>) => {
+    for (const b of [...bots, w]) for (const raw of b.raws.splice(0)) {
+      const m = JSON.parse(raw) as ServerMsg;
+      if (m.t !== 'room.state' || !m.room.session) continue;
+      const v = m.room.session.view as unknown as CnView;
+      if (!v.duo || v.phase === 'over') continue;
+      assert.equal(v.duo.keys, null);
+      assert.deepEqual(v.board.map((t) => t.key), v.board.map((t, i) => (t.by !== null ? 'b' : sides[b.me] ? keys[sides[b.me]][i] : null)), b.name);
+    }
+  };
+  try {
+    for (const b of [...bots, w]) assert.equal((await b.profile()).status, 200);
+    ({ id: room, code } = (await bots[0].http('POST', '/api/rooms')).body);
+    for (const b of bots) await b.connect();
+    await bots[0].until((x) => x.members.filter((m) => m.online).length === 2);
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'start' } }));
+    await turnTo((v) => v.phase === 'clue' && v.duo?.turns === 9);
+    await w.connect();
+    const keys = structuredClone(truth().duo.keys), sides = Object.fromEntries(bots.map((b) => [b.me, truth().seats[b.me]!.team]));
+    assert.equal(cn(w).me, null);
+    await play((s) => agents(s).slice(0, 2));
+    // рестарт посеред партії: той самий стіл, ключі не змінились і так само сховані
+    const before = JSON.stringify(truth());
+    await srv.close();
+    srv = await start({ port, dataDir });
+    for (const b of [...bots, w]) await b.connect();
+    assert.equal(JSON.stringify(truth()), before);
+    while (truth().phase !== 'over') await play(agents);
+    await turnTo((v) => v.phase === 'over', [...bots, w]);
+    clean(keys, sides);
+    assert.deepEqual(cn(w).duo!.keys, keys);
+    let r = await bots[0].until((x) => x.evening.length === 1);
+    assert.deepEqual([r.evening[0].winners.length, r.evening[0].team, r.evening[0].reason], [2, undefined, 'all']);
+    for (const b of bots) assert.deepEqual([r.members.find((m) => m.id === b.me)!.wins, r.members.find((m) => m.id === b.me)!.plays], [1, 1]);
+    assert.equal(r.members.find((m) => m.id === w.me)!.plays, 0);
+    // «Ще раз» і чорна картка: програли обоє, партія вечора без переможців, серії перемог урвались
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'rematch' } }));
+    await turnTo((v) => v.phase === 'clue');
+    const k2 = structuredClone(truth().duo.keys);
+    await play((s) => [s.duo.keys[s.team].indexOf('x')]);
+    await turnTo((v) => v.phase === 'over', [...bots, w]);
+    clean(k2, sides);
+    r = await bots[0].until((x) => x.evening.length === 2);
+    assert.deepEqual([r.evening[1].winners, r.evening[1].reason], [[], 'black']);
+    assert.deepEqual([gains(r.evening), streaks(r.evening)], [Object.fromEntries(bots.map((b) => [b.me, 1])), {}]);
+    // один вийшов посеред партії: підсумки без переможця, а не вічне очікування
+    ok(await bots[0].send({ t: 'game.action', a: { type: 'rematch' } }));
+    await turnTo((v) => v.phase === 'clue');
+    ok(await bots[1].send({ t: 'room.leave' }));
+    await bots[0].until((x) => (x.session!.view as unknown as CnView).over?.reason === 'ended');
+  } finally {
+    [...bots, w].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
