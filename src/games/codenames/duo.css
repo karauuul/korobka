@@ -82,6 +82,9 @@
   /* хто підказав рядком, слово під ним на всю ширину; з кнопками під плитою той самий порядок, щільніше */
   .duo-m .m-clue.is-tall .clue__from:not(:has(~.rail)){flex-basis:100%}
   .duo-m .m-clue.is-tall .clue__word{line-height:1}
+  /* відмова композера над плитою, у проміжку під полем: док не росте, поле стоїть */
+  .duo-m .m-clue__msg{position:absolute;left:0;right:0;bottom:calc(100% + 2px);text-align:center;white-space:nowrap;background:var(--bg);color:var(--t2)}
+  .duo-m .m-clue__msg.is-bad{color:var(--danger)}
   .duo-m .m-clue.is-tall:has(+.cn-acts) .m-clue__main{row-gap:10px}
   .duo-m .m-clue.is-tall:has(+.cn-acts) .clue__from{font-size:17px}
   .duo-m .m-clue.is-tall:has(+.cn-acts) .clue__from .av{--size:32px}
@@ -114,6 +117,7 @@
 /* 375×553: рядок ~38 px, фішки менші й у самому куті, історія поступається дошці */
 @media (max-width:767px) and (max-height:600px){
   .duo-m .m-under{height:auto;margin-top:-8px}
+  .duo-m .m-clue__msg{bottom:100%;font-size:11px;line-height:12px}
   .duo-m .m-under .m-hist{display:none}
   .duo-m .tile{--ms:6px;--mi:3px;padding-top:7px}
   .duo-m .duo-no{top:2px;right:2px;padding:1px;border-radius:4px}

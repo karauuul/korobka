@@ -449,7 +449,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
   const coarse = useCoarse();
   const isHost = room.hostId === me;
   const mainRef = useRef<HTMLElement>(null), boardRef = useRef<HTMLDivElement>(null), dockRef = useRef<HTMLDivElement>(null);
-  useRow(phone, v.me?.role, mainRef, boardRef, dockRef);   // док телефона несе підказку завжди; «Ще раз» міняє ролі, а з ними й висоту дока
+  useRow(v, phone, v.me?.role, mainRef, boardRef, dockRef);   // док телефона несе підказку завжди; «Ще раз» міняє ролі, а з ними й висоту дока
   const table = useTable(v, phone, mainRef, boardRef, () => facesOf(v));
   const { tileAt, match, era, last, tail, sock, ended, over, waited, quiet, d, sv, fr, flipLive, flipping, unflip, wave, sheet, sink, found } = table;
   const team = d.team;

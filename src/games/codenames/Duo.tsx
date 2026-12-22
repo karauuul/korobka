@@ -52,7 +52,7 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
   const { v, room, me, act, play: phone, who } = c, duo = v.duo!;
   const coarse = useCoarse(), bar = useBar();
   const mainRef = useRef<HTMLElement>(null), boardRef = useRef<HTMLDivElement>(null), dockRef = useRef<HTMLDivElement>(null);
-  useRow(phone, null, mainRef, boardRef, dockRef, FLOOR);
+  useRow(v, phone, null, mainRef, boardRef, dockRef, FLOOR);
   const whose = (i: number) => who(v.board[i].by ?? undefined)?.avatar.c;
   const table = useTable(v, phone, mainRef, boardRef, () => (v.over?.winner ? facesOf(v).map(([k, w], i): Face => [k, w, k === 'is-b' ? whose(i) : undefined]) : facesOf(v)));
   const { tileAt, match, era, sock, over, ending, waited, quiet, d, sv, fr, flipLive, flipping, unflip, wave, sheet, sink, reduce } = table;
@@ -83,7 +83,7 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
       turn(el, { delay: 0, ms: 360, hop: 6, add: (a) => as.push(a), swap: () => { flown.current = as; setClosed(fr.n); } });
     }, LIE_MS);
     return () => { clearTimeout(t); if (flown.current !== as) for (const a of as) { a.onfinish = null; a.cancel(); } };
-  }, [lying, flipping]);
+  }, [lying, flipping, phone]);   // інше дерево посеред руху: плитка нова, відлік з початку
   const flown = useRef<Animation[] | null>(null);
 
   // перемога: поле стає мозаїкою двох, кожен агент кольором і знаком того, хто його знайшов, у порядку, як їх знаходили

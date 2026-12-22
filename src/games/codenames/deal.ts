@@ -29,15 +29,15 @@ export function useStartFrom(screen: string, sock: number) {
 }
 
 /** Люди переходять за стіл: картка карткою, а де картки однакової ширини немає, фішка фішкою. Кожен зі свого місця на своє, про ролі й
- *  ключ рух не каже. */
-function seat(at: From['at'], add: (a: Animation) => void) {
+ *  ключ рух не каже. Повертає пуск: спершу всі заміри, потім усі рухи. */
+function seat(at: From['at'], add: (a: Animation) => void): () => void {
   const all = spots('main:is(.cn,.cn-m)').flatMap((x) => { const f = at.get(x.id); return f ? [{ ...x, f, b: x.card?.getBoundingClientRect(), a: x.av.getBoundingClientRect() }] : []; });
-  for (const { card, av, f, b, a } of all) {
+  return () => all.forEach(({ card, av, f, b, a }) => {
     const whole = card && b && f.card && Math.abs(f.card.width / b.width - 1) < 0.4, [el, u, w] = whole ? [card, f.card!, b] : [av, f.av, a];
-    if (!w.width || !u.width || Math.hypot(u.left - w.left, u.top - w.top) < 2) continue;
+    if (!w.width || !u.width || Math.hypot(u.left - w.left, u.top - w.top) < 2) return;
     const k = whole ? 1 : u.height / w.height;
     add(el.animate([{ transformOrigin: '0 0', transform: `translate(${u.left - w.left}px,${u.top - w.top}px) scale(${k})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 420, easing: EIO, fill: 'backwards' }));
-  }
+  });
 }
 
 /** Чверть оберту до ребра, там лице міняється (swap), і далі на стіл із присіданням. */
@@ -77,6 +77,11 @@ export function deal(b: HTMLElement, o: { from?: From | null; was?: Face[] }): (
   };
   const hide = () => { if (document.hidden) stop(); };
   document.addEventListener('visibilitychange', hide);
+  // заміри до правок: плитки вже порожні (useBlank), тож розкладка тут без слів і лише раз
+  const sit = o.from && seat(o.from.at, add);
+  const up = o.from?.r && standUp(b.closest<HTMLElement>('.table') ?? b, { r: o.from.r, deg: TILT }, { deg: 0 });
+  if (up) add(up);
+  sit?.();
   b.setAttribute('data-deal', '');
   const olds = tiles.map((el, i) => {
     const was = o.was?.[i];
@@ -91,9 +96,6 @@ export function deal(b: HTMLElement, o: { from?: From | null; was?: Face[] }): (
     back.push(() => old.remove());
     return old;
   });
-  const up = o.from?.r && standUp(b.closest<HTMLElement>('.table') ?? b, { r: o.from.r, deg: TILT }, { deg: 0 });
-  if (up) add(up);
-  if (o.from) seat(o.from.at, add);
   const go = () => tiles.forEach((el, i) => {
     const d = Math.floor(i / 5) + (i % 5), old = olds[i];
     const face = { delay: UP + d * STEP, ms: TURN, hop: 8, add, swap: () => el.removeAttribute('data-blank'), end: () => { if (!--left) stop(); } };
@@ -131,15 +133,26 @@ export function restRect(b: HTMLElement, main: HTMLElement) {
   return new DOMRect(m.left + b.offsetLeft - (o ? 0 : main.offsetLeft), m.top + b.offsetTop - (o ? 0 : main.offsetTop), b.offsetWidth, b.offsetHeight);
 }
 
+type Seen = { match: string; sock: number } | null;
+const starts = (was: Seen, o: { match: string; sock: number }) => (was ? was.sock === o.sock && was.match !== o.match : !!from?.r && from.sock === o.sock);
+/** Стоїть перед усіма замірами екрана: плитки порожніють наперед, і слова (25 нових форм) заходять у розкладку не всі в кадрі монтування,
+ *  а кожне зі своїм обертом. */
+export function useBlank(board: RefObject<HTMLElement | null>, o: { match: string; sock: number; tree: unknown }) {
+  const seen = useRef<Seen>(null);
+  useLayoutEffect(() => {
+    if (!off() && starts(seen.current, o)) for (const t of board.current?.querySelectorAll('.tile') ?? []) t.setAttribute('data-blank', '');
+    seen.current = { match: o.match, sock: o.sock };
+  }, [o.match, o.sock, o.tree]);
+}
+
 /** Екран партії: роздає з лобі або після «Ще раз». match і sock кажуть, чи це той самий вечір за столом; face: лиця зараз; cut: на дошці
  *  нова подія (відкриття), роздача одразу скінчена; tree: дерево екрана (телефон чи широкий), зі зміною дошка нова. */
 export function useDeal(board: RefObject<HTMLElement | null>, o: { match: string; sock: number; tree: unknown; cut: boolean; face: () => Face[] }) {
-  const seen = useRef<{ match: string; sock: number } | null>(null), face = useRef(o.face), stop = useRef<(() => void) | null>(null);
+  const seen = useRef<Seen>(null), face = useRef(o.face), stop = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const was = seen.current, b = board.current;
     seen.current = { match: o.match, sock: o.sock };
-    if (b && !was && from?.r && from.sock === o.sock) stop.current = deal(b, { from });
-    else if (b && was && was.sock === o.sock && was.match !== o.match) stop.current = deal(b, { from, was: face.current() });
+    if (b && starts(was, o)) stop.current = deal(b, { from, was: was ? face.current() : undefined });
     return () => { stop.current?.(); stop.current = null; };
   }, [o.match, o.sock, o.tree]);
   useLayoutEffect(() => { face.current = o.face; });

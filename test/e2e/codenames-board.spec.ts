@@ -513,7 +513,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       return new Promise<unknown>((ok) => requestAnimationFrame(function first() {
         const ts = [...document.querySelectorAll('.tile:is(.k-a,.k-b,.k-n,.k-x)')];   // на фікстурі є й відкриті, у справжній роздачі їх нема
         if (!ts.length) return requestAnimationFrame(first);   // React ще не поставив поле
-        ok({ faces: new Set(ts.map((t) => getComputedStyle(t, '::after').backgroundColor)).size, words: ts.filter((t) => getComputedStyle(t.querySelector('.tile__w')!).visibility !== 'hidden').length, label: ts[0].getAttribute('aria-label') });
+        ok({ faces: new Set(ts.map((t) => getComputedStyle(t, '::after').backgroundColor)).size, words: ts.filter((t) => t.querySelector('.tile__w')!.checkVisibility({ visibilityProperty: true })).length, label: ts[0].getAttribute('aria-label') });
       }));
     });
     expect(at).toMatchObject({ faces: 1, words: 0 });
@@ -835,7 +835,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
 
 // Удвох те саме, і ще суворіше: в обох свій ключ, тож з-під однакового лиця стіл відповідає агентом, нейтральною, чорною чи останнім
 // агентом. До ребра однакове геть усе, і сама плитка: класи тут уже різні, тож дивимось на те, що видно (piece). Рахунок, ходи,
-// мітки й кнопки чекають посадки, спільної для всіх чотирьох
+// мітки й кнопки чекають посадки, спільної для всіх
 const piece = (i: number) => {
   const t = document.querySelectorAll<HTMLElement>('.cn-board .tile')[i], css = (e: Element, p: string | null, ks: string[]) => { const s = getComputedStyle(e, p) as unknown as Record<string, string>; return ks.map((k) => s[k]).join('|'); };
   return [css(t, null, ['color', 'padding', 'opacity', 'outlineColor', 'outlineStyle']), css(t, '::after', ['backgroundColor', 'inset', 'boxShadow', 'outlineColor']), css(t, '::before', ['display', 'opacity', 'inset']), t.getAttribute('aria-label')!.replace(/^[^,]*/, ''),
@@ -844,11 +844,13 @@ const piece = (i: number) => {
 };
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
   test(`удвох замах однаковий: агент, нейтральна, чорна, остання ${width}x${height}`, async ({ browser }) => {
-    const airs: unknown[] = [], kinds = [['b', 'duo-guess'], ['n', 'duo-guess'], ['x', 'duo-guess'], ['b', 'duo-last']] as const;
-    for (const [k, f] of kinds) {
+    // own: чим плитка є в моєму ключі. Лице до ребра міняється від нього, а від відповіді столу (k) ні
+    const airs: Record<string, unknown[]> = { n: [], b: [], x: [] };
+    for (const [own, k, f] of [['n', 'b', 'duo-guess'], ['n', 'n', 'duo-guess'], ['n', 'x', 'duo-guess'], ['n', 'b', 'duo-last'], ['b', 'b', 'duo-guess'], ['b', 'n', 'duo-guess'], ['b', 'x', 'duo-guess'], ['x', 'b', 'duo-guess'], ['x', 'n', 'duo-guess'], ['x', 'x', 'duo-guess']] as const) {
       const { ctx, page } = await fixture(browser, width, height, f);
       await page.evaluate(() => document.fonts.ready);
-      const card = await page.evaluate((k) => (window as unknown as { duoCard: (k: string) => number }).duoCard(k), k);
+      const card = await page.evaluate(([k, own]) => (window as unknown as { duoCard: (k: string, own: string) => number }).duoCard(k, own), [k, own]);
+      expect(card).toBeGreaterThanOrEqual(0);
       await page.locator(`.tile[data-i="${card}"]`).click();
       await expect(page.locator(`.tile[data-i="${card}"]`)).toHaveClass(/\bis-mine\b/);
       await page.waitForTimeout(450);
@@ -866,9 +868,9 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
         for (const a of held) a.play();
         return { before, mid, air };
       }, [card, tableau.toString(), piece.toString()] as const);
-      expect(r.mid, `${f} ${k}`).toEqual(r.before);
-      airs.push(r.air);
-      if (k === 'n') {
+      expect(r.mid, `${f} ${own} ${k}`).toEqual(r.before);
+      airs[own].push(r.air);
+      if (own === 'n' && k === 'n') {
         // нейтральна лежить відкритою, далі закривається з фішкою того, хто пробував; хід передано вже з посадкою
         await expect(page.locator(`.tile[data-i="${card}"].is-n`)).toBeVisible();
         await expect(page.locator(`.tile[data-i="${card}"] .duo-no .av`)).toHaveCount(1);
@@ -883,7 +885,8 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       }
       await ctx.close();
     }
-    for (const [i, a] of airs.entries()) expect(a, kinds[i].join()).toEqual(airs[0]);
+    for (const own in airs) for (const a of airs[own]) expect(a, own).toEqual(airs[own][0]);
+    expect(airs.b[0]).not.toEqual(airs.n[0]);   // порівнюємо справді видне: свій агент і до ребра синій
   });
 }
 

@@ -6,7 +6,7 @@ import { buzz, play } from '../../shared/audio.ts';
 import { calm, cssMs, cssVar, flipFrom, motion } from '../../shared/flip.ts';
 import { keyAction } from '../../shared/keys.ts';
 import { busy as inVt } from '../../shared/vt.ts';
-import { restRect, useDeal, type Face } from './deal.ts';
+import { restRect, useBlank, useDeal, type Face } from './deal.ts';
 import { land } from './land.ts';
 import type { Team, View } from './types.ts';
 import { beatAt, beatStep, gridStep, lastReveal, matchOf, tileWord, type Beat } from './ui.ts';
@@ -244,7 +244,8 @@ const ROW_TIGHT = 52, ROW_FLOOR = 46;
 // (аудит F03). Верх дошки від її рядків не залежить, тож вимір не ходить по колу
 /** key: з ним міняється висота дока в тому самому коміті. Пише просто в стиль, тож другого рендера екрана на старті немає; стоїть перед
  *  useTable, щоб міряти до того, як роздача почне писати. */
-export function useRow(docked: boolean, key: unknown, mainRef: RefObject<HTMLElement | null>, boardRef: RefObject<HTMLElement | null>, dockRef: RefObject<HTMLElement | null>, floor = ROW_FLOOR) {
+export function useRow(v: View, docked: boolean, key: unknown, mainRef: RefObject<HTMLElement | null>, boardRef: RefObject<HTMLElement | null>, dockRef: RefObject<HTMLElement | null>, floor = ROW_FLOOR) {
+  useBlank(boardRef, { match: matchOf(v), sock: epochNow(), tree: docked });
   useLayoutEffect(() => {
     if (!docked) return;
     let dead = false, lastDock = '', lastRow = '';

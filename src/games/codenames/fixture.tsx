@@ -151,8 +151,8 @@ type Fixture = { view: View; room: RoomView; me: UserId };
 // ---- партія двох: справжні правила (duo.ts) над готовим столом. Іван (b) відгадує, судить ключ Олі (a); duo-last: бракує одного агента ----
 let D: Match | null = null;
 const PAIR = PAIRS.map((_, i) => PAIRS[(i * 7) % 25]);
-/** Незаймана плитка, нейтральна в моєму ключі, а в ключі Олі k: чотири відповіді столу з-під однакового лиця. */
-const duoCard = (k: Key) => PAIR.findIndex(([a, b], i) => a === k && b === 'n' && D!.board[i].by === null);
+/** Незаймана плитка: у моєму ключі own, а в ключі Олі k: різні відповіді столу з-під однакового лиця. */
+const duoCard = (k: Key, own: Key = 'n') => PAIR.findIndex(([a, b], i) => a === k && b === own && D!.board[i].by === null);
 const duoNow = () => structuredClone(duoView(D!, 'b', base('ivan', D!.seats, { ...D!, board: [], startBlockers: [], deadline: null, duo: null })));   // знімок, а не живий стан
 function duo(found: number): Fixture {
   D = {
@@ -171,7 +171,7 @@ function duo(found: number): Fixture {
 }
 const FIXTURES: Record<string, () => Fixture> = {
   ...V6_FIX,
-  'duo-guess': () => duo(4),
+  'duo-guess': () => duo(0),
   'duo-last': () => duo(14),
   'lobby-host': () => ({ me: 'ivan', room: room(FIVE), view: base('ivan', SEATS5) }),
   'lobby-guest': () => ({ me: 'olia', room: room(FIVE), view: base('olia', SEATS5, { words: OWN }) }),
