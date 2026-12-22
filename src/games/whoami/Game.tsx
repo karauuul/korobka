@@ -5,6 +5,7 @@ import type { GameProps } from '../../room/game-props.ts';
 import { Rail } from '../../room/Throw.tsx';
 import { Av, InviteMore, Live, Nick, PHONE, Who, cls, useMedia, who as whoAt } from '../../room/ui.tsx';
 import { Fact, Hold, LobbyDock, LobbyTop, Me, PhoneDock, Seats, Seg } from '../../room/lobby.tsx';
+import { useCueHold } from '../../shared/attention.ts';
 import { buzz } from '../../shared/audio.ts';
 import { wordEm } from '../../shared/fit.ts';
 import { flyIn } from '../../shared/flip.ts';
@@ -416,7 +417,8 @@ function Table(c: Ctx & { deck: Deck3 | null; endSession: (next?: GameId) => voi
   const { s, beat, held } = useStage(v, `${match}:${sealed}`);
   const phone = useMedia(PHONE), wideScreen = useMedia('(min-width: 1280px)'), tall = useMedia('(max-width: 1023px) and (orientation: portrait)');
   const over = v.phase === 'over', done = s.phase === 'over';
-  const ending = useEnding(over), endAt = useRef(0);
+  useCueHold(held);   // стук, шапка й підсумки чекають на картку разом зі столом
+  const ending = useEnding(done), endAt = useRef(0);
   if (over && !endAt.current) endAt.current = held ? END_AT : 1300;   // остання картка ще перевертається: підсумки після неї
   const asker = s.asker && who(s.asker) && s.cards[s.asker] ? s.asker : null;
   const mine = s.me && asker === me;
@@ -468,7 +470,7 @@ function Table(c: Ctx & { deck: Deck3 | null; endSession: (next?: GameId) => voi
       <ul className={cls('wh-table', asker && 'has-stage')} style={{ '--cols': cols, '--lean': lean } as CSSProperties} data-n={n}>
         {order.map((p) => {
           const m = who(p)!, k = s.cards[p];
-          return <Seat key={p} p={p} c={k} m={m} me={p === me} vt={!over && up_.has(p)} asker={p === asker} wide={p === me && wide} span={p === asker ? cols : span[row.indexOf(p)]} beat={beat}
+          return <Seat key={p} p={p} c={k} m={m} me={p === me} vt={!done && up_.has(p)} asker={p === asker} wide={p === me && wide} span={p === asker ? cols : span[row.indexOf(p)]} beat={beat}
             back={k.word === null || !up_.has(p)} place={place.get(p)} limit={s.limit}
             notes={p === me && <MyNotes key={match} id={match} v={s} me={me} />}
             rail={p === asker && p !== me && up_.has(p) && <Rail actor={p} compact />}
@@ -476,7 +478,7 @@ function Table(c: Ctx & { deck: Deck3 | null; endSession: (next?: GameId) => voi
         })}
       </ul>
       <Err text={err} />
-      {!over && (s.me || mine) && <footer className={cls('wh-dock', mine ? 'is-asker' : 'is-voter')}><div className="wh-dock__in" ref={foot}>
+      {!done && (s.me || mine) && <footer className={cls('wh-dock', mine ? 'is-asker' : 'is-voter')}><div className="wh-dock__in" ref={foot}>
         {mine
           ? <><div className="wh-ans">{ANSWERS.map((a) => <span key={a} className={cls('wh-a', `is-${a}`, 'is-ro', counts[a] > 0 && 'is-has')} role="img" aria-label={`${S.whAnswer[a]}: ${counts[a]}`}>
               <span className="wh-a__f">{S.whAnswer[a]}<i className="wh-a__n num">{counts[a]}</i></span></span>)}</div>
@@ -487,7 +489,7 @@ function Table(c: Ctx & { deck: Deck3 | null; endSession: (next?: GameId) => voi
           : <div className="wh-ans" role="group" aria-label={S.whAsks}>{ANSWERS.map((a) => <button key={a} type="button" className={cls('wh-a', `is-${a}`, my === a && 'is-on')} aria-pressed={my === a}
               onClick={(e) => void vote(a, e.currentTarget)}><span className="wh-a__f">{S.whAnswer[a]}</span></button>)}</div>}
       </div></footer>}
-      {over && <WhResults {...c} winners={winners} live={ending} at={endAt.current} />}
+      {done && <WhResults {...c} winners={winners} live={ending} at={endAt.current} />}
     </main>
   );
 }
