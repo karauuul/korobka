@@ -249,6 +249,16 @@ const root = createRoot(document.getElementById('root')!);
 // window.seal(): оболонка запечатує гру (офлайн чи рестарт сервера), як Room.tsx через проп sealed
 let sealed = false;
 (window as unknown as { seal: () => void }).seal = () => { sealed = true; draw(); };
+// window.look(true): «← Кімната» посеред партії (лобі для читання); window.show('clue-captain'): знімок іншої фікстури тій самій
+// людині (з лобі це «Почати», у партії з mix це «Ще раз»: слова на полі інші)
+let peek = false;
+function look(on: boolean) { peek = on; draw(); }
+function show(next: string, mix = false) {
+  if (!f) return;
+  const { view } = FIXTURES[next]();
+  f.view = mix ? { ...view, board: view.board.map((t, i, b) => ({ ...t, word: b[24 - i].word })) } : view;
+  draw();
+}
 /** Оболонка, як Room.tsx: стук, вібрація й світіння «твій хід» за знімком (сесія стенду одна). */
 function Shell({ view, children }: { view: View; children: ReactNode }) {
   useTurnSignal('fixture', turn(view));
@@ -260,7 +270,7 @@ function draw() {
   const over = f ? f.view.phase === 'over' : false;
   const hasCrown = f ? f.room.hostId === f.me && (f.view.phase === 'clue' || f.view.phase === 'guess') : false;
   root.render(f
-    ? <div className={`app ${playing ? 'app--game app--play' : 'app--room app--launch'}${over ? ' is-over' : ''}${playing && !over ? ' has-turn' : ''}${hasCrown ? ' has-crown' : ''}`} data-game="codenames"><Top room={{ ...f.room, session: { id: 's1', game: 'codenames', view: f.view } } as unknown as RoomView} me={f.me} /><Shell view={f.view}><Game {...f} pick={f.room.hostId === f.me ? (id) => console.log('pick', id) : undefined} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
+    ? <div className={`app ${playing ? 'app--game app--play' : 'app--room app--launch'}${over ? ' is-over' : ''}${playing && !over ? ' has-turn' : ''}${hasCrown ? ' has-crown' : ''}`} data-game="codenames"><Top room={{ ...f.room, session: { id: 's1', game: 'codenames', view: f.view } } as unknown as RoomView} me={f.me} /><Shell view={f.view}><Game {...f} peek={peek ? { status: { text: '' }, ret: () => {} } : undefined} pick={f.room.hostId === f.me ? (id) => console.log('pick', id) : undefined} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 // хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає
@@ -306,7 +316,7 @@ function win() {
     over: { winner: t, reason: 'all', players, teams: Object.fromEntries(players.map((p) => [p, v.seats[p]!.team])) } };
   draw();
 }
-Object.assign(window, { pass, give, win, reveal: (card: number) => reveal(card), rebase, redraw: () => draw() });
+Object.assign(window, { look, show, pass, give, win, reveal: (card: number) => reveal(card), rebase, redraw: () => draw() });
 function apply(a: Action) {
   if (a.type === 'endTurn') return pass();
   if (a.type === 'clue' && typeof a.number === 'number') return give(a.word, a.number);

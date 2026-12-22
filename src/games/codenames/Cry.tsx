@@ -62,7 +62,7 @@ function Band({ main, clue, num, by, mine, end }: Props & { clue: NonNullable<Pr
     as.push(
       A(el, [{ translate: `${side * 100}% 0` }, { translate: '0 0' }], { duration: 200, easing: EO }),
       A(word, [{ translate: `${-side * 80}px 0` }, { translate: '0 0' }], { duration: 180, delay: 120, easing: EO }),
-      A(sq, [{ scale: '1.6', opacity: 0 }, { scale: '1.6', opacity: 1, offset: 0.02 }, { scale: '1', opacity: 1 }], { duration: 140, delay: 260, easing: EIN }),
+      A(sq, [{ scale: '1.6', opacity: 0 }, { scale: '1.6', opacity: 1, offset: 0.01, easing: EIN }, { scale: '1', opacity: 1 }], { duration: 140, delay: 260, easing: 'linear' }),
       A(band, [{ transform: 'none' }, { transform: 'translateY(4px)' }, { transform: 'none' }], { duration: 160, delay: 396, easing: 'ease-out', fill: 'none' }),
       A(band, [{ transform: 'none' }, { transform: `translateY(${W.top + W.height / 2 - C.top - C.height / 2}px) scaleY(0)` }], { duration: CRY - OUT, delay: OUT, easing: EIO, fill: 'forwards' }),
       land(word, R[0], W, px(w) / px(word)), land(sq, R[1], K, K.height / sq.offsetHeight),

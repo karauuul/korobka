@@ -462,6 +462,60 @@ for (const [width, height] of [[1440, 900], [390, 844], [360, 640]] as const) {
     await ctx.close();
   });
 }
+// Роздача (deal.ts): з лобі стіл встає з порожніми плитками, «Ще раз» спершу вертає старі слова. Мітки для скрінрідера одразу справжні
+type D = Window & { show: (f: string, mix?: boolean) => void; look: (on: boolean) => void };
+const dealt = (page: Page) => page.evaluate(() => ({
+  deal: document.querySelector('.cn-board')?.hasAttribute('data-deal'), blank: document.querySelectorAll('.tile[data-blank]').length, old: document.querySelectorAll('.tile__o').length,
+  moved: getComputedStyle(document.querySelector('.cn .table') ?? document.querySelector('.cn-board')!).transform !== 'none',
+}));
+const REST = { deal: false, blank: 0, old: 0, moved: false };
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`роздача: з лобі й «Ще раз» хвилею, «← Кімната» і перепідключення без неї ${width}x${height}`, async ({ browser }) => {
+    const phone = width < 768;
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=lobby-host`);
+    await page.waitForSelector('main.launch .board');
+    // той, хто підказує: доки плитка порожня, кольору ключа на ній немає
+    const at = await page.evaluate(() => {
+      (window as unknown as D).show('clue-captain');
+      return new Promise<unknown>((ok) => requestAnimationFrame(() => {
+        const ts = [...document.querySelectorAll('.tile:is(.k-a,.k-b,.k-n,.k-x)')];   // на фікстурі є й відкриті, у справжній роздачі їх нема
+        ok({ faces: new Set(ts.map((t) => getComputedStyle(t, '::after').backgroundColor)).size, words: ts.filter((t) => getComputedStyle(t.querySelector('.tile__w')!).visibility !== 'hidden').length, label: ts[0].getAttribute('aria-label') });
+      }));
+    });
+    expect(at).toMatchObject({ faces: 1, words: 0 });
+    expect(await dealt(page)).toMatchObject({ deal: true, moved: true });
+    // дошка жива одразу: задумати плитку можна й під час роздачі
+    const free = page.locator('.tile:not([aria-disabled])').last();
+    await free.evaluate((t) => (t as HTMLElement).click());
+    await expect(free).toHaveClass(/\bis-target\b/, { timeout: 300 });
+    await expect.poll(() => dealt(page), { timeout: 3000 }).toEqual(REST);
+    const row = await page.locator('.tile').first().evaluate((t) => (t as HTMLElement).offsetHeight);
+    await page.evaluate(() => (window as unknown as D).look(true));
+    await expect(page.locator('main.launch')).toBeVisible();
+    await page.evaluate(() => (window as unknown as D).look(false));
+    expect(await dealt(page), 'з «← Кімната» партія просто стоїть').toEqual(REST);
+    expect(await page.locator('.tile').first().evaluate((t) => (t as HTMLElement).offsetHeight), 'рядок під час роздачі той самий').toBe(row);
+    await page.evaluate(() => (window as unknown as D).show('clue-captain', true));
+    expect(await dealt(page)).toMatchObject({ deal: true, old: 25, moved: false });
+    await expect.poll(() => dealt(page), { timeout: 3000 }).toEqual(REST);
+    await page.evaluate(() => { (window as unknown as W).rebase(); (window as unknown as D).show('clue-captain'); });
+    expect(await dealt(page), 'перший знімок нового сокета').toEqual(REST);
+    await ctx.close();
+  });
+}
+test('роздача: відкриття посеред неї одразу все ставить на місце, reduced motion без неї', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  await page.evaluate(() => (window as unknown as D).show('guess', true));
+  expect(await dealt(page)).toMatchObject({ deal: true, old: 25 });
+  await page.evaluate(() => (window as unknown as { reveal: (i: number) => void }).reveal(0));
+  await expect.poll(() => dealt(page), { timeout: 200 }).toEqual(REST);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => (window as unknown as D).show('guess'));
+  expect(await dealt(page)).toEqual(REST);
+  await ctx.close();
+});
 test('клич: перший знімок нового сокета й reduced motion без стрічки', async ({ browser }) => {
   const { ctx, page } = await fixture(browser, 1440, 900);
   await page.evaluate(() => (window as unknown as W).give('ліс', 1));

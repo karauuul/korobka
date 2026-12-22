@@ -206,7 +206,7 @@ li.place--free{width:auto}
 .m-hist .cn-sim{height:auto;padding:0;border:0;color:var(--t2)}
 
 /* ================= гра ================= */
-@media (min-width:768px){.app[data-game="codenames"].app--play{height:100dvh;min-height:540px}.tile{contain:layout style}}
+@media (min-width:768px){.app[data-game="codenames"].app--play{height:100dvh;min-height:540px}.tile{contain:size layout style}}
 /* рамка переходу поля (.cn-board__vt) ширша за плиту й на підсумках звисала нижче вікна: сторінка гортала на 60 px у порожнечу */
 @media (min-width:1280px){.app[data-game="codenames"].app--play{overflow-y:clip}}
 .cn{--rail:clamp(200px,15.5vw,224px);flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);column-gap:32px}   /* #29: на 1280 рейки 200, поле й док ширші; від 1445 як у макеті */

@@ -20,6 +20,7 @@ import { GAMES, type GameId } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { actor, waitingOnMe } from './signal.ts';
 import { Cry, sentFrom, type Sent } from './Cry.tsx';
+import { restRect, useDeal, useLobbyTable } from './deal.ts';
 import { ADD_CHARS, ownCheck } from './own.ts';
 import { blockers } from './ready.ts';
 import { TIMERS, type Action, type Blocker, type Team, type View } from './types.ts';
@@ -280,6 +281,7 @@ function Lobby(c: Ctx) {
   const root = useRef<HTMLElement>(null);
   useSeatFlight(root, v, phone);
   useArrivals(root, c.arrived);
+  useLobbyTable(!ro, epochNow());
   const [panel, setPanel] = useState(false);
   const own = v.words ?? [];
   const words = isHost && !ro && (
@@ -697,6 +699,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
   // (аудит F03). Верх дошки від її рядків не залежить, тож вимір не ходить по колу
   const mainRef = useRef<HTMLElement>(null), boardRef = useRef<HTMLDivElement>(null), dockRef = useRef<HTMLDivElement>(null);
   const tileAt = (i: number) => boardRef.current?.children[i] as HTMLElement | undefined;
+  useDeal(boardRef, { match, sock, tree: phone, cut: flipLive, face: () => v.board.map((t) => [t.by !== null ? `is-${t.key}` : t.key ? `k-${t.key}` : '', tileWord(t.word)]) });
   const [row, setRow] = useState<number | null>(null);
   const docked = phone && !over;   // док телефона несе підказку завжди, дії ходу лише в того, чий хід
   useLayoutEffect(() => {
@@ -710,7 +713,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
       if (!b || !dock || !m) return;
       // дошка сама плита: її відступи й грань знизу теж стоять між верхом дошки й доком
       const cs = getComputedStyle(b), gap = parseFloat(cs.rowGap) || 0, pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-      const br = b.getBoundingClientRect(), dr = dock.getBoundingClientRect();
+      const br = restRect(b, m), dr = dock.getBoundingClientRect();
       // що стоїть під дошкою в потоці (стрічка попередніх підказок, рядок стану) від висоти рядків не залежить
       let maxB = br.bottom;
       for (const x of m.children) {
