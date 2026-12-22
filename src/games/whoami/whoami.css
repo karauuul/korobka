@@ -38,6 +38,7 @@
 /* вузька картка ряду: лічильник поступається ніку */
 @container (max-width:210px){.wh-card:not(.is-stage) .wh-id{--room:56px}.wh-card:not(.is-stage) .wh-n.num{display:none}}
 /* сорочка: темна, «?» кольором власника; моя картка й усі, поки летять з колоди */
+.wh-card:is(.is-back,.st-out,.st-gave){--t1:#f3f1ec;--t2:#a9a8b4}   /* темні картки: у підсумках навколо вже палітра неба (box.css), а текст тут лишається світлим */
 .is-back{color:var(--t1)}
 .is-back .wh-plate::before{background-color:#312f46;border-bottom-color:#1d1b2e;box-shadow:inset 0 1px 0 rgb(255 255 255/.18),var(--sh-vol)}
 .is-back .wh-n{color:var(--t2);opacity:1}
