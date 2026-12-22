@@ -120,9 +120,10 @@ function copy(el: HTMLElement, b: DOMRect) {
 }
 
 /** el прилітає на своє місце з прямокутника from. layer: летить його копія в шарі над усім, а сам el прозорий, але живий (тап і фокус),
- *  тож політ не обрізає overflow. arc: підйом дуги в px, spin: нахил на старті в градусах. */
-export function flyIn(el: HTMLElement, from: DOMRect, o: { ms?: number; arc?: number; spin?: number; delay?: number; layer?: boolean } = {}): Promise<void> {
-  const b = el.getBoundingClientRect(), { ms: duration = 380, arc = 40, spin = 0, delay = 0 } = o;
+ *  тож політ не обрізає overflow. arc: підйом дуги в px, spin: нахил на старті в градусах.
+ *  to: місце el, коли його вже зміряно (пакет польотів: замір після кожного animate() змушує браузер рахувати стилі знову). */
+export function flyIn(el: HTMLElement, from: DOMRect, o: { ms?: number; arc?: number; spin?: number; delay?: number; layer?: boolean; to?: DOMRect } = {}): Promise<void> {
+  const b = o.to ?? el.getBoundingClientRect(), { ms: duration = 380, arc = 40, spin = 0, delay = 0 } = o;
   if (off() || !b.width || !b.height || !from.width || !from.height) return Promise.resolve();
   const kf = arcTo(from, b, arc, spin), t = { duration, delay, easing: EO, fill: 'backwards' } as const;
   if (!o.layer) return flight([el.animate(kf, t)]);
