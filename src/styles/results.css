@@ -113,6 +113,7 @@
 /* низькі плити (шестеро): слово вже на столі над аркушем, нік з дефісом одним рядком */
 @container plate (min-aspect-ratio:11/10) and (max-height:130px){.res__win li .res__n:has(wbr){white-space:nowrap;line-height:1.14;font-size:min(24cqh,calc(var(--lw)/var(--em1)))}}
 @container plate (max-aspect-ratio:11/10) and (max-height:150px){.res__win .res__word{display:none}}
+@container plate (max-aspect-ratio:11/10) and (max-height:125px){.res__win li>*{--sg:min(34cqh,60cqw);--st:6cqh;--gp:2cqh}.res__win:not([data-n="1"]) .res__w:has(+.streak) .res__cup{display:none}}
 @container plate (max-height:100px){.res__win .res__word,.res__win .res__x{display:none}.res__end{font-size:12px}}
 
 /* наліпка тому, хто сам на плакаті: кнопка на його знаку внизу праворуч, рейка виїжджає чорнилом */
@@ -224,9 +225,35 @@
   .res__socks{--w:76px;--ss:18px}
 }
 @media (min-width:768px) and (max-width:1023px){.res{--p:20px}.res__body{--h:256px}.res__rest{--cs:34px}.res__rest:not([data-n="1"],[data-n="2"],[data-n="4"]){--rc:3}}
-/* ландшафт телефона: плити ліворуч, решта й дії праворуч */
+/* ландшафт телефона: плити, решта й дії поруч, стіл над аркушем видно на 40 % */
 @media (max-height:500px) and (max-width:1023px){
-  .res{max-height:84dvh;width:min(860px,100%)}
+  .res{max-height:60dvh;width:min(860px,100%)}
+  .res__in{flex-direction:row;align-items:stretch}
+  .res__body{--h:calc(60dvh - 34px)!important;flex:1;display:grid;grid-template:"top top" auto "win rest" minmax(0,1fr)/minmax(0,1.5fr) minmax(0,1fr);gap:6px 12px;padding:18px 0 14px var(--p)}
+  .res__body>*{min-width:0}
+  .res__win{grid-area:win;order:0;min-height:0;grid-auto-rows:minmax(0,1fr)}
+  .res__top{grid-area:top;min-height:0}
+  .res:not(.is-slim) .res__top{display:none}
+  .res.is-slim .res__top{min-height:42px}
+  .res__top>.rail{top:-3px}
+  .res.is-slim .res__t{flex:none;font-size:20px}
+  .res.is-slim .res__win{grid-column:1/-1}
+  .res__move,.res__body>.rail{display:none}
+  .res__rest:nth-child(n){--rc:1!important;--cs:20px;--ex:0px;grid-area:rest;order:0;min-height:0;overflow-y:auto;scrollbar-width:none}
+  .res__rest:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"],[data-n="11"]){--rc:2!important}
+  .res__rest .res__word,.res__rest:nth-child(n) .res__pts{display:none}
+  .res__rest:nth-child(n) .res__rl{gap:4px 8px}
+  .res.is-none .res__rest{grid-column:1/-1;--rc:3!important}
+  .res__foot{--gh:44px;flex:0 0 clamp(250px,40%,330px);align-self:end;padding:18px var(--p) calc(12px + env(safe-area-inset-bottom)) 14px}
+  .res__game>[class*="art-"]{display:none}
+  .res__gt{top:0;bottom:0;display:flex;align-items:center;font-size:11px;left:8px;right:2px}
+  .res__next{gap:6px}
+  .res__cta{gap:8px}
+  .res__cta .btn{--h:48px}
+  .res__cta .btn--secondary{padding:0 10px;font-size:14px}
+  .res__again .i-play{display:none}
+  .res__socks{--w:50px;--ss:16px}
+  .res__hold{height:48px}
 }
 
 /* ---------- смуга від 1024 ---------- */
