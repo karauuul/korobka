@@ -152,7 +152,7 @@ async function turnOf(all: P[], text: RegExp): Promise<P> {
 
 /** Утримати конверт і прочитати картку всередині: слово й роль. */
 async function peek(p: P, shotName?: string): Promise<[string, string]> {
-  const b = p.page.locator('.dc-env__btn');
+  const b = p.page.locator('main .dc-env__btn');
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
   await p.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -191,7 +191,7 @@ async function round(all: P[], ri: number, shots: boolean) {
   expect(roles.filter((r) => r === 'conspirator')).toHaveLength(1);
   const sx = all[roles.indexOf('conspirator')];
   // розмір залежить лише від вікна: порівнюємо сторінки в однаковому
-  const envs = await Promise.all(all.map((p) => p.page.locator('.dc-env').evaluate((e) => {
+  const envs = await Promise.all(all.map((p) => p.page.locator('main .dc-env').evaluate((e) => {
     const b = e.querySelector<HTMLElement>('.dc-env__btn')!, st = getComputedStyle(b);
     return [e.className, e.querySelectorAll('*').length, b.innerText, st.backgroundColor, st.color, innerWidth > 1023 ? 'пк' : `${b.offsetWidth}×${b.offsetHeight}`].join('|');
   })));
