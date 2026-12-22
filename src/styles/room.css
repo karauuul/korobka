@@ -304,12 +304,13 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .door__live b{color:var(--t1);font-weight:600}
 .door__live .dot{animation:live 1.6s var(--ease-in-out) infinite alternate}
 @keyframes live{to{opacity:.35}}
-/* посадка (Enter на кроці профілю): моя фішка підстрибує на своє місце, нік стає в ряд; 600 мс, лише transform і opacity */
-.is-landing .ring__av--me{animation:land .6s var(--ease-out) both}
-@keyframes land{38%{translate:0 -2.4em;animation-timing-function:cubic-bezier(.5,0,.9,.4)}72%{translate:0 0;animation-timing-function:var(--ease-out)}86%{translate:0 -.4em}}
-.player--me{animation:seat-in .36s .24s var(--ease-spring) both}
-@keyframes seat-in{from{opacity:0;transform:translateY(8px) scale(.8)}}
+/* посадка (Enter): моя фішка піднімається зі стола (240 мс, arrive.ts RAISE) і висить, доки не прийде кімната, а далі летить на своє
+   місце переходом. Не вийшло: сідає назад */
+.ring__av--me{transition:translate .24s var(--ease-out)}
+.is-landing .ring__av--me{translate:-50% calc(-50% - 2.4em);animation:held .7s .24s var(--ease-in-out) infinite alternate}
+@keyframes held{to{transform:translateY(-.7em)}}   /* мережа думає: фішка ледь гойдається в руці */
 @media (min-width:1024px) and (min-height:760px){.app--invite{height:100dvh}}
+@media (min-width:1600px) and (min-height:900px){.app--invite{max-width:1720px}}   /* сцена росте за вікном, а не стоїть острівцем */
 @media (max-width:767px){
   .app--invite{padding-bottom:calc(var(--btn-lg) + 40px + env(safe-area-inset-bottom))}
   .dock--kb{bottom:var(--kb,0px)}
@@ -333,15 +334,13 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 /* дошка під аватарами. Знімки дошки міняються за перші --d-base, далі летить лише новий: зрізаний краєм арту старий
    (сцена кімнати на 1440) і велика дошка над смугою підказки й заголовком не летять увесь переліт */
 .is-vt::view-transition-group(art){z-index:0}
+.is-vt .door[data-game="codenames"] .art__vt{view-transition-name:art}   /* двері запрошення: їхній стіл стає столом лобі */
 .is-vt::view-transition-old(art),.is-vt::view-transition-new(art){animation-duration:var(--d-base);animation-timing-function:var(--ease-in-out)}
 /* заголовок сцени й лобі над дошкою, що летить (на екрані дошка під ним), і не летить: старий зникає одразу, як решта
    старого екрана, новий стоїть на місці з першого кадру */
 .is-vt::view-transition-group(hero-t),.is-vt::view-transition-group(band-t){z-index:2}
 .is-vt::view-transition-old(hero-t),.is-vt::view-transition-old(band-t){animation:none;opacity:0}
 .is-vt::view-transition-new(hero-t),.is-vt::view-transition-new(band-t){animation:none}
-/* край старого знімка, де арт різав дошку, розмитий (маска статична, рухається лише opacity) */
-.is-vt::view-transition-old(art){mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent),
-  linear-gradient(transparent,#000 8%,#000 92%,transparent);mask-composite:intersect}
 /* хто є лише на одному з двох екранів, з’являється чи гасне на місці, коротко */
 .is-vt::view-transition-old(*):only-child,.is-vt::view-transition-new(*):only-child{animation-duration:var(--d-base)}
 /* телефон: пігулка живої гри на місці «←» лише крапкою (стан і хвилини в доці під пальцем, скрінрідер чує стан і тут) */

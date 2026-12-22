@@ -56,10 +56,10 @@ else {
     const entry = await import('./invite.ts').catch(() => null);
     if (!entry) retry();
     else {
-      const release = entry.invite(root, info, async (me, until) => {
+      const release = entry.invite(root, info, async (me, since) => {
         (window as Window & { kbJoin?: (id: string) => void }).kbJoin?.(info.id);
         const mount = await app;
-        if (mount) await mount(me, until, release);
+        if (mount) await mount(me, since, release);
         else { release(); retry(); }
       });
       const hints = document.querySelector<HTMLTemplateElement>('#kb-game');

@@ -182,6 +182,7 @@ function unfold({ li, box: b }: Seat) {
   const s = seatOf(li), c = chipOf(b), size = { width: `${c.w}px`, height: `${c.h}px` };
   s.animate([{ ...size, translate: `${c.dx}px ${c.dy}px`, easing: SOFT }, { translate: '0 0' }], { duration: OPEN, delay: FLIGHT, fill: 'backwards' });
   s.animate([{ opacity: 0 }, { opacity: 0 }], { duration: FLIGHT, pseudoElement: '::before' });
+  s.animate([{ outlineColor: 'transparent' }, { outlineColor: 'transparent' }], FLIGHT);
   say(li, FLIGHT + 60);
 }
 const FLIGHT = 280;

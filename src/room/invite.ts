@@ -10,7 +10,7 @@ import type { GameId } from '../games/meta.ts';
 declare const __DOOR__: string;
 
 type Info = { code: string; present: RoomBoot['present']; pick: GameId | null; game: { id: GameId; since: number } | null };
-type Join = (me: Profile, until: number) => Promise<void>;
+type Join = (me: Profile, since: number) => Promise<void>;
 function avatar(el: HTMLElement, a: Avatar) {
   el.dataset.c = String(a.c);
   el.dataset.shape = a.s;
@@ -33,6 +33,7 @@ export function invite(root: HTMLElement, { code, present, pick, game }: Info, j
   const p: ProfileUpdate = stored() ?? { name: '', avatar: roll() };
   const [first, last] = S.here(present.length, present[0]?.name ?? '');
   $('#door-t').replaceChildren(first, document.createElement('br'), last);
+  $('#door-t').classList.toggle('is-long', first.length > 9);
   $('.door__room').textContent = S.roomAria(code);
   const live = $('.door__live');
   let tick: ReturnType<typeof setTimeout> | undefined;
@@ -50,7 +51,13 @@ export function invite(root: HTMLElement, { code, present, pick, game }: Info, j
     b.textContent = S.title(pick);
     live.replaceChildren(b);
   } else live.remove();
-  if (pick) $(`.switch[data-game="${pick}"]`)?.classList.add('is-on');
+  if (pick) {
+    const tile = $(`.switch[data-game="${pick}"]`);
+    tile?.classList.add('is-on');
+    door.dataset.game = pick;   // стіл дверей це стіл обраної гри: синя плита Кодових імен чи карти решти
+    const art = pick !== 'codenames' && tile?.firstElementChild?.cloneNode(true);
+    if (art) $('.ring > .art-cn').replaceWith(art);
+  }
   party.setAttribute('aria-label', S.inRoom(present.length));
   player.remove();
   function add(name: string, a: Avatar, host = false) {
@@ -107,23 +114,19 @@ export function invite(root: HTMLElement, { code, present, pick, game }: Info, j
   async function enter() {
     const name = cleanText(input.value);
     if (!name || go.hasAttribute('aria-busy')) return;
-    const move = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const until = performance.now() + (move ? 600 : 0);
+    const since = performance.now();
     go.setAttribute('aria-busy', 'true');
     input.readOnly = true;
     $('.door__msg').textContent = '';
-    const seat = move ? add(name, p.avatar) : null;
-    seat?.classList.add('player--me');
-    if (move) door.classList.add('is-landing');
+    door.classList.add('is-landing');
     try {
       const me = await saveProfile({ name, avatar: p.avatar });
       store({ name: me.name, avatar: me.avatar });
-      await join(me, until);
+      await join(me, since);
     } catch {
       go.removeAttribute('aria-busy');
       input.readOnly = false;
       door.classList.remove('is-landing');
-      seat?.remove();
       $('.door__msg').textContent = S.saveFailed;
     }
   }
