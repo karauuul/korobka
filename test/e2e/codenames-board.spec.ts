@@ -120,6 +120,36 @@ for (const [width, height] of [[360, 560], [360, 640], [390, 664], [390, 844]] a
   });
 }
 
+// Планшет: плашка ходу посередині шапки не лягає на профіль із роллю
+for (const [width, height] of [[768, 1024], [1024, 768]] as const) {
+  test(`плашка ходу й профіль ${width}x${height} не накладаються`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    const page = await ctx.newPage();
+    for (const f of ['guess-rival', 'clue-captain']) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.tile');
+      await page.evaluate(() => document.fonts.ready);
+      // найдовші написи разом: у профілі «Помаранчеві · підказуєш», у плашці (у стенді ходять сині) теж вони
+      await page.locator('.turn').evaluate((t) => { t.textContent = 'Хід помаранчевих'; });
+      // 56 px: кнопка звуку з відступом, якої в шапці стенда нема
+      const gap = await page.evaluate(() => Math.min(...[...document.querySelectorAll('.bar button')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.left > innerWidth / 2).map((r) => r.left)) - document.querySelector('.turn')!.getBoundingClientRect().right);
+      expect(gap, f).toBeGreaterThanOrEqual(56);
+    }
+    await ctx.close();
+  });
+}
+
+// «Хто я?»: найдовший нік на сцені цілий і на найвужчому телефоні
+test('«Хто я?» 360x640: нік на 12 літер на сцені цілий', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/whoami/fixture.html?f=play-nick`);
+  await page.waitForSelector('.wh-card.is-stage .wh-nick');
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.locator('.wh-card.is-stage .wh-nick').evaluate((n) => [n.textContent, n.scrollWidth - n.clientWidth])).toEqual(['Максиміліана', 0]);
+  await ctx.close();
+});
+
 // Повна кімната посеред партії (#29): на 768–1279 склад команд над полем переноситься, а не ховає тих, хто не влазить;
 // на 1280 рейки вужчі, і в доці «ще 2» не налазить на «Завершити хід»
 for (const [width, height] of [[768, 1024], [1024, 768], [1280, 800], [1440, 900]] as const) {
