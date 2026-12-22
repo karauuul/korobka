@@ -143,7 +143,7 @@ export default defineConfig({
           groups: [
             {
               name: 'shared',
-              test: /(\/src\/(shared\/(avatar|audio|glyph|hidden|keys|me|motion|fly|text|rules\.ts|strings\/)|games\/meta\.ts)|vite\/(preload-helper|modulepreload-polyfill))/,
+              test: /(\/src\/(shared\/(avatar|audio|glyph|hidden|keys|me|motion|press|fly|text|rules\.ts|strings\/)|games\/meta\.ts)|vite\/(preload-helper|modulepreload-polyfill))/,
               priority: 10,
             },
           ],

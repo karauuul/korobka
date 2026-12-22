@@ -397,7 +397,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .cn-board{--tile-cap:18px;position:relative;isolation:isolate;container-type:inline-size;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:var(--board-gap)}
 /* плитка: лице над гранню. Обидва шари псевдоелементами під вмістом (грань ::before, лице ::after), коробка кнопки містить і грань */
 .tile{--t-tile:clamp(9px,calc(((100cqi - 4 * var(--board-gap)) / 5 - 2 * (var(--tile-pad) + 1px)) / var(--max-em-d,var(--max-em))),var(--tile-cap));
-  --th:var(--tile-edge-h);--f:var(--cn-cl);--e:var(--cn-cl-e);--ms:12px;--mi:12px;--pi:8px;
+  --th:var(--tile-edge-h);--edge:calc(var(--th) - 1px);--face:::after,.tile__w,.k-mark,.tile__pin;--f:var(--cn-cl);--e:var(--cn-cl-e);--ms:12px;--mi:12px;--pi:8px;
   position:relative;isolation:isolate;display:grid;place-items:center;min-width:0;padding:0 var(--tile-pad) var(--th);border-radius:var(--r-tile);
   font:600 var(--t-tile)/1 var(--font-display);letter-spacing:.02em;text-transform:uppercase;color:#fff;cursor:pointer;
   transition:transform var(--d-fast) var(--ease-spring)}
@@ -408,9 +408,6 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .tile__w{white-space:nowrap;hyphens:none;overflow-wrap:normal;word-break:keep-all}
 .tile[aria-disabled=true]{cursor:default}
 @media (hover:hover){.tile:not([aria-disabled=true]):not(.is-mine):hover{transform:translateY(-2px)}}
-/* натиск: лице й слово тиснуться в грань на 2 px, грань і тінь лишаються на столі (не вся плитка провалюється) */
-.tile::after,.tile__w{transition:translate var(--d-press) var(--ease-out)}
-.tile:not([aria-disabled=true]):active::after,.tile:not([aria-disabled=true]):active>.tile__w{translate:0 2px}
 /* ключ того, хто підказує (і всім після кінця): своє й чуже повним кольором з гранню, нейтральне як закрита, чорна з рамкою */
 .tile.k-a{--f:var(--team-a);--e:var(--ta-edge);color:var(--on-team-a)}
 .tile.k-b{--f:var(--team-b);--e:var(--tb-edge);color:var(--on-team-b)}
@@ -702,7 +699,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .app[data-game="codenames"] .res__cta{padding:0}
   .app[data-game="codenames"] .res__next{margin-bottom:8px}
   .app[data-game="codenames"] .res__game{height:42px}
-  .app[data-game="codenames"] .res__game:is(:active,[aria-pressed="true"]){height:39px}
+  .app[data-game="codenames"] .res__game:is([data-down],[aria-pressed="true"]){height:39px}
   .app[data-game="codenames"] .res__cta .btn--primary{min-width:0}
   .app[data-game="codenames"] .res__socks{--w:104px;gap:0}
   .app[data-game="codenames"] .res__sock+.res__sock{margin-left:min(4px,(var(--w) - var(--n)*22px)/(var(--n) - 1))}
@@ -721,7 +718,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .app[data-game="codenames"] .res__foot{padding-block:10px 8px}
   .app[data-game="codenames"] .res__next{margin-bottom:5px}
   .app[data-game="codenames"] .res__game{height:36px}
-  .app[data-game="codenames"] .res__game:is(:active,[aria-pressed="true"]){height:33px}
+  .app[data-game="codenames"] .res__game:is([data-down],[aria-pressed="true"]){height:33px}
 }
 /* вужче за 1280 смузі бракує місця: ніки переможців лишаються скрінрідеру, склад видно в рядку команд */
 @media (min-width:1024px) and (max-width:1279px){

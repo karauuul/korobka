@@ -50,10 +50,9 @@ html.is-rules-open{overflow:hidden}
 /* вкладки: вдавлений жолоб на кольорі гри, обрана опукла клавіша */
 .rs__tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:rgb(0 0 0/.28);box-shadow:inset 0 2px 0 rgb(0 0 0/.25)}
 .rs__tabs[hidden]{display:none}
-.rs__tab{height:40px;border-radius:10px;font:600 15px/1 var(--font-body);color:rgb(243 241 236/.8);transition:background-color var(--d-fast) var(--ease-out),color var(--d-fast) var(--ease-out),transform var(--d-press) var(--ease-out)}
+.rs__tab{height:40px;border-radius:10px;font:600 15px/1 var(--font-body);color:rgb(243 241 236/.8);transition:background-color var(--d-fast) var(--ease-out),color var(--d-fast) var(--ease-out)}
 .rs__tab[aria-selected=true]{background:var(--t1);color:var(--ink);box-shadow:inset 0 -3px 0 rgb(0 0 0/.18),var(--sh-vol)}
 @media (hover:hover){.rs__tab[aria-selected=false]:hover{background:rgb(255 255 255/.08);color:var(--t1)}}
-.rs__tab:active{transform:translateY(1px)}
 .rs__tab:focus-visible{outline:2px solid var(--t1);outline-offset:2px}
 .rs__pane{display:flex;flex-direction:column;gap:20px}
 .rs__pane[hidden]{display:none}
@@ -243,10 +242,9 @@ html.is-rules-open{overflow:hidden}
 .rs__in:focus{border-color:var(--t1)}
 .rs__in::-webkit-search-cancel-button{display:none}
 .rs__topic{min-height:36px;padding:6px 12px 8px;border-radius:10px;background:var(--s2);color:var(--t1);text-align:left;font:600 14px/1.3 var(--font-body);
-  box-shadow:inset 0 -3px 0 rgb(0 0 0/.3);transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}
+  box-shadow:inset 0 -3px 0 rgb(0 0 0/.3);transition:background-color var(--d-fast) var(--ease-out)}
 .rs__now .rs__topic{background:var(--s3)}
 @media (hover:hover){.rs__topic:hover{background:var(--s3)}.rs__now .rs__topic:hover{background:color-mix(in oklab,var(--s3),#fff 6%)}}
-.rs__topic:active{transform:translateY(1px)}
 .rs__faq{display:flex;flex-direction:column;gap:6px}
 .rs__q{border-radius:var(--r-2);background:var(--s2);box-shadow:var(--up);scroll-margin-top:12px}
 .rs__q[hidden]{display:none}

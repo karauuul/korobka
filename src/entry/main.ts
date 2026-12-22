@@ -8,6 +8,7 @@ import { canVibrate, isMuted, isStill, play as sfx, setMuted, setStill, wakeOnGe
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import { A, bump, EIN, EO, pop, shake, still, T } from '../shared/motion.ts';
 import { stash } from '../shared/fly.ts';
+import { touchFeedback } from '../shared/press.ts';
 import type { Friends, HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { watchHidden } from '../shared/hidden.ts';
@@ -46,6 +47,7 @@ function openSheet(from: HTMLElement) {
 }
 
 watchHidden();
+touchFeedback();
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s)!;
 const $$ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => [...r.querySelectorAll<T>(s)];

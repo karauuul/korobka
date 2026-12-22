@@ -73,9 +73,10 @@
 /* інші ігри рядком над діями: плитка кольорів гри з маніфесту (--f лице, --e грань), фішки охочих сидять на її верхньому краї, тож
    голоси висоти не міняють; багато фішок лягають внахлест */
 .res__next{display:flex;gap:10px;max-width:480px;margin:0 auto 12px}
-.res__game{flex:1 1 0;min-width:0;position:relative;height:48px;padding:0 6px;border:0;border-bottom:4px solid var(--e);border-radius:12px;background:var(--f);color:#fff;font:600 13px/1.1 var(--font-body);cursor:pointer;
+.res__game{--edge:3px;flex:1 1 0;min-width:0;position:relative;height:48px;padding:0 6px;border:0;border-bottom:4px solid var(--e);border-radius:12px;background:var(--f);color:#fff;font:600 13px/1.1 var(--font-body);cursor:pointer;
   box-shadow:inset 0 1px 0 rgb(255 255 255/.2),var(--sh-vol);transition:transform var(--d-fast) var(--ease-out)}
-.res__game:active,.res__game[aria-pressed="true"]{transform:translateY(3px);height:45px;margin-bottom:3px;border-bottom-width:1px;box-shadow:inset 0 1px 0 rgb(255 255 255/.2)}
+.res__game[aria-pressed="true"]{--edge:0px;transform:translateY(3px)}
+.res__game:is([data-down],[aria-pressed="true"]){height:45px;margin-bottom:3px;border-bottom-width:1px;box-shadow:inset 0 1px 0 rgb(255 255 255/.2)}
 .res__game[aria-pressed="true"]{outline:2px solid var(--t1);outline-offset:2px}
 .res__game:focus-visible{outline:2px solid var(--t1);outline-offset:3px}
 @media (hover:hover){.res__game:hover{background:color-mix(in oklab,var(--f) 88%,#fff)}}
@@ -162,7 +163,7 @@
   .res__w .delta{height:20px;padding:0 5px}
   .res__next{margin-bottom:10px}
   .res__game{height:44px}
-  .res__game:is(:active,[aria-pressed="true"]){height:41px}
+  .res__game:is([data-down],[aria-pressed="true"]){height:41px}
 }
 /* низький ландшафт: ігри поруч з діями, а не над ними */
 @media (max-height:500px) and (min-width:568px){

@@ -30,9 +30,8 @@
   user-select:none;-webkit-touch-callout:none}
 .dc-card.is-ready .dc-card__img{opacity:1}
 .dc-card__fail{position:absolute;inset:auto 8% 10%;padding:4px 6px;border-radius:6px;background:var(--dc-chalk);font:600 max(10px,7cqi)/1.2 var(--font-body)}
-button.dc-card{cursor:zoom-in;padding:0;transition:transform var(--d-fast) var(--ease-out)}
+button.dc-card{--edge:calc(var(--ce) - 1px);--base:::before;cursor:zoom-in;padding:0;transition:transform var(--d-fast) var(--ease-out)}
 @media (hover:hover){button.dc-card:hover{transform:translateY(-2px)}}
-button.dc-card:active{transform:translateY(1px);transition-duration:var(--d-press)}
 .dc-card--slot{margin-bottom:var(--ce);background:rgb(12 4 8/.5);border:1px solid rgb(255 181 71/.16);box-shadow:var(--sock)}
 .dc-card--slot::before{display:none}
 

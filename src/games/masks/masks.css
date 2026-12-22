@@ -204,11 +204,10 @@
 .mk-ok::after{content:"";width:14px;height:14px;background:currentColor;mask:var(--i) center/contain no-repeat}
 .mk-spot.is-up .mk-ok{top:calc(var(--sh) - var(--cw)*4/3 - 8px)}
 .mk-stage.is-choosing .mk-spot:not(.is-can){opacity:.4}
-button.mk-spot{cursor:pointer}
+button.mk-spot{--edge:2px;--face:.mk-spot__card;cursor:pointer}
 button.mk-spot .mk-spot__card{transition:transform var(--d-fast) var(--ease-out)}
 button.mk-spot .mk-card__f{outline:2px dashed var(--line-3);outline-offset:3px}
 @media (hover:hover){button.mk-spot:hover .mk-spot__card{transform:translateY(-4px)}button.mk-spot:hover .mk-card__f{outline:2.5px solid var(--acc);outline-style:solid}}
-button.mk-spot:active .mk-spot__card{transform:translateY(1px)}
 
 .mk-flies{position:absolute;inset:0;pointer-events:none;z-index:20}
 .mk-fly{position:absolute;left:-8px;top:-8px;--cs:16px;opacity:0}
@@ -231,11 +230,10 @@ button.mk-spot:active .mk-spot__card{transform:translateY(1px)}
 .mk-dock__t svg{width:28px;height:28px;flex:none}
 .mk-dock__power .mk-card{width:36px}
 .mk-fan{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;animation:mk-in 220ms var(--ease-out) both}
-.mk-fan__b{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px 8px;border-radius:12px;font:600 13px/1.1 var(--font-body);color:var(--t2);min-width:0}
+.mk-fan__b{--face:.mk-card;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px 8px;border-radius:12px;font:600 13px/1.1 var(--font-body);color:var(--t2);min-width:0}
 .mk-fan__b .mk-card{width:48px}
 .mk-fan__b span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (hover:hover){.mk-fan__b:hover{background:var(--s3);color:var(--t1)}}
-.mk-fan__b:active .mk-card{transform:translateY(1px)}
 
 .mk-res__mask{width:30px;flex:none}
 /* аркуш підсумків: маска й гаманець переможця під ніком */

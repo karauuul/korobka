@@ -1,11 +1,13 @@
 import { wakeOnGesture } from '../shared/audio.ts';
 import { drop, hold } from '../shared/fly.ts';
+import { touchFeedback } from '../shared/press.ts';
 import { isGame, type GameId } from '../games/meta.ts';
 import type { RoomBoot } from '../shared/protocol.ts';
 import { isCode } from '../shared/text.ts';
 import { S } from '../shared/strings/index.ts';
 
 declare const __BUILD__: string;
+touchFeedback();
 const root = document.getElementById('root')!;
 const wait = root.firstElementChild!;
 
