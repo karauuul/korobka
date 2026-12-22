@@ -1,11 +1,25 @@
 /* Лобі в стилі головної: світ гри за столом (room/World.tsx, scene.css), місця стоять у картонній коробці, док лежить на її лиці.
-   Розкладка й класи лобі ті самі (room.css, codenames.css), тут лише поверхні, кольори й коробка. .is-lit це лобі й підсумки (results.css): світ увімкнено; у партії цього файлу не видно. */
+   Розкладка й класи лобі ті самі (room.css, codenames.css), тут лише поверхні, кольори й коробка. .is-lit це лобі й підсумки (results.css): світ увімкнено; у партії той самий світ уночі (html.is-night). */
 
 /* ---------- світ ---------- */
-:is(.is-lit,.app--invite){--u:max(.62px,min(100vw/1440,100svh/900))}
-.rw{--su:var(--u);--hx:0;position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(var(--sky),var(--sky2));animation:rw-in .4s var(--ease-out) backwards;--fh:calc(150*var(--u))}
+:is(.is-lit,.app--play,.app--invite){--u:max(.62px,min(100vw/1440,100svh/900))}
+.rw{--su:var(--u);--hx:0;position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:var(--night);animation:rw-in .4s var(--ease-out) backwards;--fh:calc(150*var(--u))}
 @keyframes rw-in{from{opacity:0}}
 .rw .tw{display:none}
+/* ніч: небо гасне, сцена під темним шаром кольору гри; з кінцем партії він сходить, і світ світлішає на місці. Донизу шар суцільний:
+   доки, липкі смуги й тло сторінки під панеллю Safari того самого --night, тож швів немає */
+.rw::before,.rw::after{content:"";position:absolute;inset:0;transition:opacity .7s var(--ease-out)}
+.rw::before{background:linear-gradient(var(--sky),var(--sky2))}
+.rw::after{--v:color-mix(in srgb,var(--night) 78%,transparent);background:linear-gradient(var(--v) 62%,var(--night) 86%);opacity:0}
+@media (max-width:767px),(max-height:520px){.rw::after{background:linear-gradient(var(--v) 30%,var(--night) 74%)}}
+.is-night .rw::before{opacity:.25}
+.is-night .rw::after{opacity:1}
+.rw .disc{transition:transform .7s var(--ease-out),opacity .7s var(--ease-out)}
+.is-night .rw .disc{opacity:.45}
+.is-night .rw *{animation-play-state:paused}
+:root{--night:color-mix(in oklab,var(--hue,#000) 24%,#08070d)}
+:root.is-night{--bg:var(--night);--s1:color-mix(in oklab,var(--hue) 27%,#0d0c13);--s2:color-mix(in oklab,var(--hue) 32%,#14131b);--s3:color-mix(in oklab,var(--hue) 38%,#1f1e28);--t2:#bcb9c8;--t3:#a09dad}
+.app--play{isolation:isolate}
 .app--launch[data-game="codenames"] .rw{--hx:150}
 .app--launch:not([data-game="codenames"]) .rw{--hx:330}
 /* шпигун стоїть за полем: в em поля (room-kit.css .art-cn), тож не відривається від нього на жодному екрані */

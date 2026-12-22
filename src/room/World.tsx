@@ -1,20 +1,25 @@
 // Лобі стоїть у світі своєї гри, а місця у картонній коробці, як на головній: той самий малюнок (games/scene.ts, shared/carton.ts),
-// лише розміри тут дає CSS (styles/box.css). У партії світу немає: стіл лишається спокійним. З кінцем партії світ вмикається за столом.
+// лише розміри тут дає CSS (styles/box.css). У партії той самий світ уночі: небо й шари майже в темряві, стіл читається першим.
+// З кінцем партії світло вмикається.
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { GameId } from '../games/meta.ts';
 import { drawHero, drawWorld, sceneOf } from '../games/scene.ts';
 import { off } from '../shared/motion.ts';
 import { boxUp } from './box.ts';
 
-/** Небо й шари світу на весь екран під лобі; колір рядка стану телефону такий самий. */
-export function World({ game }: { game: GameId }) {
+/** Небо й шари світу на весь екран; колір рядка стану телефону такий самий. night: іде партія (палітра html.is-night, її бачать і чат, і діалоги). */
+export function World({ game, night }: { game: GameId; night: boolean }) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    const { world } = sceneOf(game), meta = document.querySelector<HTMLMetaElement>('meta[name=theme-color]');
-    ref.current!.innerHTML = drawWorld(world);
-    if (meta) meta.content = world.sky[0];
-    return () => { if (meta) meta.content = '#0b0b0f'; };
+    ref.current!.innerHTML = drawWorld(sceneOf(game).world);
   }, [game]);
+  useLayoutEffect(() => {
+    const { world } = sceneOf(game), root = document.documentElement, meta = document.querySelector<HTMLMetaElement>('meta[name=theme-color]');
+    root.classList.toggle('is-night', night);
+    root.style.setProperty('--hue', world.night ?? world.on);
+    if (meta) meta.content = night ? getComputedStyle(root).backgroundColor : world.sky[0];
+    return () => { root.classList.remove('is-night'); if (meta) meta.content = '#0b0b0f'; };
+  }, [game, night]);
   return <i className="rw" aria-hidden="true" ref={ref} />;
 }
 

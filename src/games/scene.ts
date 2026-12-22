@@ -19,6 +19,8 @@ export type World = {
   /** Текст на небі й підкладка обраної гри на клапані. */
   fg: string; on: string;
   disc: [string, string, string];
+  /** Відтінок ночі під час партії, якщо on для неї затемний (styles/box.css, --hue). */
+  night?: string;
   /** Знак лого, якщо звичайний помаранчевий губиться на небі. */
   sun?: string;
   layers: () => Layer[];
