@@ -177,7 +177,7 @@
 /* вечір картинкою: у тому ж ряду, без кольору гри */
 .res__eve{--f:var(--s3);--g:#0e0e14;flex:0 0 48px;padding:0;display:grid;place-items:center;color:var(--t1)}
 .res__eve .i{--s:20px}
-.pm.evc{--w:min(400px,calc(100vw - 32px),calc((100dvh - 132px) * .8));width:calc(var(--w) + 34px);padding:16px;gap:16px;justify-items:center}
+.pm.evc{--w:min(480px,calc(100vw - 32px),calc((100dvh - 132px) * .8));width:calc(var(--w) + 34px);padding:16px;gap:16px;justify-items:center}
 .evc>*{width:var(--w)}
 .evc canvas{display:block;height:auto;border-radius:14px}
 @media (max-width:767px){.pm.evc{width:auto}}
@@ -416,6 +416,7 @@
 @media (min-width:1024px){
   .app[data-game="codenames"] .res.is-none .res__win{display:none}   /* гравці стоять у рейках обабіч поля */
   html.chat-side .app.is-over:not([data-game="codenames"]):has(.res.is-none){--res-h:var(--none-h,178px)}
+  @container res (max-width:760px){.res.is-slim .res__win:is([data-n="2"],[data-n="3"]){--k:1}}   /* двоє в стовпчик лежачими, а не двома смужками */
   @container res (max-width:760px){.res.is-none .res__in{grid-template:"top foot" auto "win win" minmax(0,1fr)/minmax(0,1fr) 320px}}
 }
 @media (min-width:1024px) and (max-width:1199px){html.chat-side .app{--none-h:212px}}

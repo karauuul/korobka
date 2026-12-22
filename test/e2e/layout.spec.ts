@@ -10,7 +10,7 @@ test.afterEach(closeContexts);
 
 const NAMES = ['Іван', 'Оля', 'Марко', 'Наталія-Вікторія', 'Денис', 'Катя', 'Христофор', 'Святослав'];
 const TITLE = { codenames: /Кодові імена/, whoami: /Хто я\?/, masks: /Бал масок/, detective: /Змовник/ } as const;
-// свій IP на кожну кімнату: ліміт 10 нових кімнат з адреси інакше ловить інші спеки того ж прогону
+// свій IP на кожну кімнату й гостя: ліміт 10 нових кімнат і 60 профілів з адреси за хвилину інакше ловить інші спеки того ж прогону
 let ip = 0;
 
 /** Кімната на n гравців: той, хто керує, на viewport, решта на 390; обрана гра. */
@@ -22,7 +22,7 @@ async function table(browser: Browser, n: number, game: keyof typeof TITLE, view
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   const guests: Page[] = [];
   for (let i = 1; i < n; i++) {
-    const g = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    const g = await (await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { 'x-real-ip': `10.89.1.${++ip}` } })).newPage();
     await g.goto(host.url());
     await g.fill('#nick', NAMES[i]);
     await g.getByRole('button', { name: 'Увійти' }).click();
@@ -34,6 +34,36 @@ async function table(browser: Browser, n: number, game: keyof typeof TITLE, view
   return { host, guests };
 }
 const scroll = (p: Page) => p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+
+// Одна сітка всього сайту: знак, перший блок і ширина не стрибають між головною, запрошенням, лобі й столом (рев’ю 22.12: лобі 2000, столи 1360)
+test('каркас: знак і краї змісту на тих самих місцях на 2000 і 1440; на 360 код не під чатом, назви ігор у виборі над обкладинкою', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const { host, guests } = await table(browser, 4, 'codenames', { width: 2000, height: 990 });
+  const url = host.url(), door = await (await browser.newContext({ viewport: { width: 2000, height: 990 } })).newPage(), home = await host.context().newPage();
+  await door.goto(url);
+  await home.goto('/');
+  await host.locator('.launch').waitFor();
+  const logo = (p: Page) => p.locator('.logo').first().evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; });
+  const span = (p: Page) => p.evaluate(() => { const l = document.querySelector('.logo')!.getBoundingClientRect().left; return Math.round(innerWidth - 2 * l); });
+  for (const [width, height] of [[2000, 990], [1440, 900]]) {
+    for (const p of [host, door, home]) await p.setViewportSize({ width, height });
+    await expect.poll(() => logo(door), `запрошення ${width}`).toEqual(await logo(home));
+    await expect.poll(() => logo(host), `лобі ${width}`).toEqual(await logo(home));
+    expect((await host.locator('.launch').boundingBox())!.width, `лобі ${width}`).toBeCloseTo(await span(home), -1);
+  }
+  await host.setViewportSize({ width: 360, height: 640 });
+  await expect.poll(async () => { const a = (await host.locator('.mbar .invite').boundingBox())!, b = (await host.locator('.chat-btn').boundingBox())!; return a.x + a.width <= b.x; }).toBe(true);
+  // поле лежить під налаштуваннями, а не на них
+  expect(await host.evaluate(() => document.querySelector('.band')!.getBoundingClientRect().bottom <= document.querySelector('.band__art .board')!.getBoundingClientRect().top + 1)).toBe(true);
+  await host.locator('.gpick').first().click();
+  for (const top of await host.locator('.gpick__l .switch').evaluateAll((l) => l.map((e) => e.querySelector('.switch__l')!.getBoundingClientRect().top - e.getBoundingClientRect().top))) expect(top).toBeLessThan(4);
+  await host.keyboard.press('Escape');
+  await host.setViewportSize({ width: 2000, height: 990 });
+  await host.getByRole('button', { name: 'Почати' }).click();
+  await expect(host.locator('.cn-board .tile')).toHaveCount(25);
+  await expect.poll(() => host.locator('.app>*').evaluateAll((l) => Math.round(Math.max(...l.map((e) => e.getBoundingClientRect().width))))).toBeGreaterThan(1900);
+  expect(guests.length).toBe(3);
+});
 
 test('«Хто я?» на 6: на 1024×768 голоси у вікні; на телефоні «← Кімната» з підписом', async ({ browser }) => {
   test.setTimeout(90_000);
@@ -127,7 +157,7 @@ test('тісний телефон: док Змовника вміщає дії, 
   await expect(dc.host.locator('.dc-lobby .gpick'), 'зі Змовника можна змінити гру, як з інших лобі').toBeVisible();
   expect(await spill(dc.host, '.dc-lobby .dock .btn--more')).toBe(false);
   for (let i = 1; i < 4; i++) {
-    const g = await (await browser.newContext({ viewport: { width: 320, height: 640 } })).newPage();
+    const g = await (await browser.newContext({ viewport: { width: 320, height: 640 }, extraHTTPHeaders: { 'x-real-ip': `10.89.1.${++ip}` } })).newPage();
     await g.goto(dc.host.url()); await g.fill('#nick', NAMES[i]); await g.getByRole('button', { name: 'Увійти' }).click();
     await expect(g.locator('.play main')).toBeVisible();
     dc.guests.push(g);

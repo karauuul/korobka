@@ -304,7 +304,7 @@
 .switch>*{--pd:clamp(12px,6cqw,20px);--fs:clamp(15px,min(8.2cqw,12cqh),28px);--ln:1}
 @container (max-width:158px){.switch>*{--ln:2;--uw:.6cqw}}
 .switch>.cov{--ct:calc(var(--pd) + var(--fs)*1.08*var(--ln) + 32px);--u:min(calc((100cqh - var(--ct))/138),var(--uw,.445cqw))}
-.switch__l{display:flex;flex-direction:column;gap:8px;padding:var(--pd) var(--pd) 0}
+.switch__l{position:absolute;inset:0 0 auto;display:flex;flex-direction:column;gap:8px;padding:var(--pd) var(--pd) 0}
 .switch__l b{font:600 var(--fs)/1.08 var(--font-display);letter-spacing:-.03em}
 .switch__l span{font:500 13px/1 var(--font-body);color:rgb(255 255 255/.72);white-space:nowrap}
 @media (hover:hover){button.switch:hover .cov{translate:0 -6px}}

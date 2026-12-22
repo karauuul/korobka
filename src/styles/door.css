@@ -8,6 +8,7 @@
 .door__title{font:600 var(--fs-hero)/1 var(--font-display);letter-spacing:var(--ls-hero);margin-left:-3px;overflow-wrap:anywhere}
 .door__title.is-long{font-size:min(var(--fs-hero),56px)}   /* «Одинадцятеро» не рветься посеред слова */
 @media (min-width:1600px) and (min-height:860px){.door{grid-template-columns:minmax(0,640px) minmax(0,1fr)}.door__title{font-size:88px}.door__title.is-long{font-size:64px}}
+@media (min-width:1024px) and (max-width:1199px){.door{grid-template-columns:minmax(0,400px) minmax(0,1fr)}.door__title.is-long{font-size:44px}}   /* ширше стіл: дванадцятеро з ніками не налазять */
 .door__v{display:contents}
 .door__cta{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:40px}
 .door__cta .btn--primary{padding:0 28px 0 36px;gap:12px}
@@ -57,7 +58,7 @@
 .door__party .player:nth-child(1){--k:0} .door__party .player:nth-child(2){--k:2} .door__party .player:nth-child(3){--k:10} .door__party .player:nth-child(4){--k:4}
 .door__party .player:nth-child(5){--k:1} .door__party .player:nth-child(6){--k:9} .door__party .player:nth-child(7){--k:5} .door__party .player:nth-child(8){--k:11}
 .door__party .player:nth-child(9){--k:3} .door__party .player:nth-child(10){--k:8} .door__party .player:nth-child(11){--k:6} .door__party .player:nth-child(n+12){display:none}
-.door__party .player__n{margin-top:8px;height:20px;display:flex;align-items:center;gap:6px;font:600 15px/1 var(--font-body);white-space:nowrap}
+.door__party .player__n{margin-top:min(8px,.8em);height:min(20px,3em);display:flex;align-items:center;gap:6px;font:600 clamp(11px,2.1em,15px)/1 var(--font-body);white-space:nowrap}
 .door__party .player__n{translate:calc(max(0px,50% - var(--cx)) + min(0px,100cqw - var(--cx) - 50%))}
 /* вузька сцена: четверо друзів з ніками, більша компанія лише фішками (ніки лягли б один на одного), скрінрідер читає всіх */
 @media (max-width:1023px){.door__party:has(>:nth-child(5)) .player__n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
