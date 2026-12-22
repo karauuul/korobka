@@ -155,6 +155,13 @@
 .res__cta{display:flex;align-items:stretch;gap:10px;padding-bottom:4px}
 .res__cta .btn{--h:56px;min-width:0}
 .res__cta .btn--secondary{flex:none;padding:0 16px;border-radius:16px}
+.res__cta .fr-b{padding:0!important;width:48px}
+.res__cta .fr-b .i{--s:22px}
+/* поруч з кнопкою друзів місця менше: гнізда стають під «Ще раз» */
+@media (max-width:480px),(min-width:1024px) and (max-width:1200px){
+  .res.res .res__cta .fr-b~.res__again{flex-direction:column;gap:4px;font-size:17px;line-height:1}
+  .res.res .res__cta .fr-b~.res__again .i-play{display:none}
+}
 .res__again{flex:1;gap:4px 12px;font-size:20px}
 .res__go{display:inline-flex;align-items:center;gap:10px;white-space:nowrap}
 .res__hold{flex:1;height:56px;justify-content:flex-start;padding:0 8px 0 0}
@@ -167,9 +174,9 @@
 .res__next{display:flex;gap:8px;margin:0 0 12px}
 .res__game{--edge:4px;flex:1 1 0;min-width:0;position:relative;isolation:isolate;height:var(--gh,88px);padding:10px 12px;border:0;border-bottom:5px solid var(--g);border-radius:16px;container-type:size;background:var(--f);
   color:#fff;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 rgb(255 255 255/.2),var(--sh-vol);transition:transform var(--d-fast) var(--ease-out)}
-.res__gt{position:absolute;left:10px;right:4px;top:9px;font:600 min(14px,calc((100cqw - 14px)/6.6))/1.12 var(--font-body);letter-spacing:-.01em}
+.res__gt{position:absolute;left:10px;right:4px;top:9px;font:600 min(13px,calc((100cqw + 10px)/5.2))/1.12 var(--font-body);letter-spacing:-.01em}
 .res__film{position:absolute;z-index:-1;inset:0;overflow:hidden;border-radius:16px 16px 12px 12px}
-.res__game .cov{--ct:32px;--u:min(calc((100cqh - var(--ct))/132),.445cqw)}
+.res__game .cov{--ct:39px;--u:min(calc((100cqh - var(--ct))/132),.445cqw)}
 @media (hover:hover){.res__game:hover .cov{translate:0 -4px}}
 .res__game[aria-pressed="true"]{--edge:0px;transform:translateY(4px)}
 .res__game:is([data-down],[aria-pressed="true"]){height:calc(var(--gh,88px) - 4px);margin-bottom:4px;border-bottom-width:1px;box-shadow:inset 0 1px 0 rgb(255 255 255/.2)}

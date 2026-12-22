@@ -644,7 +644,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       clock.after(GRACE + 50, () => { try { lapse(r, c.user); broadcast(r); } catch { log('lapse_error'); } });
       if (c.user === r.ownerId) clock.after(hostGrace + 50, () => broadcast(r));
     });
-    send(ws, { t: 'welcome', me, build, now, ...(db.pendingOf(me.id) ? { pending: true as const } : {}) });
+    send(ws, { t: 'welcome', me, build, now, ...(db.pendingOf(me.id) ? { pending: true as const } : {}), ...(db.isAccount(me.id) ? { acct: true as const } : {}) });
     if (home !== 'signals') send(ws, { t: 'chat.history', lines: r.chat });   // і на перепідключення: заміна списку
     if (!home) send(ws, statusAll(r));
     if (!home && r.want.key && r.want.key === wantKey(r)) send(ws, wantMsg(r));
@@ -737,6 +737,11 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     if (r && hostOf(r, clock.now()) === by) for (const c of r.clients) if (c.home && c.user !== by) send(c.ws, { t: 'gather' });
   }
 
+  /** Дружба змінилась з іншого боку: столи цієї людини питають друзів знову (головна дізнається з boot). */
+  function befriended(user: UserId) {
+    for (const r of live.values()) for (const c of r.clients) if (!c.home && c.user === user) send(c.ws, { t: 'friends' });
+  }
+
   /** Створення кімнати (POST /api/rooms) годинником кімнат: новий id і вільний код; null, якщо 50 кодів поспіль зайняті. */
   function create(owner: UserId, pick: GameId): { id: string; code: string } | null {
     const now = clock.now();
@@ -815,7 +820,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       for (const c of r.clients) if (c.user === from) {
         c.user = to; c.sent = '';
         if (c.write) c.write = writer();
-        if (me) send(c.ws, { t: 'welcome', me, build, now: clock.now() });
+        if (me) send(c.ws, { t: 'welcome', me, build, now: clock.now(), acct: true });
         if (!c.home) send(c.ws, statusAll(r));   // новий me: свій статус клієнт відфільтрує й поставить знову
       }
       if (r.chat.some((l) => l.by === to)) for (const c of r.clients) if (c.home !== 'signals') send(c.ws, { t: 'chat.history', lines: r.chat });
@@ -893,5 +898,5 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
   }
 
-  return { connect, profile, profileChanged, peek, leave, manage, gather, create, find, present, visit, merge, stop, sweep, live };
+  return { connect, profile, profileChanged, peek, leave, manage, gather, befriended, create, find, present, visit, merge, stop, sweep, live };
 }

@@ -15,6 +15,7 @@ import { Av, Cover, Nick, cls, paint, useMedia, who, vtAv } from './ui.tsx';
 import { AGAIN, sendWant, useWant, type Vote } from './chat.ts';
 import { PLAYABLE } from './games.ts';
 import { Evening } from './Evening.tsx';
+import { Friends } from './Friends.tsx';
 import { Rail } from './Throw.tsx';
 import { Carton, Hero } from './World.tsx';
 import { victory } from './victory.ts';
@@ -218,6 +219,7 @@ function Sheet(p: ResultsProps) {
               ? <>
                   {/* місця ті самі, що в доці гри: другорядна ліворуч, головна праворуч */}
                   <button className="btn btn--secondary btn--lg" type="button" onClick={p.back.onClick}>{p.back.label}</button>
+                  <Friends room={room} className="btn btn--secondary btn--lg btn--icon" />
                   <button className={cls('btn btn--primary btn--lg res__again', guests.length > 0 && wants.length === guests.length && 'is-all')} type="button" onClick={p.again.onClick}
                     aria-describedby={guests.length ? `${p.id}-want` : undefined}>
                     <span className="res__go"><i className="i i-play" />{p.again.label}</span>
@@ -229,6 +231,7 @@ function Sheet(p: ResultsProps) {
                 </>
               : <>
                   {host && <span className="hold res__hold"><span className="av-wrap"><Av a={host.avatar} /><span className="host" aria-hidden="true"><i className="i i-crown" /></span></span><span className="hold__t">{S.resDecides(host.name)}</span></span>}
+                  <Friends room={room} className="btn btn--secondary btn--lg btn--icon" />
                   {guests.includes(me) && <button className={cls('btn btn--primary btn--lg res__want', mine === AGAIN && 'is-on')} type="button" aria-pressed={mine === AGAIN} onClick={() => vote(AGAIN)}>{S.resWant}</button>}
                 </>}
           </div>

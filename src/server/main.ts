@@ -524,6 +524,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       } else if (p === '/api/friends/accept') ok = !!db.acceptFriend(me, other, now);
       else if (p === '/api/friends/drop') ok = !!db.dropFriend(me, other);
       else return json(res, 404, { error: 'not_found' });
+      if (ok) hub.befriended(other);
       return ok ? json(res, 200, friendsOf(me)) : json(res, 409, { error: 'conflict' });
     }
     if (req.method === 'POST' && p === '/api/rooms') return createRoom(req, res);

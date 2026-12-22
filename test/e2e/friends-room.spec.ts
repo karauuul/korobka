@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+import { openDb } from '../../src/server/db.ts';
+import { S } from '../../src/shared/strings/index.ts';
+import { fakeGoogle } from '../fake-google.ts';
+import { enter, makeRoom, person, remote, world } from './journeys-kit.ts';
+import { closeContexts } from './support.ts';
+
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
+
+test('друзі одразу після партії: «+» у підсумках, запит приходить наживо, «Прийняти», у гостя кнопки немає', async ({ browser }) => {
+  const fg = await fakeGoogle(), w = await world({ google: fg.conf });
+  const h = await person(browser, w, 'Соломія', true), o = await person(browser, w, 'Оля'), g = await person(browser, w, 'Гість');
+  const db = openDb(w.dataDir);
+  db.setGoogle('sub-h', h.id);
+  db.setGoogle('sub-o', o.id);
+  db.close();
+  const id = await makeRoom(w, h, 'whoami');
+  for (const p of [h, o, g]) await enter(w, p, id);
+  await remote(w, h, id);
+  await h.remote!.until((x) => x.members.length === 3, 'усі');
+  const btn = (p: typeof h) => p.page.locator('dialog.res .fr-b');
+  await expect(h.page.locator('.fr-b')).toHaveCount(0);   // ще не грали разом
+  await h.remote!.must({ type: 'start' });
+  await h.remote!.must({ type: 'endGame' });
+
+  // кнопка нічого не витискає з «Ще раз»
+  await expect(btn(h)).toBeVisible();
+  for (const [width, height] of [[320, 568], [375, 667], [844, 390], [1024, 768], [390, 844]]) {
+    await h.page.setViewportSize({ width, height });
+    expect(await h.page.locator('.res__again').evaluate((e) => {
+      const b = e.getBoundingClientRect();
+      return [...e.children].filter((c) => !c.classList.contains('sr-only')).every((c) => { const r = c.getBoundingClientRect(); return r.left >= b.left && r.right <= b.right; });
+    }), `${width}x${height}`).toBe(true);
+  }
+  await btn(h).click();
+  const dh = h.page.getByRole('dialog', { name: S.friends });
+  await expect(dh.locator('.pm__row')).toHaveCount(1);   // гостя без акаунта в списку немає
+  await expect(btn(o)).toBeVisible();
+  await expect(btn(o).locator('.fr-b__n')).toHaveCount(0);
+  await dh.getByRole('button', { name: S.addFriend('Оля') }).click();
+  await expect(dh.locator('.pm__row')).toContainText(S.asked);
+
+  await h.page.keyboard.press('Escape');
+  await expect(btn(h)).toHaveCount(0);   // додавати більше нікого
+  await expect(btn(o).locator('.fr-b__n')).toHaveText('1');
+  await btn(o).click();
+  await o.page.getByRole('dialog', { name: S.friends }).getByRole('button', { name: S.accept }).click();
+  await expect(o.page.locator('.fr-d').getByRole('img', { name: S.friends })).toBeVisible();
+  await o.page.keyboard.press('Escape');
+  await expect(o.page.locator('.fr-b')).toHaveCount(0);   // додавати більше нікого
+  await expect(g.page.locator('dialog.res')).toBeVisible();
+  await expect(g.page.locator('.fr-b')).toHaveCount(0);
+  expect([...h.errors, ...o.errors, ...g.errors]).toEqual([]);
+  await w.close();
+  await fg.close();
+});
