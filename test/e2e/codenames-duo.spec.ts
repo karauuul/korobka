@@ -50,8 +50,15 @@ test('удвох: перемога, поразка, перезавантажен
     await ivan.page.getByRole('button', { name: 'Почати' }).click();
     await expect.poll(() => st().phase).toBe('clue');
     await start();
-    // телефон без прокрутки
-    expect(await olia.page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+    // телефон: дошка, підказка й дії цілком на екрані й не лягають одне на одне, від 390×844 до 375×553
+    for (const [width, height] of [[360, 640], [375, 553], [390, 844]]) {
+      await olia.page.setViewportSize({ width, height });
+      for (const x of ['.cn-board .tile:nth-of-type(25)', '.m-clue']) await expect(olia.page.locator(x)).toBeInViewport({ ratio: 1 });
+      const [board, dock] = await Promise.all(['.cn-board', '.duo-dock'].map((x) => olia.page.locator(x).boundingBox()));
+      expect(board!.y + board!.height).toBeLessThanOrEqual(dock!.y);
+      expect(dock!.y + dock!.height).toBeLessThanOrEqual(height);
+      if (process.env.SHOT) await olia.page.screenshot({ path: `${process.env.SHOT}/fit-${width}.png` });
+    }
     // у кожного свій ключ на екрані: 9 агентів і 3 чорні
     for (const p of all) { await expect(p.page.locator('.cn-board .tile.k-b')).toHaveCount(9); await expect(p.page.locator('.cn-board .tile.k-x')).toHaveCount(3); }
 

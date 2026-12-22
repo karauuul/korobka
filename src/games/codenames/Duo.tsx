@@ -15,7 +15,7 @@ import { busy as inVt } from '../../shared/vt.ts';
 import { GAMES, type GameId } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { AGENTS, TURNS } from './duo.ts';
-import { Av, Badged, Countdown, Decisive, Mark, Sim, beat, num, upper, useBar, useBeat, useCoarse, type Ctx } from './Game.tsx';
+import { Av, Badged, Countdown, DROP_MS, Decisive, END_MS, LAND_AT, Mark, PASS_MS, SHEET_AT, Sim, WAVE_AT, WAVE_BLACK_AT, beat, num, upper, useBar, useBeat, useCoarse, type Ctx } from './Game.tsx';
 import type { Action, Key, Team, View } from './types.ts';
 import { MAX_TARGETS, callClass, clueNumber, gridStep, matchOf, other, pendSettled, teamOf, tileClass, tileWord, type Num } from './ui.ts';
 import './codenames.css';   // спершу спільне: duo.css його уточнює
@@ -23,8 +23,7 @@ import './duo.css';
 
 const NUMS: Num[] = [1, 2, 3, 4, 5, 6, 0];
 /** Переворот плитки (codenames.css --cn-flip) і скільки нейтральна лежить відкритою, перш ніж закритись із фішкою. */
-const FLIP_MS = 580, MISS_MS = 1100, LAND_MS = 476;
-const PASS_MS = 1400, DROP_MS = 600, END_MS = 4200;
+const FLIP_MS = 580, MISS_MS = 1100;
 
 type Try = { card: number; key: Key };
 type Said = { i: number; by: UserId; word: string; number: Num; similar: string | null; cards: Try[] };
@@ -61,7 +60,7 @@ function useReveal(v: View, match: string) {
     if (!on) return play(black ? 'stamp' : 'snap');
     play('snap');
     const ts = [setTimeout(() => setRun((x) => (x.n === r.n ? { ...x, on: false } : x)), r.miss ? MISS_MS : FLIP_MS)];
-    if (black) ts.push(setTimeout(() => play('stamp'), LAND_MS));
+    if (black) ts.push(setTimeout(() => play('stamp'), LAND_AT));
     return () => ts.forEach(clearTimeout);
   }, [r.n]);
   return { ...r, on };
@@ -88,14 +87,14 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
   const end = useBeat(Number(over), match, END_MS);
   const [fin, setFin] = useState({ n: end.n, at: 0, vt: false });
   let f = fin;
-  if (fin.n !== end.n) setFin(f = { n: end.n, at: run.on ? (v.over?.reason === 'black' ? 1400 : 900) : 0, vt: inVt() });
+  if (fin.n !== end.n) setFin(f = { n: end.n, at: run.on ? (v.over?.reason === 'black' ? WAVE_BLACK_AT : WAVE_AT) : 0, vt: inVt() });
   useEffect(() => {
     if (!over || !end.on) return;
-    const t = setTimeout(() => play('end'), f.at ? f.at + 500 : 160);
+    const t = setTimeout(() => play('end'), f.at ? f.at + SHEET_AT : 160);
     return () => clearTimeout(t);
   }, [end.n]);
   const ending = over && end.on && !calm(), sink = ending && f.at > 0 && v.over?.reason === 'black';
-  const sheet = { live: ending, rise: ending && (!f.vt || f.at > 0), at: f.vt && !f.at ? 0 : f.at + 500, fly: !bar && !(ending && f.at > 0) };
+  const sheet = { live: ending, rise: ending && (!f.vt || f.at > 0), at: f.vt && !f.at ? 0 : f.at + SHEET_AT, fly: !bar && !(ending && f.at > 0) };
 
   const fx = `${beat(useBeat(`${d.phase}${d.team}`, era, PASS_MS), 'is-pass')}${beat(useBeat(d.clues.length, era, DROP_MS), 'is-drop')}`;
 
@@ -176,7 +175,7 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
   const maxEmD = useMemo(() => (phone ? 0 : Math.ceil(Math.max(...v.board.map((t) => upperEm(t.word) + [...t.word].length * 0.25 / 14)) * 1000) / 1000), [v.board, phone]);
   const board = (
     <div className={cls('cn-board is-b', sink && 'is-sink')} role="group" aria-label={S.cnBoard} ref={boardRef} onKeyDown={onKey}
-      style={{ '--max-em': String(v.maxEm || 1), ...(!phone && { '--max-em-d': String(maxEmD) }), ...(ending && { '--wave-at': `${f.at}ms`, '--land-at': `${LAND_MS}ms` }) } as CSSProperties}>
+      style={{ '--max-em': String(v.maxEm || 1), ...(!phone && { '--max-em-d': String(maxEmD) }), ...(ending && { '--wave-at': `${f.at}ms`, '--land-at': `${LAND_AT}ms` }) } as CSSProperties}>
       {v.board.map((t, i) => {
         const flip = run.on && run.card === i, tried = (['a', 'b'] as Team[]).filter((x) => duo.tried[x].includes(i) && !(flip && run.miss && idOf(x) === run.by));
         // нейтральна в обох напрямках: для всіх уже відкрита; щойно відкрита нейтральна лежить світлою, поки не закриється з фішкою

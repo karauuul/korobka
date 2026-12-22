@@ -260,7 +260,7 @@ function Lobby(c: Ctx) {
   const online = (p: UserId) => who(p)?.live === true;
   const blocks = blockers(v.seats, online);
   const [block] = blocks;
-  const min = tableMin(v.seats), pair = min === 2 && seatedCount(v) === 2;   // двоє за столом: партія вдвох (duo.ts), вигляд у duo.css
+  const min = tableMin(v.seats), pair = min === 2 && seatedCount(v) === 2 && (v.phase === 'setup' || !!v.duo);   // двоє за столом: партія вдвох (duo.ts), вигляд у duo.css
   const bt = block ? blockerTeam(block) : null;
   const label = !block ? S.cnStart : block === 'NEED_PLAYERS' ? S.cnNeedPlayers(min - seatedCount(v, online)) : block.startsWith('NEED_CAPTAIN') ? S.cnNeedCaptain : S.cnNeedGuesser;
   const start = (
@@ -1199,4 +1199,4 @@ function Decisive({ move, v, whom }: { move: NonNullable<ReturnType<typeof decis
   );
 }
 
-export { Av, Badged, Countdown, Decisive, Mark, Sim, beat, num, upper, useBar, useBeat, useCoarse };   // для партії двох (Duo.tsx)
+export { Av, Badged, Countdown, DROP_MS, Decisive, END_MS, LAND_AT, Mark, PASS_MS, SHEET_AT, Sim, WAVE_AT, WAVE_BLACK_AT, beat, num, upper, useBar, useBeat, useCoarse };   // для партії двох (Duo.tsx)
