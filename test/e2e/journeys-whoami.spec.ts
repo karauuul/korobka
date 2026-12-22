@@ -49,6 +49,7 @@ test('Хто я?: 3 гравці, свої картки, перезаванта�
     await setOffline(voter.page, false);
     await synced(w, id, all);
     expect(st().q).toBe(q);   // 1 з 2 не більшість, а той, хто без мережі, повернувся в межах grace
+    await expect(voter.page.getByRole('img', { name: `${other.name}: ${S.whAnswer.no}` })).toBeVisible();   // сокет знову живий: голос, поданий без мене, вже видно
     // після повернення відповідає зі сторінки: голоси обох, питання закрито, «ні» передає хід
     await voter.page.getByRole('button', { name: new RegExp(`^${S.whAnswer.no}`) }).click();
     await expect.poll(() => st().q).toBe(q + 1);

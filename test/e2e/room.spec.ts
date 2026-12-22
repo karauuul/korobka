@@ -194,7 +194,7 @@ test('меню гравця й меню корони: поповер від мі
     // меню гравця росте з його місця: під місцем, по центру фішки, точка появи в центрі фішки
     const olya = page.locator('button.place', { hasText: 'Оля' });
     await expect(page.locator('main.launch .is-new')).toHaveCount(0);   // ті, хто щойно прийшов, ще сідають (масштаб), а меню міряє в мить тапу
-    await page.waitForFunction(() => !document.querySelector('.launch.is-flying'));
+    await page.waitForFunction(() => !document.querySelector('.launch.is-flying') && !document.querySelector('main.launch')!.getAnimations({ subtree: true }).some((x) => x.playState === 'running' && x.effect?.getComputedTiming().iterations !== Infinity));   // сусіди ще підскакують
     await olya.click();
     const pm = page.locator('dialog.pm[open]');
     await expect(pm).toHaveClass(/\bis-at\b/);
