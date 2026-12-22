@@ -87,20 +87,23 @@ function put(n: HTMLElement, x: number, y: number) {
 }
 
 let names = new Set<string>(), sheets = 0;
+/** Імена всіх CSS-змінних сайту для copy(). Перший раз це десятки мілісекунд на телефоні: стіл кличе scanVars() у тиші, до першого польоту. */
+export function scanVars() {
+  if (sheets === document.styleSheets.length) return;
+  sheets = document.styleSheets.length;
+  names = new Set();
+  const read = (rules: Iterable<CSSRule & { style?: CSSStyleDeclaration; cssRules?: CSSRuleList }>) => {
+    for (const r of rules) {
+      if (r.style) for (const p of r.style) if (p.startsWith('--')) names.add(p);
+      if (r.cssRules?.length) read(r.cssRules);
+    }
+  };
+  for (const s of document.styleSheets) try { read(s.cssRules); } catch { /* чужа таблиця */ }
+}
 /** Копія el для шару. У body немає того, що el успадковує: змінні, шрифт і колір переносимо, розмір закріплюємо. Правил на кшталт
  *  «.предок .картка» копія не бачить: вигляд, що залежить від предка, став змінною або класом на самій картці. */
 function copy(el: HTMLElement, b: DOMRect) {
-  if (sheets !== document.styleSheets.length) {
-    sheets = document.styleSheets.length;
-    names = new Set();
-    const read = (rules: Iterable<CSSRule & { style?: CSSStyleDeclaration; cssRules?: CSSRuleList }>) => {
-      for (const r of rules) {
-        if (r.style) for (const p of r.style) if (p.startsWith('--')) names.add(p);
-        if (r.cssRules?.length) read(r.cssRules);
-      }
-    };
-    for (const s of document.styleSheets) try { read(s.cssRules); } catch { /* чужа таблиця */ }
-  }
+  scanVars();
   const c = el.cloneNode(true) as HTMLElement, cs = getComputedStyle(el), root = getComputedStyle(document.documentElement);
   for (const n of [c, ...c.querySelectorAll('[id],[data-who],[data-fly]')]) for (const a of ['id', 'data-who', 'data-fly']) n.removeAttribute(a);
   for (const i of c.querySelectorAll('img')) i.decoding = 'sync';
