@@ -6,6 +6,7 @@ import { blockers, codenames, OWN_SHARE, pickWords, twins, WORDS } from './rules
 import { ALPHABET, MAX_EM, OWN_MAX, TWINS, ownWord } from './words.ts';
 import { ownCheck } from './own.ts';
 import { clueError, similarOnBoard } from './clue.ts';
+import { guesses as duoGuesses } from './duo.ts';
 import type { Key, State, Team, View } from './types.ts';
 
 const { join, leave, result } = codenames as Required<typeof codenames>;
@@ -795,7 +796,7 @@ test('fuzz: 5 seeds, випадкові дії, інваріанти, ключ �
       }
       const s = g.s;
       const capOf = (t: Team) => Object.keys(s.seats).find((p) => s.seats[p]?.team === t && s.seats[p]?.role === 'captain');
-      const guessers = Object.keys(s.seats).filter((p) => s.seats[p]?.team === s.team && s.seats[p]?.role === 'guesser');
+      const guessers = Object.keys(s.seats).filter((p) => s.duo ? duoGuesses(s, s.seats[p]?.team) : s.seats[p]?.team === s.team && s.seats[p]?.role === 'guesser');
       const hidden = s.board.flatMap((t, i) => (t.by === null ? [i] : []));
       const actor = rng() < 0.15 ? pick([...g.members, 'stranger']) : null;
       let by = 'p0';
@@ -858,6 +859,14 @@ function invariants(s: State, viewers: (string | null)[], matchTurn: number) {
   assert.ok(seatedN <= 12);
   for (const team of ['a', 'b'] as Team[]) assert.ok(Object.values(s.seats).filter((x) => x?.team === team && x.role === 'captain').length <= 1);
   assert.equal(result(s) !== null, s.phase === 'over');
+  // стіл прорідився до двох: партія двох має свої рахунки (duo.test.ts), тут лише те, що ключ партнера не йде нікому
+  if (s.duo) {
+    for (const p of viewers) {
+      const v = codenames.view(s, p), side = p !== null && Object.hasOwn(s.seats, p) ? s.seats[p]?.team : undefined;
+      if (s.phase !== 'over') assert.deepEqual([v.duo!.keys, v.board.map((t) => t.key)], [null, s.board.map((t, i) => (t.by !== null ? t.key : side ? s.duo!.keys[side][i] : null))]);
+    }
+    return;
+  }
   if (s.board.length) {
     const count = (k: Key) => s.board.filter((t) => t.key === k).length;
     assert.deepEqual([count(s.first), count(s.first === 'a' ? 'b' : 'a'), count('n'), count('x')], [9, 8, 7, 1]);

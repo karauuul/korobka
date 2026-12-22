@@ -14,6 +14,7 @@ test('+N за вечір і серії: програш рве, партія бе
   assert.deepEqual(streaks(ev), { b: 3 });
   assert.deepEqual(streaks([M(['a', 'b'], ['a']), M(['b', 'c'], ['c'])]), { a: 1, c: 1 });
   assert.deepEqual(streaks([M(['a', 'b'], ['a']), M(['a', 'b'], []), M(['a', 'b'], ['a'])]), { a: 2 }, 'партія без переможця не рве');
+  assert.deepEqual(streaks([M(['a', 'b'], ['a', 'b']), M(['a', 'b'], [], { reason: 'miss' }), M(['a', 'b'], ['a', 'b'])]), { a: 1, b: 1 }, 'спільна поразка рве');
   assert.deepEqual(streaks([]), {});
 });
 

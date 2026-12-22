@@ -207,8 +207,9 @@ for (const w of [1440, 390] as const) {
     await expect(host.locator('.ps').nth(1)).toContainText('Оля');
     expect(await noSideScroll(host)).toBe(true);
     for (const plate of await host.locator('.ps').all()) expect(await inside(plate.locator('.ps-g'), plate)).toBe(true);
-    // у кімнаті «Грати» чекає чотирьох: на кнопці скільки бракує
-    await expect(host.locator('.gs[data-g="codenames"] .go .need')).toHaveText('+2');
+    // у кімнаті «Грати» каже, скільки людей бракує: Змовнику ще двох, Кодові імена йдуть і вдвох
+    await expect(host.locator('.gs[data-g="detective"] .go .need')).toHaveText('+2');
+    await expect(host.locator('.gs[data-g="codenames"] .go .need')).toHaveCount(0);
 
     await slot.getByRole('button', { name: 'У кімнату' }).click();
     await host.waitForURL(new RegExp(`/r/${id}$`));

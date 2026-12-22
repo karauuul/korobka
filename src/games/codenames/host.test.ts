@@ -24,4 +24,7 @@ test('меню гравця в того, хто керує: у підготов�
   // повна команда суперників: перенести нікуди
   const full = { ...seats, ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`b${i + 2}`, { team: 'b', role: 'guesser' }])) } as View['seats'];
   assert.deepEqual(playerActions({ phase: 'setup', seats: full } as View, 'a2').map((h) => h.key), ['capt', 'watch']);
+  // двоє за столом грають удвох: команд і ролей немає, лише «дивитися»
+  const two = { a1: { team: 'a', role: 'captain' }, b1: { team: 'b', role: 'guesser' }, w: null } as View['seats'];
+  assert.deepEqual(playerActions({ phase: 'setup', seats: two } as View, 'b1').map((h) => h.key), ['watch']);
 });

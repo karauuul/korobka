@@ -24,7 +24,8 @@ import { Cry, sentFrom, type Sent } from './Cry.tsx';
 import { land } from './land.ts';
 import { restRect, useDeal, useLobbyTable } from './deal.ts';
 import { ADD_CHARS, ownCheck } from './own.ts';
-import { blockers } from './ready.ts';
+import { blockers, tableMin } from './ready.ts';
+import Duo from './Duo.tsx';
 import { TIMERS, type Action, type Blocker, type Team, type View } from './types.ts';
 import type { Beat, Past } from './ui.ts';
 import {
@@ -65,7 +66,6 @@ const useReduced = () => useSyncExternalStore(onReduced, () => REDUCED?.matches 
 
 // Рядок дошки на телефоні: менше за 52 px фішки меншають (is-tight), нижче 46 px слово й фішка вже не розійдуться
 const ROW_TIGHT = 52, ROW_FLOOR = 46;
-const MIN = GAMES.codenames.min;
 const MAX = GAMES.codenames.max;
 const upper = (w: string) => w.toLocaleUpperCase('uk');
 const num = (n: Num) => (n === 'inf' ? '∞' : String(n));
@@ -73,7 +73,7 @@ const num = (n: Num) => (n === 'inf' ? '∞' : String(n));
 const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn-sim" role="img" aria-label={`${S.cnSimilar} ${w}`}>≈ {upper(w)}</span> : null;
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
-type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; play: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined;
+export type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; play: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined;
   peek?: GameProps<View, Action>['peek']; pick?: (id: UserId, at: Anchor) => void; arrived?: readonly UserId[]; skew: number };
 
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, arrived, skew = 0 }: GameProps<View, Action>) {
@@ -98,7 +98,7 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   const ctx: Ctx = { v, room, me, act, phone, play, err, notice, sealed, who, peek, pick, arrived, skew };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
   // підготовка це кімната; «← Кімната» посеред партії показує її ж, лише для читання (peek)
-  return v.phase === 'setup' || peek ? <Lobby {...ctx} /> : <Play {...ctx} endSession={endSession} glow={glow} />;
+  return v.phase === 'setup' || peek ? <Lobby {...ctx} /> : v.duo ? <Duo {...ctx} endSession={endSession} glow={glow} /> : <Play {...ctx} endSession={endSession} glow={glow} />;
 }
 
 /* ---------- дрібне ---------- */
@@ -266,8 +266,9 @@ function Lobby(c: Ctx) {
   const online = (p: UserId) => who(p)?.live === true;
   const blocks = blockers(v.seats, online);
   const [block] = blocks;
+  const min = tableMin(v.seats), pair = min === 2 && seatedCount(v) === 2 && (v.phase === 'setup' || !!v.duo);   // двоє за столом: партія вдвох (duo.ts), вигляд у duo.css
   const bt = block ? blockerTeam(block) : null;
-  const label = !block ? S.cnStart : block === 'NEED_PLAYERS' ? S.cnNeedPlayers(MIN - seatedCount(v, online)) : block.startsWith('NEED_CAPTAIN') ? S.cnNeedCaptain : S.cnNeedGuesser;
+  const label = !block ? S.cnStart : block === 'NEED_PLAYERS' ? S.cnNeedPlayers(min - seatedCount(v, online)) : block.startsWith('NEED_CAPTAIN') ? S.cnNeedCaptain : S.cnNeedGuesser;
   const start = (
     <button className="btn btn--primary" type="button" disabled={!!block} onClick={(e) => holdDown(e.currentTarget, act({ type: 'start' }))}
       aria-label={bt ? `${label}: ${S.cnTeam[bt]}` : undefined}>
@@ -297,7 +298,7 @@ function Lobby(c: Ctx) {
     ? <Seg label={S.cnTimer} icon="timer" items={TIMERS} value={v.timer} text={(t) => (t ? S.cnSec(t) : S.cnTimerOff)} onPick={(t) => act({ type: 'timer', sec: t })} />
     : v.timer > 0 && <Fact icon="timer" label={`${S.cnTimer}: ${S.cnSec(v.timer)}`}>{S.cnSec(v.timer)}</Fact>;
   // людей у кімнаті бракує: головна дія кличе друзів, а не вимкнена кнопка
-  const more = roomShort(room, MIN), invite = more > 0 && <InviteMore id={room.id} need={more} />;
+  const more = roomShort(room, min), invite = more > 0 && <InviteMore id={room.id} need={more} />;
   const wait = host && <Hold av={<Badged m={host} host />} text={S.cnStarts} name={host.name} />;
   // моя роль і що з нею можна зробити самому (дії seat): підказувати, якщо місце вільне, відгадувати, перейти, дивитися
   const my = v.me, myCap = my ? captainOf(v, my.team) : undefined;
@@ -312,7 +313,7 @@ function Lobby(c: Ctx) {
 
   const showGames = !phone && SOON.length > 0;
   return (
-    <main className={`launch${watchers.length ? '' : ' no-watch'}${showGames ? '' : ' no-games'}`} data-game="codenames" data-phase={ro ? 'peek' : 'setup'} ref={root}>
+    <main className={`launch${pair ? ' is-duo' : ''}${watchers.length ? '' : ' no-watch'}${showGames ? '' : ' no-games'}`} data-game="codenames" data-phase={ro ? 'peek' : 'setup'} ref={root}>
       <section className="band" aria-labelledby="cn-title">
         <div className="gtitle"><h1 className="band__title" id="cn-title" tabIndex={-1}>{GAMES.codenames.title}</h1><GamePick game="codenames" host={isHost && !ro} /></div>
         <Facts game="codenames" room={room} watchers={watchers.length}>
@@ -345,7 +346,7 @@ function Lobby(c: Ctx) {
       {/* док: ліворуч моя роль з діями, праворуч запуск (у того, хто керує) або хто починає */}
       <LobbyDock className="lob-dock" phone={phone} acts={roleActs}
         me={mine && <Me className={cls('role', my && `is-${my.team}`)} av={<Badged m={mine} capt={my?.role === 'captain'} />}
-          head={my ? S.cnTeam[my.team] : S.cnRole.none} sub={my && S.cnRole[my.role]} />}
+          head={my && pair ? S.cnDuo : my ? S.cnTeam[my.team] : S.cnRole.none} sub={my && !pair && S.cnRole[my.role]} />}
         end={peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : invite || (isHost ? <>{shuffle}{start}</> : wait)} />
 
       {phone && (
@@ -1236,3 +1237,5 @@ function Decisive({ move, v, whom }: { move: NonNullable<ReturnType<typeof decis
     </div>
   );
 }
+
+export { Av, Badged, Countdown, DROP_MS, Decisive, END_MS, LAND_AT, Mark, PASS_MS, SHEET_AT, Sim, WAVE_AT, WAVE_BLACK_AT, beat, num, upper, useBar, useBeat, useCoarse };   // для партії двох (Duo.tsx)
