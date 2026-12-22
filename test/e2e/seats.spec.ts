@@ -82,6 +82,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       // старт: плити падають завісою, після неї в шарі польотів нічого
       await start.click();
       await expect(page.locator('.flights .seat')).toHaveCount(max);
+      if (game !== 'whoami') await expect(page.locator('.flights > .av').first(), 'фішка зривається з плити й летить на своє місце').toBeAttached();
       await expect(page.locator('.flights > *')).toHaveCount(0);
       await expect(page.locator('.lob')).toHaveCount(0);
     } finally {
