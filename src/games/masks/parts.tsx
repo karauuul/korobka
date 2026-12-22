@@ -109,7 +109,7 @@ export function Pot({ n }: { n: number }) {
   return (
     <>
       <span className="mk-stack" aria-hidden="true">{Array.from({ length: Math.min(8, n) }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}</span>
-      <b className="num mk-pot__n">{n}</b>
+      {n > 0 && <b className="num mk-pot__n">{n}</b>}
     </>
   );
 }

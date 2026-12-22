@@ -116,6 +116,14 @@
 .mk-spot.is-away .mk-spot__n{color:var(--t3)}
 /* телефон: підпис по центру місця */
 .is-rows .mk-spot__lab{left:0;width:var(--sw);max-width:none;justify-content:center}
+/* великий стіл (plan.ts k): підпис і стос монет ростуть разом з картками */
+@media (min-width:768px){
+  .mk-spot__lab{column-gap:calc(9px*var(--lk,1))}
+  .mk-spot__lab .av{--size:calc(34px*var(--lk,1))}
+  .mk-spot__lab .mk-purse{font-size:calc(15px*var(--lk,1));height:calc(18px*var(--lk,1))}
+  .mk-spot__lab .mk-coin{--cs:calc(13px*var(--lk,1))}
+  .mk-stage:not(.is-rows) :is(.mk-stack,.mk-pot__n){zoom:var(--lk,1)}
+}
 @media (max-width:767px){
   .mk-spot__lab{column-gap:6px;row-gap:0}
   .mk-spot__lab .av{--size:26px}
@@ -195,6 +203,16 @@
 .mk-acts>.btn .i{--s:21px}
 .mk-dock__t{flex:none;min-width:96px;text-align:right;font:600 28px/1 var(--font-display);letter-spacing:var(--ls-display);color:var(--t1)}
 
+@media (min-width:1700px) and (min-height:860px){
+  .mk-dock{height:76px}
+  .mk-hold .av{--size:70px}
+  .mk-hold__n{font-size:min(46px,calc((100cqi - 90px)*var(--em,.03)))}
+  .mk-hold__n:has(+*){font-size:min(32px,calc((100cqi - 90px)*var(--em,.03)))}
+  .mk-hold__s{font-size:19px}
+  .mk-acts>.btn{--h:70px;border-radius:20px;min-width:210px;font-size:21px}
+  .mk-acts>.btn--primary{min-width:250px;font-size:24px}
+  .mk-dock__t{font-size:38px;min-width:130px}
+}
 
 @media (max-width:1100px){
   .mk-acts{gap:8px}
