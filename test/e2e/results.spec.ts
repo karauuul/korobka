@@ -1,0 +1,102 @@
+// Плакат підсумків (src/room/Results.tsx, results.css) на справжній партії «Хто я?»: від одного до шести переможців і без жодного, десятеро
+// за столом з ніками на 12 широких літер, на кожному розмірі, з чатом і без. Нічого не обрізано, не накладається й не ховається за смугою.
+import { expect, test, type Page } from '@playwright/test';
+import { S } from '../../src/shared/strings/index.ts';
+import { bot, clean, enter, makeRoom, person, remote, synced, truth, world } from './journeys-kit.ts';
+import { closeContexts } from './support.ts';
+
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
+
+const NAMES = ['Максиміліан', 'Наталія-Вікт', 'ЖОРА ЖОРЖОВИ', 'Жанна-Мирос', 'Ю', 'Христофор', 'Щедрий Мамо', 'Святослав', 'Оля'];
+const SIZES = [[360, 640], [390, 844], [768, 1024], [1024, 768], [1366, 650], [1440, 900], [2000, 990]] as const;
+
+/** Що не так у розкладці: вилізло з коробки, накладається, за краєм аркуша чи прокручується. */
+const faults = (page: Page) => page.evaluate(() => {
+  const res = document.querySelector<HTMLElement>('.res')!, R = res.getBoundingClientRect(), bad: string[] = [];
+  const all = (s: string) => [...res.querySelectorAll<HTMLElement>(s)].filter((e) => e.getClientRects().length);
+  const box = (e: Element) => e.getBoundingClientRect();
+  for (const e of all('.res__n, .who__n, .res__word, .res__gt, .res__s, .btn, .hold__t, .res__pts')) {
+    const b = box(e), what = `${e.className} «${e.textContent}»`;
+    if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') bad.push(`обрізано ${what}`);
+    if (b.left < R.left - 1 || b.right > R.right + 1 || b.bottom > Math.min(R.bottom, innerHeight) + 1) bad.push(`за краєм ${what}`);
+  }
+  const blocks = all('.res__win li, .res__rest .who, .res__game, .res__cta > *, .res__top > .rail');
+  blocks.forEach((a, i) => blocks.slice(i + 1).forEach((b) => {
+    const [p, q] = [box(a), box(b)];
+    if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) bad.push(`накладається ${a.className} «${a.textContent}» і ${b.className} «${b.textContent}»`);
+  }));
+  for (const li of all('.res__win li')) {
+    const parts = [...li.querySelectorAll('.res__n, .res__word, .res__end')].filter((e) => e.getClientRects().length && getComputedStyle(e).clipPath === 'none').map(box);
+    if (parts.some((b, i) => i > 0 && b.top < parts[i - 1].bottom - 3)) bad.push(`рядки плити «${li.textContent}»`);
+  }
+  const body = res.querySelector('.res__body')!;
+  if (getComputedStyle(body).display !== 'contents' && body.scrollHeight > body.clientHeight + 1) bad.push(`прокрутка ${body.scrollHeight - body.clientHeight}`);
+  if (document.documentElement.scrollWidth > innerWidth) bad.push('сторінка вшир');
+  return bad;
+});
+
+test('плакат: від нуля до шести переможців з десяти, кожен розмір', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван'), guest = await person(browser, w, 'Марко', true);
+    const id = await makeRoom(w, host, 'whoami');
+    for (const p of [host, guest]) { await enter(w, p, id); await remote(w, p, id); }
+    const bots = [];
+    for (const n of NAMES.slice(0, 8)) bots.push(await bot(w, n, id));
+    const ids = [...bots.map((b) => b.id), host.id, guest.id];
+    await host.remote!.until((x) => x.members.length === ids.length, 'усі');
+    await host.remote!.must({ type: 'start' });
+    for (const n of [0, 1, 2, 3, 4, 6]) {
+      const s = truth<{ cards: Record<string, { status: string }> }>(w, id);
+      for (const x of ids.slice(0, n)) s.cards[x].status = 'got';
+      await host.remote!.must({ type: 'endGame' });
+      await synced(w, id, [host, guest]);
+      for (const p of [host, guest]) {
+        await p.page.reload();
+        await expect(p.page.locator('.res')).toBeVisible();
+        await p.page.evaluate(() => document.fonts.ready);
+        await expect(p.page.locator('.res__win li')).toHaveCount(n);
+        for (const [width, height] of SIZES) {
+          await p.page.setViewportSize({ width, height });
+          expect.soft(await faults(p.page), `${n} з ${ids.length}, ${p.name}, ${width}x${height}`).toEqual([]);
+        }
+      }
+      // чат колонкою: смуга вужча, а не під панеллю
+      await host.page.locator('.chat-btn').click();
+      for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
+        await host.page.setViewportSize({ width, height });
+        expect.soft(await faults(host.page), `${n}, чат, ${width}`).toEqual([]);
+        expect(await host.page.evaluate(() => document.querySelector('.res')!.getBoundingClientRect().right <= document.querySelector('.chat')!.getBoundingClientRect().left + 24), `${n}: смуга поруч з чатом`).toBe(true);
+      }
+      await host.page.locator('.chat-btn').click();
+      await host.remote!.must({ type: 'rematch' });
+    }
+    await clean([host, guest]);
+  } finally {
+    await w.close();
+  }
+});
+
+test('гість: «Хочу ще» світла, втиснута після голосу; у гнізді «Ще раз» його фішка', async ({ browser }) => {
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван'), guest = await person(browser, w, 'Марко', true);
+    const id = await makeRoom(w, host, 'whoami');
+    for (const p of [host, guest]) { await enter(w, p, id); await remote(w, p, id); }
+    const third = await bot(w, 'Оля', id);
+    await host.remote!.until((x) => x.members.length === 3, 'троє');
+    await host.remote!.must({ type: 'start' });
+    await host.remote!.must({ type: 'endGame' });
+    const want = guest.page.getByRole('button', { name: S.resWant });
+    await want.click();
+    await expect(want).toHaveAttribute('aria-pressed', 'true');
+    await expect(host.page.locator('.res__sock .av')).toHaveCount(1);
+    await third.send({ t: 'room.want', on: true });
+    await expect(host.page.locator('.res__again')).toHaveClass(/is-all/);
+    await clean([host, guest]);
+  } finally {
+    await w.close();
+  }
+});
