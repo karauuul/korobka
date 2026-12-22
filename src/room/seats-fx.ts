@@ -142,7 +142,6 @@ export function useSeatsFx(ref: RefObject<HTMLElement | null>, arrived: readonly
       left = null;
       if (old) order.forEach((id) => old.has(id) && slide(seat(id).li, old.get(id)!, seat(id).box, 0, OPEN, EO));
       else if (busy()) queueMicrotask(() => unfold(order.map(seat)));   // після замірів решти лобі й самого переходу: розкладка рахується раз
-      else if (document.querySelector('.fly-ghost')) lis.forEach((li, i) => rise(li, i));
       return;
     }
     // хто впав зараз; хто був за столом і лише повернувся на зв’язок, оживає підскоком на місці
@@ -205,7 +204,3 @@ function unfold(all: Seat[]) {
   }
 }
 const FLIGHT = 280;
-/** З головної: плити виходять з-за нижнього краю хвилею. */
-function rise(li: Element, i: number) {
-  A(li, [{ translate: `0 ${innerHeight}px` }, { translate: '0 0' }], { duration: 460, delay: i * 40, easing: EO });
-}

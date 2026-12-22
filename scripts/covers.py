@@ -1,4 +1,4 @@
-# Обкладинки ігор картинками для кімнати: src/assets/cover-<id>.svg з тих самих карток, що на головній (src/games/<id>/home.ts, cover()).
+# Обкладинки ігор картинками для кімнати: src/assets/cover-<id>.svg з карток src/games/<id>/cover.ts.
 # У зображенні свого шрифту немає, тож слова тут контурами. Запуск після зміни обкладинки: python scripts/covers.py (fonttools, brotli)
 import json, re, subprocess
 from pathlib import Path
@@ -14,9 +14,9 @@ GLYPHS, CMAP, UPM = FONT.getGlyphSet(), FONT.getBestCmap(), FONT['head'].unitsPe
 JS = """
 import { createServer } from 'vite';
 const v = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
-const { homeOf } = await v.ssrLoadModule('/src/games/home.ts');
 const { GAME_IDS } = await v.ssrLoadModule('/src/games/meta.ts');
-console.log('@@' + JSON.stringify(Object.fromEntries(GAME_IDS.map((id) => [id, homeOf(id)?.cover() ?? '']))));
+const all = await Promise.all(GAME_IDS.map(async (id) => [id, (await v.ssrLoadModule(`/src/games/${id}/cover.ts`)).cover()]));
+console.log('@@' + JSON.stringify(Object.fromEntries(all)));
 process.exit(0);
 """
 
@@ -39,7 +39,7 @@ def cover(html):
         x, y, r = re.search(r'translate\((-?[\d.]+)(?:px)?,\s*(-?[\d.]+)(?:px)?\)\s*rotate\((-?[\d.]+)deg\)', head).groups()
         _, _, w, h = map(float, re.search(r'viewBox="([^"]+)"', head)[1].split())
         k = max(150 / w, 200 / h)
-        # праву бічну картку плитка ріже краєм, слово на ній було б половиною (як home.css .hfan svg:nth-child(2) text)
+        # праву бічну картку плитка ріже краєм, слово на ній було б половиною
         body = re.sub(r'<text ([^>]*)>([^<]*)</text>', '' if i == 1 else outline, body)
         cards.append(f'<g transform="translate({x} {y}) rotate({r})"><rect x="-75" y="-97" width="150" height="200" rx="14" fill="#0a080a"/>'
                      f'<g clip-path="url(#c)"><g transform="translate({-w * k / 2:g} {-h * k / 2:g}) scale({k:.4g})">{body}</g></g></g>')

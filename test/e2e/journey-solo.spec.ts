@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { closeContexts } from './support.ts';
+import { closeContexts, openGame } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
@@ -15,8 +15,8 @@ for (const [name, viewport] of [['телефон', { width: 390, height: 664 }],
     await p.goto('/');
     await p.fill('#nick', 'Ваня');
     await p.locator('#nick').press('Enter');
-    await p.locator('.gs[data-g="whoami"] .gs-open').click();
-    await p.locator('.gs[data-g="whoami"] [data-act="go"]').click();
+    await openGame(p, 'whoami');
+    await p.locator('#slot .call').click();
     await p.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
     const room = p.url();
 
@@ -34,7 +34,7 @@ for (const [name, viewport] of [['телефон', { width: 390, height: 664 }],
     // назад жестом чи кнопкою браузера: головна, і «Грати» на плиті гри веде в ту саму кімнату
     await p.goBack();
     await p.waitForURL((u) => u.pathname === '/');
-    const go = p.locator('.gs[data-g="whoami"] [data-act="go"]');
+    const go = p.locator('#slot .call');
     await expect(go.locator('.need')).toHaveText('+2');
     await go.click();
     await p.waitForURL(room);
@@ -42,7 +42,7 @@ for (const [name, viewport] of [['телефон', { width: 390, height: 664 }],
     // підписана дорога на головну працює
     await p.getByRole('link', { name: 'Головна', exact: true }).click();
     await p.waitForURL((u) => u.pathname === '/');
-    await expect(p.getByRole('button', { name: /^У кімнату/ })).toBeVisible();
+    await expect(p.locator('#slot .call')).toHaveAccessibleName('Грати, Бракує: 2 гравці');
   });
 }
 

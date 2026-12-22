@@ -26,11 +26,8 @@ export const entry = {
   // плити людей і місце для друга
   callFriends: 'Покликати друзів',
   joinRoom: 'Зайти',
-  playWithFriends: 'Грати з друзями',
   yourNick: 'Ваш нік',
   otherChip: 'Інша фішка',
-  otherSign: 'Інший знак',
-  again: 'Ще раз',
   soonTag: 'Скоро',
   vibration: 'Вібрація',
   /** Скільки ще людей треба до гри: «+2». */
@@ -38,7 +35,6 @@ export const entry = {
   needAria: (n: number) => `Бракує: ${players(n)}`,
   winsAria: (n: number) => `Перемог: ${n}`,
   /** Пігулка замість «Грати» в кімнаті в того, хто не керує: «Запускає Іван». */
-  startsBy: 'Запускає',
   moreAria: (n: number) => `Ще ${players(n)}`,
   leaveShort: 'Вийти',
   linkShort: 'Посилання',

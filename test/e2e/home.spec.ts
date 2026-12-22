@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { closeContexts } from './support.ts';
+import { closeContexts, openGame } from './support.ts';
 import { world } from './journeys-kit.ts';
 import { table } from '../../scripts/bench.ts';
 
@@ -7,12 +7,12 @@ import { table } from '../../scripts/bench.ts';
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
 
-// Головна «Друзі на весь зріст» (home-final): ігри з маніфесту, хід у шматочку Кодових імен, код кімнати, «Повернутися».
+// Головна-коробка (agent/design/v7/box): ігри з маніфесту на клапані, світ обраної гри, код кімнати, «Повернутися».
 const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 } } as const;
 const open = async (browser: Browser, w: 1440 | 390, path = '/') => {
   const p = await (await browser.newContext({ viewport: VP[w], isMobile: w === 390, hasTouch: w === 390 })).newPage();
   await p.goto(path);
-  await expect(p.locator('.gs')).toHaveCount(4);
+  await expect(p.locator('.tab')).toHaveCount(4);
   return p;
 };
 const box = async (l: Locator) => (await l.boundingBox())!;
@@ -24,14 +24,6 @@ const inside = async (a: Locator, b: Locator) => {
 /** Safari за замовчуванням Tab водить лише по полях; по кнопках і посиланнях Option+Tab (як із «Tab по всіх елементах» у налаштуваннях). */
 const tab = (browserName: string) => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
 const noSideScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-
-test('головна, сам: знак видно цілим на своїй плиті, а не чорною плямою, зрізаною краєм', async ({ browser }) => {
-  const p = await open(browser, 1440);
-  for (const [width, height] of [[1024, 768], [1440, 900], [2000, 990]]) {
-    await p.setViewportSize({ width, height });
-    await expect.poll(() => inside(p.locator('#people .ps-g svg').first(), p.locator('#people .ps').first()), `${width}`).toBe(true);
-  }
-});
 
 test('головна посеред гри: без дошки, чату й опитувань, повтор невдалого boot, за стіл лише з наступним стартом', async ({ browser }) => {
   const w = await world();
@@ -74,77 +66,43 @@ test('головна посеред гри: без дошки, чату й оп�
 });
 
 for (const w of [1440, 390] as const) {
-  test(`${w}: ігри з маніфесту, хід у шматочку дошки, «Грати з друзями» просить нік і відкриває кімнату`, async ({ browser }) => {
-    const p = await open(browser, w);
-    // блок ігор поза кімнатою: спершу всі плитками (жодна не вибрана наперед); тап відкриває одну на весь блок, «Усі ігри» назад
-    const vis = p.locator('.gs:visible'), det = p.locator('.gs[data-g="detective"]');
-    await expect(vis).toHaveCount(4);
-    await expect(p.locator('.gbody')).toHaveClass(/is-all/);
-    await expect(p.locator('.gs .well:visible, .gs .go:visible')).toHaveCount(0);
-    await expect(det.locator('.tag')).toHaveCount(0);
-    expect(await noSideScroll(p)).toBe(true);
+  test(`${w}: ігри з маніфесту на клапані, вибір міняє героя й назву, «Створити кімнату» просить нік і відкриває кімнату`, async ({ browser }) => {
+    const p = await open(browser, w), vp = VP[w], tab = (g: string) => p.locator(`.tab[data-g="${g}"]`), call = p.locator('#slot .call');
+    // новачок одразу бачить усі ігри, назву обраної й головну кнопку, без прокрутки
+    for (const l of [...await p.locator('.tab').all(), p.locator('#game-t'), call, p.locator('#nick'), p.locator('.hkeys')]) await expect(l).toBeInViewport({ ratio: 1 });
+    await expect(p.locator('#game-t')).toHaveText('Кодові імена');
+    await expect(tab('codenames')).toHaveAttribute('aria-checked', 'true');
+    expect(await p.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, document.documentElement.scrollHeight <= innerHeight + 1])).toEqual([true, true]);
     if (w === 390) {
-      // телефон, сам: справжнє поле ніка (палець 44 px, кегль від 16, щоб iOS не наближав), усі чотири гри цілі на екрані
+      // справжнє поле ніка: палець 44 px, кегль від 16, щоб iOS не наближав
       const nick = p.locator('#nick');
       expect((await nick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await nick.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
-      const g = (await p.locator('.gs').nth(3).boundingBox())!;
-      expect(g.y + g.height).toBeLessThanOrEqual(844);
+      for (const t of await p.locator('.tab').all()) expect((await box(t)).height).toBeGreaterThanOrEqual(44);
     }
-    await det.locator('.gs-open').click();
-    await expect(vis).toHaveCount(1);
-    await expect(vis.locator('.gs-n')).toHaveText('Змовник');
-    await expect(det.locator('.go')).toBeVisible();
-    // телефон: розгорнута плитка докручується, «Грати» і назва в кадрі (обхід 06.12: «Грати» стояло під краєм)
-    if (w === 390) {
-      await expect(det.locator('.go')).toBeInViewport({ ratio: 1 });
-      await expect(det.locator('.gs-n')).toBeInViewport({ ratio: 1 });
+    for (const [g, name] of [['detective', 'Змовник'], ['masks', 'Бал масок'], ['whoami', 'Хто я?']] as const) {
+      await tab(g).click();
+      await expect(p.locator('.hero.is-on')).toHaveAttribute('data-g', g);
+      await expect(p.locator('#game-t')).toHaveText(name);
+      await expect(p.locator('.hrules')).toHaveAttribute('href', `/rules/${g}`);
+      await expect(p.locator('.world')).toHaveCount(1);   // старий світ прибрано, коли новий відкрився
+      // герой і назва у вікні, назва не під героєм
+      const t = await box(p.locator('#game-t')), h = await box(p.locator('.hero.is-on'));
+      expect(t.x >= 0 && t.x + t.width <= vp.width).toBe(true);
+      expect(h.x >= -h.width * 0.12 && h.x + h.width <= vp.width + h.width * 0.12, `${g}: герой за краєм`).toBe(true);   // телефон: край плаща чи лупи може зайти за вікно
+      if (w === 1440) expect(t.x + t.width <= h.x + 1 || h.x + h.width <= t.x + 1, `${g}: назва під героєм`).toBe(true);
+      expect(await noSideScroll(p)).toBe(true);
     }
-    // Бал масок: три маски лягають і міняються під столом, коли віконце видно; тап відкриває всі, рівно одна шукана
-    await det.locator('.gall').click();
-    // плита ще складається, а тап по іншій уже відкриває її: рух нікого не тримає
-    await p.locator('.gs[data-g="masks"] .gs-open').click();
-    await expect(vis).toHaveCount(1);
-    await expect(vis.locator('.gs-n')).toHaveText('Бал масок');
-    const mk = p.locator('.gs[data-g="masks"]');
-    await mk.locator('.well').scrollIntoViewIfNeeded();
-    await expect(mk.locator('.mkc[aria-disabled="false"]')).toHaveCount(3, { timeout: 8000 });
-    await mk.locator('.mkc').nth(1).click();
-    await expect(mk.locator('.mkc.is-hit')).toHaveCount(1);
-    await expect(mk.locator('.mkc.is-out')).toHaveCount(2);
-    await expect(mk.locator('.mkc .is-me')).toHaveCount(1);
-    await expect(mk.locator('.clue-s .is-on, .clue-s .is-bad')).toHaveCount(1);
-    await expect(mk.getByRole('button', { name: 'Грати з друзями' })).toBeVisible();
-    await mk.locator('.gall').click();
-    await p.locator('.gs[data-g="codenames"] .gs-open').click();
-    await expect(vis).toHaveCount(1);
-    await expect(vis.locator('.gs-n')).toHaveText('Кодові імена');
-    expect(await noSideScroll(p)).toBe(true);
-
-    // хід: дві правильні картки під «Море», фішка на кожній і цілком у віконці; далі заклик грати з друзями
-    const cn = p.locator('.gs[data-g="codenames"]'), well = cn.locator('.well');
-    await expect(cn.locator('.wcta')).toBeHidden();
-    // своє синє слово з іншої підказки не промах: хід триває
-    await cn.locator('.w', { hasText: /Лев/i }).click();
-    await expect(cn.locator('.clue-s .is-bad')).toHaveCount(0);
-    await expect(cn.locator('.wcta')).toBeHidden();
-    for (const word of ['Хвиля', 'Якір']) await cn.locator('.w', { hasText: new RegExp(word, 'i') }).click();
-    const chips = cn.locator('.w .av');
-    await expect(chips).toHaveCount(3);
-    await expect(cn.locator('.clue-s .is-on')).toHaveCount(2);
-    for (const c of await chips.all()) expect(await inside(c, well)).toBe(true);
-    const cta = cn.getByRole('button', { name: 'Грати з друзями' });
-    await expect(cta).toBeVisible();
-    await expect(cn.locator('.go')).toBeHidden();
 
     // без ніка: поле ніку питає, кімнати немає
-    await cta.click();
-    await expect(p.locator('.ps.is-ask')).toHaveCount(1);
+    await call.click();
+    await expect(p.locator('#me')).toHaveClass(/is-ask/);
+    await expect(p.locator('#nick')).toBeFocused();
     await expect(p).toHaveURL(/\/$/);
     await p.locator('#nick').fill('Іван');
-    await cta.click();
+    await call.click();
     await p.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
-    await expect(p.locator('main.launch')).toBeVisible();
+    await expect(p.locator('.app')).toHaveAttribute('data-game', 'whoami');
   });
 
   test(`${w}: код кімнати в один рядок, помилки «немає» і «закрита», живий код веде в кімнату`, async ({ browser }) => {
@@ -161,7 +119,7 @@ for (const w of [1440, 390] as const) {
     // усі чотири одним знімком: розкладка ще може сідати, і почергові виміри ловили б різні кадри
     const ys = await keys.evaluateAll((ks) => ks.map((k) => Math.round(k.getBoundingClientRect().y)));
     expect(new Set(ys).size).toBe(1);
-    expect(await inside(p.locator('.hkeys'), p.locator('#slot'))).toBe(true);
+    expect(await inside(p.locator('.hkeys'), p.locator('#front'))).toBe(true);
 
     await p.locator('#code').fill(missing);
     await expect(p.locator('#code-l')).toHaveText('Такої кімнати немає');
@@ -185,7 +143,7 @@ for (const w of [1440, 390] as const) {
     // посилання, вставлене в поле, дає код; без ніка спершу нік, а помаранчева кнопка заходить у набрану кімнату, не створює нову
     await p.locator('#code').fill(`http://localhost/r/${id}`);
     await expect(p.locator('#slot .hkey b')).toHaveText(code.split(''));
-    await expect(p.locator('.ps.is-ask')).toHaveCount(1);
+    await expect(p.locator('#me')).toHaveClass(/is-ask/);
     await p.locator('#nick').press('Escape');
     const call = p.locator('#slot .call');
     await expect(call).toHaveText('Зайти');
@@ -214,12 +172,20 @@ for (const w of [1440, 390] as const) {
     await expect(host.locator('.ps')).toHaveCount(2);
     await expect(host.locator('.ps').nth(1)).toContainText('Оля');
     expect(await noSideScroll(host)).toBe(true);
-    for (const plate of await host.locator('.ps').all()) expect(await inside(plate.locator('.ps-g'), plate)).toBe(true);
+    // фішки сидять на краю коробки, ніки під ними на клапані
+    for (const plate of await host.locator('.ps').all()) expect((await box(plate.locator('.ps-c'))).y).toBeLessThan((await box(plate.locator('.ps-name'))).y);
     // у кімнаті «Грати» каже, скільки людей бракує: Змовнику ще двох, Кодові імена йдуть і вдвох
-    await expect(host.locator('.gs[data-g="detective"] .go .need')).toHaveText('+2');
-    await expect(host.locator('.gs[data-g="codenames"] .go .need')).toHaveCount(0);
+    await expect(slot.locator('.call')).toHaveText('Грати');
+    await openGame(host, 'detective');
+    await expect(slot.locator('.call .need')).toHaveText('+2');
+    await openGame(host);
+    await expect(slot.locator('.call .need')).toHaveCount(0);
+    // друг не керує: у нього «У кімнату», і вибору ігор немає
+    await guest.goto('/');
+    await expect(guest.locator('#slot .call')).toHaveText('У кімнату');
+    await expect(guest.locator('.gall, .tab:visible')).toHaveCount(0);
 
-    await slot.getByRole('button', { name: 'У кімнату' }).click();
+    await slot.locator('.call').click();
     await host.waitForURL(new RegExp(`/r/${id}$`));
     await host.goto('/');
     // вихід без зв’язку: кімната лишається, вихід можна повторити (рев’ю #34)
@@ -236,19 +202,20 @@ for (const w of [1440, 390] as const) {
     await slot.locator('.leave').click();
     await expect(slot).not.toHaveClass(/is-room/);
     await expect(slot.getByRole('button', { name: 'Створити кімнату' })).toBeVisible();
-    await expect(host.locator('.ps')).toHaveCount(1);
+    await expect(host.locator('.ps')).toHaveCount(0);
+    await expect(host.locator('#nick')).toHaveValue('Іван');
     expect(await (await host.request.get('/api/boot')).json().then((b) => b.room)).toBeNull();
   });
 
   test(`${w}: профіль гостя: знак, колір і звук одразу, Escape закриває; вібрація лише на телефоні`, async ({ browser }) => {
     const p = await open(browser, w);
     await p.locator('#nick').fill('Іван');
-    const me = p.locator('.ps').first();
+    const c3 = p.locator('.shuf .av[data-c="3"]');
     await p.locator('.meb').click();
     const sheet = p.getByRole('dialog');
     await expect(sheet).toBeVisible();
     await sheet.locator('[data-k="c"][data-v="3"]').click();
-    await expect(me).toHaveAttribute('data-c', '3');
+    await expect(c3).toHaveCount(1);
     await sheet.locator('[data-k="s"][data-v="ring"]').click();
     await expect(sheet.locator('[data-k="s"][data-v="ring"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(sheet.locator('#acNick')).toHaveValue('Іван');
@@ -264,7 +231,7 @@ for (const w of [1440, 390] as const) {
     // профіль збережено на сервері: після перезавантаження той самий
     await expect.poll(async () => (await p.request.get('/api/me')).json().then((m) => m.avatar?.c)).toBe(3);
     await p.reload();
-    await expect(p.locator('.ps').first()).toHaveAttribute('data-c', '3');
+    await expect(c3).toHaveCount(1);
     await expect(p.locator('#nick')).toHaveValue('Іван');
   });
 }
@@ -281,25 +248,27 @@ test('1440: поле коду у фокусі не глушить «Поклик
   await p.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
 });
 
-// Аудит фокуса (merged 10.2): Tab по головній, кільце кожної цілі контрастне до тла під ним (≥ 3:1, WCAG 1.4.11), і на світлих плитах людей
+// Аудит фокуса (merged 10.2): Tab по головній, кільце кожної цілі контрастне до тла під ним (≥ 3:1, WCAG 1.4.11), і на світлому клапані
 for (const w of [1440, 390] as const) {
   test(`${w}: кільце фокуса видно на кожній цілі головної`, async ({ browser, browserName }) => {
     const ctx = await browser.newContext({ viewport: w === 1440 ? { width: 1440, height: 900 } : { width: 390, height: 844 } });
     await ctx.addInitScript(() => sessionStorage.setItem('kb-in', '1'));
     const page = await ctx.newPage();
     await page.goto('/');
-    await page.locator('.ps').first().waitFor();
+    await page.locator('#nick').waitFor();
     const seen = new Set<string>(), bad: string[] = [];
     for (let i = 0; i < 40; i++) {
       await page.keyboard.press(tab(browserName));
       const f = await page.evaluate(() => {
         const e = document.activeElement as HTMLElement | null;
         if (!e || e === document.body) return null;
-        const cs = getComputedStyle(e), rgb = (s: string) => (s.match(/[\d.]+/g) ?? []).map(Number);
+        // кільце поля носить його рамка (.fld, .hcode), а не сам input
+        const cs = getComputedStyle(e.closest('.fld:has(input:focus), .hcode') ?? e), rgb = (s: string) => (s.match(/[\d.]+/g) ?? []).map(Number);
         const lum = ([r, g, b]: number[]) => [r, g, b].map((c) => (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).reduce((a, c, k) => a + c * [0.2126, 0.7152, 0.0722][k], 0);
         // кільце зовні (offset ≥ 0) лежить на тлі предка: перший непрозорий
         let n: HTMLElement | null = parseFloat(cs.outlineOffset) >= 0 ? e.parentElement : e, bg: number[] | null = null;
         for (; n; n = n.parentElement) { const v = rgb(getComputedStyle(n).backgroundColor); if (v.length === 3 || (v.length === 4 && v[3] > 0.5)) { bg = v; break; } }
+        if (e.closest('.desk')) bg = [208, 156, 90];   // коробка намальована SVG, кольору предка немає: найтемніший картон
         const oc = rgb(cs.outlineColor), [a, b] = [lum(oc), bg ? lum(bg) : 0];
         return { key: `${e.className}|${e.getAttribute('aria-label') ?? e.textContent?.trim().slice(0, 20)}`, ring: cs.outlineStyle !== 'none' || cs.boxShadow !== 'none', ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), shadow: cs.boxShadow !== 'none' };
       });
@@ -308,8 +277,41 @@ for (const w of [1440, 390] as const) {
       seen.add(f.key);
       if (!f.ring || (!f.shadow && f.ratio < 3)) bad.push(`${f.key}: ${f.ratio.toFixed(2)}`);
     }
-    expect(seen.size, 'цілей фокуса').toBeGreaterThan(8);
+    expect(seen.size, `цілей фокуса: ${[...seen].join(', ')}`).toBeGreaterThan(browserName === 'webkit' ? 5 : 7);   // Safari посилань у колі Tab не має
     expect(bad, 'кільце зливається з тлом').toEqual([]);
     await ctx.close();
   });
 }
+
+// Кожен розмір вікна, сам і з друзями: усе потрібне у вікні без прокрутки, від 44 px на дотик, підписи й кнопки не лежать одне на одному
+test('розміри від 320 до 2560, стоячи й боком: усе на екрані, нічого не накладається', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const w = await world();
+  try {
+    const { players } = await table(w.base, 4);
+    for (const p of players) await p.connect();
+    for (const cookie of ['', players[0].cookie.slice(4)]) {
+      const ctx = await browser.newContext({ hasTouch: true });
+      if (cookie) await ctx.addCookies([{ name: 'sid', value: cookie, url: w.base, httpOnly: true }]);
+      const p = await ctx.newPage();
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      await p.goto(w.base);
+      await expect(p.locator('#slot')).toHaveClass(cookie ? /is-room/ : /^slot$/);
+      for (const [width, height] of [[320, 568], [360, 640], [390, 844], [768, 1024], [667, 375], [740, 360], [844, 390], [1024, 768], [1366, 625], [1440, 900], [2560, 1440]]) {
+        await p.setViewportSize({ width, height });
+        const at = `${width}x${height}${cookie ? ' у кімнаті' : ''}`;
+        await expect.poll(() => p.evaluate(() => {
+          const vis = (s: string) => [...document.querySelectorAll<HTMLElement>(s)].filter((e) => e.getClientRects().length);
+          const box = (e: Element) => e.getBoundingClientRect(), name = (e: Element) => `${e.className}${e.id}`, bad: string[] = [];
+          const all = vis('.logo, .top-r > *, #game-t, .gm > *, .tab, .ps-c, .shuf, #nick, .hkeys, .copy, .leave, .call');
+          for (const e of all) { const r = box(e); if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) bad.push(`${name(e)} за краєм`); }
+          for (const e of vis('.tab, .copy, .leave, .call, #nick, .meb')) if (box(e).height < 43.5) bad.push(`${name(e)} ${box(e).height.toFixed(1)}px`);
+          const own = vis('.logo, .top-r > *, #game-t, .gm > *, .tab, .shuf, .hkeys, .copy, .leave, .call');
+          own.forEach((a, i) => own.slice(i + 1).forEach((b) => { const x = box(a), y = box(b); if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1.5 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1.5) bad.push(`${name(a)} × ${name(b)}`); }));
+          return bad.concat(document.documentElement.scrollWidth > innerWidth ? 'бічна прокрутка' : []);
+        }), at).toEqual([]);
+      }
+      await ctx.close();
+    }
+  } finally { await w.close(); }
+});

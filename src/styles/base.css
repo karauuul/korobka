@@ -167,27 +167,13 @@ button.pp[data-down]::before{bottom:calc(var(--e) - 1px);border-bottom-width:1px
 .tg[aria-checked="true"]>i::after,[aria-checked="true"]>.sw::after{transform:translateX(20px);background-color:#fff}
 
 /* ---------- рух ---------- */
-/* Перехід між сторінками (вхід, крок профілю, кімната): перелітає лише сцена, сторінка під нею жива одразу.
-   Корінь і все, на що тиснуть, без імені: знімок не ловить натиски, тож шапка й кнопки працюють і посеред переходу
-   (ці два правила спільні з переходом усередині кімнати, room.css).
-   Без підтримки браузер просто відкриває сторінку. Летить .door__table, саме поле без тла панелі. Згода
-   @view-transition{navigation:auto} вбудована в <head> до цього файлу (src/server/vt-hush.ts), інакше Chromium часто
-   обриває перехід, поки CSS ще не застосовано. */
+/* Перехід усередині кімнати (shared/vt.ts, room.css). Корінь без імені: знімок не ловить натиски, тож шапка й кнопки працюють і посеред
+   переходу. Між сторінками переходу немає: тестовий WebKit 27.2 на ньому валив вкладку */
 :root{view-transition-name:none}
 ::view-transition{pointer-events:none}
-/* усі перельоти, між сторінками й усередині кімнати, 300 мс в обидва боки */
+/* усі перельоти 300 мс в обидва боки */
 ::view-transition-group(*){animation-duration:300ms;animation-timing-function:var(--ease-in-out)}
-/* стіл між сторінками: туди й назад тим самим рухом, що й політ дошки з плити (shared/fly.ts, ease-out), без паузи на старті */
-html.is-nav-vt::view-transition-group(table){animation-timing-function:var(--ease-out)}
-/* ім’я лише на час переходу між сторінками (html.is-nav-vt ставить і знімає вбудований скрипт, src/server/vt-hush.ts):
-   поза ним імен немає, як і в переходах усередині кімнати (html.is-vt, room.css) */
-.is-nav-vt .door__table{view-transition-name:table}
-/* учасник з профілем у кімнату: плита-заступник на місці плити головної (shared/fly.ts), стара плита переходить у неї */
-.is-nav-vt:not(:has(.door__table)) .fly-ghost{view-transition-name:table}
-/* кімната до першого room.state без сцени: старе поле не гасне привидом над чужим вмістом, а зникає одразу */
-::view-transition-old(table):only-child{animation-duration:0s}
 @media (prefers-reduced-motion:reduce){
-  @view-transition{navigation:none}
   /* псевдоелементи переходу правило нижче не ловить: перехід, що вже йде, коли ввімкнули reduced motion, теж без руху */
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
   *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}

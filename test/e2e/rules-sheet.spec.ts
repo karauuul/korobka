@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
-import { entered } from './support.ts';
+import { entered, openGame } from './support.ts';
 
 // Раннер node --test пропускає e2e-файли.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -54,7 +54,7 @@ test('головна (десктоп): шторка правил, фокус-п�
   const p = await openPage(browser, { viewport: { width: 1440, height: 900 } });
   await p.goto('/');
   await entered(p);
-  await p.locator('.gs[data-g="codenames"] .gs-open').click();
+  await openGame(p);
 
   const link = p.locator('a.hrules').first();
   await link.click();
@@ -120,7 +120,7 @@ test('телефон 390: bottom sheet зі свайпом униз і пове�
   const p = await openPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await p.goto('/');
   await entered(p);
-  await p.locator('.gs[data-g="codenames"] .gs-open').click();
+  await openGame(p);
 
   await p.locator('a.hrules').first().click();
   const sheet = p.locator('dialog.rs[open]');

@@ -1,5 +1,4 @@
 import { wakeOnGesture } from '../shared/audio.ts';
-import { drop, hold } from '../shared/fly.ts';
 import { touchFeedback } from '../shared/press.ts';
 import { isGame, type GameId } from '../games/meta.ts';
 import type { RoomBoot } from '../shared/protocol.ts';
@@ -46,13 +45,11 @@ else {
   const info = { id: boot.id, code: boot.code, present: boot.present, game, pick: pre };
   const open = () => import('./main.tsx').then(m => m.prepare(info, boot), () => null);
   if (boot.me) {
-    hold();
     wakeOnGesture();
     const mount = await open();
     if (mount) await mount(boot.me, 0);
     else retry();
   } else {
-    drop();
     const entry = await import('./invite.ts').catch(() => null);
     if (!entry) retry();
     else {

@@ -44,9 +44,9 @@ async function measure(track: Locator, on: boolean): Promise<Box> {
   const { w, h, px } = decode(await track.screenshot({ animations: 'disabled' }));
   const k = w / (await track.boundingBox())!.width;
   const midY = Math.floor(h / 2), freeX = Math.round(on ? w * 0.2 : w * 0.8), bg = px(freeX, midY);
-  // за скругленням доріжки видно тло поповера: кулька далека і від доріжки, і від нього
-  const out = px(0, 0), dist = (p: number[], q: number[]) => Math.max(...p.map((v, i) => Math.abs(v - q[i])));
-  const far = (x: number, y: number) => dist(px(x, y), bg) > 60 && dist(px(x, y), out) > 60;
+  // за скругленням доріжки видно тло панелі, на головній воно світле, як і кулька: дивимось лише в межах доріжки без її краю
+  const dist = (p: number[], q: number[]) => Math.max(...p.map((v, i) => Math.abs(v - q[i]))), r = h / 2;
+  const far = (x: number, y: number) => Math.hypot(Math.max(r - x - 0.5, x + 0.5 - (w - r), 0), y + 0.5 - r) < r - 2 * k && dist(px(x, y), bg) > 60;
   let top = h, bottom = -1, left = w, right = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!far(x, y)) continue;

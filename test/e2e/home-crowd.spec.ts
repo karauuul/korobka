@@ -42,7 +42,7 @@ async function crowd(browser: Browser, baseURL: string) {
   const socks: WebSocket[] = [];
   for (const [i, name] of NAMES.entries()) socks.push(await bot(baseURL, id, name, i));
   await host.goto('/');
-  await expect(host.locator('.pm b')).toHaveText(/^\+\d+$/);
+  await expect(host.locator('.pm .num')).toHaveText(/^\+\d+$/);
   return { ctx, host, id, socks, close: async () => { for (const s of socks) s.close(); await ctx.close(); } };
 }
 
@@ -57,9 +57,9 @@ test('24 людини на 1440/768/390/320: без бічної прокрут�
       await expect(p.locator('#slot')).toHaveClass(/is-room/);
       expect(await noSideScroll(p), `${w}: бічна прокрутка`).toBe(true);
       // стеля плит: видимі плюс «+N» дають усіх 24
-      const plates = await p.locator('.ps').count(), more = Number((await p.locator('.pm b').textContent())!.slice(1));
+      const plates = await p.locator('.ps:not(.pm)').count(), more = Number((await p.locator('.pm .num').textContent())!.slice(1));
       expect(plates + more, `${w}: ${plates} плит і +${more}`).toBe(24);
-      for (const el of await p.locator('.ps, .pm, #slot').all()) {
+      for (const el of await p.locator('.ps, .hkeys, #slot button').all()) {
         const b = (await el.boundingBox())!;
         expect(b.x >= 0 && b.x + b.width <= WIDTHS[w].width + 0.5, `${w}: плита за краєм`).toBe(true);
       }
@@ -75,15 +75,14 @@ test('24 людини на 1440/768/390/320: без бічної прокрут�
       await expect(p.locator('#slot .leave')).toHaveText(/Вийти/);
       // корона на моїй плиті: я створив кімнату й керую
       await expect(p.locator('.ps[data-k="me"] .ps-k')).toBeVisible();
-      // «Грати» в того, хто керує; пігулки «Запускає» немає
-      await expect(p.locator('.gs[data-g="codenames"] .go')).toBeVisible();
-      await expect(p.locator('.gs[data-g="codenames"] .by')).toBeHidden();
+      // «Грати» в того, хто керує
+      await expect(p.locator('#slot .call')).toHaveText('Грати');
       // за столом Кодових імен 12 місць: решта дивиться
-      await expect(p.locator('.gs[data-g="codenames"] .seats .watch')).toHaveText('12');
-      await expect(p.locator('.gs[data-g="codenames"] .seats .watch')).toHaveAttribute('aria-label', '12 дивляться');
+      await expect(p.locator('.gm .watch')).toHaveText('12');
+      await expect(p.locator('.gm .watch')).toHaveAttribute('aria-label', '12 дивляться');
 
       // список усіх з «+N»: 24 рядки, однакові ніки з видимим « 2», нік з розміткою лишається текстом
-      await p.locator('.pm').click();
+      await p.locator('.pm .ps-c').click();
       const list = p.locator('dialog.plist');
       await expect(list).toBeVisible();
       await expect(list.locator('.pl-r')).toHaveCount(24);
@@ -95,7 +94,7 @@ test('24 людини на 1440/768/390/320: без бічної прокрут�
       const [tb, lb] = [(await tail.boundingBox())!, (await list.boundingBox())!];
       expect(tb.x + tb.width <= lb.x + lb.width).toBe(true);
       await expect(list.getByText('"><b>x', { exact: true })).toHaveCount(1);
-      expect(await p.evaluate(() => document.querySelectorAll('.nm b, .ps-name b').length)).toBe(0);
+      expect(await p.evaluate(() => document.querySelectorAll('.nm b, .ps-name > span > *').length)).toBe(0);
       expect(await noSideScroll(p)).toBe(true);
       await p.keyboard.press('Escape');
       await expect(list).toHaveCount(0);
@@ -148,7 +147,7 @@ test('копіювання: «Скопійовано» лише після ус�
 
     // прибрати: перший тап питає «Так, прибрати», другий прибирає
     const p = c.host;
-    await p.locator('.pm').click();
+    await p.locator('.pm .ps-c').click();
     const list = p.locator('dialog.plist');
     const row = list.locator('.pl-r', { hasText: 'Петро' });
     await row.getByRole('button', { name: 'Прибрати з кімнати: Петро' }).click();
@@ -156,49 +155,17 @@ test('копіювання: «Скопійовано» лише після ус�
     await expect(list.locator('.pl-r', { hasText: 'Петро' })).toHaveCount(0);
     await expect(list.locator('.pl-r')).toHaveCount(23);
 
-    // передати корону: моя корона зникає, «Грати» стає «Запускає Оля»
+    // передати корону: моя корона зникає, «Грати» стає «У кімнату», «Усі ігри» зникає
     await list.locator('.pl-r', { hasText: 'Оля' }).getByRole('button', { name: 'Передати керування: Оля' }).click();
     await expect(list.locator('.pl-r.is-me .pl-k')).toHaveCount(0);
     await expect(list.locator('.pl-r', { hasText: 'Оля' }).locator('.pl-k')).toHaveCount(1);
     await expect(list.locator('[data-pm]')).toHaveCount(0);   // меню лише в того, хто керує
     await p.keyboard.press('Escape');
-    const by = p.locator('.gs[data-g="codenames"] .by');
-    await expect(by).toBeVisible();
-    await expect(by).toHaveText(/Запускає\s*Оля/);
-    await expect(p.locator('.gs[data-g="codenames"] .go')).toBeHidden();
+    await expect(p.locator('#slot .call')).toHaveText('У кімнату');
+    await expect(p.locator('.gall')).toHaveCount(0);
     await expect(p.locator('.ps[data-k="me"] .ps-k')).toBeHidden();
   } finally {
     await c.close();
   }
 });
 
-test('3–20 ігор: «Усі ігри» показує сітку рівних плиток без бічної прокрутки на 1440, 768 і 390, у ряду сцена на екран заввишки', async ({ browser }) => {
-  for (const w of [1440, 768, 390] as const) {
-    const p = await (await browser.newContext({ viewport: WIDTHS[w], isMobile: w < 500 })).newPage();
-    await p.goto('/');
-    await expect(p.locator('.gs')).toHaveCount(4);
-    // маніфест поки має чотири гри: копії плит перевіряють розкладку на 20
-    await p.evaluate(() => {
-      const body = document.querySelector('.gbody')!, src = [...body.children];
-      for (let i = 0; i < 16; i++) body.append(src[i % src.length].cloneNode(true));
-    });
-    await p.setViewportSize({ width: WIDTHS[w].width + 1, height: WIDTHS[w].height });   // resize перераховує розкладку з копіями
-    await expect(p.locator('.gs')).toHaveCount(20);
-    // поза кімнатою всі плитками в тому самому блоці
-    await expect(p.locator('.gbody')).toHaveClass(/is-all/);
-    await expect(p.locator('.gs:visible')).toHaveCount(20);
-    await expect.poll(() => noSideScroll(p)).toBe(true);
-    // ряд: картки й смуга коду не тягнуться на висоту списку, плитки гортаються в блоці ігор
-    if (w === 1440) {
-      await expect.poll(() => p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true);
-      expect(await p.evaluate(() => { const g = document.querySelector('.gbody')!; return g.scrollHeight > g.clientHeight; }), '1440: плитки гортаються в блоці').toBe(true);
-    }
-    for (const el of await p.locator('.gs').all()) {
-      const b = (await el.boundingBox())!;
-      expect(b.x >= 0 && b.x + b.width <= WIDTHS[w].width + 1, `${w}: плита гри за краєм`).toBe(true);
-      expect(b.width).toBeGreaterThanOrEqual(w === 390 ? 170 : 280);
-      expect(b.height, `${w}: плитка не сплюснута`).toBeGreaterThanOrEqual(120);
-    }
-    await p.context().close();
-  }
-});

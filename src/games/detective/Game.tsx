@@ -1,11 +1,10 @@
 // Змовник, клієнт: лобі (кімната з підготовкою), стіл раунду, вердикт, фінал. Оболонка кімнати монтує це під шапкою.
 // Мова Кодових імен: стіл на кольоровій плиті гри (GAMES.detective.paint), тактильні картки з гранню, живі картки гравців.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import type { UserId } from '../../shared/protocol.ts';
 import { Cover, InviteMore, Live, PHONE, Nick, roomShort, useMedia } from '../../room/ui.tsx';
 import { Fact, Hold, LobbyDock, LobbyTop, Me, PhoneDock, Seats, Seg } from '../../room/lobby.tsx';
-import { pickup } from '../../shared/fly.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES, type GameId } from '../meta.ts';
 import { Av, Card, Viewer, envelopeFont, preload, upper, type Act, type Ctx, type Zoom } from './bits.tsx';
@@ -21,8 +20,6 @@ const MIN = GAMES.detective.min, MAX = GAMES.detective.max;
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, arrived }: GameProps<View, Action>) {
   const [err, setErr] = useState<string | null>(null);
   const [zoom, setZoom] = useState<Zoom | null>(null);
-  // щойно з головної: плита гри летить з плити на головній (shared/fly.ts)
-  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.seats__deck, .dc-plate')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);

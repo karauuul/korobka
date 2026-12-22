@@ -5,7 +5,6 @@ import type { GameProps } from '../../room/game-props.ts';
 import { upperEm } from '../../shared/fit.ts';
 import { calm, cssVar, flyBy, pagePos } from '../../shared/flip.ts';
 import { busy } from '../../shared/vt.ts';
-import { pickup } from '../../shared/fly.ts';
 import { holdDown } from '../../shared/press.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
@@ -51,8 +50,6 @@ export type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolea
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, arrived, skew = 0 }: GameProps<View, Action>) {
   const phone = usePhone(), play = usePlayPhone();
   const [err, setErr] = useState<string | null>(null);
-  // щойно з головної: дошка (лобі чи партії) летить з плити гри (shared/fly.ts); на широкому дереві плита це стіл з доком
-  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.band__art .art__vt') ?? document.querySelector<HTMLElement>('.cn .table') ?? document.querySelector<HTMLElement>('.cn-board')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);

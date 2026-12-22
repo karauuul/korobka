@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { GameProps } from '../../room/game-props.ts';
 import { InviteMore, Live, Nick, roomShort } from '../../room/ui.tsx';
 import { Fact, Hold, LobbyDock, LobbyTop, Me, PhoneDock, Seats, Seg } from '../../room/lobby.tsx';
-import { pickup } from '../../shared/fly.ts';
 import type { UserId } from '../../shared/protocol.ts';
 import { S } from '../../shared/strings/index.ts';
 import type { GameId } from '../meta.ts';
@@ -28,7 +27,6 @@ type Ctx = TableCtx & { endSession: GameProps<View, Action>['endSession'] };
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, arrived, skew = 0 }: GameProps<View, Action>) {
   const phone = usePhone();
   const [err, setErr] = useState<string | null>(null);
-  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.seats__deck, .mk-stage')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);

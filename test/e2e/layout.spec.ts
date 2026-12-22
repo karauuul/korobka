@@ -35,21 +35,20 @@ async function table(browser: Browser, n: number, game: keyof typeof TITLE, view
 }
 const scroll = (p: Page) => p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
 
-// Одна сітка всього сайту: знак, перший блок і ширина не стрибають між головною, запрошенням, лобі й столом (рев’ю 22.12: лобі 2000, столи 1360)
+// Одна сітка кімнати: знак, перший блок і ширина не стрибають між запрошенням, лобі й столом (рев’ю 22.12: лобі 2000, столи 1360).
+// Головна-коробка масштабується з вікном, її знак стає на це місце разом з лобі-коробкою
 test('каркас: знак і краї змісту на тих самих місцях на 2000 і 1440; на 360 код не під чатом, назви ігор у виборі над обкладинкою', async ({ browser }) => {
   test.setTimeout(90_000);
   const { host, guests } = await table(browser, 4, 'codenames', { width: 2000, height: 990 });
-  const url = host.url(), door = await (await browser.newContext({ viewport: { width: 2000, height: 990 } })).newPage(), home = await host.context().newPage();
+  const url = host.url(), door = await (await browser.newContext({ viewport: { width: 2000, height: 990 } })).newPage();
   await door.goto(url);
-  await home.goto('/');
   await host.locator('.launch').waitFor();
   const logo = (p: Page) => p.locator('.logo').first().evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; });
   const span = (p: Page) => p.evaluate(() => { const l = document.querySelector('.logo')!.getBoundingClientRect().left; return Math.round(innerWidth - 2 * l); });
   for (const [width, height] of [[2000, 990], [1440, 900]]) {
-    for (const p of [host, door, home]) await p.setViewportSize({ width, height });
-    await expect.poll(() => logo(door), `запрошення ${width}`).toEqual(await logo(home));
-    await expect.poll(() => logo(host), `лобі ${width}`).toEqual(await logo(home));
-    expect((await host.locator('.launch').boundingBox())!.width, `лобі ${width}`).toBeCloseTo(await span(home), -1);
+    for (const p of [host, door]) await p.setViewportSize({ width, height });
+    await expect.poll(() => logo(host), `лобі ${width}`).toEqual(await logo(door));
+    expect((await host.locator('.launch').boundingBox())!.width, `лобі ${width}`).toBeCloseTo(await span(door), -1);
   }
   await host.setViewportSize({ width: 360, height: 640 });
   await expect.poll(async () => { const a = (await host.locator('.mbar .invite').boundingBox())!, b = (await host.locator('.chat-btn').boundingBox())!; return a.x + a.width <= b.x; }).toBe(true);

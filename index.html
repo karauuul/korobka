@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#0b0b0f">
+  <meta name="theme-color" content="#141a55">
   <meta property="og:title" content="коробка">
   <meta property="og:image" content="/og.v3.jpg">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -12,7 +12,6 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>коробка</title>
-  <!--vt-->
   <link rel="stylesheet" href="/src/styles/base.css">
   <link rel="stylesheet" href="/src/styles/home.css">
   <script type="module" src="/src/entry/main.ts"></script>
@@ -26,9 +25,19 @@
 </header>
 <main class="stage" id="stage">
   <h1 class="sr-only">коробка</h1>
-  <section class="people" id="people" data-b="people" aria-label="%friends%"></section>
-  <section class="invb" id="invite" data-b="invite" aria-label="%callFriends%"></section>
-  <section class="games" id="games" data-b="games" aria-labelledby="games-t"></section>
+  <div class="worlds" id="world" aria-hidden="true"></div>
+  <div class="head" id="head"><h2 class="gt" id="game-t"></h2><div class="gm"></div></div>
+  <div class="bx" id="back" aria-hidden="true"></div>
+  <div class="cast" id="cast" aria-hidden="true"></div>
+  <div class="bx" id="front" aria-hidden="true"></div>
+  <div class="desk" id="desk">
+    <section class="games" id="games" aria-label="%games%"></section>
+    <section class="people" id="people" aria-label="%friends%"></section>
+    <div class="row">
+      <div class="fld me" id="me"></div>
+      <section id="invite" aria-label="%callFriends%"></section>
+    </div>
+  </div>
 </main>
 <div id="sheetRoot"></div>
 <!--boot-->

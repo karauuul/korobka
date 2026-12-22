@@ -9,7 +9,6 @@ import { useCueHold } from '../../shared/attention.ts';
 import { buzz } from '../../shared/audio.ts';
 import { wordEm } from '../../shared/fit.ts';
 import { flyIn } from '../../shared/flip.ts';
-import { pickup } from '../../shared/fly.ts';
 import { A, burst, EIN, EIO, EO, flights, hop, off, shake, SOFT } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useSure } from '../../shared/sure.ts';
@@ -32,8 +31,6 @@ type Ctx = { v: View; room: RoomView; me: UserId; act: Act; err: string | null; 
 
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, arrived }: GameProps<View, Action>) {
   const [err, setErr] = useState<string | null>(null);
-  // щойно з головної: стіл летить з плити гри (shared/fly.ts)
-  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.seats__deck, .wh-table')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);

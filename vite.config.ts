@@ -7,7 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Door } from './src/room/Door.tsx';
 import { renderIndex } from './src/server/boot.ts';
-import { VT_HUSH, VT_OPT_IN } from './src/server/vt-hush.ts';
+import { EARLY } from './src/server/early.ts';
 import { S } from './src/shared/strings/index.ts';
 import { nb } from './src/shared/text.ts';
 
@@ -48,8 +48,8 @@ const strings = (): Plugin => ({
   }),
 });
 
-// <!--vt--> у <head> до CSS: згода на перехід між сторінками і скрипт, що глушить проміси пропущеного переходу (src/server/vt-hush.ts)
-const vtHush = (): Plugin => ({ name: 'korobka-vt-hush', transformIndexHtml: (html) => html.replace('<!--vt-->', `<style>${VT_OPT_IN}</style><script>${VT_HUSH}</script>`) });
+// <!--early--> у <head> до CSS: рукостискання сокета, поки їде React (src/server/early.ts)
+const early = (): Plugin => ({ name: 'korobka-early', transformIndexHtml: (html) => html.replace('<!--early-->', `<script>${EARLY}</script>`) });
 
 // Той самий BUILD для клієнта (__BUILD__) і сервера (dist/build.txt), маніфест прогріву чанків ігор (dist/preload.json),
 // і попередньо стиснуті .br/.gz для всіх текстових ассетів, щоб сервер віддавав їх з пам’яті без стиснення на льоту.
@@ -125,7 +125,7 @@ const buildArtifacts = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [react(), strings(), vtHush(), devPages(), buildArtifacts()],
+  plugins: [react(), strings(), early(), devPages(), buildArtifacts()],
   define: { __DOOR__: JSON.stringify(renderToStaticMarkup(createElement(Door))), __BUILD__: JSON.stringify(BUILD) },
   server: {
     // Об’єктна форма зберігає Host (рядкова вмикає changeOrigin), тож перевірка Origin бачить той самий origin, що й браузер.
