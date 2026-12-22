@@ -25,7 +25,14 @@ export function plan(n: number, W: number, H: number, em = 0): Plan {
   let sw = (W - 2 * (rail + 2)) / cols, tight = rows && (!wide && cols > 3 || sw - (wide ? 48 : 40) < em * 11);
   const lh = wide ? 42 : tight ? 40 : 34, g = wide ? 12 : 8;
   let cw: number;
-  if (rows) {
+  // підсумки: смуга взяла пів екрана і два ряди вже не стають, тож усі одним рядом обабіч годинника
+  const line = !rows && (H - 2 * pad - 24) / 2 - g - lh < cardH(56), half = Math.ceil(n / 2);
+  if (line) {
+    sw = (W / 2 - pad - Math.min(H, W * 0.16) / 2) / half;
+    cw = clamp(32, Math.min(sw * 0.82, (H - 2 * pad - g - lh) / 1.04 * 0.75), 130);
+    sw = Math.min(sw, cw * 1.5);
+    tight = (sw + cw) / 2 - 48 < em * 11;
+  } else if (rows) {
     cw = clamp(44, Math.min(sw * 0.78, ((H - 2 * pad - Math.max(wide ? 240 : 188, H * 0.38)) / 2 - g - lh) / 1.04 * 0.75), 150);
   } else {
     cw = clamp(56, Math.min((W - 2 * pad) / 9.3, ((H - 2 * pad - 24) / 2 - g - lh) / 1.04 * 0.75), 170);
@@ -40,10 +47,11 @@ export function plan(n: number, W: number, H: number, em = 0): Plan {
     if (up || k === 4) return [...L, ...R];
     return k === 3 ? [...L, R[0] + sw / 2] : [L[0] + sw / 2, R[0] + sw / 2];
   };
-  const ring = [...xs(low, false).reverse().map((x) => ({ x, y: bottom })), ...xs(n - low, true).map((x) => ({ x, y: top }))];
+  const one = Array.from({ length: n }, (_, i) => ({ x: i < half ? pad + sw * i : W - pad - sw * (n - i), y: top }));
+  const ring = line ? one : [...xs(low, false).reverse().map((x) => ({ x, y: bottom })), ...xs(n - low, true).map((x) => ({ x, y: top }))];
   const me = Math.floor(low / 2), seats = Array.from({ length: n }, (_, i) => ring[(me + i) % n]);
-  const mid: Box = rows ? { x: rail, y: top + sh, w: W - 2 * rail, h: bottom - top - sh } : { x: pad + 2 * sw, y: rail, w: W - 2 * (pad + 2 * sw), h: H - 2 * rail };
-  const d = rows ? Math.min(mid.h * 0.84, W * 0.68) : Math.min(mid.w * 0.7, mid.h - 150);
+  const mid: Box = rows ? { x: rail, y: top + sh, w: W - 2 * rail, h: bottom - top - sh } : { x: pad + (line ? half : 2) * sw, y: rail, w: W - 2 * (pad + (line ? half : 2) * sw), h: H - 2 * rail };
+  const d = rows ? Math.min(mid.h * 0.84, W * 0.68) : Math.min(mid.w * 0.7, mid.h - (line ? 60 : 150));
   const dial = { x: W / 2, y: rows ? mid.y + mid.h / 2 : H / 2 - (H > 480 ? 18 : 24), d };
   const big = Math.min(rows ? Math.max(d * 0.56, 104) : d * 0.56, (mid.h - 34) / 1.04 * 0.75);
   const pot = rows ? { x: (W / 2 + d / 2 + W - rail) / 2, y: dial.y + d * 0.3 } : { x: W / 2, y: (dial.y + d / 2 + H - rail) / 2 };
