@@ -203,6 +203,37 @@ test('клавіатура: модифікатори й E за модальни�
   await ctx.close();
 });
 
+// v7: док тримає одну висоту всю партію, тож поле телефона між ходами не стрибає й доходить до самої смуги
+test('телефон 390x844: поле одного розміру в усіх фазах ролі й без порожнечі над доком', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  for (const role of [['clue-wait', 'clue-away', 'guess', 'guess-full', 'guess-long'], ['clue-captain', 'guess-captain', 'guess-rival']]) {
+    const rows = new Set<number>();
+    for (const f of role) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.tile');
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => page.evaluate(() => {
+        const r = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+        return Math.round(r('.cn-dock__in').top - r('.cn-board').bottom);
+      }), f).toBeLessThanOrEqual(52);   // рядок історії 28 px, його проміжки й решта від ділення на п’ять рядків
+      rows.add(await page.evaluate(() => document.querySelector('.cn-board')!.getBoundingClientRect().height));
+    }
+    expect(rows.size, role.join(', ')).toBe(1);
+  }
+  await ctx.close();
+});
+
+test('десктоп: без кнопки смуга така сама завширшки, як поле', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=clue-wait`);
+  await page.waitForSelector('.tile');
+  const w = await page.evaluate(() => ['.clue', '.cn-board'].map((q) => document.querySelector(q)!.getBoundingClientRect().width));
+  expect(Math.abs(w[0] - w[1])).toBeLessThanOrEqual(0.5);
+  await ctx.close();
+});
+
 // spec v2 3.2: горизонтального скролу немає ніде, зокрема в лобі з 12 гравцями й довгими ніками і в підсумках
 for (const f of ['lobby-full', 'lobby-one', 'lobby-host', 'lobby-guest', 'end']) {
   test(`${f} 320x640 без горизонтального скролу`, async ({ browser }) => {

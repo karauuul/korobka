@@ -741,7 +741,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
         if ((xr.width || xr.height) && xr.bottom > maxB) maxB = xr.bottom;
       }
       const below = maxB - br.bottom;
-      const free = dr.top - (br.top + scrollY) - 4 * gap - pad - below - 12;
+      const free = dr.top - (br.top + scrollY - (parseFloat(cs.marginTop) || 0)) - 4 * gap - pad - below - 12;
       const dh = `${Math.ceil(dr.height)}px`;
       if (dh !== lastDock) { lastDock = dh; m.style.setProperty('--cn-dock', dh); }
       setRow(Math.max(ROW_FLOOR, Math.floor(free / 5)));
@@ -1042,7 +1042,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
   // відлік стоїть на часі знімка, який видно (d): поки плитка перевертається, це ще старий хід
   const chip = !over && <span className={`chip chip--solid-${team} turn`}><b>{S.cnTurn[team]}</b>{d.deadline !== null && <Countdown deadline={d.deadline} skew={c.skew} />}</span>;
   // чекаю на хід: наліпки в того, на кого чекають (room/Throw.tsx); слово підказки чи чужа кнопка на табличці лишає одну кнопку
-  const rail = (!over || waited) && !waitingOnMe(d) && <Rail actor={actor(d)} compact={!!clue || !capM || capAway || !!promote || !!fill} />;
+  const rail = (!over || waited) && !waitingOnMe(d) && <Rail key={clue ? 'clue' : 'wait'} actor={actor(d)} compact={!!clue || !capM || capAway || !!promote || !!fill} />;
   const sim = clue && <Sim w={clue.similar} />;
   const cry = <Cry key={`${sock}:${match}`} n={dropBeat.n} cut={flipLive} main={mainRef} clue={clue} num={clue ? num(clue.number) : ''} by={clue ? who(clue.by) : undefined} mine={clue?.by === me ? sent : null} />;
   const past = useMemo(() => history(sv), [sv]);
@@ -1057,7 +1057,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
     const acts = composing ? sendBtn : guessing ? <>{canEnd && endTurn}{reveal}</> : null;
     return (
       <>
-        <main className={`cn-m has-dock${fx}`} {...root} ref={mainRef}>
+        <main className={`cn-m has-dock${v.me?.role === 'captain' ? ' is-capt' : ''}${fx}`} {...root} ref={mainRef}>
           <h1 className="sr-only" tabIndex={-1}>{GAMES.codenames.title}</h1>
           {chip}
           <div className="m-teams">
@@ -1084,6 +1084,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
             })}
           </div>
           {board}
+          <div className="m-under">
           {past.length > 0 && (
             <ol className="m-hist" aria-label={S.cnPrevClues}>
               {[...past].reverse().map((p) => <li key={p.i} className={`is-${p.team}${spot === p.i ? ' is-spot' : ''}`}>{over && (v.clues[p.i]?.targets?.length ?? 0) > 0
@@ -1092,11 +1093,12 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
             </ol>
           )}
           <p className={`m-log${text ? '' : ' is-empty'}`}>{line}</p>
+          </div>
           {sayEl}
           <div className={`dock cn-dock${over && !waited ? ' is-gone' : ''}`} ref={dockRef} inert={over}><div className="cn-dock__in">
-            <section className={`m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${call}`} aria-label={S.cnClues} aria-live="polite">
+            <section className={`m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${acts ? '' : ' is-tall'}${call}`} aria-label={S.cnClues} aria-live="polite">
               {composing ? <><span className="m-clue__main">{wordInput}</span>{stepper}{msg}{fill}</>
-                : clue ? <><span className="m-clue__main has-word">{from(false)}{clueWord}{clueN}{lack || triesEl}{rail}</span>{sim}{fill}</>
+                : clue ? <><span key="word" className="m-clue__main has-word">{from(false)}{clueWord}{clueN}{lack || triesEl}{rail}</span>{sim}{fill}</>
                 : <span className="m-clue__main">{from(true)}{lack}{promote}{fill}{rail}</span>}
             </section>
             {acts && <div className="cn-acts">{acts}</div>}
