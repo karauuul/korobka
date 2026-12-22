@@ -144,7 +144,8 @@ button.pp[data-down]::before{bottom:calc(var(--e) - 1px);border-bottom-width:1px
 [data-pat="stripes"]{--pat:repeating-linear-gradient(-45deg,rgb(16 17 20/.15) 0 9%,transparent 0 18%)}
 [data-pat="dots"]{--pat:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><circle cx='4' cy='4' r='1.15' fill='%23101114' fill-opacity='.2'/></svg>");--pat-size:25% 25%}
 [data-pat="split"]{--pat:linear-gradient(135deg,transparent 50%,rgb(16 17 20/.17) 50%)}
-.av:not([data-pat]){--pat:none}   /* суцільна фішка на візерунчастій плиті не бере її візерунок */
+.av:not([data-pat]){--pat:none}   /* фішка на чужій візерунчастій плиті не бере її візерунок і його крок */
+.av:not([data-pat="dots"]){--pat-size:auto}
 /* форми: чорнилом, бо лице малює їх тлом; маска гліфа конструктора бере лише контур */
 [data-shape="leaf"]{--shape:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%23101114'><path d='M6 94V52A46 46 0 0 1 52 6h42v42a46 46 0 0 1-46 46z'/></svg>")}
 [data-shape="ring"]{--shape:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%23101114'><path fill-rule='evenodd' d='M50 4a46 46 0 1 0 0 92a46 46 0 1 0 0-92zm0 28a18 18 0 1 1 0 36a18 18 0 1 1 0-36z'/></svg>")}

@@ -302,7 +302,7 @@ function WhResults({ v, room, me, act, err, sealed, who, endSession, winners, li
 function got(seat: HTMLElement) {
   A(seat.querySelector('.wh-got'), [{ scale: 1.6, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 210, easing: EO, delay: GOT_AT });
   A(seat.querySelector('.wh-card'), [{ transform: 'none' }, { transform: 'translateY(-10px)', offset: 0.4 }, { transform: 'none' }], { duration: 480, easing: SOFT, delay: 200 });
-  setTimeout(() => { const card = seat.querySelector('.wh-card'); if (card) burst(card, { reach: 90 }); }, GOT_AT);
+  setTimeout(() => { const mark = seat.querySelector('.wh-got'); if (mark) burst(mark); }, GOT_AT);
 }
 
 function Table(c: Ctx & { endSession: (next?: GameId) => void }) {

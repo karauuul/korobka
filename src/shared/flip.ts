@@ -87,7 +87,8 @@ function put(n: HTMLElement, x: number, y: number) {
 }
 
 let names = new Set<string>(), sheets = 0;
-/** Копія el для шару. У body немає того, що el успадковує: змінні, шрифт і колір переносимо, розмір закріплюємо. */
+/** Копія el для шару. У body немає того, що el успадковує: змінні, шрифт і колір переносимо, розмір закріплюємо. Правил на кшталт
+ *  «.предок .картка» копія не бачить: вигляд, що залежить від предка, став змінною або класом на самій картці. */
 function copy(el: HTMLElement, b: DOMRect) {
   if (sheets !== document.styleSheets.length) {
     sheets = document.styleSheets.length;
@@ -101,13 +102,19 @@ function copy(el: HTMLElement, b: DOMRect) {
     for (const s of document.styleSheets) try { read(s.cssRules); } catch { /* чужа таблиця */ }
   }
   const c = el.cloneNode(true) as HTMLElement, cs = getComputedStyle(el), root = getComputedStyle(document.documentElement);
-  for (const n of [c, ...c.querySelectorAll('[id]')]) n.removeAttribute('id');
+  for (const n of [c, ...c.querySelectorAll('[id],[data-who],[data-fly]')]) for (const a of ['id', 'data-who', 'data-fly']) n.removeAttribute(a);
   for (const i of c.querySelectorAll('img')) i.decoding = 'sync';
   for (const n of names) { const v = cs.getPropertyValue(n); if (v !== root.getPropertyValue(n)) c.style.setProperty(n, v); }
-  for (let p = el.parentElement; p; p = p.parentElement) for (const n of p.style) if (n.startsWith('--')) c.style.setProperty(n, cs.getPropertyValue(n));
+  let m = new DOMMatrix(cs.transform);   // нахил картки разом з нахилом її місця
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    for (const n of p.style) if (n.startsWith('--')) c.style.setProperty(n, cs.getPropertyValue(n));
+    const t = getComputedStyle(p).transform;
+    if (t !== 'none') m = new DOMMatrix(t).multiply(m);
+  }
+  m.e = m.f = 0;   // зсув уже в прямокутнику b
   const width = el.offsetWidth, height = el.offsetHeight;
   c.dataset.copy = '';
-  Object.assign(c.style, { font: cs.font, color: cs.color, width: `${width}px`, height: `${height}px` });
+  Object.assign(c.style, { font: cs.font, color: cs.color, width: `${width}px`, height: `${height}px`, transform: String(m), transformOrigin: '50% 50%' });
   put(c, b.left + (b.width - width) / 2, b.top + (b.height - height) / 2);
   return c;
 }
