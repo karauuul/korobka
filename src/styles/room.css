@@ -52,8 +52,6 @@
 @media (max-width:767px){:root{--dock-h:72px;scroll-padding-bottom:calc(var(--dock-h) + 24px)}}   /* фокус клавіатури не ховається під док */
 
 /* ---------- лобі (room/lobby.tsx): верх, місця на весь зріст, док. Одна розкладка на всі ігри з Seats ---------- */
-/* широке вікно: компанія на всю ширину, як на головній (home.css .stage), а не посеред порожніх країв */
-@media (min-width:1441px){.app:has(>.play>.lob){max-width:2000px}}
 .lob{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
 .lob__top{position:relative;z-index:1;container-type:inline-size;display:flex;flex-direction:column;gap:10px;min-width:0}
 .lob__t{font:600 clamp(32px,5.3cqw,80px)/1.06 var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
@@ -110,7 +108,7 @@ button.seat--free .i{--s:32px;color:var(--acc)}
 .seats__w .who>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* планшет сторч: колонка на весь зріст була б смужкою, тож від чотирьох місць два ряди */
 @media (min-width:768px) and (max-aspect-ratio:1/1){.seats__l:has(>:nth-child(4)){--mc:999px}}
-@media (min-width:768px) and (max-height:820px){.app:has(>.play>.lob){padding-bottom:24px;gap:22px}.lob{gap:16px}}
+@media (min-width:768px) and (max-height:820px){.lob{gap:16px}}
 @media (max-width:767px){
   .lob{gap:14px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   .lob__row{max-width:none;gap:10px}
@@ -270,12 +268,12 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .pf-leave:hover,.pf-leave.is-sure{color:var(--danger)}
 .pf-sound:hover,.pf-sound[aria-checked="true"]{color:var(--t1)}
 .pf-sound .sw{margin-left:4px}
-.pf .mk{grid-column:2;grid-row:2/span 2;justify-content:space-between}
+.pf .maker{grid-column:2;grid-row:2/span 2;justify-content:space-between}
 
 /* планшет вужче 1024: панель одною колонкою, гортається всередині */
 @media (min-width:768px) and (max-width:1023px){
   .pf{width:min(560px,calc(100vw - 48px));grid-template-columns:minmax(0,1fr)}
-  .pf .mk,.pf-foot{grid-column:auto;grid-row:auto}
+  .pf .maker,.pf-foot{grid-column:auto;grid-row:auto}
   .pf-stage{flex:none;min-height:180px}
 }
 
@@ -293,7 +291,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
   .pf-stage .pf-name{display:none}
   .pf-stats{flex:1;grid-template-columns:1fr;gap:8px}
   .stat{height:auto;flex-direction:row;align-items:center;padding:0 14px}
-  .pf .mk,.pf-foot{grid-column:auto;grid-row:auto}
+  .pf .maker,.pf-foot{grid-column:auto;grid-row:auto}
   .pf-foot{margin:0 0 0 -6px}
 }
 @keyframes sheet-in{from{transform:translateY(100%)}}
@@ -310,7 +308,6 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .is-landing .ring__av--me{translate:-50% calc(-50% - 2.4em);animation:held .7s .24s var(--ease-in-out) infinite alternate}
 @keyframes held{to{transform:translateY(-.7em)}}   /* мережа думає: фішка ледь гойдається в руці */
 @media (min-width:1024px) and (min-height:760px){.app--invite{height:100dvh}}
-@media (min-width:1600px) and (min-height:900px){.app--invite{max-width:1720px}}   /* сцена росте за вікном, а не стоїть острівцем */
 @media (max-width:767px){
   .app--invite{padding-bottom:calc(var(--btn-lg) + 40px + env(safe-area-inset-bottom))}
   .dock--kb{bottom:var(--kb,0px)}
@@ -387,6 +384,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .nk>span+span{flex:none;white-space:pre}
 /* телефон у лобі: «‹ Головна» і код кімнати важливіші за звук у шапці (звук лишається в профілі й у шапці гри); 440 з запасом на великий шрифт */
 @media (max-width:439px){.app--launch .mbar .snd{display:none}}
+@media (max-width:374px){.app--launch .mbar .code-inline .i{display:none}}   /* код не лягає під чат */
 /* поруч з пігулкою живої гри чи короною (гра вже йде): «‹ Головна» лише стрілкою, щоб шапка влазила на 360 */
 @media (max-width:359px){.mbar .back--home{width:44px;padding:0;justify-content:center}.mbar .back--home .back__t{display:none}}   /* як «← Кімната»: без підпису лише вужче 360 */
 @media (max-width:767px){.mbar.has-act .back--home{width:44px;padding:0;justify-content:center}.mbar.has-act .back--home .back__t{display:none}}

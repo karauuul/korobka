@@ -102,7 +102,7 @@ test('удвох: перемога, поразка, перезавантажен
     await reveal(pick('x')[0]);
     expect(st().over).toMatchObject({ winner: null, reason: 'black' });
     for (const p of [...all, marko]) await expect(p.page.locator('.res')).toContainText('Поразка', { timeout: 15_000 });
-    await expect(ivan.page.locator('.res__win li')).toHaveCount(0);
+    await expect(ivan.page.locator('.res__win .delta')).toHaveCount(0);
     // друга партія вечора: картинка вечора працює і з перемогою двох, і без переможця
     await ivan.page.locator('dialog.res').getByRole('button', { name: S.eveningCard }).click();
     await expect(ivan.page.locator('dialog.evc').getByRole('img')).toHaveAttribute('aria-label', /Оля/);

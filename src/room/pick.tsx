@@ -5,7 +5,7 @@ import type { GameId } from '../games/meta.ts';
 import { S } from '../shared/strings/index.ts';
 import { PLAYABLE, preloadGame } from './games.ts';
 import { send } from './net.ts';
-import { Art, cls, lightDismiss, shut, softCancel } from './ui.tsx';
+import { Cover, cls, lightDismiss, paint, shut, softCancel } from './ui.tsx';
 
 export function GamePick({ game, host }: { game: GameId; host: boolean }) {
   const [open, setOpen] = useState(false);
@@ -32,8 +32,8 @@ function Menu({ game, onClose }: { game: GameId; onClose: () => void }) {
     <dialog className="pm glass gpick__m" ref={ref} onClose={onClose} onCancel={softCancel} onClick={lightDismiss} aria-label={S.games}>
       <div className="switcher gpick__l">
         {PLAYABLE.map((id) => (
-          <button key={id} type="button" className={cls('switch', id === game && 'is-on')} aria-pressed={id === game} onClick={() => choose(id)}>
-            <Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span>
+          <button key={id} type="button" className={cls('switch', id === game && 'is-on')} style={paint(id)} aria-pressed={id === game} onClick={() => choose(id)}>
+            <Cover game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span>
           </button>
         ))}
       </div>

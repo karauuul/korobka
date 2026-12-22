@@ -248,7 +248,7 @@ for (const f of ['lobby-full', 'lobby-one', 'lobby-host', 'lobby-guest', 'end'])
       const dock = document.querySelector('.dock__in');
       if (!dock) return 0;
       const r = dock.getBoundingClientRect();
-      const out = [...dock.children].map((b) => b.getBoundingClientRect()).filter((b) => b.width).some((b) => b.left < r.left - 0.5 || b.right > r.right + 0.5);
+      const out = [...dock.children].filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect()).some((b) => b.left < r.left - 0.5 || b.right > r.right + 0.5);
       const cut = [...dock.querySelectorAll('.btn')].some((b) => b.scrollWidth > b.clientWidth + 1);
       return Number(out) + Number(cut);
     })).toBe(0);
@@ -406,7 +406,7 @@ for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768]] as const) 
     await page.evaluate(() => document.fonts.ready);
     const r = await page.evaluate(() => {
       const box = (e: Element) => e.getBoundingClientRect(), bar = box(document.querySelector('.res')!), foot = box(document.querySelector('.res__cta')!);
-      const body = [...document.querySelectorAll('.res__top, .res__win li')].map(box);
+      const body = [...document.querySelectorAll('.res__top, .res__win li')].filter((e) => e.getClientRects().length).map(box);   // без переможця плит на десктопі немає: люди в рейках
       return {
         tiles: [...document.querySelectorAll('.cn-board .tile')].filter((t) => box(t).bottom > bar.top).length,
         out: body.filter((b) => b.top < bar.top || b.bottom > bar.bottom || b.right > foot.left).length,

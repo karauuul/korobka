@@ -33,14 +33,14 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 @media (min-width:1280px){
   html.chat-side .app:has(.cn){margin-right:auto}
   html.chat-side:has(.app .cn) .dock,html.chat-side:has(.app .cn) .res{right:0}
-  :root:has(.app .cn) .chat--side{top:calc(24px + var(--bar-h) + 16px);border-top:1px solid var(--line-2);border-top-left-radius:var(--r-4);padding-top:16px}
+  :root:has(.app .cn) .chat--side{top:calc(18px + var(--bar-h) + 16px);border-top:1px solid var(--line-2);border-top-left-radius:var(--r-4);padding-top:16px}
 }
 /* лобі тримає розкладку від 1024 (смуга «Почати» на всю ширину): посувається лише від 1340, коли лишається понад 1000;
    до того панель карткою праворуч між шапкою й смугою лобі, поверх правої команди */
 @media (min-width:1024px) and (max-width:1339px){
   html.chat-side .app:has(.launch){margin-right:auto}
   :root:has(.app .launch){--chat-w:320px}
-  :root:has(.app .launch) .chat--side{top:calc(24px + var(--bar-h) + 16px);right:16px;bottom:136px;border:1px solid var(--line-2);border-radius:var(--r-4);
+  :root:has(.app .launch) .chat--side{top:calc(18px + var(--bar-h) + 16px);right:16px;bottom:136px;border:1px solid var(--line-2);border-radius:var(--r-4);
     background:var(--s2);box-shadow:var(--sh-pop);padding-top:16px}
 }
 /* телефон і планшет: шторка знизу над клавіатурою (--chat-kb, --chat-vh з visualViewport) */

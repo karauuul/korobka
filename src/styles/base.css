@@ -98,9 +98,9 @@ a.logo{border-radius:var(--r-2);transition:opacity var(--d-fast) var(--ease-out)
 .t-a{color:var(--ta-t)}.t-b{color:var(--tb-t)}
 
 /* ---------- каркас: однаковий на кожному екрані (кімната, правила) ---------- */
-/* поля 40, шапка 24..72, перший блок на 104 (десктоп); поля 12, шапка 12..56 (телефон) */
-.app{position:relative;max-width:calc(var(--page-max) + 2*var(--page-pad));margin:0 auto;padding:24px var(--page-pad) 40px;min-height:100dvh;
-  display:flex;flex-direction:column;gap:32px}
+/* сітка головної (entry/layout.ts): поля 40, шапка 18..66, перший блок на 84, унизу 28 (десктоп); поля 12, шапка 12..56 (телефон) */
+.app{position:relative;max-width:calc(var(--page-max) + 2*var(--page-pad));margin:0 auto;padding:18px var(--page-pad) 28px;min-height:100dvh;
+  display:flex;flex-direction:column;gap:18px}
 .bar{height:var(--bar-h);flex:none;display:flex;align-items:center;gap:8px;min-width:0}
 /* viewport-fit=cover: у ландшафті телефона сторінка не заходить під виріз */
 .app{padding-left:max(var(--page-pad),env(safe-area-inset-left));padding-right:max(var(--page-pad),env(safe-area-inset-right))}

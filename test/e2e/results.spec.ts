@@ -57,9 +57,11 @@ test('плакат: від нуля до шести переможців з де
         await p.page.reload();
         await expect(p.page.locator('.res')).toBeVisible();
         await p.page.evaluate(() => document.fonts.ready);
-        await expect(p.page.locator('.res__win li')).toHaveCount(n);
+        await expect(p.page.locator('.res__win .delta')).toHaveCount(n);
+        await expect(p.page.locator('.res__win li, .res__rest .who')).toHaveCount(ids.length);   // ніхто не виграв: плитами стоять усі
         for (const [width, height] of SIZES) {
           await p.page.setViewportSize({ width, height });
+          if (n === 1 && width === 1440) expect(await p.page.locator('.res__game .cov').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width > 60 && getComputedStyle(e).backgroundImage.includes('cover-')).length)).toBe(3);
           expect.soft(await faults(p.page), `${n} з ${ids.length}, ${p.name}, ${width}x${height}`).toEqual([]);
         }
       }
@@ -74,6 +76,52 @@ test('плакат: від нуля до шести переможців з де
       await host.remote!.must({ type: 'rematch' });
     }
     await clean([host, guest]);
+  } finally {
+    await w.close();
+  }
+});
+
+test('Змовник, скінчений до першого раунду: на столі обкладинка гри, а не порожнеча', async ({ browser }) => {
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван');
+    const id = await makeRoom(w, host, 'detective');
+    await enter(w, host, id); await remote(w, host, id);
+    for (const n of ['Оля', 'Марко', 'Катя']) await bot(w, n, id);
+    await host.remote!.until((x) => x.members.length === 4, 'четверо');
+    await host.remote!.must({ type: 'start' });
+    await host.remote!.must({ type: 'endGame' });
+    await expect(host.page.locator('.res')).toBeVisible();
+    for (const [width, height] of [[360, 640], [390, 844], [1024, 768], [2000, 990]]) {
+      await host.page.setViewportSize({ width, height });
+      // видно над смугою: щонайменше половину малюнка
+      await expect.poll(() => host.page.evaluate(() => {
+        const c = document.querySelector('.dc-none .cov')!.getBoundingClientRect(), r = document.querySelector('.res')!.getBoundingClientRect();
+        return c.width > 200 && (Math.min(c.bottom, r.top) - c.top) / c.height;
+      }), `${width}`).toBeGreaterThan(0.5);
+    }
+    await clean([host]);
+  } finally {
+    await w.close();
+  }
+});
+
+test('Бал масок без переможця: стіл доходить до смуги, порожнього доку немає', async ({ browser }) => {
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван');
+    const id = await makeRoom(w, host, 'masks');
+    await enter(w, host, id); await remote(w, host, id);
+    for (const n of ['Оля', 'Марко', 'Катя']) await bot(w, n, id);
+    await host.remote!.until((x) => x.members.length === 4, 'четверо');
+    await host.remote!.must({ type: 'start' });
+    await host.remote!.must({ type: 'endGame' });
+    await expect(host.page.locator('.res')).toBeVisible();
+    for (const [width, height] of [[1024, 768], [1440, 900], [2000, 990]]) {
+      await host.page.setViewportSize({ width, height });
+      await expect.poll(() => host.page.evaluate(() => Math.round(document.querySelector('.res')!.getBoundingClientRect().top - document.querySelector('.mk-stage')!.getBoundingClientRect().bottom)), `${width}`).toBeLessThanOrEqual(32);
+    }
+    await clean([host]);
   } finally {
     await w.close();
   }

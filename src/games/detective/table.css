@@ -275,7 +275,7 @@
 
 /* ================= планшет стоячи: рука рядом на шість ================= */
 @media (min-width:768px){
-  .dc-play{--H:calc(100dvh - 144px);--R:56px;--g:16px;--hg:14px;--hw:min(calc((100% - 5*var(--hg))/6),calc(var(--H)*.25))}
+  .dc-play{--H:calc(100dvh - 112px);--R:56px;--g:16px;--hg:14px;--hw:min(calc((100% - 5*var(--hg))/6),calc(var(--H)*.25))}
   .dc-hand__row{grid-template-columns:repeat(6,var(--hw))}
   .dc-w__t{font-size:40px}.dc-w__who b{--big:40px}.dc-w__who .av{--size:44px}
   .dc-word{--big:72px}.dc-plate__w{height:76px}
@@ -286,7 +286,7 @@
 /* ================= від 1024: усе у вікні без прокрутки ================= */
 @media (min-width:1024px){
   .app[data-game="detective"].app--play{height:100dvh;min-height:600px}
-  .dc-play{--H:calc(max(100dvh,600px) - 144px);--R:0px;--g:14px;--hg:clamp(10px,1.4cqw,20px);--hw:min(calc((100% - 5*var(--hg))/6),calc(var(--H)*.248));flex:1;min-height:0}
+  .dc-play{--H:calc(max(100dvh,600px) - 112px);--R:0px;--g:14px;--hg:clamp(10px,1.4cqw,20px);--hw:min(calc((100% - 5*var(--hg))/6),calc(var(--H)*.248));flex:1;min-height:0}
   .dc-play:not([data-stage="over"]){min-height:0;gap:0 16px}
   .dc-play:is([data-stage="word"],[data-stage="verdict"]){grid-template-rows:minmax(0,1fr) auto auto}
   .dc-play:not([data-hand]):is([data-stage="word"],[data-stage="verdict"]){grid-template-rows:minmax(0,1fr) auto}

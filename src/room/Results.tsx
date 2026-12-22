@@ -5,12 +5,12 @@
 // live: кінець прийшов наживо (рух), rise: підсумки виїжджають самі, at: коли вони рушають (мс), fly: аватари з іменами переходу
 // між екранами (shared/vt.ts), лише коли їх не несе власний рух підсумків.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { GAMES, type GameId } from '../games/meta.ts';
+import type { GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { streaks } from '../shared/evening.ts';
 import { upperEm, wordEm } from '../shared/fit.ts';
 import { S } from '../shared/strings/index.ts';
-import { Art, Av, Nick, cls, who, vtAv } from './ui.tsx';
+import { Av, Cover, Nick, cls, paint, who, vtAv } from './ui.tsx';
 import { AGAIN, sendWant, useWant, type Vote } from './chat.ts';
 import { PLAYABLE } from './games.ts';
 import { Evening } from './Evening.tsx';
@@ -116,8 +116,9 @@ export function Results(p: ResultsProps) {
   // серія з історії вечора: партія, що щойно скінчилась, у ній уже є (сервер пише її в мить over)
   const streak = streaks(room.evening);
   const slim = !won || !!p.tone, n = p.winners.length;   // низька смуга: команда (поле з ключем видно) або ніхто
+  const plates = won ? p.winners : p.rest;   // ніхто не виграв: плитами стоять усі, без приросту
   // один кегль на всі плити й один на всю решту: за найдовшим ніком
-  const max = Math.max(1, ...p.winners.map((id) => nickLines(whom(id)?.name ?? '')[1])), restEm = Math.max(1, ...p.rest.map((id) => wordEm(whom(id)?.name ?? '')));
+  const max = Math.max(1, ...plates.map((id) => nickLines(whom(id)?.name ?? '')[1])), restEm = Math.max(1, ...p.rest.map((id) => wordEm(whom(id)?.name ?? '')));
   const sub = p.sub && <p className="res__s">{p.sub}</p>;
   const rail = <Rail actor={p.winners.find((id) => id !== me) ?? null} compact />;
   const said = (x: ReactNode) => typeof x === 'string' && typeof p.sub === 'string' && p.sub.includes(x);   // очки переможця вже в рядку фактів
@@ -132,12 +133,12 @@ export function Results(p: ResultsProps) {
         <b className="res__n">{rows.length > 1 ? <>{rows[0]}<wbr />{rows[1]}</> : <Nick name={m.name} />}</b>
         {x?.word && <span className="res__word" style={{ '--em': wordsEm(x.word) } as CSSProperties}>{x.word}</span>}
         {hasX && <span className="res__x">{x.art && <span className="res__art">{x.art}</span>}{!said(x.pts) && x.pts}</span>}
-        <span className="res__end">
+        {won && <span className="res__end">
           {n === 1 && !slim && sub}
           <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" /><span className="res__cn" data-was={m.wins - 1}><span>{m.wins}</span></span></span></span>
           {(streak[id] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[id])}><i className="i i-flame" />{streak[id]}</span>}
           {x?.capt && <span className="capt" role="img" aria-label={S.cnGives} title={S.cnGives}><i className="i i-eye" /></span>}
-        </span>
+        </span>}
       </li>
     );
   };
@@ -158,9 +159,9 @@ export function Results(p: ResultsProps) {
             {n !== 1 && rail}
           </div>
           {p.move && <div className="res__move" aria-hidden="true">{p.move}</div>}
-          {won && <ul className={cls('res__win', tone)} aria-label={label} data-n={n} style={{ '--max': max, '--off': Math.min(0.42, 0.2 + Math.max(0, max - 4.5) * 0.055) } as CSSProperties}>{p.winners.map(plate)}</ul>}
+          {plates.length > 0 && <ul className={cls('res__win', tone)} aria-label={won ? label : undefined} data-n={plates.length} style={{ '--max': max, '--off': Math.min(0.42, 0.2 + Math.max(0, max - 4.5) * 0.055) } as CSSProperties}>{plates.map(plate)}</ul>}
           {n === 1 && rail}
-          {p.rest.length > 0 && !(won && p.tone) && (   /* команди: суперники стоять у своїй рейці над полем */
+          {won && p.rest.length > 0 && !p.tone && (   /* команди: суперники стоять у своїй рейці над полем */
             <div className="res__rest" data-n={p.rest.length} style={{ '--em': restEm, '--wm': Math.max(1, ...p.rest.map((id) => wordsEm(p.of?.(id).word ?? ''))) } as CSSProperties}><div className="res__rl">
               {p.rest.map((id) => {
                 const m = whom(id), x = p.of?.(id);
@@ -180,9 +181,9 @@ export function Results(p: ResultsProps) {
               {others.map((g) => {
                 const all = fans(g);
                 return (
-                  <button key={g} className="res__game" type="button" aria-pressed={isHost ? undefined : mine === g} style={{ '--f': GAMES[g].paint.face, '--e': GAMES[g].paint.edge } as CSSProperties}
+                  <button key={g} className="res__game" type="button" aria-pressed={isHost ? undefined : mine === g} style={paint(g)}
                     aria-label={all.length ? `${S.title(g)}, ${S.resFans(all.length)}` : undefined} onClick={() => (isHost ? p.next(g) : vote(g))}>
-                    <Art game={g} /><span className="res__gt">{S.title(g)}</span>
+                    <span className="res__film"><Cover game={g} /></span><span className="res__gt">{S.title(g)}</span>
                     {all.length > 0 && <span className="res__fans" aria-hidden="true" style={{ '--n': all.length } as CSSProperties}>{all.map((m) => <Av key={m.id} a={m.avatar} />)}</span>}
                   </button>
                 );

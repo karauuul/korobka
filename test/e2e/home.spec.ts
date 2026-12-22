@@ -25,6 +25,14 @@ const inside = async (a: Locator, b: Locator) => {
 const tab = (browserName: string) => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
 const noSideScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
+test('головна, сам: знак видно цілим на своїй плиті, а не чорною плямою, зрізаною краєм', async ({ browser }) => {
+  const p = await open(browser, 1440);
+  for (const [width, height] of [[1024, 768], [1440, 900], [2000, 990]]) {
+    await p.setViewportSize({ width, height });
+    await expect.poll(() => inside(p.locator('#people .ps-g svg').first(), p.locator('#people .ps').first()), `${width}`).toBe(true);
+  }
+});
+
 test('головна посеред гри: без дошки, чату й опитувань, повтор невдалого boot, за стіл лише з наступним стартом', async ({ browser }) => {
   const w = await world();
   try {

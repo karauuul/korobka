@@ -33,6 +33,9 @@
 /* ================= фінал ================= */
 .dc-final{display:flex;flex-direction:column;gap:20px}
 /* галерея раундів: слово й вирок, під ними дві пари карток, ведучого й змовника, кожна з ніком під собою; скільки влазить у ряд */
+.dc-none{--av:var(--dc-pl);flex:1 0 auto;height:max(200px,calc(100dvh - 330px));container-type:size}
+.dc-none .cov{z-index:auto;--u:min(calc(100cqh/208),calc(100cqw/330));--cx:50cqw;--ct:9cqh}
+@media (max-width:767px){.dc-none .cov{--u:calc(max(170px,100dvh - 580px)/200);--ct:22px}}   /* аркуш підсумків закриває низ столу: обкладинка стоїть над ним */
 .dc-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));align-content:start;gap:10px}
 .dc-gallery li{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px 16px;padding:14px;border-radius:18px;background:var(--s1);border:1px solid var(--line)}
 .dc-gallery__w{font-family:var(--font-display);font-weight:600;line-height:1.1;letter-spacing:-.02em}
@@ -58,4 +61,6 @@
   .dc-final{flex:1;min-height:0;display:flex;flex-direction:column}
   .dc-gallery{min-height:0;overflow-y:auto;scrollbar-width:thin}
   .dc-gallery{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr))}
+  /* мало раундів: один ряд на весь зріст над смугою, картки ростуть, а не туляться в кутку */
+  .dc-gallery:not(:has(li:nth-child(4))){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,calc((100dvh - var(--res-h) - var(--res-b) - 182px)*2.6));justify-content:center;margin-block:auto}
 }
