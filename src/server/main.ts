@@ -18,7 +18,7 @@ import { S } from '../shared/strings/index.ts';
 import { isCode, isRoomId } from '../shared/text.ts';
 import { ProfileBody, SESSION_KEY, checkSid, newUserId, readSid, sidClear, sidCookie } from './auth.ts';
 import { createGoogle, googleFromEnv, safeNext, type GoogleConf } from './google.ts';
-import { injectBoot, renderRoom, type Preload } from './boot.ts';
+import { warmAttr, injectBoot, renderRoom, type Preload } from './boot.ts';
 import { openDb } from './db.ts';
 import { VT_HUSH_CSP } from './vt-hush.ts';
 import { listen } from './listen.ts';
@@ -66,6 +66,7 @@ const BUILD = read('build.txt')?.trim() ?? 'dev';
 const PRELOAD: { entry?: Record<string, Preload>; games: Partial<Record<GameId, Preload>> } = (() => {
   try { return JSON.parse(read('preload.json') ?? '{}'); } catch { return { games: {} }; }
 })();
+const WARM = warmAttr(read('index.html') ?? '', read('room.html') ?? '', PRELOAD);
 const OG_IMAGE = read('index.html')?.match(/property="og:image" content="([^"]+)"/)?.[1];
 const log = (ev: string, data?: { rooms?: number; port?: number; build?: string }) => console.log(JSON.stringify({ ts: Date.now(), ev, ...data }));
 
@@ -462,7 +463,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
     if (get && (p === '/' || p === '/index.html')) {
       const page = read('index.html');
       const boot = indexBoot(identify(req, res), u.searchParams.get('gone'));
-      return html(req, res, page && injectBoot(page.replace(/(property="og:image" content=")\//, (_, a) => a + absolute(req, '/')), boot));
+      return html(req, res, page && injectBoot(page.replace(/(property="og:image" content=")\//, (_, a) => a + absolute(req, '/')), boot, WARM));
     }
     // Fallback boot для dev (HTML віддає Vite) і bfcache: той самий JSON, що й у сторінці; ?room=<id> дає boot кімнати
     if (get && p === '/api/boot') {
