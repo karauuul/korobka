@@ -526,11 +526,17 @@ function useDeal(root: RefObject<HTMLElement | null>, order: UserId[], deck: Dec
     }
     const gone = setTimeout(() => deck.cards.forEach((c) => c.remove()), wait + (n - 1) * 80);
     const cards = [...order.slice(1), order[0]].map((p) => [p, root.current!.querySelector<HTMLElement>(`.wh-seat[data-id="${CSS.escape(p)}"] .wh-card`)] as const);
-    cards.forEach(([p, el], i) => {
+    // копія картки робиться в мить її вильоту, а не всі п’ять в одному кадрі
+    const outs = cards.map(([p, el], i) => {
       const land = () => { if (live) setLeft((x) => { const y = new Set(x); y.delete(p); return y; }); };
-      if (el) void flyIn(el, deck.r, { layer: true, spin: -10, delay: wait + i * 80 }).then(land); else land();
+      if (el) el.style.opacity = '0';
+      return setTimeout(() => {
+        if (!el) return land();
+        el.style.opacity = '';
+        void flyIn(el, deck.r, { layer: true, spin: -10 }).then(land);
+      }, wait + i * 80);
     });
-    return () => { live = false; clearTimeout(gone); deck.cards.forEach((c) => c.remove()); };
+    return () => { live = false; clearTimeout(gone); outs.forEach(clearTimeout); for (const [, el] of cards) if (el) el.style.opacity = ''; deck.cards.forEach((c) => c.remove()); };
   }, []);
   return { has: (p) => !left.has(p) };
 }
