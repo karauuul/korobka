@@ -87,7 +87,7 @@ type Clip = { x: boolean; y: boolean; fixed: boolean; r: DOMRect | null };
 function unseen() {
   for (const el of document.querySelectorAll('[data-vt-off]')) el.removeAttribute('data-vt-off');
   let bottom = innerHeight;
-  for (const k of document.querySelectorAll('.dock')) {
+  for (const k of document.querySelectorAll('.dock:not([inert])')) {
     const r = (k.firstElementChild ?? k).getBoundingClientRect();
     if (r.height > 0 && r.top < bottom) bottom = r.top;
   }

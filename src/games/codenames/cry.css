@@ -1,0 +1,18 @@
+/* клич: стрічка підказки поверх поля (Cry.tsx, макети agent/design/v7/clue-*). Розміри від вікна: 1440×900 це 248 px, слово до 200 */
+.cry{--h:clamp(190px,27.5dvh,300px);--ce:10px;position:fixed;z-index:39;left:0;right:0;top:0;height:var(--h);padding:0 4vw var(--ce);pointer-events:none;
+  display:flex;align-items:center;justify-content:center;gap:clamp(16px,2.5vw,48px);white-space:nowrap}
+.cry.is-a{--cf:var(--team-a);--cg:var(--ta-edge);--ct:var(--on-team-a)}
+.cry.is-b{--cf:var(--team-b);--cg:var(--tb-edge);--ct:var(--on-team-b)}
+.cry__b{position:absolute;inset:0;overflow:hidden;background:var(--cf);border-bottom:var(--ce) solid var(--cg);box-shadow:inset 0 1px 0 rgb(255 255 255/.35),0 3px 3px rgb(0 0 0/.3)}
+/* знак того, хто підказав, на весь зріст і зрізаний стрічкою */
+.cry__b .sign{--sz:calc(var(--h)*1.45);position:absolute;left:3.6vw;top:50%;margin-top:calc(var(--sz)/-2);opacity:.16}
+.cry__w{position:relative;color:var(--ct);text-transform:uppercase;letter-spacing:-.03em;font:700 min(calc(var(--h)*.8),calc(67vw/var(--em)))/1 var(--font-display)}
+.cry__n{position:relative;flex:none;height:calc(var(--h)*.69);min-width:calc(var(--h)*.69);border-radius:calc(var(--h)*.145);display:grid;place-items:center;background:var(--ink);color:#fff;
+  font:600 calc(var(--h)*.445)/1 var(--font-display);font-variant-numeric:tabular-nums}
+@media (max-width:767px) and (min-height:501px){
+  .cry{--h:190px;--ce:7px;flex-direction:column;gap:14px;padding-inline:14px}
+  .cry__b .sign{--sz:210px;left:-20px}
+  .cry__w{font-size:min(72px,calc((100vw - 28px)/var(--em)))}
+  .cry__n{height:74px;min-width:74px;border-radius:18px;font-size:44px}
+}
+@media (max-height:500px){.cry{--h:42dvh;--ce:7px}}

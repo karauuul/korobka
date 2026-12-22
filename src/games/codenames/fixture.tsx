@@ -8,6 +8,7 @@ import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avata
 import { ownEm, wordEm } from '../../shared/fit.ts';
 import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol.ts';
 import { rebase, useTurnSignal } from '../../shared/attention.ts';
+import { init, type State } from '../../room/store.ts';
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import { Bar, MBar } from '../../room/Capsule.tsx';
@@ -246,9 +247,20 @@ const f = FIXTURES[name]?.();
 const w = q.get('w');
 if (f && w && f.view.clues.length) f.view.clues[f.view.clues.length - 1] = { ...f.view.clues[f.view.clues.length - 1], word: w };
 const root = createRoot(document.getElementById('root')!);
+init({ me: f && { id: f.me } } as unknown as State);   // рейка наліпок питає, хто я (room/Throw.tsx)
 // window.seal(): оболонка запечатує гру (офлайн чи рестарт сервера), як Room.tsx через проп sealed
 let sealed = false;
 (window as unknown as { seal: () => void }).seal = () => { sealed = true; draw(); };
+// window.look(true): «← Кімната» посеред партії (лобі для читання); window.show('clue-captain'): знімок іншої фікстури тій самій
+// людині (з лобі це «Почати», у партії з mix це «Ще раз»: слова на полі інші)
+let peek = false;
+function look(on: boolean) { peek = on; draw(); }
+function show(next: string, mix = false) {
+  if (!f) return;
+  const { view } = FIXTURES[next]();
+  f.view = mix ? { ...view, board: view.board.map((t, i, b) => ({ ...t, word: b[24 - i].word })) } : view;
+  draw();
+}
 /** Оболонка, як Room.tsx: стук, вібрація й світіння «твій хід» за знімком (сесія стенду одна). */
 function Shell({ view, children }: { view: View; children: ReactNode }) {
   useTurnSignal('fixture', turn(view));
@@ -260,7 +272,7 @@ function draw() {
   const over = f ? f.view.phase === 'over' : false;
   const hasCrown = f ? f.room.hostId === f.me && (f.view.phase === 'clue' || f.view.phase === 'guess') : false;
   root.render(f
-    ? <div className={`app ${playing ? 'app--game app--play' : 'app--room app--launch'}${over ? ' is-over' : ''}${playing && !over ? ' has-turn' : ''}${hasCrown ? ' has-crown' : ''}`} data-game="codenames"><Top room={{ ...f.room, session: { id: 's1', game: 'codenames', view: f.view } } as unknown as RoomView} me={f.me} /><Shell view={f.view}><Game {...f} pick={f.room.hostId === f.me ? (id) => console.log('pick', id) : undefined} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
+    ? <div className={`app ${playing ? 'app--game app--play' : 'app--room app--launch'}${over ? ' is-over' : ''}${playing && !over ? ' has-turn' : ''}${hasCrown ? ' has-crown' : ''}`} data-game="codenames"><Top room={{ ...f.room, session: { id: 's1', game: 'codenames', view: f.view } } as unknown as RoomView} me={f.me} /><Shell view={f.view}><Game {...f} peek={peek ? { status: { text: '' }, ret: () => {} } : undefined} pick={f.room.hostId === f.me ? (id) => console.log('pick', id) : undefined} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 // хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає
@@ -293,20 +305,21 @@ function reveal(card: number, by?: UserId) {
   if ((key !== v.team && key !== 'x') || left === 0) return pass();
   draw();
 }
+// window.win(true): те саме чорною плиткою, виграють суперники.
 // window.win(): відкриття, що закінчує партію перемогою команди, чий хід, тим самим знімком, що й over, і ключ усім (як на сервері):
 // плитка перевертається, ключ проявляється хвилею, виїжджає аркуш підсумків
-function win() {
+function win(black = false) {
   if (!f) return;
-  const v = f.view, t = v.team, card = v.board.findIndex((x, i) => x.by === null && BOARD[i][1] === t);
+  const v = f.view, t = v.team, card = v.board.findIndex((x, i) => x.by === null && BOARD[i][1] === (black ? 'x' : t));
   const by = v.order.find((p) => v.seats[p]?.team === t && v.seats[p]?.role === 'guesser') ?? f.me;
   const players = v.order.filter((p) => v.seats[p]);
-  f.view = { ...v, phase: 'over', marks: {}, found: { ...v.found, [t]: v.found[t] + 1 },
+  f.view = { ...v, phase: 'over', marks: {}, found: black ? v.found : { ...v.found, [t]: v.found[t] + 1 },
     board: v.board.map((x, i) => ({ ...x, key: BOARD[i][1], ...(i === card && { by, clue: v.clues.length - 1 }) })),
     log: [...v.log, { n: v.log.length + 1, kind: 'reveal', card, by }],
-    over: { winner: t, reason: 'all', players, teams: Object.fromEntries(players.map((p) => [p, v.seats[p]!.team])) } };
+    over: { winner: black ? (t === 'a' ? 'b' : 'a') : t, reason: black ? 'black' : 'all', players, teams: Object.fromEntries(players.map((p) => [p, v.seats[p]!.team])) } };
   draw();
 }
-Object.assign(window, { pass, give, win, reveal: (card: number) => reveal(card), rebase, redraw: () => draw() });
+Object.assign(window, { look, show, pass, give, win, reveal: (card: number) => reveal(card), rebase, redraw: () => draw() });
 function apply(a: Action) {
   if (a.type === 'endTurn') return pass();
   if (a.type === 'clue' && typeof a.number === 'number') return give(a.word, a.number);

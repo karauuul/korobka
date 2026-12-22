@@ -1,0 +1,19 @@
+/* Роздача (deal.ts): порожня плитка, поки не перевернулась: ні слова, ні ключа, однакова в кожного. */
+.cn-board .tile[data-blank]:not(.is-mine){--f:var(--cn-cl)}
+.cn-board .tile[data-blank]{--e:var(--cn-cl-e)}
+.cn-board .tile[data-blank]::after{outline:0;box-shadow:inset 0 1px 0 rgb(255 255 255/.14),inset 0 -1px 0 rgb(0 0 0/.22)}
+.tile[data-blank] :is(.tile__w,.k-mark){visibility:hidden}
+/* «Ще раз»: лице минулої партії накладкою, поки плитка не лягла: відкрита втоплена, ключ на грані, решта як закрита */
+.tile__o{position:absolute;z-index:1;inset:0;padding-top:inherit;border-radius:inherit;display:grid;place-items:center;white-space:nowrap;
+  color:#fff;background:var(--o,var(--cn-cl));border-bottom:var(--th) solid var(--oe,var(--cn-cl-e))}
+.tile__o:is(.is-a,.is-b,.is-n,.is-x){inset:var(--th) 0 0;border:0}
+.tile__o.is-a{--o:var(--cn-op-a);color:var(--cn-op-a-t)}
+.tile__o.is-b{--o:var(--cn-op-b);color:var(--cn-op-b-t)}
+.tile__o.is-n{--o:var(--cn-op-n);color:var(--cn-op-n-t)}
+.tile__o.k-a{--o:var(--team-a);--oe:var(--ta-edge);color:var(--on-team-a)}
+.tile__o.k-b{--o:var(--team-b);--oe:var(--tb-edge);color:var(--on-team-b)}
+.tile__o:is(.is-x,.k-x){--o:var(--cn-black);--oe:#000;outline:2px solid rgb(243 241 236/.9);outline-offset:-2px}
+/* з лобі стіл встає сам, тож привид поля лобі в переході між екранами (room.css, ім’я art) не потрібен */
+:root:has(.cn-board[data-deal])::view-transition-old(art){display:none}
+/* аватар у картці свого кольору це лише знак: у переході він летить з тілом, а не голою літерою */
+.is-vt :is(.places>li[data-c],.cn .roster li[data-c],.res__win li) .av::after{background-color:var(--av);border-radius:30%}
