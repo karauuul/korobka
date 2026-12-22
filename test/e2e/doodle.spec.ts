@@ -2,10 +2,10 @@
 // книжка, «Ще раз»; час скінчився: здається те, що є; хтось вийшов і хтось прийшов посеред партії. Чужих аркушів до показу немає в жодному кадрі.
 import { expect, test, type Page } from '@playwright/test';
 import type { State } from '../../src/games/doodle/types.ts';
-import { unpack } from '../../src/games/doodle/ink.ts';
+import { INK_MAX, isInk, pack, unpack } from '../../src/games/doodle/ink.ts';
 import { S } from '../../src/shared/strings/index.ts';
 import { closeContexts } from './support.ts';
-import { clean, enter, makeRoom, neverSaw, noLeaks, person, remote, synced, truth, world, type Person } from './journeys-kit.ts';
+import { bot, clean, enter, makeRoom, neverSaw, noLeaks, person, remote, synced, truth, world, type Person } from './journeys-kit.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
@@ -164,6 +164,45 @@ test('Каляки: час скінчився посеред фрази й шт�
     await ivan.remote!.must({ type: 'rematch' });
     expect(st().seats).toContain(denys.id);
     await clean([...rest, denys]);
+  } finally {
+    await w.close();
+  }
+});
+
+test('Каляки: штрих пальцем не гортає сторінку, малюнок під саму стелю доходить', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const w = await world();
+  try {
+    const olia = await person(browser, w, 'Оля', true), id = await makeRoom(w, olia, 'doodle');
+    await enter(w, olia, id);
+    const a = await bot(w, 'А', id), b = await bot(w, 'Б', id), st = () => truth<State>(w, id);
+    await olia.page.getByRole('button', { name: S.dlStart, exact: true }).click();
+    await a.until((r) => (r.session?.view as { phase?: string }).phase === 'play');
+    await a.must({ type: 'submit', turn: st().turn, v: 'раз' }); await b.must({ type: 'submit', turn: st().turn, v: 'два' });
+    await olia.page.locator('.dl-field').fill('три'); await olia.page.locator('.dl-done').click();
+    await expect.poll(() => st().step).toBe(1);
+    await olia.page.setViewportSize({ width: 390, height: 560 });   // сторінці є куди гортатись
+    await olia.page.locator('.dl-sheet').evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));
+    const r = (await olia.page.locator('.dl-pad canvas').boundingBox())!, c = await olia.ctx.newCDPSession(olia.page);
+    const y0 = await olia.page.evaluate(() => scrollY);
+    const at = (x: number, y: number) => [{ x: r.x + x * r.width, y: r.y + y * r.height }];
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0.3, 0.2) });
+    for (let i = 1; i <= 20; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(0.3 + i * 0.01, 0.2 + i * 0.03) }); await olia.page.waitForTimeout(16); }
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    expect(await olia.page.evaluate(() => [scrollY, String(getSelection())])).toEqual([y0, '']);
+    await olia.page.locator('.dl-done').click();
+    await expect.poll(() => Boolean(st().made[olia.id])).toBe(true);
+    const got = unpack(st().made[olia.id].v);
+    expect(got).toHaveLength(1);
+    expect([...got[0].p.slice(0, 2), ...got[0].p.slice(-2)].map((x) => Math.round(x / 100))).toEqual([3, 2, 5, 8]);
+    const p: number[] = []; let ink = '';
+    for (let i = 0; ; i++) { p.push(500 + 480 * Math.cos(i * 1.7), 500 + 480 * Math.sin(i * 2.3)); const n = pack([{ c: 1, s: 1, p }]); if (n.length > INK_MAX) break; ink = n; }
+    expect(isInk(ink)).toBe(true);
+    for (const x of [a, b]) await x.must({ type: 'submit', turn: st().turn, v: ink });
+    await expect.poll(() => st().step).toBe(2);
+    expect([a.closed, b.closed]).toEqual([null, null]);
+    await expect(olia.page.locator('.dl-sheet canvas')).toBeVisible();
+    expect(olia.errors).toEqual([]);
   } finally {
     await w.close();
   }
