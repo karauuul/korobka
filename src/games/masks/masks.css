@@ -176,6 +176,7 @@
 /* ================= рядок ходу ================= */
 .mk-dock{--on:var(--bg);--rail-bg:var(--bg);position:relative;flex:none;height:60px;display:flex;align-items:center;gap:20px}
 .mk[data-phase="over"]:not([data-end]) .mk-dock{visibility:hidden}   /* під підсумками рядок не виглядає з-за картки */
+@media (min-width:1024px){.app:has(.res:not([data-wait])) .mk-dock{display:none}}   /* смуга стала: стіл доходить до неї, без порожньої смуги від рядка ходу */
 .mk[data-end="last"] .mk-dock{animation:mk-out 200ms linear 1500ms forwards}
 @keyframes mk-out{to{opacity:0;visibility:hidden}}
 .mk-dock .mk-err{position:absolute;left:50%;bottom:calc(100% + 12px);translate:-50% 0;z-index:12;padding:12px 16px;border-radius:12px;background:var(--s3);box-shadow:var(--sh-pop);color:var(--t1);white-space:nowrap}

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import type { UserId } from '../../shared/protocol.ts';
-import { InviteMore, Live, PHONE, Nick, roomShort, useMedia } from '../../room/ui.tsx';
+import { Cover, InviteMore, Live, PHONE, Nick, roomShort, useMedia } from '../../room/ui.tsx';
 import { Fact, Hold, LobbyDock, LobbyTop, Me, PhoneDock, Seats, Seg } from '../../room/lobby.tsx';
 import { pickup } from '../../shared/fly.ts';
 import { S } from '../../shared/strings/index.ts';
@@ -101,12 +101,12 @@ function DcResults({ v, room, me, act, who, sealed, err, notice, endSession, liv
   const pts = new Map(rows.map((r) => [r.id, r.score]));
   const h = v.history.at(-1);
   const few = v.over?.reason === 'few';
-  const sub = [win.length ? S.dcPts(win[0].score) : null, S.dcRounds(v.history.length), few ? S.dcOverFew : null].filter(Boolean).join(' · ');
+  const sub = [win.length ? S.dcPts(win[0].score) : null, h && S.dcRounds(v.history.length), few ? S.dcOverFew : null].filter(Boolean).join(' · ');
   return (
     <Results id="dc-res" room={room} me={me} sealed={sealed} msg={err ?? notice}
       title={win.length ? undefined : S.dcResults} sub={sub}
       last={h && { word: upper(h.word), text: `${who(h.conspirator)?.name ?? ''} · ${h.caught ? S.dcGot : S.dcMiss}` }}
-      winners={win.map((r) => r.id)} rest={rest.map((r) => r.id)} of={(p) => ({ pts: S.dcPts(pts.get(p) ?? 0) })}
+      winners={win.map((r) => r.id)} rest={rest.map((r) => r.id)} of={(p) => (h ? { pts: S.dcPts(pts.get(p) ?? 0) } : {})}
       back={{ label: S.dcToRoom, onClick: () => endSession() }} again={{ label: S.dcAgain, onClick: () => act({ type: 'rematch' }) }} next={endSession}
       live={live} rise={live} at={live ? 600 : 0} fly={!live} />
   );
@@ -117,6 +117,8 @@ function Final(c: Ctx & { endSession: (next?: GameId) => void; live: boolean }) 
   const name = (id: UserId) => who(id)?.name ?? '';
   return (
     <section className="dc-final" aria-label={S.dcRoundsLog}>
+      {/* скінчили до першого вироку: розкривати нічого, тож на столі сама гра, а не порожнеча */}
+      {!v.history.length && <div className="pp dc-none" aria-hidden="true"><span className="pp__cut"><Cover game="detective" /></span></div>}
       {v.history.length > 0 && <ol className="dc-gallery" aria-label={S.dcRoundsLog}>
         {v.history.map((h) => {
           const [a1, a2] = cardsOf(h.plays, h.ap), [x1, x2] = cardsOf(h.plays, h.conspirator);
