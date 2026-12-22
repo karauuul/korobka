@@ -9,6 +9,7 @@
 - **Проксі.** 80 і 443 тримає nginx хоста (NPM на VPS не запущений). Vhost `/etc/nginx/sites-available/korobka` з симлінком у `sites-enabled`, текст нижче. HSTS ставить nginx, решту заголовків (CSP, nosniff, Referrer-Policy) і gzip робить застосунок.
 - **Сертифікат**: certbot `dns-cloudflare` з `/root/.secrets/cloudflare-katr.ini`, ecdsa, той самий ACME-акаунт, що й у school. Поновлює `certbot.timer`, nginx перезавантажує `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh`.
 - **DNS**: A `korobka.katr.net` → `46.225.58.162`, DNS only (сіра хмарка). Створено через API Cloudflare тим самим токеном.
+- **Мережа VPS.** Перша порція відповіді 30 пакетів замість 10 (`InitialCongestionWindow=30`, лише IPv4): `/etc/systemd/network/10-netplan-eth0.network.d/initcwnd.conf`, діє на всі сайти VPS. На живій головній усі файли доїжджають за 110–126 мс після HTML замість 178, перший кадр за 151–154 замість 209 (медіани 12–15 холодних відкриттів, 2026-12-23). Перевірити: `ip route show default`. Прибрати: видалити файл і `networkctl reload`.
 - **IP клієнта.** nginx шле `X-Real-IP`, а застосунок вірить йому лише з loopback чи 172.16.0.0/12. Через docker-proxy запит приходить з gateway мережі `korobka_default` (172.19.0.1), тож ліміти рахуються на справжній IP.
 
 ## Деплой

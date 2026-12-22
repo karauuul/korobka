@@ -231,7 +231,7 @@ test('меню гравця й меню корони: поповер від мі
     await expect(menu.locator('.pm__act')).toHaveText([S.endGame, S.rules]);
     const cb = (await crown.boundingBox())!;
     g = await geo();
-    expect(g.top).toBeCloseTo(cb.y + cb.height + 8, 0);
+    expect(Math.abs(g.top - cb.y - cb.height - 8)).toBeLessThanOrEqual(1);   // цілий піксель, а кнопка в мить тапу ще відпружинює, як і місце вище
     await page.keyboard.press('Escape');
 
     // телефон: меню корони аркушем знизу; на 320 без горизонтального скролу

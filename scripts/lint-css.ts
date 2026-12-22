@@ -58,6 +58,14 @@ for (const f of files) {
   });
 }
 
+// Спрайт іконок (room-kit.css): комірки, лічильник, номери й список класів мають збігатися, інакше всі іконки з’їдуть на чужі
+const kit = readFileSync(join(ROOT, 'src/styles/room-kit.css'), 'utf8'), sprite = kit.match(/--icons:url\("(.*?)"\);--ico-n:(\d+)/);
+const cells = [...(sprite?.[1] ?? '').matchAll(/<svg x='(\d+)'/g)].map((m) => Number(m[1]) / 48).sort((a, b) => a - b), n = Number(sprite?.[2]);
+const named = [...kit.matchAll(/\.(i-[a-z]+)\{--ico-k:(\d+)\}/g)], listed = kit.match(/^([^{}\n]+)\{--i:var\(--icons\)/m)?.[1] ?? '';
+const order = (a: number[]) => a.length === n && a.every((k, i) => k === i);
+if (!order(cells) || !order(named.map((m) => Number(m[2])).sort((a, b) => a - b)) || !sprite?.[1].includes(`viewBox='0 0 ${(2 * n - 1) * 24} 24'`)
+  || named.map((m) => '.' + m[1]).sort().join() !== listed.split(',').sort().join()) errors.push('room-kit.css: спрайт іконок не сходиться');
+
 console.log(`lint-css: ${files.length} файлів`);
 if (errors.length) {
   console.error(errors.join('\n'));
