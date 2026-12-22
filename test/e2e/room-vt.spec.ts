@@ -134,10 +134,11 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
 
       // гості щойно прийшли й ще сідають: чекаємо, доки сіли, і тоді летять усі четверо
       await page.waitForFunction(() => !document.getAnimations().some((a) => ((a.effect as KeyframeEffect).target as Element | null)?.matches?.('.is-new, .place')));
-      // лобі → гра
+      // лобі → гра без переходу: Кодові імена починають партію самі, стіл встає й роздає (store.ts deals, codenames/deal.ts)
       await page.getByRole('button', { name: 'Почати' }).click();
       await expect(page.locator('.cn-board .tile')).toHaveCount(25);
-      await hop(page, 1);
+      await expect(page.locator('.cn-board[data-deal]')).toHaveCount(0);
+      expect(await recs(page)).toEqual([]);
       expect(await idle()).toBe(0);
 
       // гра → кімната (підгляд), повільно: пігулка живої гри на місці головної дії посеред переходу доходить і вертає в гру
@@ -159,9 +160,9 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       // новий екран прибирає те, що летіло, і браузер сам обриває перехід: старий шар не висить над грою
       await expect(page.locator('.cn-board .tile')).toHaveCount(25);
       expect(await page.evaluate(() => (window as unknown as { downVt: boolean }).downVt), 'натиснуто посеред переходу').toBe(true);
-      expect((await recs(page)).length, 'поверх переходу, що йде, другого немає').toBe(2);
+      expect((await recs(page)).length, 'поверх переходу, що йде, другого немає').toBe(1);
       await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
-      await hop(page, 2);
+      await hop(page, 1);
 
       // гра → підсумки: «Завершити партію» в меню корони двічі (підтвердження за 400–4000 мс)
       await page.getByRole('button', { name: 'Керування' }).click();
@@ -170,23 +171,22 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       await page.waitForTimeout(600);
       await end.click();
       await expect(page.locator('dialog.res[open]')).toBeVisible();
-      await hop(page, 3);
+      await hop(page, 2);
       // підсумки → кімната
       await page.getByRole('button', { name: 'До кімнати' }).click();
       await expect(page.locator('main.launch')).toBeVisible();
-      await hop(page, 4);
+      await hop(page, 3);
 
       const r = await recs(page);
       // кімната (місця), лобі (місця команд), гра (рейки; на телефоні склад команд по двоє), підсумки (усі), кімната
       const team = 4;
-      names(r[0].old, 4); names(r[0].new, team);
+      names(r[0].old, team); names(r[0].new, 4);
       names(r[1].old, team); names(r[1].new, 4);
-      names(r[2].old, team); names(r[2].new, 4);
-      names(r[3].old, 4); names(r[3].new, 4);
+      names(r[2].old, 4); names(r[2].new, 4);
       // перехід додає лише паузу рендера до колбека (потік вільний, натиски йдуть); рендер нового екрана той самий, що й без переходу
       // числа в звіті й тоді, коли перевірка нижче впаде: видно, який перехід чекав
       test.info().annotations.push({ type: 'vt', description: r.map((x, i) => `r[${i}] ${x.wait.toFixed(0)}+${x.render.toFixed(0)} мс`).join(', ') });
-      const hops = ['кімната → гра', 'гра → кімната (підгляд)', 'гра → підсумки', 'підсумки → кімната'];
+      const hops = ['гра → кімната (підгляд)', 'гра → підсумки', 'підсумки → кімната'];
       for (const [i, x] of r.entries()) expect(x.wait, `старий кадр до колбека, r[${i}] ${hops[i]}`).toBeLessThan(500);
       // групи летять лише transform: розмір кінцевий, розкладка щокадру не рахується
       for (const x of r) expect([x.groups > 0, x.wide], 'групи без width/height').toEqual([true, 0]);
@@ -220,16 +220,18 @@ test('reduced motion посеред переходу: перехід обрив�
   test.setTimeout(60_000);
   const { page, close } = await table(browser, DESK);
   try {
+    await page.getByRole('button', { name: 'Почати' }).click();
+    await expect(page.locator('.cn-board .tile')).toHaveCount(25);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Animation.enable');
     await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.02 });   // 640 мс стають 32 с
-    await page.getByRole('button', { name: 'Почати' }).click();
+    await page.locator('.capsule__back').click();
     await expect.poll(async () => (await recs(page))[0]?.ready).toBe('ok');
     await expect(page.locator('html')).toHaveClass(/\bis-vt\b/);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('html')).not.toHaveClass(/\bis-vt\b/, { timeout: 2000 });
     expect(await page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).pseudoElement?.startsWith('::view-transition')).length)).toBe(0);
-    await expect(page.locator('.cn-board .tile')).toHaveCount(25);
+    await expect(page.locator('main.launch')).toBeVisible();
     await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
   } finally {
     await close();
@@ -245,8 +247,10 @@ test('чанк гри в дорозі: перехід чекає його нед
     go();
     await expect(page.locator('main.launch')).toBeVisible();
     expect(await recs(page), 'без переходу').toEqual([]);
-    // далі чанк уже є: лобі → гра летить, як завжди
+    // далі чанк уже є: гра → лобі летить, як завжди
     await page.getByRole('button', { name: 'Почати' }).click();
+    await expect(page.locator('.cn-board .tile')).toHaveCount(25);
+    await page.locator('.capsule__back').click();
     await hop(page, 1);
   } finally {
     await close();

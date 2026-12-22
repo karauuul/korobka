@@ -48,6 +48,10 @@ const flying = (s: State) => {
   return ses?.game === 'codenames' && !!over && over.reason !== 'ended';
 };
 
+/** Кодові імена починають партію самі (з лобі й «Ще раз», а не з підгляду): стіл встає й роздає слова, люди сідають своїми картками (games/codenames/deal.ts). Перехід поверх цього
+ *  лише знімав би старий екран і рахував стиль усієї сторінки двічі: на слабкому телефоні це пів сотні мс до першого кадру столу. */
+const deals = (s: State, was: string, now: string) => now === 'play' && was !== 'room' && s.room?.session?.game === 'codenames';
+
 /** Нова збірка сервера: тихо перезавантажитись можна лише там, де нічого не йде (v1 3.4): кімната, тобто підготовка гри (сесія
  *  в setup є завжди, тож «без сесії» майже не буває), або прихована вкладка. Посеред партії й у підсумках чекаємо. */
 export function reloadable(room: RoomView | null, hidden: boolean): boolean {
@@ -90,7 +94,7 @@ export function set(patch: Partial<State>, still = false) {
   if (held && still && wait) return notify();
   if (held) return;
   const now = screen(state);
-  if (!still && was && now && was !== now && !(was === 'play' && now === 'over' && flying(state))) {
+  if (!still && was && now && was !== now && !(was === 'play' && now === 'over' && flying(state)) && !deals(state, was, now)) {
     held = true;
     // екран гри без завантаженого чанка в новому знімку мав би знак очікування, і дошка згасла б замість перельоту: чекаємо
     // чанк до CHUNK_WAIT, далі перехід (зміни за цей час ідуть тим самим рендером) або, якщо чанк ще не прийшов, без переходу
