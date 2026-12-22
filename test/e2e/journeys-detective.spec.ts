@@ -238,6 +238,17 @@ test('Змовник: розкриття й вирок по черзі, рука
     expect(await beats(ivan.page)).toEqual(['v0', 'v1', 'v2', 'v3']);
     expect(await beats(marko.page)).toEqual([]);
 
+    // ---------- вкладку сховали посеред розкриття: стіл одразу в кінцевому вигляді ----------
+    await word('пором');
+    while (st().r!.qi < st().r!.queue.length - 1) await playOne();
+    await playOne();
+    await expect.poll(() => olia.page.locator('main.dc-play').getAttribute('data-beat')).toMatch(/^t/);
+    await hide(olia.page, true);
+    expect(await olia.page.locator('main.dc-play').getAttribute('data-beat')).toBeNull();
+    await expect(olia.page.locator('.dc-word')).toBeVisible();
+    await hide(olia.page, false);
+    await accuse();
+
     // ---------- останній раунд: спершу вирок, далі підсумки ----------
     while (st().phase !== 'over') { await word('ліхтар'); while (st().phase === 'play') await playOne(); await accuse(); }
     await expect(marko.page.locator('dialog.res')).toBeVisible();

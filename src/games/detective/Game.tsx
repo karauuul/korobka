@@ -124,7 +124,7 @@ function Final(c: Ctx & { endSession: (next?: GameId) => void; live: boolean }) 
           const zo = (pv: PlayView | undefined, by: UserId) => pv?.card ? <Card id={pv.card} className="dc-gallery__c" onOpen={(el) => open({ card: pv.card!, caption: S.dcCardOf(name(by), h.round + 1), from: el })} label={S.dcCardOf(name(by), h.round + 1)} /> : null;
           return (
             <li key={h.round} className={h.caught ? 'is-caught' : undefined}>
-              <b className="dc-gallery__w" style={{ fontSize: `${envelopeFont(h.word, 18, 150)}px` }}>{upper(h.word)}</b>
+              <b className="dc-gallery__w" style={{ fontSize: `${envelopeFont(h.word, 20, 160)}px` }}>{upper(h.word)}</b>
               <span className="dc-gallery__set">{zo(a1, h.ap)}{zo(a2, h.ap)}<span className="dc-gallery__by">{name(h.ap)}</span></span>
               <span className="dc-gallery__set is-x">{zo(x1, h.conspirator)}{zo(x2, h.conspirator)}<span className="dc-gallery__by">{name(h.conspirator)}</span></span>
               <span className="dc-gallery__v"><span className="num">{S.dcVotedN(n, Object.keys(h.votes).length)}</span> · <span className="dc-gallery__res">{h.caught ? S.dcGot : S.dcMiss}</span></span>

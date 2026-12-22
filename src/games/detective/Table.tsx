@@ -221,7 +221,7 @@ function WordPlate({ v, me, who, slot, children }: Ctx & { slot: ReactNode; chil
       <div className="dc-w__l">
         <header className="dc-w__h">
           <b className="dc-round">{S.dcRound(Math.min(v.ri + 1, v.rounds), v.rounds)}</b>
-          {children && m && <span className="dc-plate__who"><Av m={m} me sm at /><span className="dc-plate__role">{S.dcRole.ap}</span> <b><Nick name={m.name} /></b></span>}
+          {children && m && <span className="dc-plate__who"><Av m={m} me sm at /><span className="dc-plate__rn"><span className="dc-plate__role">{S.dcRole.ap}</span> <b><Nick name={m.name} /></b></span></span>}
         </header>
         {children || <h2 className="dc-w__t"><span>{verb(S.dcSeeks)}</span> {m && <span className="dc-w__who"><Av m={m} me={v.ap === me} at /><span className="dc-w__n"><b style={big(m.name)}><Nick name={m.name} /></b></span></span>}</h2>}
         {slot}
@@ -248,7 +248,7 @@ function Plate({ v, me, who, sh, line, round, pass, zoomOf, slot, rail, faced, q
       <header className="dc-plate__h">
         <b className="dc-round">{S.dcRound(Math.min(round + 1, v.rounds), v.rounds)}{pass && <span className="dc-round__p"> · {S.dcPass(pass)}</span>}</b>
         {faced && <b className="dc-plate__say" aria-hidden="true">{line.text} {line.m ? <Nick name={line.m.name} /> : line.n}</b>}
-        {m && <span className="dc-plate__who"><Av m={m} me={sh.ap === me} sm at /><span className="dc-plate__role">{S.dcRole.ap}</span> <b><Nick name={m.name} /></b>{!!d && <span className="dc-delta">+{d}</span>}</span>}
+        {m && <span className="dc-plate__who"><Av m={m} me={sh.ap === me} sm at /><span className="dc-plate__rn"><span className="dc-plate__role">{S.dcRole.ap}</span> <b><Nick name={m.name} /></b></span>{!!d && <span className="dc-delta">+{d}</span>}</span>}
       </header>
       <div className="dc-plate__w">
         {faced && word ? <b className="dc-word dc-big" style={big(upper(word))}><span className="sr-only">{S.dcWord}: </span>{upper(word)}</b> : <><Envelope v={v} k={`e:${me}`} /><Now line={line} /></>}
