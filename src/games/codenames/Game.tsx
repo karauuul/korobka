@@ -755,7 +755,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
     if (dockRef.current) ro.observe(dockRef.current);
     addEventListener('resize', fit);
     return () => { dead = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', fit); };
-  }, [docked]);
+  }, [docked, v.me?.role]);   // «Ще раз» міняє ролі, а з ними й висоту дока: новий рядок у тому самому кадрі
 
   // смуга десктопа одна для композера й читання: чип · слово · число · хто · спроби. Хто підказує й «Спроби», що не влізли поруч
   // зі словом, переходять рядком нижче (flex-wrap, codenames.css); роздільник перед ними тоді зайвий. Роздільник абсолютний

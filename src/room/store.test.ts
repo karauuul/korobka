@@ -138,3 +138,15 @@ test('нова збірка: перезавантаження в кімнаті 
   assert.equal(reloadable(room('clue'), true), true);
   assert.equal(reloadable(null, false), false);
 });
+
+test('кінець Кодових імен відкриттям: без переходу (плитка ще летить); завершили без відкриття: переходом', async () => {
+  gate(() => null);
+  const over = (reason: string) => { const r = room('over'); (r.session!.view as Record<string, unknown>).over = { reason }; return r; };
+  for (const [reason, n] of [['black', 0], ['all', 0], ['gift', 0], ['ended', 1]] as const) {
+    init({ ...base, room: room('guess') });
+    set({ room: over(reason) });
+    assert.equal(pending.length, n, reason);
+    pending.shift()?.();
+    await tick();
+  }
+});
