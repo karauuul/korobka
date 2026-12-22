@@ -15,6 +15,7 @@ import { AGAIN, sendWant, useWant, type Vote } from './chat.ts';
 import { PLAYABLE } from './games.ts';
 import { Evening } from './Evening.tsx';
 import { Rail } from './Throw.tsx';
+import { victory } from './victory.ts';
 import '../styles/results.css';
 
 /** Кінець прийшов наживо (фаза стала over на цьому екрані, не перший знімок): true на ms, поки йде рух аркуша. */
@@ -87,7 +88,9 @@ export function Results(p: ResultsProps) {
   const { room, me, live, rise, at, fly } = p;
   // фокус на заголовок аркуша й далі в порядку сторінки: модальності немає, стіл під аркушем живий
   const head = useRef<HTMLHeadingElement>(null);
+  const box = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
+  useLayoutEffect(() => { if (rise && p.winners.length) return victory(box.current!, p.winners, me, at); }, [rise]);   // rise вмикається тим самим кадром (useEnding), а гасне, коли рух уже скінчився
   const [folded, setFolded] = useState(false);
   // підсумки це знімок кінця партії: хто вийшов з кімнати після нього, лишається тут з тим, що було видно
   const seen = useRef(new Map<UserId, MemberView>());
@@ -130,7 +133,7 @@ export function Results(p: ResultsProps) {
         {(x?.art || (x?.pts !== undefined && !said(x.pts))) && <span className="res__x">{x.art && <span className="res__art">{x.art}</span>}{!said(x.pts) && x.pts}</span>}
         <span className="res__end">
           {n === 1 && !slim && sub}
-          <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" /><span className="res__cn">{m.wins}</span></span></span>
+          <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" /><span className="res__cn"><span>{m.wins}</span></span></span></span>
           {(streak[id] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[id])}><i className="i i-flame" />{streak[id]}</span>}
           {x?.capt && <span className="capt" role="img" aria-label={S.cnGives} title={S.cnGives}><i className="i i-eye" /></span>}
         </span>
@@ -139,7 +142,7 @@ export function Results(p: ResultsProps) {
   };
   return (
     // sealed: підсумки в дереві гри, тож inert предка їх уже запечатує; атрибут тут для певності
-    <dialog open className={cls('res', slim && 'is-slim', !won && 'is-none', folded && 'is-folded', live && 'is-live', rise && 'is-rise')} style={{ '--res-at': `${at}ms` } as CSSProperties} inert={p.sealed}
+    <dialog ref={box} open className={cls('res', slim && 'is-slim', !won && 'is-none', folded && 'is-folded', live && 'is-live', rise && 'is-rise')} style={{ '--res-at': `${at}ms` } as CSSProperties} inert={p.sealed}
       aria-labelledby={p.id} aria-describedby={p.describe ? `${p.id}-fin` : undefined}>
       <button className="res__handle" type="button" aria-expanded={!folded} aria-controls={`${p.id}-in`} onClick={() => setFolded((f) => !f)}>
         <i className="res__grip" aria-hidden="true" /><span className="res__line">{line}</span>

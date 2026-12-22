@@ -2,7 +2,7 @@
 // за столом з ніками на 12 широких літер, на кожному розмірі, з чатом і без. Нічого не обрізано, не накладається й не ховається за смугою.
 import { expect, test, type Page } from '@playwright/test';
 import { S } from '../../src/shared/strings/index.ts';
-import { bot, clean, enter, makeRoom, person, remote, synced, truth, world } from './journeys-kit.ts';
+import { bot, clean, enter, hide, makeRoom, person, remote, synced, truth, world } from './journeys-kit.ts';
 import { closeContexts } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -127,6 +127,65 @@ test('наліпка в переможця на плакаті: лягає на 
       await host.page.waitForTimeout(1500);   // ліміт 5 за 3 с на людину
     }
     await clean([host]);
+  } finally {
+    await w.close();
+  }
+});
+
+test('перемога: фішки зі столу сідають у свої плити; реванш посеред польоту, прихована вкладка й reduced motion лишають чистий кінець', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван'), guest = await person(browser, w, 'Марко', true), quiet = await person(browser, w, 'Катя');
+    await quiet.page.emulateMedia({ reducedMotion: 'reduce' });
+    const id = await makeRoom(w, host, 'whoami');
+    for (const p of [host, guest, quiet]) { await enter(w, p, id); await remote(w, p, id); }
+    await host.remote!.until((x) => x.members.length === 3, 'троє');
+    await host.remote!.must({ type: 'start' });
+    const end = async () => {
+      await synced(w, id, [host, guest, quiet]);
+      const s = truth<{ cards: Record<string, { status: string }> }>(w, id);
+      for (const p of [host, guest]) s.cards[p.id].status = 'got';
+      await host.remote!.must({ type: 'endGame' });
+    };
+    const slots = (page: Page) => page.locator('.res [data-slot]'), chips = (page: Page) => page.locator('.flights .res__chip');
+    /** Кінцевий стан: жодного гнізда, чужого вузла в шарі чи анімації в аркуші. */
+    const clear = (page: Page) => page.evaluate(() => ({
+      left: document.querySelectorAll('.res [data-slot], .res[data-wait], .res__was, .flights > *').length,
+      moving: document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target?.closest('.res, .wh-play') && (a.effect as KeyframeEffect).getKeyframes().length > 0 && a.playState === 'running').length,
+      seen: [...document.querySelectorAll('.res__win .res__n')].filter((e) => getComputedStyle(e).visibility === 'visible').length,
+    }));
+    const done = { left: 0, moving: 0, seen: 2 };
+
+    await end();
+    await expect(quiet.page.locator('.res')).toBeVisible();
+    expect(await slots(quiet.page).count(), 'reduced motion: одразу плити').toBe(0);
+    await expect(slots(host.page)).toHaveCount(2);
+    await expect(chips(host.page).first()).toBeAttached({ timeout: 5000 });
+    for (const p of [host, guest]) await expect.poll(() => clear(p.page), { message: p.name, timeout: 8000 }).toEqual(done);
+    await expect(host.page.locator('.res__cn').first()).toHaveText('1');
+
+    // реванш, поки фішки летять: шар порожній, на новому столі нічого зайвого
+    await host.remote!.must({ type: 'rematch' });
+    await end();
+    await expect(chips(host.page).first()).toBeAttached({ timeout: 5000 });
+    await host.remote!.must({ type: 'rematch' });
+    await synced(w, id, [host, guest, quiet]);
+    await expect(host.page.locator('.res')).toHaveCount(0);
+    await expect(chips(host.page)).toHaveCount(0);
+
+    // вкладку сховали посеред виїзду: повернулись до готових підсумків
+    await end();
+    await expect(slots(host.page)).toHaveCount(2);
+    await hide(host.page, true);
+    await expect(slots(host.page)).toHaveCount(0);
+    await hide(host.page, false);
+    await expect.poll(() => clear(host.page), { timeout: 8000 }).toEqual(done);
+    // перше завантаження з підсумками: без руху
+    await host.page.reload();
+    await expect(host.page.locator('.res')).toBeVisible();
+    expect(await slots(host.page).count()).toBe(0);
+    await clean([host, guest, quiet]);
   } finally {
     await w.close();
   }
