@@ -142,10 +142,12 @@ test('гість: «Хочу ще» світла, втиснута після г
     await host.remote!.until((x) => x.members.length === 3, 'троє');
     await host.remote!.must({ type: 'start' });
     await synced(w, id, [host]);
-    await expect(host.page.locator('.rw'), 'у партії світу немає').toHaveCount(0);
+    await expect(host.page.locator('html'), 'у партії світ гри вночі').toHaveClass(/\bis-night\b/);
+    await expect(host.page.locator('.rw .ly').first()).toBeAttached();
     await host.remote!.must({ type: 'endGame' });
     for (const p of [host, guest]) {
       await expect(p.page.locator('.rw .ly').first(), 'світ гри за підсумками').toBeAttached();
+      await expect(p.page.locator('html'), 'з кінцем партії світло вмикається').not.toHaveClass(/\bis-night\b/);
       await expect(p.page.locator('.res__foot > .ct path').first(), 'коробка').toBeAttached();
     }
     const want = guest.page.getByRole('button', { name: S.resWant });
