@@ -8,7 +8,7 @@ import { canVibrate, isMuted, isStill, play as sfx, setMuted, setStill, wakeOnGe
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import { A, bump, EIN, EIO, EO, pop, shake, SOFT, still, T } from '../shared/motion.ts';
 import { stash } from '../shared/fly.ts';
-import { touchFeedback } from '../shared/press.ts';
+import { holdDown, touchFeedback } from '../shared/press.ts';
 import type { Friends, HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { watchHidden } from '../shared/hidden.ts';
@@ -137,7 +137,24 @@ async function go(url: string) {
   // плита, з якої дошка кімнати полетить (shared/fly.ts): та сама, що під переходом між сторінками має ім’я table (home.css)
   stash(gamesBox.querySelector('.gbody.is-one .gs:not([hidden]), .gbody.is-all .gs[data-g="codenames"]'), url);
   location.assign(url);
+  await wait(8000);   // сторінка вже йде; якщо перехід обірвався, кнопка відпускається
 }
+// Кімната й гра дотягуються за наміром (палець чи миша на грі, поле ніка чи коду), щоб перехід узяв їх з кешу. Перелік дає сервер (boot.ts, warmAttr)
+const WARM = JSON.parse(bootTag?.dataset.warm ?? '{}') as Record<string, string[] | undefined>;
+const warmed = new Set<string>();
+function warm(game?: string) {
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  for (const f of [...WARM.room ?? [], ...WARM[game ?? ''] ?? []]) {
+    if (warmed.has(f)) continue;
+    warmed.add(f);
+    fetch(f, { priority: 'low' }).then((r) => r.blob()).catch(() => warmed.delete(f));
+  }
+}
+const warmFor = (e: Event) => {
+  const a = (e.target as Element).closest?.<HTMLElement>('[data-act=open],[data-act=go],[data-act=play-friends],[data-act=call],[data-act=back],#code,.nick');
+  if (a) warm(a.dataset.g ?? st.room?.pick ?? 'codenames');
+};
+for (const t of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(t, warmFor, { passive: true });
 
 // ---------- плити людей ----------
 const stage = $('#stage'), peopleBox = $('#people'), inviteBox = $('#invite'), gamesBox = $('#games');
@@ -843,8 +860,6 @@ let creating = false;
 async function createRoom(game?: GameId) {
   if (creating) return;
   creating = true;
-  const call = $('#slot .call');
-  call.setAttribute('aria-busy', 'true');
   // профіль і створення кімнати летять паралельно (sid уже в cookie з GET /), а не двома послідовними запитами
   void push();
   let err: string = S.roomFailed;
@@ -852,12 +867,15 @@ async function createRoom(game?: GameId) {
     const r = await fetch('/api/rooms', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: game ? JSON.stringify({ game }) : '', signal: AbortSignal.timeout(8000),
     });
-    if (r.status === 201) return void go(`/r/${((await r.json()) as { id: string }).id}`);
+    if (r.status === 201) {
+      await go(`/r/${((await r.json()) as { id: string }).id}`);
+      creating = false;
+      return;
+    }
     if (r.status === 429) err = S.roomsTooMany;
     else if (r.status === 503) err = S.roomsFull;
   } catch { /* 8 с без відповіді або мережа */ }
   creating = false;
-  call.removeAttribute('aria-busy');
   st.err = err;
   paintSlot();
   shake($('#slot .hkeys'), 0.6);
@@ -895,7 +913,7 @@ async function play(game: GameId) {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game, go: true }), signal: AbortSignal.timeout(8000),
     });
   } catch { /* мережа: кімната однаково відкриється */ }
-  void go(`/r/${room.id}`);
+  await go(`/r/${room.id}`);
 }
 
 // ---------- усі в кімнаті: список з «+N» чи плити; у того, хто керує, ще й корона й «Прибрати» ----------
@@ -1064,7 +1082,7 @@ function join(v: string, id: string) {
   st.join = v;
   st.joinId = id;
   paintSlot();
-  needNick(() => void go(`/r/${id}`));
+  needNick(() => holdDown($('#slot .call'), go(`/r/${id}`)));
 }
 /** Мертве посилання: сервер шле /r/<id> на /?gone=; старе цифрове посилання показує свої цифри червоними, нове лише «Кімната закрита». */
 function gone() {
@@ -1245,7 +1263,7 @@ document.addEventListener('click', (e) => {
   if (act === 'go' || act === 'open' || act === 'play-friends') sfx('wood');   // натиск на плиту гри
   if (act !== 'leave' && st.leaveAsk) { st.leaveAsk = false; paintSlot(); }
   if (act === 'call') {
-    if (inRoom()) void go(`/r/${st.room!.id}`);
+    if (inRoom()) holdDown(a, go(`/r/${st.room!.id}`));
     else if (st.join) join(st.join, st.joinId);
     else if (typing()) {
       // кімнати немає чи вона повна: помилка лишається, клавіші здригаються (фокус поля стер би код разом з помилкою);
@@ -1256,16 +1274,16 @@ document.addEventListener('click', (e) => {
       if (st.digits.length < 4) $<HTMLInputElement>('#code').focus();
     } else {
       if (st.digits) { st.digits = ''; st.err = ''; $<HTMLInputElement>('#code').value = ''; paintSlot(); }
-      needNick(() => void createRoom());
+      needNick(() => holdDown(a, createRoom()));
     }
-  } else if (act === 'play-friends') needNick(() => void createRoom(a.dataset.g as GameId));
+  } else if (act === 'play-friends') needNick(() => holdDown(a, createRoom(a.dataset.g as GameId)));
   else if (act === 'go') {
     const id = a.dataset.g as GameId;
-    if (!inRoom()) return needNick(() => void createRoom(id));
+    if (!inRoom()) return needNick(() => holdDown(a, createRoom(id)));
     // людей бракує: «Грати» веде в кімнату, де кличуть друзів (раніше лише здригалась, і з головної не було дороги назад)
-    if (a.classList.contains('is-short') || a.classList.contains('is-live')) return void go(`/r/${st.room!.id}`);
-    void play(id);
-  } else if (act === 'back') void go(`/r/${st.room!.id}`);
+    if (a.classList.contains('is-short') || a.classList.contains('is-live')) return holdDown(a, go(`/r/${st.room!.id}`));
+    holdDown(a, play(id));
+  } else if (act === 'back') holdDown(a, go(`/r/${st.room!.id}`));
   else if (act === 'copy') void copyLink();
   else if (act === 'leave') {
     // перший тап питає «Так, вийти», другий виходить; сам питання знімається за 4 с
@@ -1518,6 +1536,7 @@ if (directRules) {
   }, { topic: decodeURIComponent(location.hash.slice(1)) || undefined });   // /rules/codenames#tries: одразу ця відповідь
 }
 if (!seen && !directRules && !inRoom()) deal();
+if (cleanText(me.name)) setTimeout(() => warm(st.room?.pick), 2000);   // свій: кімната вже під рукою, хоч би звідки він у неї пішов
 /** Коробку відкрито: чотири плити лежать колодою посеред блоку (на телефоні на місці першої), «Кодові імена» зверху, і розлітаються на
  *  свої місця. Непрозорі з першого кадру; моя плита й смуга коду стоять. Тап посеред роздачі одразу відкриває плиту (endSwap). */
 function deal() {
