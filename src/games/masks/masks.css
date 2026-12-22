@@ -72,6 +72,7 @@
 
 /* місце: гніздо, картка на ньому, підпис під нею */
 .mk-spot{position:absolute;left:0;top:0;width:var(--sw);height:var(--sh);transition:translate var(--d-slow) var(--ease-out),opacity var(--d-base) var(--ease-out);--on:var(--mk-well)}
+.is-resized .mk-spot{transition:none}
 .mk-spot.is-out{z-index:6}
 .mk-spot::before{content:"";position:absolute;left:calc((var(--sw) - var(--cw))/2);top:0;width:var(--cw);height:calc(var(--cw)*4/3*1.04);border-radius:calc(var(--cw)*.14);background:rgb(0 0 0/.22);box-shadow:var(--sock)}
 .mk-spot__card{position:absolute;left:calc((var(--sw) - var(--cw))/2);top:0;width:var(--cw);aspect-ratio:3/4;transition:translate 340ms var(--ease-in-out),scale 340ms var(--ease-in-out),rotate 240ms var(--ease-out),opacity 160ms var(--ease-out)}

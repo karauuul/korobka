@@ -2,6 +2,7 @@
 // маска й дуель поверх годинника, рядок ходу внизу. Рух лише transform і opacity; події логу анімуються один раз, лише нові записи цього
 // з’єднання. Дії йдуть за живим знімком v, а показ за h: до вироку дуелі h стоїть на попередньому знімку (duel.ts, shared/hold.ts).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Nick } from '../../room/ui.tsx';
 import { Rail } from '../../room/Throw.tsx';
 import { useEnding } from '../../room/Results.tsx';
@@ -89,10 +90,13 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
   useLayoutEffect(() => {
     const el = stage.current!, measure = () => setSize((s) => (s?.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => flushSync(measure));   // ще до кадру: інакше один кадр місця стоять за старою міркою
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // стіл змінив розмір (вікно чи смуга підсумків): місця одразу на нових точках, інакше вони їхали б ще й усередині столу, що сам стискається
+  const sizeWas = useRef(size), resized = sizeWas.current !== size;
+  useLayoutEffect(() => { sizeWas.current = size; }, [size]);
   const spots = useMemo(() => spotsOf(v, me), [v.seats.join(), v.chairs.join(), me]);
   const em = Math.max(...v.seats.map((id) => wordEm(who(id)?.name ?? '')));
   const P = useMemo(() => (size ? plan(spots.length, size.w, size.h, em) : null), [size, spots.length, em]);
@@ -272,7 +276,7 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
     <main className="mk" data-phase={h.phase} data-end={!over ? undefined : !last ? 'duel' : ending ? 'last' : undefined}>
       <h1 className="sr-only" tabIndex={-1}>{GAMES.masks.title}</h1>
       <p className="sr-only" role="status">{sayOf(h, me, who, verdict)}</p>
-      <div className={`mk-stage${P?.rows ? ' is-rows' : ''}${P?.tight ? ' is-tight' : ''}${choosing ? ' is-choosing' : ''}${cover ? ' is-cover' : ''}`} ref={stage} data-n={n} style={vars as CSSProperties | undefined}>
+      <div className={`mk-stage${P?.rows ? ' is-rows' : ''}${P?.tight ? ' is-tight' : ''}${choosing ? ' is-choosing' : ''}${resized ? ' is-resized' : ''}${cover ? ' is-cover' : ''}`} ref={stage} data-n={n} style={vars as CSSProperties | undefined}>
         <div className="mk-felt" aria-hidden="true" />
         {P && <>
           <div className="mk-dial" ref={dial} style={at(P.dial)} role="img" aria-label={S.mkClockAria(clockOf(h))}><Dial key={match} v={h} /></div>

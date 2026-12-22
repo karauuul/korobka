@@ -32,7 +32,7 @@ export function victory(res: HTMLElement, ids: UserId[], me: UserId, at: number)
   document.addEventListener('visibilitychange', hide);
 
   for (const li of plates) li.dataset.slot = '';
-  if (!slim) res.dataset.wait = '';   // стіл лишається на весь зріст, доки смуга не рушила (results.css)
+  if (!slim || !ids.length) res.dataset.wait = '';   // стіл лишається на весь зріст, доки смуга не рушила (results.css)
   after(at, () => push(res, keep));
 
   let left = plates.length;

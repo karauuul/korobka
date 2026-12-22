@@ -2,11 +2,13 @@
 // підскакують і лише тепер посуваються), фішка розкривається в плиту. Хто пішов, хилиться й зісковзує; «Почати» опускає плити завісою.
 // Плита тягнеться своєю шириною й висотою (як люди на головній): li має container-type:size, тож розкладка рахується лише в ній, а
 // вміст не спотворено. Останній ключовий кадр без розмірів: плита сідає на своє живе місце, навіть якщо стіл за цей час змінився.
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { A, EIN, EIO, EO, SOFT, SPR, flights, hop, off } from '../shared/motion.ts';
+import { flyIn, scanVars } from '../shared/flip.ts';
 import { busy } from '../shared/vt.ts';
 import type { UserId } from '../shared/protocol.ts';
 import { get, screen } from './store.ts';
+import { whoEl } from './ui.tsx';
 
 /** Падіння до удару, мить удару, розкриття плити. */
 export const LAND = 320;
@@ -89,11 +91,24 @@ function ghost(sec: HTMLElement, lis: Seat[]) {
 /** Старт гри: плити падають завісою за нижній край, стіл уже накрито під ними. Порядок лише за місцями, тож нічого не видає. */
 function curtain(sec: HTMLElement, all: Seat[]) {
   const g = ghost(sec, all), step = Math.min(40, 220 / all.length);
+  const signs = g.out.map((c) => c.querySelector<HTMLElement>('.seat__s')!), hide = (x: HTMLElement) => { x.style.visibility = 'hidden'; };
   // фішки вже летять на свої місця за столом (shared/vt.ts): других на плитах немає
-  if (busy()) for (const c of g.out) c.querySelector<HTMLElement>('.seat__s')!.style.visibility = 'hidden';
+  const fly = busy();
+  if (fly) signs.forEach(hide);
   // після коміту: оболонка кімнати саме прибирає шар польотів перед новою партією (Room.tsx Sweep)
   queueMicrotask(() => {
     g.show();
+    // без переходу між екранами летять самі: фішка столу зі знака на плиті. Немає її ще (картку не роздали), знак їде з плитою
+    const to = fly ? [] : all.map(({ li }) => { const id = idOf(li), el = id && whoEl(id, true); return el && el.matches('[data-vt]') ? el : null; });
+    // знак на фішці займає 5/8 її ширини, тож фішка рушає більшою за знак плити рівно настільки
+    const wide = (r: DOMRect) => new DOMRect(r.left - r.width * 0.3, r.top - r.height * 0.3, r.width * 1.6, r.height * 1.6);
+    const ways = to.map((el, i) => el && [wide(signs[i].getBoundingClientRect()), el.getBoundingClientRect()]);
+    // кожна зривається, коли рушає її плита: копія робиться в ту мить, а не всі в одному кадрі
+    to.forEach((el, i) => {
+      if (!el) return;
+      el.animate([{ opacity: 0 }, { opacity: 0 }], i * step + 40);
+      setTimeout(() => { hide(signs[i]); if (el.isConnected) void flyIn(el, ways[i]![0], { to: ways[i]![1], layer: true, arc: 0, ms: 320 }); }, i * step);
+    });
     const as = g.out.map((c, i) => c.animate([{ translate: '0 0' }, { translate: `0 ${innerHeight}px` }], { duration: 300, delay: i * step, easing: EIN, fill: 'both' }));
     as.at(-1)!.onfinish = as.at(-1)!.oncancel = g.end;
   });
@@ -126,7 +141,7 @@ export function useSeatsFx(ref: RefObject<HTMLElement | null>, arrived: readonly
       const old = left && performance.now() - left.at < 400 ? left.seats : null;
       left = null;
       if (old) order.forEach((id) => old.has(id) && slide(seat(id).li, old.get(id)!, seat(id).box, 0, OPEN, EO));
-      else if (busy()) order.forEach((id) => unfold(seat(id)));
+      else if (busy()) queueMicrotask(() => unfold(order.map(seat)));   // після замірів решти лобі й самого переходу: розкладка рахується раз
       else if (document.querySelector('.fly-ghost')) lis.forEach((li, i) => rise(li, i));
       return;
     }
@@ -162,6 +177,7 @@ export function useSeatsFx(ref: RefObject<HTMLElement | null>, arrived: readonly
       if (p) slide(li, p, box, mixed ? i * 35 : hit || (gone.length ? 120 : 0), mixed ? 460 : OPEN, mixed ? EIO : EO, mixed ? 18 : 0);
     });
   });
+  useEffect(() => { const t = setTimeout(scanVars, 1000); return () => clearTimeout(t); }, []);   // перший політ старту не чекатиме
   // вікно чи чат змінили розмір стола між знімками: місця запам’ятовуються заново, тож наступний рух стартує звідси
   useLayoutEffect(() => {
     const ro = new ResizeObserver(() => was.current?.seats.forEach((s) => { s.box = boxOf(s.li); }));
@@ -178,12 +194,15 @@ export function useSeatsFx(ref: RefObject<HTMLElement | null>, arrived: readonly
 }
 
 /** Фішка щойно прилетіла переходом (shared/vt.ts, 300 мс): до того плити під нею немає, далі розкривається з неї. */
-function unfold({ li, box: b }: Seat) {
-  const s = seatOf(li), c = chipOf(b), size = { width: `${c.w}px`, height: `${c.h}px` };
-  s.animate([{ ...size, translate: `${c.dx}px ${c.dy}px`, easing: SOFT }, { translate: '0 0' }], { duration: OPEN, delay: FLIGHT, fill: 'backwards' });
-  s.animate([{ opacity: 0 }, { opacity: 0 }], { duration: FLIGHT, pseudoElement: '::before' });
-  s.animate([{ outlineColor: 'transparent' }, { outlineColor: 'transparent' }], FLIGHT);
-  say(li, FLIGHT + 60);
+function unfold(all: Seat[]) {
+  // анімація псевдоелемента змушує рахувати розкладку: спершу всі такі, поки ще нічого не змінено, тоді решта
+  for (const { li } of all) seatOf(li).animate([{ opacity: 0 }, { opacity: 0 }], { duration: FLIGHT, pseudoElement: '::before' });
+  for (const { li, box: b } of all) {
+    const s = seatOf(li), c = chipOf(b), size = { width: `${c.w}px`, height: `${c.h}px` };
+    s.animate([{ ...size, translate: `${c.dx}px ${c.dy}px`, easing: SOFT }, { translate: '0 0' }], { duration: OPEN, delay: FLIGHT, fill: 'backwards' });
+    s.animate([{ outlineColor: 'transparent' }, { outlineColor: 'transparent' }], FLIGHT);
+    say(li, FLIGHT + 60);
+  }
 }
 const FLIGHT = 280;
 /** З головної: плити виходять з-за нижнього краю хвилею. */

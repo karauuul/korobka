@@ -234,15 +234,15 @@ function Write({ v, room, me, act, err, sealed, who }: Ctx) {
 /* ---------- стіл: гра й підсумки ---------- */
 
 /** Місце за столом: та сама картка в ряду чи на сцені. back: сорочка (моя ще не відкрита або ще летить з колоди). */
-function Seat({ p, c, m, me, vt, back, asker, wide, span, beat, place, limit, notes, rail, chips }: {
-  p: UserId; c: CardView; m: MemberView; me: boolean; vt: boolean; back: boolean; asker: boolean; wide: boolean; span: number; beat: Beat | null;
+function Seat({ p, c, m, me, vt, back, asker, lean, wide, span, beat, place, limit, notes, rail, chips }: {
+  p: UserId; c: CardView; m: MemberView; me: boolean; vt: boolean; back: boolean; asker: boolean; lean?: number; wide: boolean; span: number; beat: Beat | null;
   place?: number; limit: number; notes?: ReactNode; rail?: ReactNode; chips?: ReactNode;
 }) {
   const mine = beat?.by === p ? beat : null;
   const { shown: side, ref } = useTurn(back ? 'back' : 'face', { axis: 'x', ms: 480, delay: mine?.open ? AT.flip : 0 });
   const away = !m.online, missed = side === 'face' && (c.status === 'out' || c.status === 'gave');
   return (
-    <li className={cls('wh-seat', asker && 'is-asker', me && 'is-me', wide && 'is-wide', away && 'is-away')} style={{ '--span': span } as CSSProperties}
+    <li className={cls('wh-seat', asker && 'is-asker', me && 'is-me', wide && 'is-wide', away && 'is-away')} style={{ '--span': span, '--lean': lean } as CSSProperties}
       data-id={p} aria-label={me && c.word === null ? S.whMyCard : S.whCardOf(m.name, c.word)}>
       <Card m={m} c={c} word={c.word} back={side === 'back'} me={me} vt={vt} stage={asker} wide={wide} cardRef={ref}
         label={asker && !me && <span className="wh-asks">{S.whAsks}</span>}
@@ -321,8 +321,16 @@ function useShift(root: RefObject<HTMLElement | null>, sig: string) {
       run.push(e.animate([{ transformOrigin: '0 0', translate: `${x}px ${y}px`, scale: k }, { transformOrigin: '0 0', translate: '0 0', scale: '1' }], { easing: EO, fill: 'backwards', ...o }));
     const next = jobs.some((j) => j.stage);
     // стара сцена стоїть, доки нова її накриє, і лише тоді їде в ряд: темної дірки між ними немає
-    for (const { li, a, b, whole, stage, left, parts, rest: hold } of jobs) {
-      const delay = left && next ? 170 : 0, duration = stage ? 540 : 420, o = { duration, delay };
+    const time = (j: (typeof jobs)[number]) => ({ delay: j.left && next ? 170 : 0, duration: j.stage ? 540 : 420 });
+    // тло плит (псевдоелемент) першим: така анімація змушує рахувати розкладку, тож до неї нічого не міняємо
+    for (const j of jobs) for (const { p, r, b: q } of j.parts) {
+      if (!p.classList.contains('wh-plate') || !r?.width || !q.width) continue;
+      const o = time(j);
+      move(p, 0, 0, `${r.width / q.width} ${r.height / q.height}`, { ...o, pseudoElement: '::before' });
+      if (j.rest) for (const [kf, d] of j.rest(o.delay, o.duration)) run.push(p.animate(kf, { duration: d, pseudoElement: '::before' }));
+    }
+    for (const j of jobs) {
+      const { li, a, b, whole, stage, left, parts } = j, o = time(j), { delay, duration } = o;
       const x = a.left - b.left, y = a.top - b.top;
       run.push(li.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { easing: EO, fill: 'backwards', ...o }));   // місце їде цілим, шматки на ньому лише догладжують різницю розкладок
       if (whole) continue;
@@ -332,8 +340,6 @@ function useShift(root: RefObject<HTMLElement | null>, sig: string) {
         if (swap && p.parentElement!.classList.contains('pp__cut')) continue;
         if (!r?.width || !q.width) { if (q.width) run.push(p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 200, fill: 'backwards' })); continue; }   // у ряду його не було
         if (!p.classList.contains('wh-plate')) { move(p, r.left - q.left - x, r.top - q.top - y, String(Math.min(r.width / q.width, r.height / q.height)), o); continue; }
-        move(p, 0, 0, `${r.width / q.width} ${r.height / q.height}`, { ...o, pseudoElement: '::before' });
-        if (hold) for (const [kf, d] of hold(delay, duration)) run.push(p.animate(kf, { duration: d, pseudoElement: '::before' }));
         if (swap) run.push(p.querySelector('.pp__cut>*')!.animate([{ opacity: 0, visibility: 'hidden', offset: 0 }], { duration: duration / 2, delay: delay + duration * 0.35, easing: EO, fill: 'backwards' }));
       }
       if (stage) for (const e of li.querySelectorAll('.wh-asks,.rail')) run.push(e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 200, fill: 'backwards' }));
@@ -468,10 +474,10 @@ function Table(c: Ctx & { deck: Deck3 | null; endSession: (next?: GameId) => voi
     <main className="wh wh-play" data-game="whoami" data-phase={v.phase} data-over={done || undefined} data-rows={rows} ref={root}>
       <h1 className="sr-only" tabIndex={-1}>{GAMES.whoami.title}</h1>
       <p className="sr-only" role="status">{asks ? (mine ? S.whAskMe : `${S.whAsks} ${asks.name}`) : ''}{beat?.out ? ` ${S.whOut[beat.out]}` : ''}</p>
-      <ul className={cls('wh-table', asker && 'has-stage')} style={{ '--cols': cols, '--lean': lean } as CSSProperties} data-n={n}>
+      <ul className={cls('wh-table', asker && 'has-stage')} style={{ '--cols': cols } as CSSProperties} data-n={n}>
         {order.map((p) => {
           const m = who(p)!, k = s.cards[p];
-          return <Seat key={p} p={p} c={k} m={m} me={p === me} vt={!done && up_.has(p)} asker={p === asker} wide={p === me && wide} span={p === asker ? cols : span[row.indexOf(p)]} beat={beat}
+          return <Seat key={p} p={p} c={k} m={m} me={p === me} vt={!done && up_.has(p)} asker={p === asker} lean={p === asker ? lean : undefined} wide={p === me && wide} span={p === asker ? cols : span[row.indexOf(p)]} beat={beat}
             back={k.word === null || !up_.has(p)} place={place.get(p)} limit={s.limit}
             notes={p === me && <MyNotes key={match} id={match} v={s} me={me} />}
             rail={p === asker && p !== me && up_.has(p) && <Rail actor={p} compact />}

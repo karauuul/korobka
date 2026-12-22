@@ -9,6 +9,7 @@ import type { GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { streaks } from '../shared/evening.ts';
 import { upperEm, wordEm } from '../shared/fit.ts';
+import { off } from '../shared/motion.ts';
 import { S } from '../shared/strings/index.ts';
 import { Av, Cover, Nick, cls, paint, who, vtAv } from './ui.tsx';
 import { AGAIN, sendWant, useWant, type Vote } from './chat.ts';
@@ -32,7 +33,7 @@ export function useEnding(over: boolean, ms = 4200) {
     const t = setTimeout(() => setOn(false), ms);
     return () => clearTimeout(t);
   }, [on]);
-  return on;
+  return on || (over && !was.current);   // вже в рендері, що приніс кінець: аркуш одразу знає, що він живий
 }
 
 /** Список, з якого той, хто пішов, ще ms лишається з out: вихід дзеркалить вхід (аватар вистрибує з гнізда). Порядок входу. */
@@ -84,13 +85,25 @@ const nickLines = (name: string): [string[], number] => {
 /** Найширше слово (воно не рветься), em. */
 const wordsEm = (t: string) => Math.max(1, ...t.split(/[ -]/).map((x) => upperEm(x) * 1.03));
 
+/** Наживо аркуш рушає через at мс, тож будуємо його за дві третини цього часу: кадр, у якому кінець прийшов на стіл, не несе ще й його. */
 export function Results(p: ResultsProps) {
+  const late = useRef(p.rise && !off() ? Math.round(p.at * 2 / 3) : 0).current;
+  const [on, setOn] = useState(!late);
+  useEffect(() => {
+    if (on) return;
+    const t = setTimeout(() => setOn(true), late);
+    return () => clearTimeout(t);
+  }, []);
+  return on ? <Sheet {...p} at={p.at - late} /> : null;
+}
+
+function Sheet(p: ResultsProps) {
   const { room, me, live, rise, at, fly } = p;
   // фокус на заголовок аркуша й далі в порядку сторінки: модальності немає, стіл під аркушем живий
   const head = useRef<HTMLHeadingElement>(null);
   const box = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
-  useLayoutEffect(() => { if (rise && p.winners.length) return victory(box.current!, p.winners, me, at); }, [rise]);   // rise вмикається тим самим кадром (useEnding), а гасне, коли рух уже скінчився
+  useLayoutEffect(() => { if (rise) return victory(box.current!, p.winners, me, at); }, [rise]);   // rise вмикається тим самим кадром (useEnding), а гасне, коли рух уже скінчився
   const [folded, setFolded] = useState(false);
   // підсумки це знімок кінця партії: хто вийшов з кімнати після нього, лишається тут з тим, що було видно
   const seen = useRef(new Map<UserId, MemberView>());

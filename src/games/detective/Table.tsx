@@ -187,7 +187,7 @@ export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (li
           </ol>
         </>}
         {stage === 'verdict' && wide && <div className="dc-act dc-act--row">{acts(true)}</div>}
-        {v.hand && stage !== 'talk' && <Hand key={`${stage}h`} x={handX} hand={kept.current} sel={sel} can={myTurn || ahead} out={stage === 'word' && myTurn} onSel={setSel} open={c.open} />}
+        {v.hand && stage !== 'talk' && <Hand x={handX} hand={kept.current} sel={sel} can={myTurn || ahead} out={stage === 'word' && myTurn} onSel={setSel} open={c.open} />}
       </>}
       {!wide && stage !== 'over' && (action || idle) && <footer className={`dock dc-act${action ? '' : ' is-wait'}`}><div className="dock__in">{acts(true)}</div></footer>}
       <Stage sig={[stage, v.plays.length, v.hand, stage === 'word' && sel, v.myVote, beat === 'v0'].join()} epoch={epoch} match={match} root={root} move={move} />

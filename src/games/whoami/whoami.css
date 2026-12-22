@@ -59,6 +59,8 @@
 [data-rows="2"] .wh-table{--rh:clamp(92px,16.6dvh,152px)}
 [data-rows="3"] .wh-table{--rh:clamp(92px,13dvh,152px)}
 .wh-seat{position:relative;isolation:isolate;grid-column:span var(--span);height:var(--rh);min-width:0;list-style:none}
+/* нахил лише сцени: не успадковується, тож голос не перераховує стиль усього столу */
+@property --lean{syntax:"<number>";inherits:false;initial-value:0}
 .wh-seat.is-asker{order:-1;height:auto;grid-column:1/-1;z-index:2;rotate:calc(var(--lean) * .16deg);transition:rotate 240ms var(--ease-pop)}
 [data-over] .wh-table{grid-auto-rows:minmax(var(--rh),1fr)}
 [data-over] .wh-seat{height:auto}

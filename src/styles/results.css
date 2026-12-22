@@ -280,6 +280,7 @@
 /* ---------- смуга від 1024 ---------- */
 @media (min-width:1024px){
   .app.is-over{--res-h:clamp(286px,45.8dvh,470px);--res-b:clamp(12px,3dvh,28px)}
+  .app.is-over{overflow-y:clip}   /* стіл на мить більший за вікно (картки з’їжджаються, смуга штовхає): смуги прокрутки немає */
   /* у Кодових іменах смуга стає на місце рядка підказки (codenames.css): поле не рухається й не меншає */
   .app.is-over:not([data-game="codenames"]):has(.res:not([data-wait])){padding-bottom:calc(var(--res-h) + var(--res-b) + var(--res-g,24px))}
   .res{--p:20px;bottom:var(--res-b);width:min(var(--page-max),calc(100% - 2*var(--page-pad) - var(--side,0px)));height:var(--res-h);max-height:none;border-radius:36px;box-shadow:inset 0 1px 0 rgb(255 255 255/.07)}
@@ -289,7 +290,8 @@
     html.chat-side:has(.app .cn) .res{left:max(var(--page-pad),calc((100vw - var(--page-max))/2));right:calc(var(--chat-w) + 16px);width:auto;margin:0}
   }
   .res__handle{display:none}
-  .res__in{display:grid;grid-template:"win top" auto "win rest" minmax(0,1fr) "win foot" auto/minmax(0,1fr) clamp(300px,30.6cqw,416px);gap:10px 24px;padding:var(--p)}
+  /* основа 0, а не вміст: інакше сітка спершу міряється без висоти, і контейнери в ній (плити, решта) рахують стилі двічі на кожну дрібницю */
+  .res__in{flex:1 1 0px;display:grid;grid-template:"win top" auto "win rest" minmax(0,1fr) "win foot" auto/minmax(0,1fr) clamp(300px,30.6cqw,416px);gap:10px 24px;padding:var(--p)}
   .res__body{display:contents}
   .res__win{--g:12px;grid-area:win;order:0;min-height:0;grid-auto-rows:minmax(0,1fr)}
   .res__win li{--rr:26px;--e:8px}

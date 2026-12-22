@@ -117,6 +117,7 @@ function copy(el: HTMLElement, b: DOMRect) {
   m.e = m.f = 0;   // зсув уже в прямокутнику b
   const width = el.offsetWidth, height = el.offsetHeight;
   c.dataset.copy = '';
+  if (el.classList.contains('av')) c.style.setProperty('--size', `${width}px`);   // задане в cqw, поза своїм місцем воно було б часткою вікна
   Object.assign(c.style, { font: cs.font, color: cs.color, width: `${width}px`, height: `${height}px`, transform: String(m), transformOrigin: '50% 50%' });
   put(c, b.left + (b.width - width) / 2, b.top + (b.height - height) / 2);
   return c;

@@ -166,16 +166,16 @@ test('кінець Кодових імен відкриттям: без пере
   }
 });
 
-test('кінець інших ігор показує сам стіл: перехід лише на останній картці виказав би кінець раніше за неї', async () => {
+test('інші ігри: старт з лобі й кінець партії наживо без переходу (рух веде сам стіл), решта змін екрана переходом', async () => {
   gate(() => null);
-  for (const game of ['masks', 'whoami', 'detective']) {
-    const at = (phase: string) => { const r = room(phase); (r.session as { game: string }).game = game; return r; };
-    init({ ...base, room: at('play') });
-    set({ room: at('over') });
-    assert.equal(pending.length, 0, game);
-    set({ room: at('setup') });
-    assert.equal(pending.length, 1, `${game}: до кімнати переходом`);
-    pending.shift()!();
-    await tick();
+  const at = (game: string, phase: string) => { const r = room(phase); return { ...r, session: { ...r.session!, game } } as unknown as RoomView; };
+  for (const game of ['whoami', 'detective', 'masks']) {
+    for (const [from, to, n] of [['play', 'over', 0], ['setup', 'play', 0], ['over', 'play', 1], ['over', 'setup', 1]] as const) {
+      init({ ...base, room: at(game, from) });
+      set({ room: at(game, to) });
+      assert.equal(pending.length, n, `${game} ${from} → ${to}`);
+      pending.shift()?.();
+      await tick();
+    }
   }
 });
