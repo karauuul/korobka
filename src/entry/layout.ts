@@ -11,7 +11,7 @@ export type View = {
   half: number;
   /** Від низу екрана до краю коробки й висота її переднього клапана, u. */
   fh: number; flap: number;
-  /** Сітка ігор на клапані; lite: лише назви, без гравців і хвилин. */
+  /** Сітка ігор на клапані; lite: дрібніші назви, на телефоні без хвилин. */
   cols: number; lite: boolean;
   /** Висота героя, u. */
   hs: number;
@@ -28,7 +28,7 @@ export function layout(W: number, H: number, o: Ask): View {
   const short = !phone && H / u < 700, n = o.games;
   const cols = phone ? (n < 5 ? Math.min(n, 2) : 3) : n < 7 ? n : Math.ceil(n / 2), rows = Math.ceil(n / cols);
   const lite = phone ? n > 4 : n > 6;
-  const flap = o.tabs ? (phone ? rows * Math.max(lite ? 46 : 52, 44 / u + 3) + 20 : lite ? rows * (short ? 67 : 52) + 18 : short ? 87 : 92) : phone ? (o.people > 6 ? 70 : 46) : short ? 50 : 66;
+  const flap = o.tabs ? (phone ? rows * Math.max(52, 44 / u + 6) + 20 : lite ? rows * (short ? 72 : 52) + 18 : short ? 87 : 92) : phone ? (o.people > 6 ? 70 : 46) : short ? 50 : 66;
   const row = o.room ? (phone ? 183 : short ? 124 : 162) : phone ? 158 : short ? 124 : 148;
   const fh = flap + row, sky = H / u - fh, peeks = !phone && !short && !o.room;
   return {
