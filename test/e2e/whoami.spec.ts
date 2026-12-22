@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
+import { enter, makeRoom, person, remote, truth, world } from './journeys-kit.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 
@@ -86,6 +87,7 @@ test('«Хто я?»: повна партія на 4, своя картка сх
     const byId = (id: string) => all.find((p) => p.id === id)!;
 
     // своя картка сорочкою, чужі зі словом; свого слова немає ніде в DOM сторінки
+    for (const p of all) await expect(p.page.locator('.wh-table .wh-seat:not(.is-me) .wh-word')).toHaveCount(3);   // роздача: чужі картки лягли й відкрились
     const seen = await Promise.all(all.map(table));
     for (const [i, p] of all.entries()) {
       expect(seen[i][p.id], `${p.name}: своя картка сорочкою`).toBeNull();
@@ -164,5 +166,59 @@ test('«Хто я?»: повна партія на 4, своя картка сх
     for (const p of all) await p.ctx.close();
     await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('«Хто я?»: стіл догорює попередній хід, фішки голосів на сцені, нотатка не губить фокус, телефон без скролу', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const w = await world();
+  try {
+    const all = [await person(browser, w, 'Іван'), await person(browser, w, 'Оля', true), await person(browser, w, 'Марко')];
+    const id = await makeRoom(w, all[0], 'whoami');
+    for (const p of all) await enter(w, p, id);
+    for (const p of all) await remote(w, p, id);
+    await all[1].page.setViewportSize({ width: 360, height: 640 });
+    const st = () => truth(w, id) as { asker: string; q: number; turn: number };
+    const stage = (p: (typeof all)[number]) => p.page.locator('.wh-seat.is-asker');
+    await all[0].remote!.must({ type: 'start' });
+    for (const p of all) await expect(p.page.locator('.wh-seat:not(.is-me) .wh-word')).toHaveCount(2);
+    for (const p of all) await expect(p.page.locator('.flights > *')).toHaveCount(0);   // колода й копії карток прибрані
+
+    const asker = all.find((p) => p.id === st().asker)!, [a, b] = all.filter((p) => p !== asker);
+    const say = async (answer: string) => { const q = st().q; for (const p of [a, b]) await p.remote!.must({ type: 'vote', q, answer }); };
+    // голос лягає фішкою на сцену в усіх, кожна відповідь зі своїм підписом
+    await a.remote!.must({ type: 'vote', q: st().q, answer: 'yes' });
+    for (const p of all) await expect(stage(p).locator(`[data-vote="${a.id}"]`)).toHaveAttribute('aria-label', `${a.name}: Так`);
+    await b.remote!.must({ type: 'vote', q: st().q, answer: 'yes' });
+    for (const p of all) await expect(p.page.locator('.wh-chip')).toHaveCount(0);
+
+    // «Ні»: хід уже в іншого, а на столі ще попередній зі штампом; далі сцена того, хто питає тепер
+    const note = asker.page.locator('.wh-seat.is-me .wh-notes input').first();
+    await note.fill('має хвіст');
+    await asker.page.evaluate(() => {
+      const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+      const look = () => { const id = document.querySelector('.is-asker')?.getAttribute('data-id') ?? '', s = `${id}${document.querySelector('.wh-stamp.is-no') ? ' ні' : ''}`; if (seen.at(-1) !== s) seen.push(s); };
+      look();
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
+    await say('no');
+    const next = st().asker;
+    expect(next).not.toBe(asker.id);
+    const seen = () => asker.page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    await expect.poll(async () => (await seen()).at(-1)).toBe(next);
+    expect(await seen()).toContain(`${asker.id} ні`);
+    // картка переїхала зі сцени в ряд, а поле те саме: фокус і текст на місці
+    await expect(asker.page.locator('.wh-seat.is-me .wh-notes input:focus')).toHaveValue('має хвіст');
+
+    // кілька пропусків посеред руху: сцена одна, у того, хто питає, і нічого не висить
+    for (let i = 0; i < 4; i++) { await all[0].remote!.must({ type: 'skip', turn: st().turn }); await all[0].page.waitForTimeout(120); }
+    for (const p of all) {
+      await expect(stage(p)).toHaveAttribute('data-id', st().asker);
+      await expect.poll(() => p.page.evaluate(() => document.querySelector('.wh-table')!.getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length)).toBe(0);
+    }
+    const over = await all[1].page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
+    expect(Math.max(...over), '360 на 640 без скролу').toBeLessThanOrEqual(0);
+  } finally {
+    await w.close();
   }
 });
