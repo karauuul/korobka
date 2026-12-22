@@ -273,12 +273,27 @@
   .dc-hand__c{flex:none;width:var(--hw);scroll-snap-align:start}
 }
 
+/* хід на високому телефоні: та сама розкладка, що на низькому, картка ведучого на весь зріст плити */
+@media (max-width:767px) and (min-height:760px){
+  .dc-play[data-stage="play"] .dc-plate--table{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;gap:12px 10px;padding-bottom:var(--e)}
+  .dc-play[data-stage="play"] .dc-plate--table>*{margin-inline:0}
+  .dc-play[data-stage="play"] .dc-plate__h{flex-direction:column;align-items:flex-start;gap:9px;margin-left:var(--pad)}
+  .dc-play[data-stage="play"] .dc-plate__role{display:none}
+  .dc-play[data-stage="play"] .dc-plate__w{flex-direction:column;align-items:flex-start;gap:16px;height:auto;margin-left:var(--pad)}
+  .dc-play[data-stage="play"] .dc-now .av{display:none}
+  .dc-play[data-stage="play"] .dc-plate__cards{--ch:calc(100cqh - 38px);grid-column:2;grid-row:1/-1;width:min(58cqw,calc(var(--c)*(var(--ch)*2/3 + 9px)));margin-right:14px;gap:9px}
+  .dc-play[data-stage="play"] .dc-plate--table .dc-plate__slot .dc-card{width:min(calc((100cqh - 30px)*2/3),calc((100cqw - 9px)/var(--c)))}
+}
+/* друге коло ще попереду: місце під другу картку ведучого вже є, тож перша не зсувається. На телефоні поруч місця немає */
+.dc-plate__next{display:none}
+
 /* ================= планшет стоячи: рука рядом на шість ================= */
 @media (min-width:768px){
   .dc-play{--H:calc(100dvh - 112px);--R:56px;--g:16px;--hg:14px;--hw:min(calc((100% - 5*var(--hg))/6),calc(var(--H)*.25))}
   .dc-hand__row{grid-template-columns:repeat(6,var(--hw))}
   .dc-w__t{font-size:40px}.dc-w__who b{--big:40px}.dc-w__who .av{--size:44px}
   .dc-word{--big:72px}.dc-plate__w{height:76px}
+  .dc-plate__next{display:block;width:min(calc((100cqh - 14px)*2/3),calc(50cqw - 10px),250px);aspect-ratio:2/3;border-radius:10px;background:rgb(0 0 0/.24);box-shadow:var(--sock)}
   .dc-dos__in{padding:12px 12px calc(10px + var(--pe))}
   .dc-v__n b{--big:96px}.dc-stamp{font-size:clamp(38px,9cqw,60px)}
 }
@@ -350,10 +365,10 @@
   .dc-w__l .dc-act{margin-top:auto}
   .dc-w__l .dc-act:empty{display:none}
   .dc-w__l .rail{flex:0 1 260px}
-  .dc-w__t{font-size:clamp(28px,3.4vw,48px);gap:16px}
+  .dc-w__t{font-size:clamp(28px,3.6cqw,72px);gap:16px}
   .dc-w__who{gap:16px}
-  .dc-w__who b{--big:clamp(28px,3.4vw,48px)}
-  .dc-w__who .av{--size:56px}
+  .dc-w__who b{--big:clamp(28px,3.4vw,72px)}
+  .dc-w__who .av{--size:clamp(44px,3.9vw,80px)}
   .dc-lets{margin:0;margin-right:var(--pad)}
   .dc-lets>.dc-let{--ew:min(28cqw,calc(100cqh*.9));margin:0 -1.8cqw}
   .dc-let:nth-child(4n+1){--rot:-9deg;--dy:-4cqh}.dc-let:nth-child(4n+2){--rot:-3deg;--dy:7cqh}.dc-let:nth-child(4n+3){--rot:4deg;--dy:-5cqh}.dc-let:nth-child(4n+4){--rot:10deg;--dy:5cqh}
@@ -379,6 +394,38 @@
   .dc-v__cards{gap:22px;padding-right:1cqw}
   .dc-v__cards .dc-card{width:min(calc((100cqh - 60px)*2/3),42cqw)}
   .dc-stamp{--se:7px;font-size:clamp(44px,14cqw,76px);left:40%;top:70%}
+}
+
+/* вікно на 1700 і ширше: картки, ніки й підписи ростуть зі столом */
+@media (min-width:1700px) and (min-height:860px){
+  .dc-plate .dc-plate__slot .dc-card,.dc-plate__next{width:min(calc((100cqh - 14px)*2/3),calc(50cqw - 10px),380px)}
+  .dc-word{--big:150px;--big2:clamp(40px,7cqh,70px)}
+  .dc-play[data-stage="talk"] .dc-plate__w{height:clamp(90px,17cqh,160px)}
+  .dc-round,.dc-plate__who{font-size:18px}
+  .dc-plate__who .av{--size:36px}
+  .dc-now .av{--size:60px}
+  .dc-now__t{font-size:18px}
+  .dc-now__t b{font-size:32px}
+  .dc-env__btn{width:200px;height:calc(90px + var(--pe))}
+  .dc-env__t{font-size:17px}
+  .dc-dos__h{height:44px;gap:12px}
+  .dc-dos__h .av{--size:40px}
+  .dc-dos__n{font-size:22px}
+  .dc-play[data-many] .dc-dossier .dc-dos__n{font-size:clamp(12px,calc(var(--cell)*.082),22px)}
+  .dc-play[data-many] .dc-dossier .dc-dos__h .av{--size:clamp(18px,calc(var(--cell)*.15),36px)}
+  .dc-dos__slot .dc-card,.dc-dos__mine{width:min(calc((var(--cell) - 28px - 10px)/2),calc((var(--row) - 92px)*2/3))}
+  .dc-dos__cards .dc-let{--ew:min(calc((var(--row) - 104px)/.64),calc((var(--cell) - 28px)*.5),260px)}
+  .dc-play[data-many][data-stage="talk"] .dc-dos__cards{--cw:min(calc((var(--cell) - 24px)/1.36),calc((var(--row) - 88px)/2.12))}
+  .dc-act--row{max-width:960px}
+  .dc-act--row .hold .av{--size:44px}
+  .dc-act--row .hold__t{font-size:14px}
+  .dc-act--row .hold__t b{font-size:21px}
+  .dc-compose.is-big .dc-compose__f{--big:64px}
+  .dc-v__w{font-size:32px}
+  .dc-v__n b{--big:220px}
+  .dc-v__f{font-size:21px}
+  .dc-v__g .av{--size:52px}
+  .dc-stamp{font-size:clamp(72px,12cqw,88px)}
 }
 
 /* останній вирок ще на столі: сторінка зветься закінченою, а док підсумків прийде слідом */

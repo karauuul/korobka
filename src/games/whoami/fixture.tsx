@@ -51,6 +51,7 @@ const FIXTURES: Record<string, () => F> = {
   'write-done': () => ({ view: write(true), room: room(4), me: 'ivan' }),
   play: () => ({ view: play(5, 'ivan', { votes: { marko: 'yes', denys: 'yes' } }), room: room(5), me: 'ivan' }),
   'play-asker': () => ({ view: play(5, 'olia', { votes: { marko: 'yes', denys: 'no', ivan: 'yes' } }), room: room(5), me: 'olia' }),
+  'play-nick': () => { const r = room(5); return { view: play(5, 'ivan'), room: { ...r, members: r.members.map((m) => (m.id === 'olia' ? { ...m, name: 'Максиміліана' } : m)) }, me: 'ivan' }; },
   'play-ten': () => ({ view: play(10, 'ivan', { votes: { marko: 'no' } }), room: room(10), me: 'ivan' }),
   'play-three': () => ({ view: play(3, 'ivan'), room: room(3), me: 'ivan' }),
   'play-spect': () => ({ view: play(4, 'zz'), room: room(5), me: 'katia' }),

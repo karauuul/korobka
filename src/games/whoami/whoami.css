@@ -80,6 +80,21 @@
 .is-stage.is-back .wh-id{left:41cqi}
 .is-stage.is-back .wh-q{left:5cqi;bottom:-2cqh;font-size:min(104cqh,34cqi);line-height:.9}
 
+/* нотаток ще немає: чий хід, стоїть словом плаката, а не підписом у порожній плиті */
+@media (min-width:768px){
+  .is-stage.is-back.is-me:not(:has(.wh-notes)) .wh-id{top:0;right:44px;height:100%;flex-wrap:wrap;align-content:center;gap:clamp(12px,4cqh,28px) 16px;--av-s:clamp(48px,13cqh,96px)}
+  .is-stage.is-back.is-me:not(:has(.wh-notes)) .wh-nick{order:1;flex:1 0 100%;white-space:normal;font:600 min(8cqi,21cqh)/1.02 var(--font-display);letter-spacing:-.03em;text-transform:uppercase}
+}
+
+/* широке вікно: ніки, лічильник і відповіді ростуть разом зі сценою */
+@media (min-width:1700px) and (min-height:860px){
+  .wh-play .wh-card{--hd:36px;--av-s:34px;--nk:20px}
+  .wh-play .wh-card.is-stage{--p:52px;--hd:78px;--av-s:66px;--nk:40px;--room:480px}
+  .is-stage .wh-n{font-size:26px}
+  .wh-chips{--c:52px}
+  .wh-dock .btn{font-size:24px}.wh-a{font-size:26px}.wh-a.is-ro{font-size:20px}
+}
+
 /* печатки. «Вгадано» лишається на картці; штамп відповіді падає й зникає дзеркально */
 .wh-got>span,.wh-stamp{rotate:-7deg}   /* нахил печатки на внутрішньому: rotate зовнішнього бере політ (flyIn) */
 .wh-got,.wh-stamp{position:absolute;z-index:6;white-space:nowrap;pointer-events:none;font-family:var(--font-display);font-weight:700;line-height:1;text-transform:uppercase;letter-spacing:.01em}
@@ -209,7 +224,7 @@
   [data-over] .wh-table{grid-auto-rows:minmax(var(--rh),160px)}
   .wh-place{font-size:18px}
   /* стеля слова 44: той, хто питає, сидить поруч і не має прочитати його з чужого телефона; великим лишається знак */
-  .wh-card.is-stage{--p:18px;--hd:44px;--av-s:32px;--nk:18px;--wmax:44px;--bot:24px;--room:222px;--nr:0}
+  .wh-card.is-stage{--p:18px;--hd:44px;--av-s:32px;--nk:18px;--wmax:44px;--bot:24px;--room:238px;--nr:0}
   .is-stage .wh-plate{--e:7px;--rr:28px}
   .is-stage .wh-face{bottom:7px}
   .is-stage .wh-plate .sign{--sz:min(112cqh,96cqi);left:auto;right:-14cqi;top:50%;translate:0 -50%}

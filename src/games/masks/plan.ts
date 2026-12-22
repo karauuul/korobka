@@ -7,6 +7,7 @@ export type Plan = {
   tight: boolean;                // нік власним рядком над фішкою: четверо в ряду телефону чи нік, що не влазить поруч із нею
   rail: number;                  // борт плити
   cw: number; sw: number; sh: number; lh: number; g: number;   // картка, місце, його підпис і проміжок до нього
+  k: number;                     // підпис і стос монет ростуть разом зі столом
   seats: Seat[];                 // лівий верхній кут місця, за порядком spots (0 це я)
   mid: Box;                      // вільна середина столу
   dial: { x: number; y: number; d: number };                   // центр і діаметр циферблата
@@ -23,10 +24,12 @@ export function plan(n: number, W: number, H: number, em = 0): Plan {
   const rows = W / H < 1.2, wide = W >= 640, rail = wide ? 12 : 8, pad = rail + (wide ? (rows ? 12 : 18) : 6);
   const low = rows ? Math.ceil(n / 2) : n > 6 ? n - 4 : 2, cols = rows ? low : 4;
   let sw = (W - 2 * (rail + 2)) / cols, tight = rows && (!wide && cols > 3 || sw - (wide ? 48 : 40) < em * 11);
-  const lh = wide ? 42 : tight ? 40 : 34, g = wide ? 12 : 8;
-  let cw: number;
+  const g = wide ? 12 : 8;
+  let cw: number, k = 1;
   // підсумки: смуга взяла пів екрана і два ряди вже не стають, тож усі одним рядом обабіч годинника
-  const line = !rows && (H - 2 * pad - 24) / 2 - g - lh < cardH(56), half = Math.ceil(n / 2);
+  const line = !rows && (H - 2 * pad - 24) / 2 - g - 42 < cardH(56), half = Math.ceil(n / 2);
+  if (!rows && !line) k = clamp(1, Math.min(W / 1100, H / 600), 1.4);
+  const lh = wide ? Math.round(42 * k) : tight ? 40 : 34;
   if (line) {
     sw = (W / 2 - pad - Math.min(H, W * 0.16) / 2) / half;
     cw = clamp(32, Math.min(sw * 0.82, (H - 2 * pad - g - lh) / 1.04 * 0.75), 130);
@@ -35,9 +38,9 @@ export function plan(n: number, W: number, H: number, em = 0): Plan {
   } else if (rows) {
     cw = clamp(44, Math.min(sw * 0.78, ((H - 2 * pad - Math.max(wide ? 240 : 188, H * 0.38)) / 2 - g - lh) / 1.04 * 0.75), 150);
   } else {
-    cw = clamp(56, Math.min((W - 2 * pad) / 9.3, ((H - 2 * pad - 24) / 2 - g - lh) / 1.04 * 0.75), 170);
+    cw = clamp(56, Math.min((W - 2 * pad) / 9.3, ((H - 2 * pad - 24) / 2 - g - lh) / 1.04 * 0.75), 240);
     sw = cw * 1.36;
-    tight = (sw + cw) / 2 - 48 < em * 11;
+    tight = (sw + cw) / 2 - 48 * k < em * 11 * k;
   }
   const sh = cardH(cw) + g + lh, top = pad, bottom = H - pad - sh;
   // коло за годинниковою стрілкою: низ справа наліво, верх зліва направо
@@ -55,7 +58,7 @@ export function plan(n: number, W: number, H: number, em = 0): Plan {
   const dial = { x: W / 2, y: rows ? mid.y + mid.h / 2 : H / 2 - (H > 480 ? 18 : 24), d };
   const big = Math.min(rows ? Math.max(d * 0.56, 104) : d * 0.56, (mid.h - 34) / 1.04 * 0.75);
   const pot = rows ? { x: (W / 2 + d / 2 + W - rail) / 2, y: dial.y + d * 0.3 } : { x: W / 2, y: (dial.y + d / 2 + H - rail) / 2 };
-  return { rows, tight, rail, cw, sw, sh, lh, g, seats, mid, dial, big, pot };
+  return { rows, tight, rail, cw, sw, sh, lh, g, k, seats, mid, dial, big, pot };
 }
 
 export type Slot = { x: number; y: number; w: number };

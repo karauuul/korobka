@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cardH, duelSlots, duelTag, fanSlots, plan, type Box, type Slot } from './plan.ts';
 
-/** Розмір плити: телефон 360×640 і 390×844, 320×568, планшет стоячи й боком, ноут, 1440×900 (і з чатом), 2000×990. */
-const SIZES: [number, number][] = [[352, 504], [382, 708], [312, 430], [740, 930], [944, 542], [944, 414], [1000, 674], [1360, 674], [1360, 764], [1200, 400]];
+/** Розмір плити: телефон 360×640 і 390×844, 320×568, планшет стоячи й боком, ноут, 1440×900 (і з чатом), 2000×990 (і з чатом), 2560×1300. */
+const SIZES: [number, number][] = [[352, 504], [382, 708], [312, 430], [740, 930], [944, 542], [944, 414], [1000, 674], [1360, 674], [1360, 764], [1200, 400], [1590, 790], [1920, 790], [2000, 1100]];
 const inside = (b: Box, W: number, H: number) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W + 0.5 && b.y + b.h <= H + 0.5;
 const hit = (a: Box, b: Box) => a.x + a.w > b.x + 0.5 && b.x + b.w > a.x + 0.5 && a.y + a.h > b.y + 0.5 && b.y + b.h > a.y + 0.5;
 const box = (s: Slot): Box => ({ x: s.x - s.w / 2, y: s.y - cardH(s.w) / 2, w: s.w, h: cardH(s.w) });

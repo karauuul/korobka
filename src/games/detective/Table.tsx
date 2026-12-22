@@ -257,6 +257,7 @@ function Plate({ v, me, who, sh, line, round, pass, zoomOf, slot, rail, faced, q
       </div>
       <div className="dc-plate__cards" data-ap={sh.ap} style={{ '--c': mine.length } as CSSProperties}>
         {mine.map((x, i) => <span key={i} className="dc-plate__slot"><Card id={x.card} k={`c:${sh.ap}:${i}`} onOpen={x.card ? zoomOf(x.card, sh.ap) : undefined} label={x.card ? `${S.dcCard} ${i + 1}` : S.dcFaceDown} /></span>)}
+        {!faced && mine.length === 1 && <span className="dc-plate__slot dc-plate__next" aria-hidden="true" />}
       </div>
       {faced && <div className="dc-plate__now"><Now line={line} />{rail}</div>}
       {slot}

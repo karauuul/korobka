@@ -64,6 +64,17 @@
   /* ходи плитою тієї ж висоти, що й рахунок ліворуч */
   .duo .duo-pips{--pw:16px;--ph:46px;flex:1;height:91px;padding:0 16px;border-radius:20px;background:var(--s1);justify-content:space-between;gap:3px}
 }
+/* двоє на дві рейки: кожен плитою з великим знаком, ходи на зріст рахунку */
+@media (min-width:1280px) and (min-height:860px){
+  .duo .duo-pips{--ph:calc(var(--sn,92px)*.62);height:calc(var(--sn,92px) + 27px)}
+  .duo .roster li{height:calc(var(--rail)*.86 + var(--pe));border-radius:24px;padding:14px 16px calc(16px + var(--pe))}
+  .duo .team--b .roster li{padding:14px 16px calc(16px + var(--pe))}
+  .duo .roster li:not(:has(>.roster__b)),.duo .roster .roster__b{flex-direction:column;align-items:flex-start;justify-content:space-between}
+  .duo .roster .av{--size:calc(var(--rail)*.5)}
+  .duo .roster .av::after{background-size:92% 92%}
+  .duo .team--b .roster li:not(:has(>.roster__b)),.duo .team--b .roster .roster__b{align-items:flex-end}
+}
+@media (min-width:1600px) and (min-height:900px){.cn.duo{--sn:clamp(100px,6.4vw,128px)}.duo .duo-pips{--pw:20px;border-radius:28px}.duo .roster__n small:not(:empty){font-size:16px}}
 @media (min-width:1280px) and (max-height:780px){.duo .duo-pips{--ph:30px;height:64px;border-radius:16px}}
 @media (min-width:768px) and (max-width:1279px){.duo .score{align-self:center}}
 /* низька плитка: слово лежить нижче, фішка й знак ключа в кутах над ним */

@@ -257,7 +257,7 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
     : h.phase === 'power' && h.power ? { n: lastOf(v, 'claim'), mask: h.power.claimed, use: h.power.mask, by: h.power.owner, at: 'mid' } : null;
   const cover = !!fanFor;
 
-  const vars = P && { '--cw': `${P.cw}px`, '--sw': `${P.sw}px`, '--sh': `${P.sh}px`, '--lh': `${P.lh}px`, '--g': `${P.g}px`, '--rail': `${P.rail}px`, '--dd': `${P.dial.d}px`, '--bw': `${P.big}px` };
+  const vars = P && { '--cw': `${P.cw}px`, '--sw': `${P.sw}px`, '--sh': `${P.sh}px`, '--lh': `${P.lh}px`, '--g': `${P.g}px`, '--rail': `${P.rail}px`, '--dd': `${P.dial.d}px`, '--bw': `${P.big}px`, '--lk': P.k };
   const at = (p: Pos): CSSProperties => ({ left: p.x, top: p.y });
 
   return (
@@ -319,8 +319,8 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
 
 /** Кегль ніка (Onest 600): повний, а довгий рівно такий, щоб ліг у місце, не менший за 10. */
 function nickPx(nick: string, P: Plan) {
-  const wide = P.lh > 40, room = P.tight ? P.sw - 4 : (P.rows ? P.sw : (P.sw + P.cw) / 2) - (wide ? 48 : 40);
-  return Math.max(10, Math.min(wide ? 17 : 14, Math.floor(room / (wordEm(nick) || 1) * 2) / 2));
+  const wide = P.lh > 40, room = P.tight ? P.sw - 4 : (P.rows ? P.sw : (P.sw + P.cw) / 2) - (wide ? 48 * P.k : 40);
+  return Math.max(10, Math.min(wide ? 17 * P.k : 14, Math.floor(room / (wordEm(nick) || 1) * 2) / 2));
 }
 
 /** Рядок для скрінрідера: що зараз за столом, до вироку без нього. */

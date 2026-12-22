@@ -20,7 +20,7 @@
    (decisions-log 2026-12-05). */
 :root{--chat-w:min(340px,calc(100vw - 768px))}
 @media (min-width:1280px){
-  :root:has(.app .cn){--chat-w:calc((100vw - min(100vw,var(--page-max) + 2 * var(--page-pad))) / 2 + var(--page-pad) + clamp(200px,15.5vw,224px) + 16px)}
+  :root:has(.app .cn){--chat-w:calc((100vw - min(100vw,var(--page-max) + 2 * var(--page-pad))) / 2 + var(--page-pad) + var(--cn-rail) + 16px)}
 }
 .chat{position:fixed;z-index:40;display:flex;flex-direction:column;min-height:0;color:var(--t1);container-type:inline-size;
   transition:transform var(--d-base) var(--ease-out),opacity var(--d-base) var(--ease-out),visibility 0s}
