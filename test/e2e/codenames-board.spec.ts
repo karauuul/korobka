@@ -88,6 +88,68 @@ for (const [width, height] of [[375, 553], [360, 640], [390, 664]] as const) {
   });
 }
 
+// Телефон з рядком браузера (iPhone 390×664): чекаю підказку чи відгадую, поле того самого розміру
+for (const [width, height] of [[360, 640], [390, 664], [390, 844]] as const) {
+  test(`поле ${width}x${height} не стрибає між ходами`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage(), sizes = new Set<number>();
+    for (const f of ['clue-wait', 'guess']) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.tile');
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(100);   // useRow міряє ще раз наступним кадром
+      sizes.add(await page.locator('.cn-board').evaluate((b) => (b as HTMLElement).offsetHeight));
+    }
+    expect([...sizes]).toHaveLength(1);
+    await ctx.close();
+  });
+}
+
+// Підказка це головне слово ходу: на телефоні вона завжди ціла, без трикрапки
+for (const [width, height] of [[360, 560], [360, 640], [390, 664], [390, 844]] as const) {
+  test(`довга підказка ${width}x${height} ціла`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    for (const f of ['guess-word', 'guess-word-wait']) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.clue__word');
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.locator('.clue__word').evaluate((w) => w.scrollWidth - w.clientWidth), f).toBeLessThanOrEqual(1);
+    }
+    await ctx.close();
+  });
+}
+
+// Планшет: плашка ходу посередині шапки не лягає на профіль із роллю
+for (const [width, height] of [[768, 1024], [1024, 768]] as const) {
+  test(`плашка ходу й профіль ${width}x${height} не накладаються`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    const page = await ctx.newPage();
+    for (const f of ['guess-rival', 'clue-captain']) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.tile');
+      await page.evaluate(() => document.fonts.ready);
+      // найдовші написи разом: у профілі «Помаранчеві · підказуєш», у плашці (у стенді ходять сині) теж вони
+      await page.locator('.turn').evaluate((t) => { t.textContent = 'Хід помаранчевих'; });
+      // 56 px: кнопка звуку з відступом, якої в шапці стенда нема
+      const gap = await page.evaluate(() => Math.min(...[...document.querySelectorAll('.bar button')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.left > innerWidth / 2).map((r) => r.left)) - document.querySelector('.turn')!.getBoundingClientRect().right);
+      expect(gap, f).toBeGreaterThanOrEqual(56);
+    }
+    await ctx.close();
+  });
+}
+
+// «Хто я?»: найдовший нік на сцені цілий і на найвужчому телефоні
+test('«Хто я?» 360x640: нік на 12 літер на сцені цілий', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/whoami/fixture.html?f=play-nick`);
+  await page.waitForSelector('.wh-card.is-stage .wh-nick');
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.locator('.wh-card.is-stage .wh-nick').evaluate((n) => [n.textContent, n.scrollWidth - n.clientWidth])).toEqual(['Максиміліана', 0]);
+  await ctx.close();
+});
+
 // Повна кімната посеред партії (#29): на 768–1279 склад команд над полем переноситься, а не ховає тих, хто не влазить;
 // на 1280 рейки вужчі, і в доці «ще 2» не налазить на «Завершити хід»
 for (const [width, height] of [[768, 1024], [1024, 768], [1280, 800], [1440, 900]] as const) {
@@ -406,7 +468,7 @@ for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768]] as const) 
     await page.evaluate(() => document.fonts.ready);
     const r = await page.evaluate(() => {
       const box = (e: Element) => e.getBoundingClientRect(), bar = box(document.querySelector('.res')!), foot = box(document.querySelector('.res__cta')!);
-      const body = [...document.querySelectorAll('.res__top, .res__win li')].map(box).filter((b) => b.width);   // без переможця люди вже стоять обабіч поля, у смузі їх немає
+      const body = [...document.querySelectorAll('.res__top, .res__win li')].filter((e) => e.getClientRects().length).map(box);   // без переможця плит на десктопі немає: люди в рейках
       return {
         tiles: [...document.querySelectorAll('.cn-board .tile')].filter((t) => box(t).bottom > bar.top).length,
         out: body.filter((b) => b.top < bar.top || b.bottom > bar.bottom || b.right > foot.left).length,
