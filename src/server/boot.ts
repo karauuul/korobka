@@ -30,14 +30,14 @@ export function roomDescription(boot: RoomBoot) {
 export type Preload = { js: string[]; css: string[] };
 
 /** Чого головній ще бракує для кімнати й кожної гри: шляхи з хешами, які вона дотягує за наміром (entry/main.ts, warm). Атрибут тегу boot на GET /. */
-export function warmAttr(index: string, room: string, p: { entry?: Record<string, Preload>; games: Record<string, Preload | undefined> }) {
+export function warmAttr(index: string, room: string, p: { entry?: Record<string, Preload>; games?: Record<string, Preload | undefined> }) {
   const seen = new Set<string>();
   const fresh = (all: string[]) => all.filter((f) => !seen.has(f) && !index.includes(`"${f}"`));
   const list = (x?: Preload) => fresh([...x?.js ?? [], ...x?.css ?? []]);
   const base = [...new Set([...fresh([...room.matchAll(/"(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1])), ...list(p.entry?.main)])];
   for (const f of base) seen.add(f);
   if (!base.length) return '';
-  return ` data-warm="${esc(JSON.stringify({ room: base, ...Object.fromEntries(Object.entries(p.games).map(([id, x]) => [id, list(x)])) }))}"`;
+  return ` data-warm="${esc(JSON.stringify({ room: base, ...Object.fromEntries(Object.entries(p.games ?? {}).map(([id, x]) => [id, list(x)])) }))}"`;
 }
 
 /** GET /r/:code: boot і OG. Ніки задають люди, тож усе в атрибутах екранується. image абсолютний URL або порожній.

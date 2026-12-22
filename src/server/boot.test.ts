@@ -47,4 +47,5 @@ test('Прогрів на головній: кімната й ігри без т
     room: ['/assets/room.js', '/assets/main.js', '/assets/main.css'], masks: ['/assets/Game.js', '/assets/Game.css'],
   });
   assert.equal(warmAttr('', '', { games: {} }), '');
+  assert.match(warmAttr('', '"/assets/room.js"', {}), /room\.js/);   // без preload.json сервер стартує
 });

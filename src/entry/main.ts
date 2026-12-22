@@ -157,7 +157,6 @@ const warmFor = (e: Event) => {
   // плитка спершу росте: завантаження не забирає в неї кадрів
   setTimeout(warm, a.dataset.act === 'open' ? GROW + 100 : 0, g);
 };
-for (const t of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(t, warmFor, { passive: true });
 
 // ---------- плити людей ----------
 const stage = $('#stage'), peopleBox = $('#people'), inviteBox = $('#invite'), gamesBox = $('#games');
@@ -871,8 +870,7 @@ async function createRoom(game?: GameId) {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: game ? JSON.stringify({ game }) : '', signal: AbortSignal.timeout(8000),
     });
     if (r.status === 201) {
-      await go(`/r/${((await r.json()) as { id: string }).id}`);
-      creating = false;
+      await go(`/r/${((await r.json()) as { id: string }).id}`);   // creating лишається: повільний перехід не створить другу кімнату
       return;
     }
     if (r.status === 429) err = S.roomsTooMany;
@@ -1146,7 +1144,7 @@ function morph(el: HTMLElement, t: Spot, n: Spot, open: boolean): (Animation | n
     run(fan, { translate: `${x0 + t.a[0] - n.a[0]}px ${(y0 || 0) + t.a[1] - n.a[1]}px`, scale: String(t.a[2]), rotate: t.a[3] }, { translate: `${x0}px ${y0 || 0}px`, scale: String(n.a[2]), rotate: n.a[3] }),
     text($('.gs-n', el), t.n, n.n),
     text($('.hmeta', el), t.m, n.m),
-    run(el.querySelector('.hrules'), { opacity: 0 }, { opacity: 1 }, open ? { duration: 120, delay: 200 } : { duration: 60 }),
+    run(el.querySelector('.hrules'), { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }, open ? { duration: 120, delay: 200 } : { duration: 60 }),
     run($('.gs-r', el), { translate: '0 -160%' }, { translate: '0 0' }, open ? { duration: 280, delay: 140, easing: EO } : { duration: 160, easing: EIN }),
     ...low.map((x, i) => run(x, { translate: `0 ${floor + 12}px` }, { translate: '0 0' }, open ? { duration: 340, delay: 90 + i * 40, easing: EO } : { duration: 180, easing: EIN })),
   ];
@@ -1171,7 +1169,6 @@ function switchGames(id: GameId | null, tapped = false) {
     paintSeats();
     focus();
     if (tapped) reveal(id);   // лише свій тап: зміна гри хостом не крутить сторінку гостя
-    A(body, [{ opacity: 0 }, { opacity: 1 }], 120);
     return;
   }
   const under = $$('.gs:not([hidden])', body).filter((x) => x !== hero), rects = under.map((x) => x.getBoundingClientRect()), box = body.getBoundingClientRect();
@@ -1539,7 +1536,10 @@ if (directRules) {
   }, { topic: decodeURIComponent(location.hash.slice(1)) || undefined });   // /rules/codenames#tries: одразу ця відповідь
 }
 if (!seen && !directRules && !inRoom()) deal();
-setTimeout(warmAudio, 900);   // після роздачі, як у кімнаті: перший тап не чекає запуску аудіосистеми
+// після власного фокуса поля коду вище: він не намір
+for (const t of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(t, warmFor, { passive: true });
+const idle = (self as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+setTimeout(() => (idle ? idle(warmAudio, { timeout: 1500 }) : warmAudio()), 900);   // після роздачі, як у кімнаті: перший тап не чекає запуску аудіосистеми
 if (cleanText(me.name)) setTimeout(() => warm(st.room?.pick), 2000);   // свій: кімната вже під рукою, хоч би звідки він у неї пішов
 /** Коробку відкрито: чотири плити лежать колодою посеред блоку (на телефоні на місці першої), «Кодові імена» зверху, і розлітаються на
  *  свої місця. Непрозорі з першого кадру; моя плита й смуга коду стоять. Тап посеред роздачі одразу відкриває плиту (endSwap). */

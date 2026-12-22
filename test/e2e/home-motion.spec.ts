@@ -39,6 +39,29 @@ for (const w of [1440, 390] as const) {
   });
 }
 
+test('справжній тап по колоді посеред роздачі відкриває ту плитку, що під пальцем', async ({ browser }) => {
+  const p = await (await browser.newContext({ viewport: SIZES[1440] })).newPage();
+  await p.goto('/', { waitUntil: 'commit' });
+  await expect(p.locator('.gbody.is-deal')).toHaveCount(1);
+  const at = await p.evaluate(() => { const r = document.querySelector('.gbody')!.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await p.evaluate(() => addEventListener('click', (e) => { (window as Window & { hit?: string }).hit = (e.target as Element).closest<HTMLElement>('.gs')?.dataset.g; }, { capture: true, once: true }));
+  await p.mouse.click(at[0], at[1]);
+  await expect(p.locator('.gs:visible')).toHaveCount(1);
+  expect(await p.locator('.gs:visible').getAttribute('data-g')).toBe(await p.evaluate(() => (window as Window & { hit?: string }).hit));
+  await clean(p);
+});
+
+test('на старті сторінка нічого не дотягує сама: фокус поля коду не намір', async ({ browser }) => {
+  const x = await browser.newContext({ viewport: SIZES[1440] });
+  await x.addInitScript(() => localStorage.setItem('kb_profile', JSON.stringify({ name: 'Оля', avatar: { c: 5, s: 'leaf', p: 'solid' } })));
+  const p = await x.newPage(), got: number[] = [], t0 = Date.now();
+  p.on('request', (r) => { if (r.resourceType() === 'fetch' && r.url().includes('/assets/')) got.push(Date.now() - t0); });
+  await p.goto('/');
+  await expect(p.locator('#code')).toBeFocused();
+  await expect.poll(() => got.length).toBeGreaterThan(0);   // за 2 с простою
+  expect(Math.min(...got)).toBeGreaterThan(1500);
+});
+
 test('зменшений рух: без роздачі й росту, одразу готовий стан', async ({ browser }) => {
   const p = await (await browser.newContext({ viewport: SIZES[390], reducedMotion: 'reduce' })).newPage();
   await p.goto('/');
@@ -57,6 +80,11 @@ test('сам на головній: нік з 12 літер цілий у пол
     await nick.fill('Максимільяна');
     await expect.poll(() => nick.evaluate((e) => e.scrollWidth - e.clientWidth), `${w}`).toBeLessThanOrEqual(0);
     expect(await nick.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), `${w}`).toBeGreaterThanOrEqual(16);
+    // найширші літери: на телефоні кегль тримає 16 px (iOS інакше наближає сторінку), тож там поле гортається
+    if (w === 1440) {
+      await nick.fill('ЩЩЩЩЩЩЩЩЩЩЩЩ');
+      await expect.poll(() => nick.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    }
     await p.context().close();
   }
 });
