@@ -7,9 +7,9 @@ import { Av, InviteMore, Live, Nick, PHONE, Who, cls, useMedia, who as whoAt } f
 import { Fact, Hold, LobbyDock, LobbyTop, Me, PhoneDock, Seats, Seg } from '../../room/lobby.tsx';
 import { buzz } from '../../shared/audio.ts';
 import { wordEm } from '../../shared/fit.ts';
-import { clearFlights } from '../../shared/flip.ts';
+import { clearFlights, flyIn } from '../../shared/flip.ts';
 import { pickup } from '../../shared/fly.ts';
-import { A, burst, EIN, EO, flights, off, shake, SOFT } from '../../shared/motion.ts';
+import { A, burst, EIN, EO, flights, hop, off, shake, SOFT } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useSure } from '../../shared/sure.ts';
 import { useTurn } from '../../shared/turn.ts';
@@ -408,6 +408,7 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
   const [soon, setSoon] = useState<{ q: number; a: Answer } | null>(null);
   const votes = soon && soon.q === s.q && s.me && asker !== me ? { ...s.votes, [me]: soon.a } : s.votes;
   const my = soon?.q === v.q ? soon.a : v.votes[me];
+  useChips(root, votes, s.q);
   const vote = async (a: Answer, el: HTMLElement) => {
     if (v.phase !== 'play' || v.asker === me) return;   // стіл ще догорює попередній хід, а питаю вже я
     const was = my, q = v.q;
@@ -456,4 +457,21 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
       {over && <WhResults {...c} winners={winners} live={ending} at={endAt.current} />}
     </main>
   );
+}
+
+/** Нова відповідь: фішка того, хто відповів, летить зі свого місця на край сцени. Перший знімок і нове питання ставлять без польоту. */
+function useChips(root: RefObject<HTMLElement | null>, votes: Record<UserId, Answer>, q: number) {
+  const was = useRef<Record<UserId, Answer> | null>(null);
+  const key = Object.entries(votes).map(([p, a]) => p + a).join();
+  useLayoutEffect(() => {
+    const prev = was.current;
+    was.current = votes;
+    if (!prev || off()) return;
+    for (const p of Object.keys(votes)) {
+      if (prev[p] === votes[p]) continue;
+      const chip = root.current?.querySelector<HTMLElement>(`[data-vote="${CSS.escape(p)}"]`), from = root.current?.querySelector(`.wh-seat[data-id="${CSS.escape(p)}"] .wh-id .av`);
+      if (!chip || !from) continue;
+      void flyIn(chip, from.getBoundingClientRect(), { ms: 340, arc: 30, spin: -12 }).then(() => { hop(from, 3); });
+    }
+  }, [key, q]);
 }
