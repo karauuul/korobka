@@ -358,7 +358,7 @@ function rest(plate: HTMLElement, from: DOMRect, b: DOMRect, R: number) {
 function useNews(v: View, beat: Beat | null, root: RefObject<HTMLElement | null>) {
   const seen = useRef<number | null>(null);
   useLayoutEffect(() => {
-    for (const e of fresh(v.log, seen.current)) sfx.news(e, !!beat?.hold);
+    for (const e of fresh(v.log, seen.current)) sfx.news(e);
     seen.current = lastN(v.log, seen.current);
   }, [v.log]);
   useLayoutEffect(() => {
@@ -420,6 +420,7 @@ function Table(c: Ctx & { deck: Deck3 | null; endSession: (next?: GameId) => voi
   useCueHold(held);   // стук, шапка й підсумки чекають на картку разом зі столом
   const ending = useEnding(done), endAt = useRef(0);
   if (over && !endAt.current) endAt.current = held ? END_AT : 1300;   // остання картка ще перевертається: підсумки після неї
+  useEffect(() => { if (ending) return sfx.end(endAt.current === END_AT ? END_AT : 200); }, [ending]);   // після останньої картки разом із підсумками
   const asker = s.asker && who(s.asker) && s.cards[s.asker] ? s.asker : null;
   const mine = s.me && asker === me;
   const place = new Map<UserId, number>();
