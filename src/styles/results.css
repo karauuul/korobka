@@ -64,7 +64,8 @@
 .res__n:not(:has(wbr)){white-space:nowrap}
 .res__n:has(wbr){line-height:1.04;max-width:var(--lw)}
 /* під ніком ще картинка чи очки: рядок один */
-.res__win li.has-x .res__n{white-space:nowrap;line-height:1.14;font-size:min(29cqh,120px,calc(var(--lw)/var(--em1)))}
+.res__win li.has-x wbr{display:none}   /* wbr рве рядок і під nowrap */
+.res__win li.has-x .res__n{white-space:nowrap;max-width:calc(100cqw - 2*var(--pw));line-height:1.14;font-size:min(29cqh,120px,calc(var(--lw)/var(--em1)))}
 .res__n .nk{display:inline-flex;max-width:100%}
 .res__word{display:block;margin:1cqh 0 0 var(--pw);max-width:var(--lw);font:600 min(clamp(11px,6.6cqh,24px),calc(var(--lw)/var(--em)))/1.12 var(--font-display);letter-spacing:.01em;hyphens:none;word-break:keep-all}
 .res__x{margin:3cqh 0 0 var(--pw);display:flex;align-items:center;gap:12px;font:600 clamp(12px,6.6cqh,24px)/1 var(--font-body)}
@@ -113,7 +114,7 @@
   .res__end{bottom:calc(var(--e) + 2.6cqh)}
 }
 /* низькі плити (шестеро): слово вже на столі над аркушем, нік з дефісом одним рядком */
-@container plate (min-aspect-ratio:11/10) and (max-height:130px){.res__win li .res__n:has(wbr){white-space:nowrap;line-height:1.14;font-size:min(24cqh,calc(var(--lw)/var(--em1)))}}
+@container plate (min-aspect-ratio:11/10) and (max-height:130px){.res__win li wbr{display:none}.res__win li .res__n:has(wbr){white-space:nowrap;max-width:calc(100cqw - 2*var(--pw));line-height:1.14;font-size:min(24cqh,calc(var(--lw)/var(--em1)))}}
 @container plate (max-aspect-ratio:11/10) and (max-height:150px){.res__win .res__word{display:none}}
 @container plate (max-aspect-ratio:11/10) and (max-height:125px){.res__win li>*{--sg:min(34cqh,60cqw);--st:6cqh;--gp:2cqh}.res__win:not([data-n="1"]) .res__w:has(+.streak) .res__cup{display:none}}
 @container plate (max-height:100px){.res__win .res__word,.res__win .res__x{display:none}.res__end{font-size:12px}}
@@ -264,7 +265,8 @@
 /* ---------- смуга від 1024 ---------- */
 @media (min-width:1024px){
   .app.is-over{--res-h:clamp(286px,45.8dvh,470px);--res-b:clamp(12px,4.4dvh,40px)}
-  .app.is-over:has(.res:not([data-wait])){padding-bottom:calc(var(--res-h) + var(--res-b) + var(--res-g,24px))}
+  /* у Кодових іменах смуга стає на місце рядка підказки (codenames.css): поле не рухається й не меншає */
+  .app.is-over:not([data-game="codenames"]):has(.res:not([data-wait])){padding-bottom:calc(var(--res-h) + var(--res-b) + var(--res-g,24px))}
   .res{--p:20px;bottom:var(--res-b);width:min(1360px,calc(100% - 2*var(--page-pad) - var(--side,0px)));height:var(--res-h);max-height:none;border-radius:36px;box-shadow:inset 0 1px 0 rgb(255 255 255/.07)}
   html.chat-side .res{--side:var(--chat-w)}
   /* поле Кодових імен від 1280 під чат не посувається (chat.css): смуга стає під рейкою й полем, до краю панелі */
