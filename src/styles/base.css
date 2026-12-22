@@ -88,9 +88,10 @@ html{-webkit-tap-highlight-color:transparent}
 }
 
 /* ---------- лого ---------- */
-/* лого «Вирубка» (scripts/logo.py): фішка з краєм по контуру знака й рівним тілом під слово; слово в контурах, тож шрифту не чекає.
-   --lh: висота з гранню й тінню (лице це 71 % висоти). Ліворуч у ассеті 3u поля: знак стоїть на лінії сітки */
-.logo{--lh:52px;display:block;flex:none;height:var(--lh);aspect-ratio:823.41/236.33;background:url(../assets/logo.svg) 0 50%/contain no-repeat}
+/* лого (scripts/logo.py): знак і слово без плашки, маскою; --sun колір знака, слово кольору тексту. Знак стоїть на лінії сітки.
+   Маска на ::before, щоб не різала обводку фокуса */
+.logo{--lh:52px;display:block;flex:none;height:var(--lh);aspect-ratio:703/200}
+.logo::before{content:"";display:block;height:100%;background:linear-gradient(90deg,var(--sun,#ff6b3d) 24%,var(--t1) 0);mask:url(../assets/logo.svg) 0 50%/auto 100% no-repeat}
 @media (max-width:767px){.logo{--lh:40px}}
 /* лого в шапці кімнати веде на головну: наведення трохи притихає */
 a.logo{border-radius:var(--r-2);transition:opacity var(--d-fast) var(--ease-out)}

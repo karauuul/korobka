@@ -143,7 +143,7 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     // лобі з панеллю (1440 посунуте, 1024 карткою): смуга «Почати» не стиснута до накладання, панель не на ній
     for (const p of [host, marko]) {
       await expect.poll(() => p.page.evaluate(() => {
-        const ks = [...document.querySelectorAll<HTMLElement>('.lob-dock > *')].filter((e) => e.getBoundingClientRect().width > 0);
+        const ks = [...document.querySelectorAll<HTMLElement>('.lob-dock > :not(.ct)')].filter((e) => e.getBoundingClientRect().width > 0);
         const bad: string[] = [];
         for (const [i, a] of ks.entries()) for (const b of ks.slice(i + 1)) {
           const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
@@ -220,8 +220,8 @@ test('чат і реакції столу: лобі й партія, 4 конт�
       await expect.poll(async () => hit(await rect(p, '#chat'), await rect(p, '.cn-board')), `${p.name}: панель не на дошці`).toBe(false);
       await expect.poll(async () => hit(await rect(p, '#chat'), await rect(p, '.cn-bar, .cn-dock')), `${p.name}: панель не на смузі ходу`).toBe(false);
       // поле не стиснуте понад найвужчу природну розкладку (стос на 768: колонка 688, поле на плиті 656 px), смуга ходу без обрізаного
-      const board = await rect(p, '.cn-board');
-      expect(board.r - board.l, `${p.name}: ширина поля з панеллю`).toBeGreaterThanOrEqual(650);
+      // poll: одразу після «Почати» поле ще росте з лобі переходом
+      await expect.poll(() => rect(p, '.cn-board').then((b) => b.r - b.l), `${p.name}: ширина поля з панеллю`).toBeGreaterThanOrEqual(650);
       expect(await p.page.locator('.cn-bar, .cn-dock').first().evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
       // шапка з панеллю: чат, звук і фішка профілю на місці, нічим не накриті; у звіті те, що лежить зверху
       await expect.poll(() => p.page.evaluate(() => ['.bar .chat-btn', '.bar .snd', '.bar .me-chip'].flatMap((sel) => {

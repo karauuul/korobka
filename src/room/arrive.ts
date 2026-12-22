@@ -39,5 +39,5 @@ function name() {
     const p = present[i], at = p ? rest.findIndex((m) => m.name === p.name && (['c', 's', 'p'] as const).every((k) => m.avatar[k] === p.avatar[k])) : -1;
     if (at >= 0) set(el.querySelector<HTMLElement>('.av'), rest.splice(at, 1)[0].id);
   });
-  set(document.querySelector<HTMLElement>('.ring__av--me'), me?.id);
+  set(document.querySelector<HTMLElement>('.door__mine .av'), me?.id);
 }

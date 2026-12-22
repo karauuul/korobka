@@ -1,0 +1,23 @@
+/* Світ гри й герой (src/games/scene.ts): спільне для головної й кімнати. Одна система координат, y=688 це край коробки.
+   --su: одиниця шарів, --u: одиниця притиснутих до країв, --fh: від низу до краю коробки, --hx: зсув кола. */
+:root{--kink:#231829;--cream:#fff6e0;--board:#fbecce}
+.ly{position:absolute;inset:0;overflow:hidden}
+.ly svg{position:absolute;overflow:visible;left:50%;bottom:calc(var(--fh) - 312*var(--su));width:calc(3000*var(--su));height:calc(1600*var(--su));margin-left:calc(-1500*var(--su));max-width:none}
+/* притиснуте до країв екрана не меншає разом з героєм */
+.ly:is(.top,.left,.right){--su:var(--u)}
+.ly.top svg{top:calc(-560*var(--su));bottom:auto}
+.ly:is(.left,.right) svg{top:calc(-600*var(--su));bottom:auto;left:0;margin-left:calc(-780*var(--su));transform-origin:calc(780*var(--su)) 0;scale:.3 1}   /* куліса не заходить під лого */
+.ly.right{scale:-1 1}
+.disc{transform:translate(calc(720px + var(--hx)*1px),426px);transition:transform .7s var(--ease-out)}
+.tw:nth-child(4n+1){animation:tw 4s steps(3) infinite}
+.wk{animation:wk 9s steps(1) infinite}
+.ly.top svg{animation:sway 6s ease-in-out infinite;transform-origin:calc(1470*var(--su)) calc(560*var(--su))}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes wk{0%{opacity:1}62%{opacity:0}}
+@keyframes sway{0%,100%{rotate:-1.2deg}50%{rotate:1.2deg}}
+
+/* світлий контур: той самий малюнок під низом, обведений */
+.cut *{stroke:var(--cream)!important;fill:var(--cream);stroke-width:11!important;stroke-linejoin:round;stroke-linecap:round}
+.cut [fill=none]{fill:none}
+.cut path[stroke-width="8"],.cut .lash{stroke-width:19!important}
+.hero :is(.hat,.crd,.lids){transform-box:fill-box;transform-origin:50% 60%}

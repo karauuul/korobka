@@ -17,6 +17,7 @@ import { Evening } from './Evening.tsx';
 import { GamePick } from './pick.tsx';
 import { LAND, useSeatsFx } from './seats-fx.ts';
 import { get } from './store.ts';
+import { Carton } from './World.tsx';
 import { Av, Nick, anchorOf, cls, menuable, vtAv, type Anchor } from './ui.tsx';
 
 /** Верх лобі: назва з вибором гри, факти (children: свої факти гри), налаштування того, хто керує, і відмова. setup: я керую і зараз підготовка. */
@@ -106,16 +107,21 @@ function Lead({ children }: { children: ReactNode }) {
  */
 export function LobbyDock({ className, me, acts, end, phone }: { className?: string; me?: ReactNode; acts?: ReactNode; end?: ReactNode; phone: boolean }) {
   return (
-    <footer className={cls('ldock', className)}>
-      {me}
-      {acts && <span className="ldock__acts">{acts}</span>}
-      {!phone && <><span className="ldock__sp" /><Lead>{end}</Lead></>}
-    </footer>
+    <>
+      {!phone && <i className="ct ct--back" />}
+      <footer className={cls('ldock', className)}>
+        {me}
+        {acts && <span className="ldock__acts">{acts}</span>}
+        {!phone && <><span className="ldock__sp" /><Lead>{end}</Lead><Carton phone={false} /></>}
+      </footer>
+    </>
   );
 }
 
 /** Док телефона: головна дія (чи хто запускає) на всю ширину під пальцем. */
-export const PhoneDock = ({ children }: { children: ReactNode }) => <div className="dock"><div className="dock__in"><Lead>{children}</Lead></div></div>;
+export const PhoneDock = ({ children }: { children: ReactNode }) => (
+  <><i className="ct ct--back" /><div className="dock"><div className="dock__in"><Lead>{children}</Lead></div><Carton phone /></div></>
+);
 
 /** Гість: на місці «Почати» хто запускає; стан, а не кнопка, тож без плашки (той самий у доці десктопа й телефона). */
 export const Hold = ({ av, text, name }: { av: ReactNode; text: string; name: string }) => (

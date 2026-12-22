@@ -1,8 +1,9 @@
 // Оболонка кімнати (spec v2 1.5, 2.6–2.9, 3.1): шапка з капсулою завжди, під нею кімната або гра поточної сесії.
 // Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії
 // (у кожного, і в того, хто керує), а нова сесія, нова партія чи вихід з підсумків повертають у гру (store.ts unpeek).
-import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
+import { sceneOf, worldVars } from '../games/scene.ts';
 import type { UserId } from '../shared/protocol.ts';
 import { useShown, useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
 import { rulesTurn } from '../shared/rules.ts';
@@ -19,6 +20,7 @@ import { ProfileSheet, ProfileStep } from './Profile.tsx';
 import { clearFlights } from '../shared/flip.ts';
 import { get, set, useStore, watch, type State } from './store.ts';
 import { PHONE, cls, useMedia, type Anchor } from './ui.tsx';
+import { World } from './World.tsx';
 
 const sendGame = (a: unknown) => send({ t: 'game.action', a });
 
@@ -202,7 +204,8 @@ export function App() {
   return (
     <>
       <Sweep k={`${session.id}:${session.match}:${sealed}`} />
-      <div className={cls('app', playing ? 'app--game app--play' : 'app--room app--launch', over && 'is-over', playing && !over && 'has-turn', hasCrown && 'has-crown', connOn && 'has-conn', s.offline && 'is-offline')} data-game={session.game}>
+      <div className={cls('app', playing ? 'app--game app--play' : 'app--room app--launch', over && 'is-over', playing && !over && 'has-turn', hasCrown && 'has-crown', connOn && 'has-conn', s.offline && 'is-offline')} data-game={session.game} style={playing ? undefined : worldVars(sceneOf(session.game).world) as CSSProperties}>
+        {!playing && <World game={session.game} />}
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session.id}><Suspense fallback={<Loading />}>
           <G view={session.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} endSession={endGame} sealed={s.offline || s.restarting} notice={ended} skew={s.skew}

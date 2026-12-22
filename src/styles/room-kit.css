@@ -28,8 +28,9 @@
 .i-more{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><circle cx='5.5' cy='12' r='1.7'/><circle cx='12' cy='12' r='1.7'/><circle cx='18.5' cy='12' r='1.7'/></svg>")}
 .i-inf{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 12c-2-2.700-3.600-4-5.600-4a4 4 0 0 0 0 8c2 0 3.600-1.300 5.600-4zm0 0c2 2.700 3.600 4 5.600 4a4 4 0 0 0 0-8c-2 0-3.600 1.300-5.600 4z'/></svg>")}
 
-/* ---------- знак і голова лого (вбудовано один раз для обох селекторів) ---------- */
-.logo--mark,.app--game .bar>.logo{aspect-ratio:217.94/236.33;background-image:url(../assets/logo-mark.svg)}   /* лише голова зі знаком: шапка гри й телефон */
+/* ---------- лише знак: шапка гри й телефон ---------- */
+.logo--mark,.app--game .bar>.logo{aspect-ratio:142/200}
+:is(.logo--mark,.app--game .bar>.logo)::before{aspect-ratio:142/200;margin:auto;background:var(--sun,#ff6b3d)}
 
 /* слот дії: у Кодових іменах під час гри його бере моя команда; запуск і підсумки лишаються брендовими */
 [data-game="codenames"][data-phase="play"][data-my-team="a"]{--action:var(--team-a);--action-edge:var(--ta-edge);--on-action:var(--on-team-a)}

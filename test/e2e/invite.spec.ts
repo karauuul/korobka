@@ -37,16 +37,20 @@ test('запрошення без профілю не займає місця, �
 test('телефон, запрошення в кімнату кожної гри: поле ніка видно й натискається', async ({ browser }) => {
   const w = await world();
   try {
-    const host = await person(browser, w, 'Іван'), left: number[] = [];
+    const host = await person(browser, w, 'Іван'), left: number[] = [], looks = new Set<string>(), skies = new Set<string>();
     for (const game of GAME_IDS) {
       const id = await makeRoom(w, host, game), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage();
       await page.goto(`${w.base}/r/${id}`, { waitUntil: 'networkidle' });
       await page.locator('#nick').click({ timeout: 3000 });
-      // обкладинки ті самі, що на головній, а не порожні плитки
-      expect(await page.locator('.door__games .cov').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width > 60 && getComputedStyle(e).backgroundImage.includes('cover-')).length), game).toBe(4);
+      // за коробкою герой і небо саме цієї гри, а «Увійти» в кадрі без прокрутки
+      await expect(page.locator('.door__hero')).toBeInViewport();
+      looks.add(await page.locator('.door__hero svg').innerHTML());
+      skies.add((await page.locator('meta[name=theme-color]').getAttribute('content'))!);
+      await expect(page.locator('.dock__in button')).toBeInViewport({ ratio: 1 });
       left.push((await page.locator('#nick').boundingBox())!.x);
       await ctx.close();
     }
+    expect([looks.size, skies.size]).toEqual([GAME_IDS.length, GAME_IDS.length]);
     expect(new Set(left).size, 'край сторінки той самий').toBe(1);
   } finally { await w.close(); }
 });
@@ -131,7 +135,7 @@ test('нік і вибір фішки доступні до React, зміна ш
     await page.locator('.maker .opt:has([data-shape="arch"])').click();
     await page.locator('.maker .opt:has([data-pat="dots"])').click();
     await expect(page.locator('.maker [aria-pressed=true]')).toHaveCount(3);
-    await expect(page.locator('.ring__av--me')).toHaveAttribute('data-c', '6');
+    await expect(page.locator('.door__mine .av')).toHaveAttribute('data-c', '6');
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator('.dock__in button')).toBeVisible();
     await expect(page.locator('#nick')).toHaveValue('Ярина');

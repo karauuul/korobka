@@ -1,5 +1,7 @@
 @import "./room-kit.css";
 @import "./door.css";
+@import "./scene.css";
+@import "./box.css";
 
 /* Кімната /r/:code на токенах v6 (agent/design/v6): шапка, кімната до запуску, меню, панель профілю, перший вхід.
    Компоненти в base.css; тут розкладка екранів і стани, яких макети не показують (1 і 12 людей, довгі ніки, без зв’язку). */
@@ -304,12 +306,10 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 @keyframes live{to{opacity:.35}}
 /* посадка (Enter): моя фішка піднімається зі стола (240 мс, arrive.ts RAISE) і висить, доки не прийде кімната, а далі летить на своє
    місце переходом. Не вийшло: сідає назад */
-.ring__av--me{transition:translate .24s var(--ease-out)}
-.is-landing .ring__av--me{translate:-50% calc(-50% - 2.4em);animation:held .7s .24s var(--ease-in-out) infinite alternate}
-@keyframes held{to{transform:translateY(-.7em)}}   /* мережа думає: фішка ледь гойдається в руці */
-@media (min-width:1024px) and (min-height:760px){.app--invite{height:100dvh}}
+.door__mine .av-wrap{transition:translate .24s var(--ease-out)}
+.is-landing .door__mine .av-wrap{translate:0 -26px;animation:held .7s .24s var(--ease-in-out) infinite alternate}
+@keyframes held{to{transform:translateY(-8px)}}   /* мережа думає: фішка ледь гойдається в руці */
 @media (max-width:767px){
-  .app--invite{padding-bottom:calc(var(--btn-lg) + 40px + env(safe-area-inset-bottom))}
   .dock--kb{bottom:var(--kb,0px)}
 }
 
@@ -322,6 +322,9 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 /* рамка дошки сцени й лобі: дошка ± 28em × 22em від її центру, обрізана краєм арту (знімок переходу краю предка не знає,
    а так він і в польоті той самий, що на екрані). Центр дошки в cqw/cqh арту (.art-cn тут контейнер), тож рахується і всередині рамки */
 /* аватар, якого не видно (поза вікном, за краєм блока, під доком), без імені: data-vt-off ставить shared/vt.ts перед знімком */
+/* WebKit (iPhone) падає, коли сторінка без прокрутки переходить у сторінку з прокруткою й закріпленим доком: на час переходу
+   прокрутка є в обох (test/e2e/iphone.spec.ts) */
+@media (max-width:767px){.is-vt body{min-height:calc(100lvh + 1px)}}
 .is-vt [data-vt]:not([data-vt-off]){view-transition-name:var(--vt)}
 /* місце лобі: знак лежить на плиті, а сам летів би чорним по чорному. На час переходу він фішка: лице кольору людини, рівне знакові */
 .is-vt .seat__s{--b:min(var(--sz)*.3,(100cqw - var(--sz))/2);padding:var(--b);margin:calc(-1*var(--b));border-radius:calc(var(--b) + var(--sz)*.18);background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av)}
@@ -331,7 +334,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 /* дошка під аватарами. Знімки дошки міняються за перші --d-base, далі летить лише новий: зрізаний краєм арту старий
    (сцена кімнати на 1440) і велика дошка над смугою підказки й заголовком не летять увесь переліт */
 .is-vt::view-transition-group(art){z-index:0}
-.is-vt .door[data-game="codenames"] .art__vt{view-transition-name:art}   /* двері запрошення: їхній стіл стає столом лобі */
+.is-vt::view-transition-group(hero){z-index:0}   /* герой запрошення сідає за поле лобі */
 .is-vt::view-transition-old(art),.is-vt::view-transition-new(art){animation-duration:var(--d-base);animation-timing-function:var(--ease-in-out)}
 /* заголовок сцени й лобі над дошкою, що летить (на екрані дошка під ним), і не летить: старий зникає одразу, як решта
    старого екрана, новий стоїть на місці з першого кадру */
@@ -360,7 +363,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .app--game .mbar .invite .btn,.mbar.has-act .invite .btn{font-size:0;gap:0;padding:0 13px}
 .mbar.has-act .logo--mark{display:none}
 /* знак веде на головну: ціль тапу 44×44, малюнок той самий, 40 */
-.mbar a.logo--mark{height:44px;min-width:44px;padding:2px;background-origin:content-box;background-position:50% 50%}
+.mbar a.logo--mark{height:44px;min-width:44px;padding:2px}
 /* смуга зв’язку в грі на телефоні лягає на місце пігулки ходу: пігулка ховається під нею */
 @media (max-width:767px){.app.has-conn .turn{opacity:0}}
 .mbar .invite{height:44px;border-radius:12px;min-width:0;border:0}   /* межа тінню: кнопка всередині лишається 44 px під палець */

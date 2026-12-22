@@ -18,7 +18,7 @@ export const scene: Scene = {
     act: (e) => A(e.querySelector('.crd'), [{ scale: '1 1', translate: '0 0' }, { scale: '0 1', translate: '0 -14px', offset: 0.3 }, { scale: '-1 1', translate: '0 -14px', offset: 0.5 }, { scale: '0 1', translate: '0 -8px', offset: 0.72 }, { scale: '1 1', translate: '0 0' }], { duration: 760, easing: 'ease-in-out' }),
   },
   world: {
-    sky: ['#ff8a4c', '#ffc765'], fg: '#3a1426', on: '#5b1f3c', disc: ['#ffb458', '#ffcb6e', '#ffe19a'],
+    sky: ['#ff8a4c', '#ffc765'], fg: '#3a1426', sun: '#3a1426', on: '#5b1f3c', disc: ['#ffb458', '#ffcb6e', '#ffe19a'],
     layers: () => [clouds('#ffa464'), 'disc', FAR.map(([x, y, l, r]) => peak(x, y, l, r, 640, '#ffa680', '#f0846a')).join(''),
       R(-800, 612, 3060, 400, '#d95a4e') + SHORE.map(([x, y, w]) => R(x, y, w, 5, '#f08a62', 'rx="2.5"')).join(''),
       NEAR.map(([x, y, l, r]) => peak(x, y, l, r, 760, '#fff1dc', '#f2bfb0')).join(''),
