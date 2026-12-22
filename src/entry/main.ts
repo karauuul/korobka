@@ -238,7 +238,7 @@ function dropSign(svg: SVGElement) {
   old.classList.add('is-old');
   svg.after(old);
   A(old, [{ translate: '0 0' }, { translate: '0 130%' }], { duration: T.tap, easing: EIN, fill: 'forwards' })?.finished.then(() => old.remove(), () => old.remove());
-  A(svg, [{ translate: '0 -130%' }, { translate: '0 0' }], { duration: 380, easing: SOFT, delay: 40 });
+  A(svg, [{ translate: '0 -130%' }, { translate: '0 0' }], { duration: 380, easing: SOFT, delay: 90 });
 }
 function paintPlate(el: HTMLElement, p: Person) {
   el.dataset.c = String(p.avatar.c);
@@ -1106,12 +1106,14 @@ function unpin(el: HTMLElement) {
   el.classList.remove('is-under', 'is-over');
   for (const k of ['left', 'top', 'width', 'height']) el.style.removeProperty(k);
 }
+const PIN = [{ outlineOffset: '0px' }, { outlineOffset: '1px' }];
 const GROW = 420, FOLD = 300, MORPH = 'cubic-bezier(.3,.1,.15,1)';
 /** Плита el між плиткою t і собою n: лице й грань відкриваються вікном (clip-path), обкладинка, назва й цифри їдуть ті самі, низ із ходом
  *  гри виїжджає з-за краю плити. open: з плитки в плиту, інакше навпаки. */
 function morph(el: HTMLElement, t: Spot, n: Spot, open: boolean): (Animation | null)[] {
   const o = { duration: open ? GROW : FOLD, easing: open ? MORPH : EIO, fill: 'both' } as const;
-  const run = (x: Element | null, tile: Keyframe, full: Keyframe, more: KeyframeAnimationOptions = {}) => A(x, open ? [tile, full] : [full, tile], { ...o, ...more });
+  // outlineOffset тримає рух у головному потоці: transform на композиторі випереджав би clip-path на кадр-два, і вікно різало б назву
+  const run = (x: Element | null, tile: Keyframe, full: Keyframe, more: KeyframeAnimationOptions = {}) => A(x, open ? [{ ...tile, ...PIN[0] }, { ...full, ...PIN[1] }] : [{ ...full, ...PIN[0] }, { ...tile, ...PIN[1] }], { ...o, ...more });
   const clip = { clipPath: `inset(${t.f.top - n.f.top}px ${n.f.right - t.f.right}px ${n.f.bottom - t.f.bottom}px ${t.f.left - n.f.left}px round var(--r))` }, all = { clipPath: 'inset(0px 0px 0px 0px round var(--r))' };
   const text = (x: HTMLElement, a: number[], b: number[]) => run(x, { transformOrigin: '0 0', transform: `translate(${a[0] - b[0]}px,${a[1] - b[1]}px) scale(${a[2] / b[2]})` }, { transformOrigin: '0 0', transform: 'none' });
   const fan = $('.hfan', el), at = getComputedStyle(fan).translate, [x0, y0] = (at === 'none' ? '0 0' : at).split(' ').map(parseFloat);
@@ -1194,7 +1196,7 @@ function switchGames(id: GameId | null, tapped = false) {
   }
   // телефон: сторінку докручено одразу, а доїжджає вона тим самим рухом, що й плита
   const dy = scrollY - y0;
-  if (dy) for (const x of [$('.top'), stage]) as.push(A(x, [{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: id ? GROW : FOLD, easing: id ? MORPH : EIO }));
+  if (dy) for (const x of [$('.top'), stage]) as.push(A(x, [{ translate: `0 ${dy}px`, ...PIN[0] }, { translate: '0 0', ...PIN[1] }], { duration: id ? GROW : FOLD, easing: id ? MORPH : EIO }));
   if (id) focus();
   const live = as.filter((a) => !!a), thaw = () => { void getComputedStyle($('.hfan', hero)).rotate; body.classList.remove('is-swap'); };
   const me = {
