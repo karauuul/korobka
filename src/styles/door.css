@@ -8,7 +8,7 @@
 .door__title{font:600 var(--fs-hero)/1 var(--font-display);letter-spacing:var(--ls-hero);margin-left:-3px;overflow-wrap:anywhere}
 .door__title.is-long{font-size:min(var(--fs-hero),56px)}   /* «Одинадцятеро» не рветься посеред слова */
 @media (min-width:1600px) and (min-height:860px){.door{grid-template-columns:minmax(0,640px) minmax(0,1fr)}.door__title{font-size:88px}.door__title.is-long{font-size:64px}}
-@media (min-width:1024px) and (max-width:1199px){.door{grid-template-columns:minmax(0,400px) minmax(0,1fr)}.door__title.is-long{font-size:44px}}   /* ширше стіл: дванадцятеро з ніками не налазять */
+@media (min-width:1024px) and (max-width:1199px){.door{grid-template-columns:minmax(0,400px) minmax(0,1fr)}.door__title.is-long{font-size:40px}}   /* ширше стіл: дванадцятеро з ніками не налазять */
 .door__v{display:contents}
 .door__cta{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:40px}
 .door__cta .btn--primary{padding:0 28px 0 36px;gap:12px}

@@ -42,6 +42,8 @@ test('телефон, запрошення в кімнату кожної гри
       const id = await makeRoom(w, host, game), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage();
       await page.goto(`${w.base}/r/${id}`, { waitUntil: 'networkidle' });
       await page.locator('#nick').click({ timeout: 3000 });
+      // обкладинки ті самі, що на головній, а не порожні плитки
+      expect(await page.locator('.door__games .cov').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width > 60 && getComputedStyle(e).backgroundImage.includes('cover-')).length), game).toBe(4);
       left.push((await page.locator('#nick').boundingBox())!.x);
       await ctx.close();
     }
