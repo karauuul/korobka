@@ -277,7 +277,7 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
           {sr}
           {/* док однієї висоти на всю партію: обоє по черзі й підказують, і відгадують, тож поле між ходами не стрибає */}
           <div className={cls('dock cn-dock duo-dock', over && (waited ? 'is-out' : 'is-gone'))} ref={dockRef} inert={over} style={won ? { '--out': `${sheet.at - 200}ms` } as CSSProperties : undefined}><div className="cn-dock__in">
-            <section className={cls(`m-clue is-b${callClass(c.glow)}`, clue && [...clue.word].length > 7 && 'is-long', !composing && !(guessing && canEnd && NARROW?.matches) && 'is-tall')} aria-label={S.cnClues} aria-live="polite">
+            <section className={cls(`m-clue is-b${callClass(c.glow)}`, clue && [...clue.word].length > 12 && 'is-long', !composing && !(guessing && canEnd && NARROW?.matches) && 'is-tall')} aria-label={S.cnClues} aria-live="polite">
               {composing ? <><span className="m-clue__main">{input}</span>{stepper}{msg}</> : <><span key={clue ? 'word' : 'wait'} className={`m-clue__main${clue ? ' has-word' : ''}`}>{tab}</span>{clue && <Sim w={clue.similar} />}</>}
             </section>
             {acts && <div className="cn-acts">{acts}</div>}
