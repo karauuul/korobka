@@ -93,6 +93,9 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // стіл змінив розмір (вікно чи смуга підсумків): місця одразу на нових точках, інакше вони їхали б ще й усередині столу, що сам стискається
+  const sizeWas = useRef(size), resized = sizeWas.current !== size;
+  useLayoutEffect(() => { sizeWas.current = size; }, [size]);
   const spots = useMemo(() => spotsOf(v, me), [v.seats.join(), v.chairs.join(), me]);
   const em = Math.max(...v.seats.map((id) => wordEm(who(id)?.name ?? '')));
   const P = useMemo(() => (size ? plan(spots.length, size.w, size.h, em) : null), [size, spots.length, em]);
@@ -264,7 +267,7 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
     <main className="mk" data-phase={h.phase} data-end={!over ? undefined : !last ? 'duel' : ending ? 'last' : undefined}>
       <h1 className="sr-only" tabIndex={-1}>{GAMES.masks.title}</h1>
       <p className="sr-only" role="status">{sayOf(h, me, who, verdict)}</p>
-      <div className={`mk-stage${P?.rows ? ' is-rows' : ''}${P?.tight ? ' is-tight' : ''}${choosing ? ' is-choosing' : ''}${cover ? ' is-cover' : ''}`} ref={stage} data-n={n} style={vars as CSSProperties | undefined}>
+      <div className={`mk-stage${P?.rows ? ' is-rows' : ''}${P?.tight ? ' is-tight' : ''}${choosing ? ' is-choosing' : ''}${resized ? ' is-resized' : ''}${cover ? ' is-cover' : ''}`} ref={stage} data-n={n} style={vars as CSSProperties | undefined}>
         <div className="mk-felt" aria-hidden="true" />
         {P && <>
           <div className="mk-dial" ref={dial} style={at(P.dial)} role="img" aria-label={S.mkClockAria(clockOf(h))}><Dial key={match} v={h} /></div>
