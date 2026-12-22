@@ -144,8 +144,8 @@ test('Бал масок: повна партія на 4, обмін під ст�
     const a2 = await actor(a1);
     await a2.page.getByRole('button', { name: S.mkSwap }).click();
     const t2 = all.find((p) => p !== a2)!;
-    await a2.page.locator(`button.mk-spot[data-spot="${t2.id}"]`).click();
-    for (const p of all.filter((x) => x !== a2)) await expect(p.page.locator('.mk-dock .mk-hold')).toContainText(S.mkUnder);
+    await a2.page.locator(`.mk-spot[data-spot="${t2.id}"] .mk-pick`).click();
+    for (const p of all.filter((x) => x !== a2)) await expect(p.page.locator('.mk-dock')).toContainText(S.mkUnder);
     await expect(a2.page.locator('.mk-spot__card.is-under')).toHaveCount(2);
     for (const p of all) await expect(p.page.locator('.mk-spot__card.is-under')).toHaveCount(2);
     await shot(a2, '03-under');
@@ -159,7 +159,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
     const a3 = await actor(a2);
     await a3.page.getByRole('button', { name: S.mkSwap }).click();
     const chair = Object.keys(deal).find((x) => x.startsWith('#'))!;
-    await a3.page.locator(`button.mk-spot[data-spot="${chair}"]`).click();
+    await a3.page.locator(`.mk-spot[data-spot="${chair}"] .mk-pick`).click();
     await a3.page.getByRole('button', { name: S.mkKeep }).click();
     let prev = await actor(a3);
     if (a3 !== t2) expect(await known(a3)).toBe(mineLabel(truth[a3.id!]));
@@ -176,10 +176,10 @@ test('Бал масок: повна партія на 4, обмін під ст�
     // ---------- оголошення «Лев» і заперечення: обидва відкриваються, самозванець платить ----------
     const c = prev;
     await c.page.getByRole('button', { name: S.mkClaim }).click();
-    await shot(c, '04a-fan');   // найвищий док: віяло масок над діями
+    await shot(c, '04a-fan');   // віяло масок посеред столу
     await c.page.locator('.mk-fan__b', { hasText: S.mkMask.lion }).click();
     for (const p of all) await expect(p.page.locator('main.mk[data-phase="claim"]')).toBeVisible();
-    await expect(c.page.locator('.mk-mid--claim')).toContainText(S.mkMask.lion);
+    await expect(c.page.locator('.mk-big')).toContainText(S.mkMask.lion);
     const [rival, ...rest] = all.filter((p) => p !== c);
     await rival.page.getByRole('button', { name: S.mkItsMe }).click();
     await shot(rest[0], '04-claim', true);
@@ -187,8 +187,19 @@ test('Бал масок: повна партія на 4, обмін під ст�
     const silent = rest[rest.length - 1];
     for (const p of rest.slice(0, -1)) await p.page.getByRole('button', { name: S.mkPass }).click();
     await expect(silent.page.getByRole('button', { name: S.mkItsMe })).toBeVisible();
+    // дуель мовчить до вироку: поки немає печатки, гаманці, обводка й рядок ходу ті самі в кожному кадрі
+    const quiet = rest[0].page.evaluate(() => new Promise<string[]>((ok) => {
+      const seen = new Set<string>(), text = (q: string) => [...document.querySelectorAll(q)].map((e) => e.textContent).join(' ');
+      const f = () => {
+        if (document.querySelector('.mk-stamp')) return ok([...seen]);
+        seen.add([text('.mk-spot .mk-purse, .mk-pot'), document.querySelector<HTMLElement>('.mk-spot.is-active')?.dataset.spot, text('.mk-dock'), text('[role=status]')].join('|'));
+        requestAnimationFrame(f);
+      };
+      f();
+    }));
     const t0 = Date.now();
-    for (const p of all) await expect(p.page.locator('.mk-said.is-true, .mk-said.is-false')).toHaveCount(2, { timeout: 20_000 });
+    for (const p of all) await expect(p.page.locator('.mk-stamp.is-true, .mk-stamp.is-false')).toHaveCount(2, { timeout: 20_000 });
+    expect(await quiet).toHaveLength(1);
     expect(Date.now() - t0).toBeGreaterThan(3000);   // не раніше, ніж вийшов час (вікно 12 с від оголошення)
     for (const p of all) {
       const f = await faces(p);
@@ -196,8 +207,8 @@ test('Бал масок: повна партія на 4, обмін під ст�
       for (const [x, m] of Object.entries(f)) if (x !== chair) expect(m).toBe(truth[x]);
     }
     await shot(c, '05-reveal');
-    // відкриття масок на слух в усіх: перший переворот (snap) і печатка самозванцю (stamp); оголошення й дукати мовчать
-    for (const [i, p] of all.entries()) await expect.poll(() => heard(p), p.name).toEqual([...before[i], 'snap', 'stamp']);
+    // відкриття масок на слух в усіх: кожен переворот (snap) і одна печатка (stamp); оголошення й дукати мовчать
+    for (const [i, p] of all.entries()) await expect.poll(() => heard(p), p.name).toEqual([...before[i], 'snap', 'snap', 'stamp']);
     truth = {};
 
     // ---------- далі до півночі: кожен хід підглядання (вікно сили, якщо випало, закриває той, хто оголосив) ----------
@@ -208,7 +219,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
         const peek = p.page.getByRole('button', { name: S.mkPeek });
         if (await peek.count()) { await peek.click({ timeout: 1500 }).catch(() => {}); moved = true; break; }
         // сила після відкриття: обрати першу ціль (і маску для Сови)
-        const spot = p.page.locator('button.mk-spot').first();
+        const spot = p.page.locator('.mk-pick').first();
         if (await spot.count()) {
           await spot.click({ timeout: 1500 }).catch(() => {});
           const fan = p.page.locator('.mk-fan__b').first();
@@ -227,7 +238,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
       await expect(p.page.locator('.res__win li, .res__rest .who')).toHaveCount(4);
       await expect(p.page.locator('.res__win li .delta')).not.toHaveCount(0);
     }
-    expect(Object.keys(await faces(host)).length).toBe(6);   // наприкінці всі маски лицем догори
+    await expect.poll(async () => Object.keys(await faces(host)).length).toBe(6);   // наприкінці всі маски лицем догори
     for (const p of all) await expect.poll(() => sfx(p), p.name).toContain('end');
     await expect(all[1].page.locator('dialog.res')).toContainText(S.resDecides('Іван'));
     await shot(host, '06-results');
