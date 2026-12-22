@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { table } from '../../scripts/bench.ts';
-import { world } from './journeys-kit.ts';
+import { GAME_IDS } from '../../src/games/meta.ts';
+import { makeRoom, person, world } from './journeys-kit.ts';
 import { closeContexts } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -29,6 +30,22 @@ test('запрошення без профілю не займає місця, �
     await page.locator('#nick').press('Enter');
     await expect(page.locator('main.launch')).toBeVisible();
     expect(sockets).toHaveLength(1);
+  } finally { await w.close(); }
+});
+
+// Стилі гри вантажаться наперед і на запрошенні: жоден її клас не сміє зачепити сторінку (у Бала масок поле ніка ховалося під плитками)
+test('телефон, запрошення в кімнату кожної гри: поле ніка видно й натискається', async ({ browser }) => {
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван'), left: number[] = [];
+    for (const game of GAME_IDS) {
+      const id = await makeRoom(w, host, game), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await ctx.newPage();
+      await page.goto(`${w.base}/r/${id}`, { waitUntil: 'networkidle' });
+      await page.locator('#nick').click({ timeout: 3000 });
+      left.push((await page.locator('#nick').boundingBox())!.x);
+      await ctx.close();
+    }
+    expect(new Set(left).size, 'край сторінки той самий').toBe(1);
   } finally { await w.close(); }
 });
 
@@ -108,10 +125,10 @@ test('нік і вибір фішки доступні до React, зміна ш
     await page.goto(link, { waitUntil: 'commit' });
     await page.fill('#nick', 'Ярина');
     await expect.poll(() => blocked).toBeGreaterThan(0);
-    await page.locator('.mk .swatch[data-c="6"]').click();
-    await page.locator('.mk .opt:has([data-shape="arch"])').click();
-    await page.locator('.mk .opt:has([data-pat="dots"])').click();
-    await expect(page.locator('.mk [aria-pressed=true]')).toHaveCount(3);
+    await page.locator('.maker .swatch[data-c="6"]').click();
+    await page.locator('.maker .opt:has([data-shape="arch"])').click();
+    await page.locator('.maker .opt:has([data-pat="dots"])').click();
+    await expect(page.locator('.maker [aria-pressed=true]')).toHaveCount(3);
     await expect(page.locator('.ring__av--me')).toHaveAttribute('data-c', '6');
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator('.dock__in button')).toBeVisible();

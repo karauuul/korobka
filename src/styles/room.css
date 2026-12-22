@@ -268,12 +268,12 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .pf-leave:hover,.pf-leave.is-sure{color:var(--danger)}
 .pf-sound:hover,.pf-sound[aria-checked="true"]{color:var(--t1)}
 .pf-sound .sw{margin-left:4px}
-.pf .mk{grid-column:2;grid-row:2/span 2;justify-content:space-between}
+.pf .maker{grid-column:2;grid-row:2/span 2;justify-content:space-between}
 
 /* планшет вужче 1024: панель одною колонкою, гортається всередині */
 @media (min-width:768px) and (max-width:1023px){
   .pf{width:min(560px,calc(100vw - 48px));grid-template-columns:minmax(0,1fr)}
-  .pf .mk,.pf-foot{grid-column:auto;grid-row:auto}
+  .pf .maker,.pf-foot{grid-column:auto;grid-row:auto}
   .pf-stage{flex:none;min-height:180px}
 }
 
@@ -291,7 +291,7 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
   .pf-stage .pf-name{display:none}
   .pf-stats{flex:1;grid-template-columns:1fr;gap:8px}
   .stat{height:auto;flex-direction:row;align-items:center;padding:0 14px}
-  .pf .mk,.pf-foot{grid-column:auto;grid-row:auto}
+  .pf .maker,.pf-foot{grid-column:auto;grid-row:auto}
   .pf-foot{margin:0 0 0 -6px}
 }
 @keyframes sheet-in{from{transform:translateY(100%)}}

@@ -15,13 +15,13 @@ function Row({ field, label, value, grid, children }: { field: keyof Avatar; lab
   );
 }
 
-/** Колір, форма, візерунок; гліфи й латки мають колір, обраний зараз (data-c на .mk). children: ряд ніка в панелі 04. */
+/** Колір, форма, візерунок; гліфи й латки мають колір, обраний зараз (data-c на .maker). children: ряд ніка в панелі 04. */
 export function Maker({ a, pick, children }: { a: Avatar; pick: (a: Avatar) => void; children?: ReactNode }) {
   const opt = (on: boolean, label: string, click: () => void, inner: ReactNode) => (
     <button key={label} className={cls('opt', on && 'is-on')} type="button" aria-label={label} aria-pressed={on} onClick={click}>{inner}</button>
   );
   return (
-    <div className="mk" data-c={a.c}>
+    <div className="maker" data-c={a.c}>
       {children}
       <Row field="c" label={S.avColor} value={S.colorNames[a.c]} grid="mk-grid--sw">
         {COLORS.map((c) => (

@@ -616,6 +616,7 @@ body[data-m="phone"] .slot,body[data-m="phone"] .sacts,body[data-m="phone"] .rac
 body[data-m="phone"] .gall{height:calc(44px + var(--eb));padding:0 14px var(--eb) 8px;gap:4px;border-radius:14px}
 body[data-m="phone"] .gall span{font-size:15px}
 body[data-m="phone"] .gall svg{width:20px;height:20px}
+@media (max-width:374px){body[data-m="phone"] .gall{padding-inline:12px}body[data-m="phone"] .gall svg{display:none}}   /* «Правила» поруч не ховається під кнопку */
 
 /* нік на високій картці (main.ts fitName): поза потоком, тож другий рядок довгого ніка не зсуває знак і знаки всіх карток стоять
    на одній лінії. Кегль (--nf), верх (--ht) і кількість рядків (--nl) рахує fitName від ширини картки: нік завжди цілий, без трьох

@@ -92,7 +92,7 @@ export function invite(root: HTMLElement, { code, present, pick, game }: Info, j
   const rows = [options('c', COLORS), options('s', SHAPES), options('p', PATTERNS)];
   function paint() {
     avatar($('.ring__av--me'), p.avatar);
-    door.dataset.c = $('.mk').dataset.c = String(p.avatar.c);
+    door.dataset.c = $('.maker').dataset.c = String(p.avatar.c);
     for (const row of rows) row();
   }
   $('.namebar button').onclick = () => { p.avatar = roll(); paint(); };

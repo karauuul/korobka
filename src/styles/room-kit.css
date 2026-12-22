@@ -132,7 +132,7 @@
 .patch{width:44px;height:26px;border-radius:8px;background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.35)}
 
 /* конструктор: той самий компонент у вході й у панелі профілю */
-.mk{display:flex;flex-direction:column;gap:16px;min-width:0}
+.maker{display:flex;flex-direction:column;gap:16px;min-width:0}
 .mk-row{display:flex;flex-direction:column;gap:8px}
 .mk-row__h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .mk-row__h em{font:500 13px/1 var(--font-body);font-style:normal;color:var(--t3)}
@@ -156,7 +156,7 @@
 .namebar .field{flex:1;min-width:0}
 .namebar .btn--icon .i{--s:20px}
 /* 8 кольорів по 44 у ряд не влазять: міряємо сам конструктор, бо на вході за посиланням він у блоці з відступами */
-.mk{container-type:inline-size}
+.maker{container-type:inline-size}
 @container (max-width:351px){.mk-grid--sw{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 /* ---------- шапка: дії кімнати, склад, «Запросити» з кодом, звук, фішка профілю ---------- */
