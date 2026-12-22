@@ -18,6 +18,7 @@ b{font-weight:600}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [hidden]{display:none!important}   /* .btn і .chip мають свій display */
 html{-webkit-tap-highlight-color:transparent}
+button,a[href],[role=button]{touch-action:manipulation}
 
 /* шрифтові ролі: Unbounded лише великі заголовки */
 .t-hero{font:600 var(--fs-hero)/1 var(--font-display);letter-spacing:var(--ls-hero)}

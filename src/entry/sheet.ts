@@ -45,7 +45,8 @@ function lookHtml() {
     `<div class="pk pk--p" role="group" aria-label="${S.avPattern}" data-c="${me.avatar.c}">${PATTERNS.map((p) => `<button type="button" data-k="p" data-v="${p}" class="${me.avatar.p === p ? 'is-on' : ''}" aria-pressed="${me.avatar.p === p}" aria-label="${S.patternNames[p]}"><span${p === 'solid' ? '' : ` data-pat="${p}"`}></span></button>`).join('')}</div>` +
     (api.auth() === 'guest' ? `<div class="ac-s"><a class="gbtn" href="/auth/google?next=%2F">${googleMark()}${S.signInGoogle}</a></div>` : '') +
     `<div class="ac-s">${toggle('sound', S.sound, 'sound', api.sound.get())}${vib ? toggle('vib', S.vibration, 'vib', vib.get()) : ''}</div>` +
-    (api.auth() === 'account' ? `<div class="ac-s ac-in"><div class="ac-g">${googleMark()}${S.google}<button class="bt" type="button" data-out>${S.signOut}</button></div></div>` : '');
+    (api.auth() === 'account' ? `<div class="ac-s ac-in"><div class="ac-g">${googleMark()}${S.google}<button class="bt" type="button" data-out>${S.signOut}</button></div></div>` : '') +
+    `<a class="ac-p" href="/privacy">${S.privacy}</a>`;
 }
 
 // ---------- друзі й рейтинг акаунта (product-v3 розділ 2): з GET /api/friends, дії POST /api/friends/{ask,accept} ----------

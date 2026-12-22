@@ -109,7 +109,11 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
   /** Чи може ця сторона ще відкрити плитку: не знайдена й не нейтральна для неї. Та, що летить, уже ні, хоч би що під нею. */
   const open = (i: number) => d.board[i].by === null && !(side && dd.tried[side].includes(i)) && !(quiet && i === fr.card);
   const mine = mark !== null && open(mark) ? mark : null;
-  const propose = (card: number | null) => act({ type: 'mark', card }).then((code) => code && setPend(undefined), () => setPend(undefined));
+  // запізніла відмова не чіпає вже наступного тапу
+  const propose = (card: number | null) => {
+    const drop = () => setPend((p) => (p === card ? undefined : p));
+    return act({ type: 'mark', card }).then((code) => code && drop(), drop);
+  };
   useEffect(() => {
     if (quiet || !late.current) return;
     late.current = false;

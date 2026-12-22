@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { closeContexts, openGame } from './support.ts';
 import { world } from './journeys-kit.ts';
+import { S } from '../../src/shared/strings/index.ts';
 import { table } from '../../scripts/bench.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
@@ -314,4 +315,15 @@ test('розміри від 320 до 2560, стоячи й боком: усе н
       await ctx.close();
     }
   } finally { await w.close(); }
+});
+
+for (const w of [1440, 390] as const) test(`${w}: з профілю на приватність і назад`, async ({ browser }) => {
+  const p = await open(browser, w);
+  await p.locator('.meb').click();
+  await p.getByRole('link', { name: S.privacy }).click();
+  await expect(p).toHaveURL(/\/privacy$/);
+  await expect(p.getByRole('heading', { level: 1 })).toHaveText(S.privacy);
+  expect(await noSideScroll(p)).toBe(true);
+  await p.getByRole('link', { name: S.homeAria }).click();
+  await expect(p.locator('.tab')).toHaveCount(5);
 });
