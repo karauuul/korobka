@@ -5,6 +5,7 @@ import { players } from './common.ts';
 const WORDS = { one: 'слово', few: 'слова', many: 'слів', other: 'слова' } as Record<string, string>;
 const word = (n: number) => WORDS[pluralUk.select(n)];
 const TRY = { one: 'спроба', few: 'спроби', many: 'спроб', other: 'спроби' } as Record<string, string>;
+const TURN = { one: 'хід', few: 'ходи', many: 'ходів', other: 'ходу' } as Record<string, string>;
 const OWN = { one: 'своє слово', few: 'свої слова', many: 'своїх слів', other: 'свого слова' } as Record<string, string>;
 
 export const codenames = {
@@ -110,6 +111,18 @@ export const codenames = {
   } as Record<string, string>,
   cnFail: 'Не вийшло',
 
+  // удвох (Duo.tsx)
+  cnDuo: 'Удвох',
+  cnSudden: 'Без помилок',
+  cnDuoTurns: (n: number) => `Ходів лишилось: ${n}`,
+  cnAgent: 'агент',
+  cnDuoKey: (name: string) => `Ключ: ${name}`,
+  cnDuoTried: (name: string) => `нейтральна для ${name}`,
+  cnDuoLoss: 'Поразка',
+  cnDuoOut: { black: 'Чорна картка', miss: 'Помилка' } as Record<string, string>,
+  /** «7 ходів». */
+  cnDuoUsed: (n: number) => `${n} ${TURN[pluralUk.select(n)]}`,
+
   // підсумки (08)
   cnWin: 'Перемога',
   cnOver: 'Кінець',
@@ -121,6 +134,7 @@ export const codenames = {
   // пігулка живої гри (status.ts): поверх кімнати, у шапці й на місці головної дії
   cnSeating: 'Розсадка',
   cnGivesBy: (name: string) => `Підказує ${name}`,
+  cnGuessesBy: (name: string) => `Відгадує ${name}`,
   cnResults: 'Підсумки',
   cnAgain: 'Ще раз',
 } as const;

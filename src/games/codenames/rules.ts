@@ -6,6 +6,7 @@ import { GAMES } from '../meta.ts';
 import { ownEm, wordEm } from '../../shared/fit.ts';
 import { cleanText } from '../../shared/text.ts';
 import { clueError, similarOnBoard } from './clue.ts';
+import * as duo from './duo.ts';
 import { ADD_CHARS } from './own.ts';
 import { blockers } from './ready.ts';
 import { TWINS, WORDS, ownWord } from './words.ts';
@@ -154,7 +155,7 @@ function seatAll(s: State, ids: PlayerId[], ctx: Ctx) {
 const log = (s: State, e: LogEvent) => s.log.push({ n: ++s.logN, ...e });
 
 const toSetup = (s: State) =>
-  set(s, { touched: true, phase: 'setup', board: [], maxEm: 0, clues: [], marks: {}, over: null, exCaptains: [], log: [], guessesLeft: null, guessesMade: 0 });
+  set(s, { touched: true, phase: 'setup', board: [], maxEm: 0, clues: [], marks: {}, over: null, exCaptains: [], log: [], guessesLeft: null, guessesMade: 0, duo: null });
 
 function newMatch(s: State, ctx: Ctx) {
   const words = pickWords(WORDS, ctx.memory, ctx.rng, ctx.memory.words);
@@ -166,6 +167,7 @@ function newMatch(s: State, ctx: Ctx) {
     maxEm: Math.ceil(Math.max(...words.map((w) => (ctx.memory.words?.includes(w) ? ownEm(w) : wordEm(w)))) * 1000) / 1000,
     exCaptains: TEAMS.map((t) => captainOf(s, t)).filter((p) => p !== undefined),
   });
+  if (seated(s) === 2) return duo.deal(s, shuffled(duo.PAIRS, ctx.rng));   // підказують обоє, тож коло вечора не рахуємо
   const table = Object.keys(s.seats).filter((p) => s.seats[p]);
   if (table.every((p) => captained(ctx.memory).includes(p))) ctx.memory.captained = [];   // коло вечора пройдено
   for (const p of s.exCaptains) noteCaptain(ctx.memory, p);
@@ -178,7 +180,7 @@ function passTurn(s: State) {
 
 function finish(s: State, winner: Team | null, reason: Over['reason']) {
   const players = Object.keys(s.seats).filter((p) => s.seats[p]);
-  set(s, { phase: 'over', over: { winner, reason, players, teams: Object.fromEntries(players.map((p) => [p, s.seats[p]!.team])) }, marks: {} });
+  set(s, { phase: 'over', over: { winner, reason, players, teams: Object.fromEntries(players.map((p) => [p, s.duo ? 'b' : s.seats[p]!.team])) }, marks: {} });
   log(s, { kind: 'over', winner, reason });
 }
 
@@ -204,6 +206,7 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
   const phase = (...ps: State['phase'][]) => need(ps.includes(s.phase), 'PHASE');
   const guesser = () => {
     const me = seatOf(s, by);
+    if (s.duo) return need(duo.guesses(s, me?.team), 'NOT_YOUR_TURN');
     need(me?.team === s.team && me.role === 'guesser', 'NOT_YOUR_TURN');
   };
 
@@ -228,6 +231,7 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       return seatAll(s, ctx.members.filter((m) => m.online).map((m) => m.id), ctx);
     case 'setRole': {
       host(); phase('setup', 'clue', 'guess');
+      need(!s.duo, 'PHASE');   // удвох місця не міняються: ключ у кожного свій
       const cur = seatOf(s, a.player);
       need(cur !== undefined, 'NO_PLAYER');
       s.touched = true;
@@ -270,7 +274,7 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       const word = cleanText(a.word);
       const similar = similarOnBoard(word, s.board.filter((x) => x.by === null).map((x) => x.word));
       s.clues.push({ team: s.team, word, number: a.number, targets: a.targets, by, similar });
-      set(s, { phase: 'guess', guessesLeft: a.number === 0 || a.number === 'inf' ? null : a.number + 1, guessesMade: 0, marks: {} });
+      set(s, { phase: 'guess', guessesLeft: s.duo || a.number === 0 || a.number === 'inf' ? null : a.number + 1, guessesMade: 0, marks: {} });
       log(s, { kind: 'clue', team: s.team, word, number: a.number });
       return;
     }
@@ -280,7 +284,7 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
         delete s.marks[by];
         return;
       }
-      need(s.board[a.card].by === null, 'REVEALED');
+      need(s.duo ? duo.open(s, seatOf(s, by)!.team, a.card) : s.board[a.card].by === null, 'REVEALED');
       s.marks[by] = a.card;
       return;
     case 'reveal': {
@@ -288,6 +292,10 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       phase('guess'); guesser();
       const tile = s.board[a.card];
       if (tile.by !== null) return;      // подвійний тап: no-op
+      if (s.duo) {
+        const end = duo.guess(s, by, seatOf(s, by)!.team, a.card);
+        return end ? finish(s, end.winner, end.reason) : undefined;
+      }
       tile.by = by;
       tile.clue = s.clues.length - 1;
       s.guessesMade++;
@@ -306,18 +314,22 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
     case 'endTurn':
       need(a.turn === s.turn, 'STALE');
       phase('guess'); guesser();
+      need(!s.duo?.sudden, 'PHASE');
       need(s.guessesMade > 0, 'NEED_FIRST_GUESS');
-      return passTurn(s);
+      return s.duo ? duo.pass(s) : passTurn(s);
     case 'endGame':
       host(); phase('clue', 'guess');
       return finish(s, null, 'ended');
-    case 'rematch':
+    case 'rematch': {
       host(); phase('over');
+      const pair = !!s.duo;
       rotateCaptains(s);
       s.first = other(s.first);
       toSetup(s);
-      if (blockers(s.seats, live(ctx)).length === 0) newMatch(s, ctx);   // інакше лобі зі збереженими місцями і причиною
+      // інакше лобі зі збереженими місцями і причиною. Від великого столу лишилось двоє: теж лобі, гра вдвох починається з «Почати»
+      if (blockers(s.seats, live(ctx)).length === 0 && pair === (seated(s) === 2)) newMatch(s, ctx);
       return;
+    }
     case 'toSetup':
       host(); phase('over');
       s.first = other(s.first);
@@ -363,14 +375,15 @@ function view(s: State, viewer: PlayerId | null, spectator?: () => View): View {
     timer: s.timer ?? 0,
     deadline: (s.timer ?? 0) > 0 && (s.phase === 'clue' || s.phase === 'guess') && s.turnAt ? s.turnAt + s.timer * 1000 : null,
   };
-  return {
-    ...common, me: me && { ...me },
+  const v: View = {
+    ...common, me: me && { ...me }, duo: null,
     board: table && (!captain || over) ? table.board
       : s.board.map((t) => ({ word: t.word, key: over || captain || t.by !== null ? t.key : null, by: t.by, clue: t.clue })),
     // Колишній капітан також бачить власні задуми, тому перевіряємо автора, а не поточну роль.
     clues: table && (over || !s.clues.some(c => c.by === viewer)) ? table.clues
       : s.clues.map((c) => ({ team: c.team, word: c.word, number: c.number, by: c.by, similar: c.similar ?? null, targets: over || c.by === viewer ? [...c.targets] : null })),
   };
+  return s.duo ? duo.duoView(s, me && me.team, v) : v;
 }
 
 export const codenames: GameDef<State, Action, View> = {
@@ -380,7 +393,7 @@ export const codenames: GameDef<State, Action, View> = {
     const s: State = {
       phase: 'setup', seats: {}, order: [], exCaptains: [], board: [], maxEm: 0,
       first: ctx.rng() < 0.5 ? 'a' : 'b', team: 'a', turn: 0, guessesLeft: null, guessesMade: 0,
-      clues: [], marks: {}, over: null, log: [], logN: 0, words: [...(ctx.memory.words ?? [])], timer: 0, turnAt: 0, touched: false,
+      clues: [], marks: {}, over: null, log: [], logN: 0, words: [...(ctx.memory.words ?? [])], timer: 0, turnAt: 0, touched: false, duo: null,
     };
     seatAll(s, members, ctx);
     return s;
@@ -398,13 +411,14 @@ export const codenames: GameDef<State, Action, View> = {
     // підготовка, якої ще ніхто не чіпав: стіл розсаджується наново з усіма, хто на зв’язку, тож перша партія має те саме,
     // що давав запуск (рівні суми перемог, свіжі в ролі тих, хто підказує), і тому, хто керує, не треба знати про «Перемішати»
     if (s.phase === 'setup' && !s.touched && !away) return seatAll(s, [...new Set([...ctx.members.filter((m) => m.online).map((m) => m.id), p])].filter((id) => Object.hasOwn(s.seats, id)), ctx);
-    if (s.exCaptains.includes(p) || seated(s) >= MAX) return;
+    if (s.exCaptains.includes(p) || seated(s) >= MAX || s.duo) return;   // партію двох (і її підсумки) новенький дивиться
     const size = (t: Team) => Object.values(s.seats).filter((x) => x?.team === t).length;
     const team: Team = size('a') < size('b') ? 'a' : 'b';
     // у підготовці (вона ж кімната) новенький одразу сідає: перший у команді підказує. У грі лише відгадувати
     s.seats[p] = { team, role: s.phase === 'setup' && captainOf(s, team) === undefined ? 'captain' : 'guesser' };
   },
   leave(s, p) {
+    if (s.duo && s.phase !== 'over' && seatOf(s, p)) finish(s, null, 'ended');   // удвох без одного грати нікому
     delete s.seats[p];
     delete s.marks[p];
     s.order = s.order.filter((x) => x !== p);
@@ -415,6 +429,7 @@ export const codenames: GameDef<State, Action, View> = {
     s.words ??= [...(memory.words ?? [])];   // сесія з часів до слів компанії
     s.timer ??= 0;                           // і до таймера ходу
     s.turnAt ??= 0;
+    s.duo ??= null;                          // і до гри вдвох
     s.touched ??= true;                      // розсадку старої сесії вже бачили: наново не розсаджуємо
   },
   playing: (s) => s.phase === 'clue' || s.phase === 'guess',
@@ -423,6 +438,7 @@ export const codenames: GameDef<State, Action, View> = {
     // ponytail: ?? для сесій, що стояли в over до появи players у SQLite; прибрати, коли таких не лишиться
     const players = s.over.players ?? Object.keys(s.seats).filter((p) => s.seats[p] !== null);
     const { winner, reason } = s.over;
+    if (s.duo) return { players, winners: winner ? [...players] : [], reason };   // удвох: виграли обоє або ніхто, команд немає
     // команда, причина й рахунок для стрічки вечора: після over ключ відкритий усім, тож нічого прихованого
     return {
       players, winners: players.filter((p) => (s.over?.teams?.[p] ?? s.seats[p]?.team) === winner),
