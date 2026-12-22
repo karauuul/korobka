@@ -310,7 +310,7 @@ for (const f of ['lobby-full', 'lobby-one', 'lobby-host', 'lobby-guest', 'end'])
       const dock = document.querySelector('.dock__in');
       if (!dock) return 0;
       const r = dock.getBoundingClientRect();
-      const out = [...dock.children].map((b) => b.getBoundingClientRect()).filter((b) => b.width).some((b) => b.left < r.left - 0.5 || b.right > r.right + 0.5);
+      const out = [...dock.children].filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect()).some((b) => b.left < r.left - 0.5 || b.right > r.right + 0.5);
       const cut = [...dock.querySelectorAll('.btn')].some((b) => b.scrollWidth > b.clientWidth + 1);
       return Number(out) + Number(cut);
     })).toBe(0);
