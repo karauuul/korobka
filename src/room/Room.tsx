@@ -204,8 +204,8 @@ export function App() {
   return (
     <>
       <Sweep k={`${session.id}:${session.match}:${sealed}`} />
-      <div className={cls('app', playing ? 'app--game app--play' : 'app--room app--launch', over && 'is-over', playing && !over && 'has-turn', hasCrown && 'has-crown', connOn && 'has-conn', s.offline && 'is-offline')} data-game={session.game} style={playing ? undefined : worldVars(sceneOf(session.game).world) as CSSProperties}>
-        {!playing && <World game={session.game} />}
+      <div className={cls('app', playing ? 'app--game app--play' : 'app--room app--launch', over && 'is-over', (!playing || over) && 'is-lit', playing && !over && 'has-turn', hasCrown && 'has-crown', connOn && 'has-conn', s.offline && 'is-offline')} data-game={session.game} style={playing && !over ? undefined : worldVars(sceneOf(session.game).world) as CSSProperties}>
+        {(!playing || over) && <World game={session.game} />}
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session.id}><Suspense fallback={<Loading />}>
           <G view={session.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} endSession={endGame} sealed={s.offline || s.restarting} notice={ended} skew={s.skew}
