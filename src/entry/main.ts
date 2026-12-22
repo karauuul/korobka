@@ -1540,6 +1540,21 @@ if (!seen && !directRules && !inRoom()) deal();
 for (const t of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(t, warmFor, { passive: true });
 const idle = (self as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
 setTimeout(() => (idle ? idle(warmAudio, { timeout: 1500 }) : warmAudio()), 900);   // після роздачі, як у кімнаті: перший тап не чекає запуску аудіосистеми
+// перше відкриття кожної плити будувало її хід і вперше міряло шрифти в тому самому кадрі, що починає рух: робимо це заздалегідь, по одній грі за раз
+if (idle) setTimeout(() => {
+  const todo = ORDER.filter((id) => !previews.has(id));
+  const next = () => {
+    const id = todo.shift(), pv = id && !document.hidden && !st.game && ensurePreview(id);
+    if (pv) {
+      pv.el.style.cssText = 'display:flex;position:absolute;visibility:hidden';
+      pv.fit();
+      void pv.el.offsetHeight;
+      for (const k of ['display', 'position', 'visibility']) pv.el.style.removeProperty(k);
+    }
+    if (todo.length) idle(next, { timeout: 2000 });
+  };
+  idle(next, { timeout: 2000 });
+}, 1000);
 if (cleanText(me.name)) setTimeout(() => warm(st.room?.pick), 1000);   // свій: кімната вже під рукою, хоч би звідки він у неї пішов
 /** Коробку відкрито: чотири плити лежать колодою посеред блоку (на телефоні на місці першої), «Кодові імена» зверху, і розлітаються на
  *  свої місця. Непрозорі з першого кадру; моя плита й смуга коду стоять. Тап посеред роздачі одразу відкриває плиту (endSwap). */
