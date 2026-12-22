@@ -19,10 +19,10 @@ export function status(v: View, name: (id: PlayerId) => string | undefined): Gam
   return { text: S.cnTurn[v.team], tone: v.team };
 }
 
-/** Удвох: хто підказує чи відгадує; без права на помилку відкривають обоє. Колір один, спільний. */
+/** Удвох: хто підказує чи відгадує; без права на помилку відкривають обоє, а коли ключ одного вичерпано, лише він сам. Колір один, спільний. */
 function duoStatus(v: View, name: (id: PlayerId) => string | undefined): GameStatus {
   const by = v.phase === 'clue' ? [v.team] : v.duo!.guess, n = name(Object.keys(v.seats).find((p) => v.seats[p]?.team === by[0]) ?? '');
-  return { text: v.duo!.sudden || !n ? S.cnSudden : v.phase === 'clue' ? S.cnGivesBy(n) : S.cnGuessesBy(n), tone: 'b' };
+  return { text: by.length > 1 || !n ? S.cnSudden : v.phase === 'clue' ? S.cnGivesBy(n) : S.cnGuessesBy(n), tone: 'b' };
 }
 
 /** Глядач для чату столу (позначка біля ніка): без місця за столом. */

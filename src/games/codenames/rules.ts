@@ -157,6 +157,20 @@ const log = (s: State, e: LogEvent) => s.log.push({ n: ++s.logN, ...e });
 const toSetup = (s: State) =>
   set(s, { touched: true, phase: 'setup', board: [], maxEm: 0, clues: [], marks: {}, over: null, exCaptains: [], log: [], guessesLeft: null, guessesMade: 0, duo: null });
 
+/** Новенький сідає в меншу команду (при рівності в сині): у підготовці перший у команді підказує, у грі лише відгадують. */
+function sit(s: State, p: PlayerId) {
+  s.seats[p] = null;
+  if (!s.order.includes(p)) s.order.push(p);
+  if (s.exCaptains.includes(p) || seated(s) >= MAX) return;
+  const size = (t: Team) => Object.values(s.seats).filter((x) => x?.team === t).length;
+  const team: Team = size('a') < size('b') ? 'a' : 'b';
+  s.seats[p] = { team, role: s.phase === 'setup' && captainOf(s, team) === undefined ? 'captain' : 'guesser' };
+}
+
+/** Хто зайшов посеред партії двох, є в order, а місця не має (join): у підготовці він сідає, як кожен новенький. null (сам обрав
+ *  дивитися) лишається. Хто зараз не на зв’язку, сяде, коли повернеться (join). */
+const sitLate = (s: State, ctx: Ctx) => { for (const p of s.order.filter(live(ctx))) if (seatOf(s, p) === undefined) sit(s, p); };
+
 function newMatch(s: State, ctx: Ctx) {
   const words = pickWords(WORDS, ctx.memory, ctx.rng, ctx.memory.words);
   const keys = shuffled<Key>([...Array<Key>(9).fill(s.first), ...Array<Key>(8).fill(other(s.first)), ...Array<Key>(7).fill('n'), 'x'], ctx.rng);
@@ -328,12 +342,14 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       toSetup(s);
       // інакше лобі зі збереженими місцями і причиною. Від великого столу лишилось двоє: теж лобі, гра вдвох починається з «Почати»
       if (blockers(s.seats, live(ctx)).length === 0 && pair === (seated(s) === 2)) newMatch(s, ctx);
+      else sitLate(s, ctx);
       return;
     }
     case 'toSetup':
       host(); phase('over');
       s.first = other(s.first);
       toSetup(s);
+      sitLate(s, ctx);
       return;
     // слова компанії правляться в лобі; живуть у пам’яті кімнати, стан тримає копію для view
     // пакет: кожне слово окремо, годяться додаються, решта мовчки ні. Клієнт сам знає, що надіслав:
@@ -400,22 +416,23 @@ export const codenames: GameDef<State, Action, View> = {
   },
   act,
   view,
-  /** Новенький сідає в меншу команду (при рівності в сині): у підготовці першим у команді підказує, у грі відгадує. Хто вже був і дивиться, лишається глядачем. */
+  /** Хто вже був і дивиться, лишається глядачем; решта сідає (sit). */
   join(s, p, ctx) {
     if (seatOf(s, p) !== undefined) return;
+    if (s.duo) {   // партію двох (і її підсумки) новенький дивиться, місце дістане з наступною підготовкою (sitLate)
+      if (!s.order.includes(p)) s.order.push(p);
+      return;
+    }
     // хто сидить, але зараз не на зв’язку (рестарт сервера, обрив): їхні місця чекають на них, тож стіл наново не розсаджуємо,
     // інакше вони повернулись би глядачами (join для них нічого не робить), а start не набрав би гравців
     const on = live(ctx), away = Object.keys(s.seats).some((x) => s.seats[x] && !on(x));
-    s.seats[p] = null;
-    s.order.push(p);
     // підготовка, якої ще ніхто не чіпав: стіл розсаджується наново з усіма, хто на зв’язку, тож перша партія має те саме,
     // що давав запуск (рівні суми перемог, свіжі в ролі тих, хто підказує), і тому, хто керує, не треба знати про «Перемішати»
-    if (s.phase === 'setup' && !s.touched && !away) return seatAll(s, [...new Set([...ctx.members.filter((m) => m.online).map((m) => m.id), p])].filter((id) => Object.hasOwn(s.seats, id)), ctx);
-    if (s.exCaptains.includes(p) || seated(s) >= MAX || s.duo) return;   // партію двох (і її підсумки) новенький дивиться
-    const size = (t: Team) => Object.values(s.seats).filter((x) => x?.team === t).length;
-    const team: Team = size('a') < size('b') ? 'a' : 'b';
-    // у підготовці (вона ж кімната) новенький одразу сідає: перший у команді підказує. У грі лише відгадувати
-    s.seats[p] = { team, role: s.phase === 'setup' && captainOf(s, team) === undefined ? 'captain' : 'guesser' };
+    if (s.phase === 'setup' && !s.touched && !away) {
+      const ids = new Set([...ctx.members.filter((m) => m.online).map((m) => m.id), p]);
+      return seatAll(s, [...ids].filter((id) => id === p || Object.hasOwn(s.seats, id)), ctx);
+    }
+    sit(s, p);
   },
   leave(s, p) {
     if (s.duo && s.phase !== 'over' && seatOf(s, p)) finish(s, null, 'ended');   // удвох без одного грати нікому

@@ -2196,7 +2196,7 @@ test('Кодові імена вдвох через сервер: сирі ка�
     assert.deepEqual([r.evening[0].winners.length, r.evening[0].team, r.evening[0].reason], [2, undefined, 'all']);
     for (const b of bots) assert.deepEqual([r.members.find((m) => m.id === b.me)!.wins, r.members.find((m) => m.id === b.me)!.plays], [1, 1]);
     assert.equal(r.members.find((m) => m.id === w.me)!.plays, 0);
-    // «Ще раз» і чорна картка: партія вечора без переможців, серії живі
+    // «Ще раз» і чорна картка: програли обоє, партія вечора без переможців, серії перемог урвались
     ok(await bots[0].send({ t: 'game.action', a: { type: 'rematch' } }));
     await turnTo((v) => v.phase === 'clue');
     const k2 = structuredClone(truth().duo.keys);
@@ -2205,7 +2205,7 @@ test('Кодові імена вдвох через сервер: сирі ка�
     clean(k2, sides);
     r = await bots[0].until((x) => x.evening.length === 2);
     assert.deepEqual([r.evening[1].winners, r.evening[1].reason], [[], 'black']);
-    assert.deepEqual([gains(r.evening), streaks(r.evening)], [Object.fromEntries(bots.map((b) => [b.me, 1])), Object.fromEntries(bots.map((b) => [b.me, 1]))]);
+    assert.deepEqual([gains(r.evening), streaks(r.evening)], [Object.fromEntries(bots.map((b) => [b.me, 1])), {}]);
     // один вийшов посеред партії: підсумки без переможця, а не вічне очікування
     ok(await bots[0].send({ t: 'game.action', a: { type: 'rematch' } }));
     await turnTo((v) => v.phase === 'clue');

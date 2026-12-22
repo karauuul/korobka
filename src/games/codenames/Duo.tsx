@@ -25,15 +25,16 @@ const NUMS: Num[] = [1, 2, 3, 4, 5, 6, 0];
 /** Переворот плитки (codenames.css --cn-flip) і скільки нейтральна лежить відкритою, перш ніж закритись із фішкою. */
 const FLIP_MS = 580, MISS_MS = 1100;
 
-type Try = { card: number; key: Key };
+type Try = { card: number; key: Key; late?: true };   // late: без помилок, уже не під цю підказку
 type Said = { i: number; by: UserId; word: string; number: Num; similar: string | null; cards: Try[] };
 /** Усі підказки з тим, що під них відкривали: нейтральна лишається закритою плиткою, тож беремо її з логу, а не з дошки. */
 export function said(v: View): Said[] {
   const out: Said[] = v.clues.map((c, i) => ({ i, by: c.by, word: c.word, number: c.number, similar: c.similar, cards: [] }));
-  let i = -1;
+  let i = -1, turns = 0;
   for (const e of v.log) {
     if (e.kind === 'clue') i++;
-    else if (e.kind === 'reveal') out[i]?.cards.push({ card: e.card, key: v.board[e.card].by === e.by ? v.board[e.card].key ?? 'n' : 'n' });
+    else if (e.kind === 'turn') turns++;
+    else if (e.kind === 'reveal') out[i]?.cards.push({ card: e.card, key: v.board[e.card].by === e.by ? v.board[e.card].key ?? 'n' : 'n', ...(turns === TURNS && { late: true as const }) });
   }
   return out;
 }
@@ -213,7 +214,7 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
     const m = whom(idOf(t));
     if (!m) return null;
     const inner = <><Badged m={m} me={m.id === me} capt={eye(t)} sm={phone} label={phone} vt={phone ? !over : bar || !over} />
-      {!phone && <span className="roster__n"><Nick name={m.name} />{!over && <small>{(d.phase === 'clue' ? t === d.team : !dd.guess.includes(t)) ? (eye(t) ? S.cnGives : '') : d.phase === 'guess' ? S.cnGuesses : ''}</small>}</span>}</>;
+      {!phone && <span className="roster__n"><Nick name={m.name} />{!over && <small>{(d.phase === 'clue' ? t === d.team : !dd.guess.includes(t)) ? (eye(t) && !dd.sudden ? S.cnGives : '') : d.phase === 'guess' ? S.cnGuesses : ''}</small>}</span>}</>;
     return c.pick && menuable(room, me, m.id)
       ? <button className={phone ? 'ppl__b' : 'roster__b'} type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => c.pick!(m.id, anchorOf(e.currentTarget))}>{inner}</button> : inner;
   };
@@ -224,7 +225,7 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
   );
   const rest = AGENTS - d.found.b;
   const score = <span className="score__n" role="img" aria-label={S.cnLeftOf(rest, AGENTS)}><small>{S.cnLeft}</small><span className="score__d" key={rest}>{rest}</span></span>;
-  const chip = !over && <span className={cls('chip chip--solid-b turn', dd.sudden && 'is-sudden')}><b>{dd.sudden ? S.cnSudden
+  const chip = !over && <span className={cls('chip chip--solid-b turn', dd.sudden && 'is-sudden')}><b>{dd.sudden && (guessing || dd.guess.length > 1) ? S.cnSudden
     : d.phase === 'clue' ? (composing ? S.cnRole.captain : S.cnGivesBy(giver?.name ?? '')) : guessing ? S.cnRole.guesser : S.cnGuessesBy(mateGuess?.name ?? '')}</b>
     {d.deadline !== null && <Countdown deadline={d.deadline} skew={c.skew} />}</span>;
 
@@ -260,7 +261,7 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
   const msg = <p className={`m-clue__msg${cmpBad ? ' is-bad' : ''}`} role="status">{cmpMsg}</p>;
   const said1 = clue && <><span className="clue__word" style={{ '--len': [...clue.word].length } as CSSProperties}>{clue.word}</span>
     <span className="clue__n" role="img" aria-label={S.cnWords(Number(clue.number))}>{num(clue.number)}</span></>;
-  const last = dd.sudden && <span className="duo-last">{(['a', 'b'] as Team[]).map((t) => { const m = whom(idOf(t)); return m && <Av key={t} m={m} />; })}<b>{S.cnSudden}</b></span>;
+  const last = dd.sudden && <span className="duo-last">{dd.guess.map((t) => { const m = whom(idOf(t)); return m && <Av key={t} m={m} />; })}<b>{S.cnSudden}</b></span>;
   const tab = <>{last || (clue ? <>{phone && from(false)}{said1}{!phone && <Sim w={clue.similar} />}{!phone && from(false)}{lack}</> : from(true))}</>;
   const sendBtn = <button className={`btn btn--primary${!similar ? ' is-send' : ''}`} type="button" disabled={!ready} onClick={sendClue}>{!similar && <i className="i i-send" />}{similar ? S.cnSendAnyway : S.cnSend}</button>;
   const acts = composing ? sendBtn : guessing && <>
@@ -307,7 +308,7 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
         <div className={mineSaid.length ? 'history' : 'history is-empty'}>
           <ol aria-label={S.cnClues}>{mineSaid.map((p) => (
             <li key={p.i} className={spot === p.i ? 'is-spot' : undefined}>{spotBtn(p, 'history__c')}
-              {p.cards.length > 0 && <span className="words">{p.cards.map((x, k) => <span key={k} className={`w is-${x.key}`}>{v.board[x.card].word}</span>)}</span>}</li>
+              {p.cards.some((x) => !x.late) && <span className="words">{p.cards.filter((x) => !x.late).map((x, k) => <span key={k} className={`w is-${x.key}`}>{v.board[x.card].word}</span>)}</span>}</li>
           ))}</ol>
         </div>
       </aside>

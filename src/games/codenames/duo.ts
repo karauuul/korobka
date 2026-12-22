@@ -47,8 +47,10 @@ export function guess(s: State, by: PlayerId, side: Team, card: number): Pick<Ov
     pass(s);
     return null;
   }
-  Object.assign(tile, { by, key, clue: s.clues.length - 1 });
-  if (key === 'b') return found(s) === AGENTS ? { winner: 'b', reason: 'all' } : null;
+  Object.assign(tile, { by, key, clue: d.sudden ? null : s.clues.length - 1 });   // без помилок підказки вже немає
+  if (key === 'b' && found(s) < AGENTS) return null;
+  if (!d.sudden) d.turns--;   // партія скінчилась посеред ходу: його теж витрачено
+  if (key === 'b') return { winner: 'b', reason: 'all' };
   return { winner: null, reason: key === 'x' ? 'black' : 'miss' };
 }
 

@@ -176,7 +176,7 @@ test('чорна за ключем того, хто підказав: прогр
   assert.equal(g.s.phase, 'guess');
   const card = judged(g, 'x', 'b');
   reveal(g, card);
-  assert.deepEqual([g.s.phase, g.s.over!.winner, g.s.over!.reason, g.s.board[card].key], ['over', null, 'black', 'x']);
+  assert.deepEqual([g.s.phase, g.s.over!.winner, g.s.over!.reason, g.s.board[card].key, g.s.duo!.turns], ['over', null, 'black', 'x', TURNS - 1]);
   assert.deepEqual(result(g.s), { players: ['p', 'q'], winners: [], reason: 'black' });
   // після кінця обидва ключі відкриті всім
   assert.deepEqual(codenames.view(g.s, null).duo!.keys, g.s.duo!.keys);
@@ -232,7 +232,7 @@ test('знайшли всіх п’ятнадцятьох за підказка�
     for (const [i, k] of g.s.duo!.keys[g.s.team].entries()) if (k === 'b' && g.s.board[i].by === null) reveal(g, i);
     if (g.s.phase === 'guess') ok(g, guesser(g), { type: 'endTurn', turn: g.s.turn });
   }
-  assert.deepEqual([g.s.phase, g.s.over!.winner, g.s.duo!.turns], ['over', 'b', TURNS - 1]);
+  assert.deepEqual([g.s.phase, g.s.over!.winner, g.s.duo!.turns], ['over', 'b', TURNS - 2], 'хід, що закінчив партію, теж витрачено: дві підказки, два ходи');
 });
 
 test('таємниця: знімок гравця й глядача не залежить від ключа партнера', () => {
@@ -259,7 +259,7 @@ test('хто прийшов посеред партії, дивиться; хт�
   const g = start();
   g.members.push('w');
   join(g.s, 'w', ctxOf(g));
-  assert.equal(g.s.seats.w, null);
+  assert.ok(!g.s.seats.w);
   no(g, 'p', { type: 'setRole', player: 'w', team: 'a', role: 'captain' }, 'PHASE');
   no(g, 'w', { type: 'seat', team: 'a', role: 'guesser' }, 'PHASE');
   leave(g.s, 'w', ctxOf(g));
@@ -271,12 +271,43 @@ test('хто прийшов посеред партії, дивиться; хт�
   assert.equal(g.s.seats.q, undefined);
   g.members = ['p', 'w'];
   join(g.s, 'w', ctxOf(g));            // на підсумки теж лише дивитись
-  assert.equal(g.s.seats.w, null);
+  assert.ok(!g.s.seats.w);
   ok(g, 'p', { type: 'rematch' });     // сам за столом: лобі, і новий сідає
   assert.deepEqual([g.s.phase, g.s.duo], ['setup', null]);
-  ok(g, 'w', { type: 'seat', team: 'b', role: 'guesser' });
+  assert.ok(g.s.seats.w);
   ok(g, 'p', { type: 'start' });
   assert.equal(g.s.duo!.turns, TURNS);
+});
+
+test('«До кімнати»: хто зайшов посеред партії двох, сідає за стіл; хто сам обрав дивитися, лишається глядачем', () => {
+  const g = lobby(['p', 'q', 'z']);
+  ok(g, 'z', { type: 'seat', team: null });
+  ok(g, 'p', { type: 'start' });
+  for (const id of ['w', 'v', 'off']) { g.members.push(id); join(g.s, id, ctxOf(g)); }
+  join(g.s, 'w', ctxOf(g));            // перепідключення
+  g.offline.add('off');
+  ok(g, 'p', { type: 'endGame' });
+  ok(g, 'p', { type: 'rematch' });     // двоє грають далі, решта дивиться
+  assert.ok(g.s.duo && !g.s.seats.w);
+  ok(g, 'p', { type: 'endGame' });
+  ok(g, 'p', { type: 'toSetup' });
+  assert.deepEqual([g.s.seats.z, g.s.seats.off], [null, undefined]);
+  assert.deepEqual(blockers(g.s.seats), [], 'четверо за столом: звичайна партія');
+  ok(g, 'p', { type: 'start' });
+  assert.equal(g.s.duo, null);
+  assert.equal(new Set(g.s.order).size, g.s.order.length);
+  g.offline.clear();
+  join(g.s, 'off', ctxOf(g));
+  assert.equal(g.s.seats.off?.role, 'guesser');
+});
+
+test('без права на помилку відкриває один: пігулка й «Зараз» називають його, підказка до цих спроб не стосується', () => {
+  const g = spent(), a = at(g, 'a'), b = at(g, 'b'), name = (id: string) => id;
+  for (const [i, k] of g.s.duo!.keys.b.entries()) if (k === 'b' && g.s.board[i].by === null) reveal(g, i, a);
+  const text = (p: string | null) => guide.now!(codenames.view(g.s, p), p ?? 'w')!.text;
+  assert.deepEqual(status(codenames.view(g.s, null), name), { text: `Відгадує ${b}`, tone: 'b' });
+  assert.equal(new Set([text(a), text(b), text(null)]).size, 3);
+  assert.ok(g.s.board.every((t) => t.clue === null));
 });
 
 test('«Ще раз»: нові слова й ключі, першим підказує інший; від великого столу двоє повертаються в лобі', () => {

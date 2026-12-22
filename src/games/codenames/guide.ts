@@ -10,7 +10,9 @@ const TEAM_OF: Record<Team, string> = { a: 'помаранчевих', b: 'си�
 function nowDuo(v: View, me: string): GuideNow {
   const side = v.seats[me]?.team, clue = v.phase === 'guess' ? v.clues.at(-1) : undefined, said = clue ? `Підказка ${clue.word} · ${clue.number === 'inf' ? '∞' : clue.number}. ` : '';
   const left = `Ходів лишилось: ${v.duo!.turns}.`;
-  if (v.duo!.sudden) return { head: 'Без помилок', text: 'Ходи скінчились, підказок більше немає. Відкривати може кожен за ключем партнера. Перше ж не синє слово: поразка.', faq: ['duo-end', 'duo', 'duo-neutral'] };
+  const opens = v.duo!.guess.length > 1 ? 'Відкривати може кожен за ключем партнера.' : !side ? 'Відкриває лише один: у ключі другого синіх слів не лишилось, а судить ключ партнера.'
+    : v.duo!.guess.includes(side) ? 'Відкриваєш лише ти, за ключем партнера: у твоєму синіх слів не лишилось.' : 'Відкриває лише партнер, за твоїм ключем: у його ключі синіх слів не лишилось.';
+  if (v.duo!.sudden) return { head: 'Без помилок', text: `Ходи скінчились, підказок більше немає. ${opens} Перше ж не синє слово: поразка.`, faq: ['duo-end', 'duo', 'duo-neutral'] };
   if (!side) return { head: v.phase === 'clue' ? 'Чекаємо підказку' : 'Відгадують', text: `${said}${left}`, faq: ['duo', 'duo-neutral', 'duo-end'] };
   if (v.phase === 'clue') {
     return side === v.team
