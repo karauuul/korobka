@@ -205,11 +205,11 @@ test('меню гравця й меню корони: поповер від мі
       const d = el.getBoundingClientRect(), o = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat);
       return { top: d.top, bottom: d.bottom, cx: d.left + d.width / 2, ox: d.left + o[0], oy: d.top + o[1], h: innerHeight };
     });
-    const av = (await olya.locator('.av').boundingBox())!, src = (await olya.boundingBox())!;
     let g = await geo();
-    expect(g.top).toBeCloseTo(src.y + src.height + 8, 0);
-    expect(g.ox).toBeCloseTo(av.x + av.width / 2, 0);
-    expect(g.oy).toBeCloseTo(av.y + av.height / 2, 0);
+    await expect.poll(async () => { const src = (await olya.boundingBox())!; return Math.abs(g.top - src.y - src.height - 8); }, 'меню під місцем').toBeLessThanOrEqual(1);   // меню стає на цілий піксель (ui.tsx), а місце буває між ними й ще відпружинює
+    const av = (await olya.locator('.av').boundingBox())!;
+    expect(Math.abs(g.ox - av.x - av.width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.oy - av.y - av.height / 2)).toBeLessThanOrEqual(1);
     // дії гри щодо гравця й дії кімнати в одному меню
     await expect(pm.locator('.pm__act')).toContainText([S.crown, S.kick]);
     await expect(pm.getByRole('button', { name: /^До (синіх|помаранчевих)$/ })).toHaveCount(1);
