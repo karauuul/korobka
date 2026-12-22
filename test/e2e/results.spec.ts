@@ -30,6 +30,11 @@ const faults = (page: Page) => page.evaluate(() => {
     const parts = [...li.querySelectorAll('.res__n, .res__word, .res__end')].filter((e) => e.getClientRects().length && getComputedStyle(e).clipPath === 'none').map(box);
     if (parts.some((b, i) => i > 0 && b.top < parts[i - 1].bottom - 3)) bad.push(`рядки плити «${li.textContent}»`);
   }
+  // ручка на всю ширину не лежить на плитках ігор і наліпках: тап по них не згортає аркуш
+  for (const e of all('.res__game, .res__cta .btn, .rail--c > .rail__e')) {
+    const b = box(e), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 4);
+    if (h?.closest('.res__handle')) bad.push(`під ручкою ${e.className} «${e.getAttribute('aria-label') ?? e.textContent}»`);
+  }
   const body = res.querySelector('.res__body')!;
   if (getComputedStyle(body).display !== 'contents' && body.scrollHeight > body.clientHeight + 1) bad.push(`прокрутка ${body.scrollHeight - body.clientHeight}`);
   if (document.documentElement.scrollWidth > innerWidth) bad.push('сторінка вшир');

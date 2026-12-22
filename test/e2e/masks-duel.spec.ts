@@ -104,7 +104,7 @@ test('Бал масок: «Полонез» після дуелі везе ві�
 
     await duel('moth');
     await Promise.all(all.slice(0, 2).map(async (p) => {
-      await expect(p.page.locator('.mk-stamp')).toHaveCount(3);
+      await p.page.waitForFunction(() => document.querySelectorAll('.mk-stamp').length === 3);   // щокадру: печатки стоять 0,7 с, а expect питає раз на секунду
       await expect(p.page.locator('.mk-stamp')).toHaveCount(0, { timeout: 8000 });   // полонез почався: печатки лишаються в минулому ході
       const f = await faces(p);
       expect(f).toHaveLength(3);

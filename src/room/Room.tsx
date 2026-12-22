@@ -125,7 +125,7 @@ export function App() {
   useWakeLock(!!session && (session.view as { phase?: unknown }).phase !== 'setup');   // екран не гасне лише під час партії
   useTurnSignal(session?.id ?? null, session ? turnOf(session.game, session.view) : null);
   // хід настав, поки людина читає правила: «Твій хід» у шапці шторки (тап закриває)
-  const mineNow = !!session && !!turnOf(session.game, session.view)?.mine;
+  const mineNow = useShown(!!session && !!turnOf(session.game, session.view)?.mine);
   useEffect(() => rulesTurn(mineNow), [mineNow]);
   // Кімната ↔ гра: кнопка, що мала фокус, зникла разом з екраном, тож фокус іде на заголовок нового (spec 4.10), а не на body.
   // Підсумки, що відкрились модально, тримають свій фокус; перший лінивий чанк гри може не встигнути, тоді фокус лишається, як був

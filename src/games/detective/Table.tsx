@@ -103,13 +103,15 @@ export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (li
 
   const cur = current(v);
   // рядок статусу: коротко, без пояснень. Вирок і нового ведучого скрінрідер чує одним рядком
-  const say = (() => {
-    if (v.phase === 'over') return v.over?.reason === 'few' ? S.dcOverFew : S.dcResults;
-    if (v.phase === 'word') return [recap && (recap.caught ? S.dcCaught(name(recap.conspirator)) : S.dcMissed(name(recap.conspirator))), myTurn ? S.dcYourWord : S.dcSeeks(name(v.ap))].filter(Boolean).join('. ');
+  const verdict = recap && (recap.caught ? S.dcCaught(name(recap.conspirator)) : S.dcMissed(name(recap.conspirator)));
+  const now = (() => {
+    if (v.phase === 'over') return late && verdict ? verdict : v.over?.reason === 'few' ? S.dcOverFew : S.dcResults;
+    if (v.phase === 'word') return [verdict, myTurn ? S.dcYourWord : S.dcSeeks(name(v.ap))].filter(Boolean).join('. ');
     if (v.phase === 'play') return myTurn ? S.dcYourTurn : S.dcPlays(name(cur));
     if (v.phase === 'discuss') return `${S.dcWord}: ${upper(v.word ?? '')}. ${S.dcExplains(name(cur))}`;
     return voting && !v.voted.includes(me) ? S.dcWhom : `${S.dcVoting} · ${S.dcVotedN(v.voted.length, v.voters.length)}`;
   })();
+  const say = useHeld(now, votes || beat?.[0] === 't', live);   // слово й вирок не раніше за картки
   const away = cur && cur !== me && who(cur) && !who(cur)!.online ? S.dcAway : '';
   // те саме видимо: підпис, нік і фішка того, на кого дивляться
   const line: Line = v.phase === 'play' ? (myTurn ? { text: S.dcYourTurn } : { text: verb(S.dcPlays), m: who(cur), sub: away })

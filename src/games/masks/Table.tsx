@@ -81,7 +81,7 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
   const revN = v.reveal ? lastOf(v, 'reveal') : 0, shown = v.reveal?.shown ?? [], k = shown.length;
   const duel = useDuel(revN, k, news(revN));
   const h = useHeld(v, duel.held, sock), last = h.phase === 'over' && !duel.out;   // last: остання мить, усі маски лицем, далі підсумки
-  useCueHold(duel.held);
+  useCueHold(duel.out);   // стук «твій хід» і шапка після того, як картки пішли на місця: разом зі штампом один заглушив би другий
   const ending = useEnding(last);   // стежить стіл, що живе всю партію: підсумки монтуються вже з over і переходу не побачили б
 
   const stage = useRef<HTMLDivElement>(null), dial = useRef<HTMLDivElement>(null), pot = useRef<HTMLSpanElement>(null);
@@ -103,10 +103,18 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
   const [mode, setMode] = useState<Mode>(null);
   const [target, setTarget] = useState<Spot | null>(null);
   useEffect(() => { setMode(null); setTarget(null); }, [v.turn, v.phase]);
+  useEffect(() => {
+    if (!mode) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog:modal')) { setMode(null); setTarget(null); } };
+    addEventListener('keydown', esc);
+    return () => removeEventListener('keydown', esc);
+  }, [mode]);
   const picked = useRef<DOMRect | null>(null);   // маску віяла, яку я щойно оголосив: велика росте з неї
   const myTurn = h.phase === 'turn' && h.active === me;
   const myPower = h.phase === 'power' && h.power?.owner === me ? h.power : null;
   const choosing: 'spot' | 'player' | null = duel.out ? null : myTurn && mode === 'swap' ? 'spot' : myPower && !(myPower.need === 'guess' && target) ? (myPower.need === 'spot' ? 'spot' : 'player') : null;
+  // кнопка, з якої почали вибір, зникла: клавіатура стає на першу ціль, а не на початок сторінки
+  useEffect(() => { if (choosing && document.activeElement === document.body) stage.current!.querySelector<HTMLElement>('.mk-pick')?.focus({ preventScroll: true }); }, [choosing]);
   const choose = (x: Spot, el: HTMLElement) => {
     if (myTurn) return holdDown(el, act({ type: 'under', turn: v.turn, target: x }));
     if (!myPower) return;
