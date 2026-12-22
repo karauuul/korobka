@@ -6,7 +6,7 @@
 /* притиснуте до країв екрана не меншає разом з героєм */
 .ly:is(.top,.left,.right){--su:var(--u)}
 .ly.top svg{top:calc(-560*var(--su));bottom:auto}
-.ly:is(.left,.right) svg{top:calc(-600*var(--su));bottom:auto;left:0;margin-left:calc(-780*var(--su))}
+.ly:is(.left,.right) svg{top:calc(-600*var(--su));bottom:auto;left:0;margin-left:calc(-780*var(--su));transform-origin:calc(780*var(--su)) 0;scale:.3 1}   /* куліса не заходить під лого */
 .ly.right{scale:-1 1}
 .disc{transform:translate(calc(720px + var(--hx)*1px),426px);transition:transform .7s var(--ease-out)}
 .tw:nth-child(4n+1){animation:tw 4s steps(3) infinite}
