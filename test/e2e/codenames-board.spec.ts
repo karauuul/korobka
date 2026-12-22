@@ -427,11 +427,11 @@ const scores = (page: Page) => page.evaluate(() => (['a', 'b'] as const).map((t)
   const panel = document.querySelector(`main .team--${t}`)!;
   return panel.querySelector('.score__d')!.textContent;
 }));
-const fixture = async (browser: Browser, width: number, height: number) => {
+const fixture = async (browser: Browser, width: number, height: number, f = 'guess') => {
   const phone = width < 768;
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
   const page = await ctx.newPage();
-  await page.goto(`${base}/src/games/codenames/fixture.html?f=guess`);
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
   await page.waitForSelector('.tile');
   return { ctx, page };
 };
@@ -515,7 +515,7 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       return new Promise<unknown>((ok) => requestAnimationFrame(function first() {
         const ts = [...document.querySelectorAll('.tile:is(.k-a,.k-b,.k-n,.k-x)')];   // на фікстурі є й відкриті, у справжній роздачі їх нема
         if (!ts.length) return requestAnimationFrame(first);   // React ще не поставив поле
-        ok({ faces: new Set(ts.map((t) => getComputedStyle(t, '::after').backgroundColor)).size, words: ts.filter((t) => getComputedStyle(t.querySelector('.tile__w')!).visibility !== 'hidden').length, label: ts[0].getAttribute('aria-label') });
+        ok({ faces: new Set(ts.map((t) => getComputedStyle(t, '::after').backgroundColor)).size, words: ts.filter((t) => t.querySelector('.tile__w')!.checkVisibility({ visibilityProperty: true })).length, label: ts[0].getAttribute('aria-label') });
       }));
     });
     expect(at).toMatchObject({ faces: 1, words: 0 });
@@ -791,7 +791,7 @@ const tableau = (skip: number) => {
   return {
     phase: document.querySelector<HTMLElement>('main')!.dataset.phase, chip: document.querySelector('main .turn')?.textContent, res: !!document.querySelector('.res'),
     strip: [strip.className, strip.textContent, box(strip)], buttons: [...document.querySelectorAll(':is(.foot,.cn-acts) button')].map((b) => [b.textContent, b.classList.contains('is-off'), box(b)]),
-    teams: [...document.querySelectorAll('main .team')].map((t) => [t.className, t.querySelector('.score__d')!.textContent]), board: box(document.querySelector('.cn-board')),
+    teams: [...document.querySelectorAll('main .team')].map((t) => [t.className, t.querySelector('.score__d')?.textContent ?? '']), board: box(document.querySelector('.cn-board')),
     tiles: [...document.querySelectorAll<HTMLElement>('.cn-board .tile')].flatMap((t, i) => (i === skip ? [] : [[t.className.replace(' is-last', ''), t.getAttribute('aria-label'), box(t), getComputedStyle(t).color, getComputedStyle(t, '::after').backgroundColor]])),
   };
 };
@@ -831,6 +831,64 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       }
       await ctx.close();
     }
+  });
+}
+
+
+// Удвох те саме, і ще суворіше: в обох свій ключ, тож з-під однакового лиця стіл відповідає агентом, нейтральною, чорною чи останнім
+// агентом. До ребра однакове геть усе, і сама плитка: класи тут уже різні, тож дивимось на те, що видно (piece). Рахунок, ходи,
+// мітки й кнопки чекають посадки, спільної для всіх
+const piece = (i: number) => {
+  const t = document.querySelectorAll<HTMLElement>('.cn-board .tile')[i], css = (e: Element, p: string | null, ks: string[]) => { const s = getComputedStyle(e, p) as unknown as Record<string, string>; return ks.map((k) => s[k]).join('|'); };
+  return [css(t, null, ['color', 'padding', 'opacity', 'outlineColor', 'outlineStyle']), css(t, '::after', ['backgroundColor', 'inset', 'boxShadow', 'outlineColor']), css(t, '::before', ['display', 'opacity', 'inset']), t.getAttribute('aria-label')!.replace(/^[^,]*/, ''),
+    [...t.querySelectorAll('.k-mark')].filter((m) => getComputedStyle(m).opacity !== '0').map((m) => [m.className, css(m, null, ['color', 'left', 'top'])]), t.querySelectorAll('.av,.tile__pin,.duo-by').length,
+    t.getAnimations({ subtree: true }).map((a) => [(a as CSSAnimation).animationName ?? '', a.effect!.getComputedTiming().duration]).sort()];
+};
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`удвох замах однаковий: агент, нейтральна, чорна, остання ${width}x${height}`, async ({ browser }) => {
+    // own: чим плитка є в моєму ключі. Лице до ребра міняється від нього, а від відповіді столу (k) ні
+    const airs: Record<string, unknown[]> = { n: [], b: [], x: [] };
+    for (const [own, k, f] of [['n', 'b', 'duo-guess'], ['n', 'n', 'duo-guess'], ['n', 'x', 'duo-guess'], ['n', 'b', 'duo-last'], ['b', 'b', 'duo-guess'], ['b', 'n', 'duo-guess'], ['b', 'x', 'duo-guess'], ['x', 'b', 'duo-guess'], ['x', 'n', 'duo-guess'], ['x', 'x', 'duo-guess']] as const) {
+      const { ctx, page } = await fixture(browser, width, height, f);
+      await page.evaluate(() => document.fonts.ready);
+      const card = await page.evaluate(([k, own]) => (window as unknown as { duoCard: (k: string, own: string) => number }).duoCard(k, own), [k, own]);
+      expect(card).toBeGreaterThanOrEqual(0);
+      await page.locator(`.tile[data-i="${card}"]`).click();
+      await expect(page.locator(`.tile[data-i="${card}"]`)).toHaveClass(/\bis-mine\b/);
+      await page.waitForTimeout(450);
+      const r = await page.evaluate(async ([card, look, piece]) => {
+        const all = new Function(`return ${look}`)() as (i: number) => Record<string, unknown>, one = new Function(`return ${piece}`)() as (i: number) => unknown;
+        const pips = () => [document.querySelectorAll('.duo-pips .is-on').length, document.querySelector('.score__d')!.textContent, document.querySelectorAll('.duo-no').length, !!document.querySelector('.res')];
+        const before = [all(card), pips()];
+        (document.querySelector('.cn-rev') as HTMLElement).click();
+        // годинник анімацій, а не стіна: завмерли на 200 мс замаху (ребро на 278)
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const held = document.querySelector('.cn-board')!.getAnimations({ subtree: true });
+        for (const a of held) { a.pause(); a.currentTime = 200; }
+        await new Promise((r) => setTimeout(r, 200));   // кнопка відтиснулась
+        const mid = [all(card), pips()], air = one(card);
+        for (const a of held) a.play();
+        return { before, mid, air };
+      }, [card, tableau.toString(), piece.toString()] as const);
+      expect(r.mid, `${f} ${own} ${k}`).toEqual(r.before);
+      airs[own].push(r.air);
+      if (own === 'n' && k === 'n') {
+        // нейтральна лежить відкритою, далі закривається з фішкою того, хто пробував; хід передано вже з посадкою
+        await expect(page.locator(`.tile[data-i="${card}"].is-n`)).toBeVisible();
+        await expect(page.locator(`.tile[data-i="${card}"] .duo-no .av`)).toHaveCount(1);
+        await expect(page.locator('.duo-pips .is-on')).toHaveCount(5);
+      }
+      if (f === 'duo-last') {
+        // перемога: п’ятнадцять плиток кольорами двох, кожна зі знаком того, хто її знайшов; рух нічого по собі не лишає
+        await expect(page.locator('dialog.res[open]')).toBeVisible();
+        await expect(page.locator('.cn-board .tile.is-by .duo-by')).toHaveCount(15);
+        await expect(page.locator('.cn-board .tile[data-plain]')).toHaveCount(0);
+        expect(new Set(await page.$$eval('.tile.is-by', (ts) => ts.map((t) => getComputedStyle(t, '::after').backgroundColor))).size).toBe(2);
+      }
+      await ctx.close();
+    }
+    for (const own in airs) for (const a of airs[own]) expect(a, own).toEqual(airs[own][0]);
+    expect(airs.b[0]).not.toEqual(airs.n[0]);   // порівнюємо справді видне: свій агент і до ребра синій
   });
 }
 

@@ -2,6 +2,9 @@
    Каркас один на лобі й гру: рейка Помаранчевих · поле · рейка Синіх; у лобі поле лежить, у грі стоїть.
    Файл вантажиться разом з грою й лишається після неї, тож спільні класи каркаса (.app, .dock) зачіпаємо лише через свої. */
 
+/* виміри телефона (table.ts useRow) читає лише сам елемент: не успадковуються, тож запис не перераховує стилі всього дерева */
+@property --cn-dock{syntax:'*';inherits:false}
+@property --row-fit{syntax:'*';inherits:false}
 /* стіл гри: синя плита Кодових імен (GAMES.codenames.paint, плита на головній), віконце й плитки мовою прев’ю (home.css .well, .w) */
 :root{--cn-pl:#2a43c4;--cn-pl-e:#15206b;--cn-well:#16247a;--cn-cl:#1d2d8f;--cn-cl-e:#0e1650;--cn-cl-mine:#2b3fb4;--cn-cream:#f3f1ec;--cn-cream-e:#9d968a;
   --cn-op-a:#ff6b3d;--cn-op-a-t:#1c0b04;--cn-op-b:#86a3ff;--cn-op-b-t:#0a1238;--cn-op-n:#e8e1d0;--cn-op-n-t:#1b1810}
@@ -209,7 +212,7 @@ li.place--free{width:auto}
 @media (min-width:768px){.app[data-game="codenames"].app--play{height:100dvh;min-height:540px}.tile{contain:size layout style}}
 /* рамка переходу поля (.cn-board__vt) ширша за плиту й на підсумках звисала нижче вікна: сторінка гортала на 60 px у порожнечу */
 @media (min-width:1280px){.app[data-game="codenames"].app--play{overflow-y:clip}}
-.cn{--rail:clamp(200px,15.5vw,224px);flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);column-gap:32px}   /* #29: на 1280 рейки 200, поле й док ширші; від 1445 як у макеті */
+.cn{--rail:clamp(200px,15.5vw,224px);flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-rows:minmax(0,1fr);column-gap:32px}   /* #29: на 1280 рейки 200, поле й док ширші; від 1445 як у макеті */
 /* «Хід синіх» стоїть у шапці по центру (над грою), а не в доці: шапка в грі компактна, док віддано підказці */
 .turn{position:absolute;z-index:2;top:28px;left:50%;translate:-50% 0;height:40px;padding:0 16px;gap:10px;font:600 15px/1 var(--font-body);pointer-events:none}
 .turn b{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -452,7 +455,15 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
    змінюється ключем, плитка важко сідає з присіданням (82%, LAND у Game.tsx 476 мс) і відскакує. Кожна фаза зі своїм easing,
    а не один ease-in-out на всі відрізки (той гальмував плитку в повітрі й на ребрі). До ребра плитка виглядає закритою: колір
    лиця, слова й грань тримають ключові кадри cn-shut (step-end), мітка масті прихована */
-.tile{--cn-flip:580ms}
+.tile{--cn-flip:580ms;--wf:var(--cn-cl);--we:var(--cn-cl-e);--wt:#fff;--wo:2px solid transparent}
+/* у кого ключ був і до відкриття (той, хто підказує, і обоє вдвох), до ребра бачить ту саму плитку: свій колір, рамку й мітку (.tile__was) */
+.tile[data-was=a]{--wf:var(--team-a);--we:var(--ta-edge);--wt:var(--on-team-a)}
+.tile[data-was=b]{--wf:var(--team-b);--we:var(--tb-edge);--wt:var(--on-team-b)}
+.tile[data-was=x]{--wf:var(--cn-black);--we:#000;--wo:2px solid rgb(243 241 236/.9)}
+.tile__was{display:contents}
+.tile[data-was=n] .tile__was{color:rgb(255 255 255/.5)}
+.tile.is-flip .tile__was .k-mark{top:var(--mi);opacity:0;animation:cn-was calc(var(--cn-flip) * .48) step-end}
+@keyframes cn-was{from{opacity:1}}
 .tile.is-flip{animation:cn-flip var(--cn-flip) linear,cn-shut-w calc(var(--cn-flip) * .48) step-end}
 .tile.is-flip::after{animation:cn-shut calc(var(--cn-flip) * .48) step-end}
 .tile.is-flip::before{display:block;opacity:0;animation:cn-shut-e calc(var(--cn-flip) * .48) step-end}   /* до ребра плитка ще стоїть на грані, далі осідає */
@@ -464,9 +475,9 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   82%{transform:perspective(600px) translateY(1px) rotateX(0) scale(1.06,.94);animation-timing-function:cubic-bezier(.22,1,.36,1)}
   100%{transform:perspective(600px) translateY(0) rotateX(0) scale(1)}
 }
-@keyframes cn-shut{from{background:var(--cn-cl);outline-color:transparent;inset:0 0 var(--th);box-shadow:inset 0 1px 0 rgb(255 255 255/.14)}}
-@keyframes cn-shut-w{from{color:#fff;padding:0 var(--tile-pad) var(--th)}}
-@keyframes cn-shut-e{from{opacity:1}}
+@keyframes cn-shut{from{background:var(--wf);outline:var(--wo);inset:0 0 var(--th);box-shadow:inset 0 1px 0 rgb(255 255 255/.14)}}
+@keyframes cn-shut-w{from{color:var(--wt);padding:0 var(--tile-pad) var(--th)}}
+@keyframes cn-shut-e{from{opacity:1;background-color:var(--we)}}
 @keyframes cn-shut-m{from{opacity:0}}
 /* очко з плитки летить до рахунку команди (лише десктоп, Game.tsx): пласка мітка кольору команди */
 .cn-fly{position:fixed;z-index:50;pointer-events:none;border-radius:6px;background:var(--tc)}
@@ -553,7 +564,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .m-log.is-empty{display:none}
 /* док: підказка й дії ходу під пальцем */
 .dock.cn-dock.is-gone{visibility:hidden}   /* підсумки: док мовчки тримає місце, поле не міняє розміру */
-.dock.cn-dock.is-out{visibility:hidden;opacity:0;transition:opacity 160ms linear 300ms,visibility 0s 460ms}   /* і гасне перед аркушем (SHEET_AT), щоб той не йшов напівпрозорим поверх слова */
+.dock.cn-dock.is-out{visibility:hidden;opacity:0;transition:opacity 160ms linear var(--out,300ms),visibility 0s calc(var(--out,300ms) + 160ms)}   /* і гасне перед аркушем (SHEET_AT), щоб той не йшов напівпрозорим поверх слова */
 .dock.cn-dock{padding:0 var(--page-pad) calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
 .cn-dock__in{display:flex;flex-direction:column;gap:12px;max-width:448px;margin:0 auto}
 .m-clue{flex:none;flex-direction:column;align-items:stretch;gap:8px;padding:8px 10px calc(8px + var(--ce))}
@@ -612,9 +623,9 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 }
 /* рядок, якому вимір у Game.tsx лишив менше за 52 px (довга підказка на низькому телефоні): фішки менші й у самому куті */
 @media (max-width:767px){
-  .cn-board.is-tight .tile{--pi:2px;--mi:3px;--ms:6px}
-  .cn-board.is-tight .marks{gap:2px}
-  .cn-board.is-tight .marks__more{font-size:9px}
+  .cn-board[data-tight] .tile{--pi:2px;--mi:3px;--ms:6px}
+  .cn-board[data-tight] .marks{gap:2px}
+  .cn-board[data-tight] .marks__more{font-size:9px}
 }
 /* поле до самої смуги: док тримає одну висоту всю партію (найвищу для своєї ролі), під полем завжди є рядок історії,
    тож між ходами поле не стрибає. Поки кнопок немає, смуга росте на їхнє місце: слово плакатом. Нижче 701 px запасу немає, там як було */
@@ -673,6 +684,9 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 @keyframes cn-wave-e{from{background-color:var(--cn-cl-e)}}
 
 /* аркуш підсумків спільний (styles/results.css); тут лише вирішальний хід Кодових імен */
+/* змонтований до свого часу (Game.tsx Early): стоїть на місці, але не видний */
+.cn-res{display:contents}
+.cn-res.is-pre{visibility:hidden}
 /* вирішальний хід: підказка → плитка в кольорі ключа → хто відкрив; серія вогником на картці переможця */
 .cn-fin{container-type:inline-size;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 12px;margin-top:-4px}
 .cn-fin__clue{--on:var(--cn-cream);display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 6px;border-radius:12px;background:var(--cn-cream);color:var(--ink);
