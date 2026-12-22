@@ -482,6 +482,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
   else if (guessing && mine !== null) marks[me] = mine;
   const was = quiet ? fr.from : v, said = quiet ? was.marks : marks, mineSaid = said[me] ?? null;   // що на кнопках: стоїть, як і весь док
   const agreed = agreedOn(was, guessers, said);
+  const tv = useMemo(() => ({ ...sv, marks: quiet ? sv.marks : marks }), [sv, quiet, mine]);   // фішки на плитках: моя стає з тапу, а не зі знімка
   // вигляд вимкненої, але без disabled: фокус клавіатури лишається на кнопці після «Відкрити» (disabled скидав його на body)
   const endOff = d.guessesMade === 0, revOff = mineSaid === null;
   const doEnd = () => !endOff && !busy && !quiet && run({ type: 'endTurn', turn: v.turn }, btn('.cn-end'));
@@ -553,8 +554,9 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
     else if (guessing) {
       const next = mine === i ? null : i;
       setPend(next);
-      // ack приходить раніше за знімок, тож чип знімає новий view (ефект вище), а ack лише відмова
-      act({ type: 'mark', card: next }).then((code) => code && setPend(undefined), () => setPend(undefined));
+      // ack приходить раніше за знімок, тож чип знімає новий view (ефект вище), а ack лише відмова; запізніла не чіпає вже наступного тапу
+      const drop = () => setPend((p) => (p === next ? undefined : p));
+      act({ type: 'mark', card: next }).then((code) => code && drop(), drop);
     }
   };
 
@@ -581,7 +583,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
     return () => ro.disconnect();
   }, [phone, over]);   // у підсумках смуги немає, «Ще раз» ставить нову
 
-  useChips(boardRef, v.marks, phone);
+  useChips(boardRef, tv.marks, phone);
 
   const [cur, setCur] = useState<number | null>(null);
   const firstShut = v.board.findIndex((t) => t.by === null);
@@ -599,14 +601,14 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
     <div className={`cn-board is-${team}${hasKeyA ? ' has-key' : ''}${sink ? ' is-sink' : ''}`} role="group" aria-label={S.cnBoard} ref={boardRef}
       style={{ '--max-em': String(v.maxEm || 1), ...(!phone && { '--max-em-d': String(maxEmD) }), ...(sink && { '--land-at': `${LAND_AT}ms` }) } as CSSProperties} onKeyDown={onBoardKey}>
       {sv.board.map((t, i) => {
-        const marks = marksOn(sv, i, me).map(who).filter((m) => m !== undefined);
+        const marks = marksOn(tv, i, me).map(who).filter((m) => m !== undefined);
         const cap = phone ? 2 : 3;   // до 3 чипів (на телефоні 2), а коли більше, останнє місце бере «+N»
         const shown = marks.length > cap ? marks.slice(0, cap - 1) : marks;
         const waving = wave.includes(i), was = fr.from.board[i]?.key;   // ключ, що я бачу й до відкриття
         const state = i === flip ? S.cnOpen : t.by !== null ? `${S.cnOpen}, ${S.cnKey[t.key ?? 'n']}` : t.key ? `${S.cnClosed}, ${S.cnKey[t.key]}` : S.cnClosed;
         return (
           // aria-disabled, а не disabled: вимкнена кнопка випадає з фокуса, і стрілки спотикались би об відкриті плитки
-          <button key={i} type="button" className={`${tileClass(sv, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}${waving ? ' is-wave' : ''}${spotted.includes(i) ? ' is-spot' : ''}`}
+          <button key={i} type="button" className={`${tileClass(tv, i, me, { mine, targets: composing ? targets : [], last, all: agreed })}${i === flip ? ' is-flip' : ''}${waving ? ' is-wave' : ''}${spotted.includes(i) ? ' is-spot' : ''}`}
             style={waving ? { '--d': Math.floor(i / 5) + (i % 5) } as CSSProperties : undefined}
             aria-disabled={t.by !== null || over || !(composing || guessing) || undefined} onClick={() => onTile(i)}
             data-i={i} tabIndex={i === stop ? 0 : -1} onFocus={() => setCur(i)}
