@@ -15,7 +15,7 @@
 /* ---------- палітра: текст на небі й світлий картон ---------- */
 :is(.is-lit,.app--invite){--t1:var(--wfg);--sun:var(--wsun);--danger:var(--wfg);--t2:color-mix(in srgb,var(--wfg) 88%,var(--sky2));--t3:color-mix(in srgb,var(--wfg) 76%,var(--sky2));--tb-t:#c6d2ff;--ta-t:#ffb394;color:var(--t1);isolation:isolate}
 :is(.app--launch,.app--invite){padding-bottom:0}
-.is-lit :is(.bar,.mbar,.ldock:has(>.ct),.dock,.who,.res__foot),.res.is-flat,.door__box,.app--invite .dock,:root:has(.is-lit) :is(dialog.glass,.chat){
+.is-lit :is(.bar,.mbar,.ldock:has(>.ct),.who,.res__foot),.app--launch .dock,.res.is-flat,.door__box,.app--invite .dock,:root:has(.is-lit) :is(dialog.glass,.chat){
   color-scheme:light;--bg:#fbecce;--s1:#fbecce;--s2:#f1dbb0;--s3:#fff6e0;--t1:#231829;--t2:#5f4a3c;--t3:#6d5648;--line:rgb(0 0 0/.12);--line-2:rgb(0 0 0/.2);--line-3:rgb(0 0 0/.34);
   --sock-bg:rgb(0 0 0/.1);--sock:inset 0 2px 0 rgb(0 0 0/.12);--danger:#a8330f;--ok:#17694a;--acc-t:#a8330f;--ta-t:#a8330f;--tb-t:#2438a0;color:var(--t1)}
 

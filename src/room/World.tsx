@@ -30,7 +30,7 @@ export function Hero({ game, cheer }: { game: GameId; cheer?: number }) {
   return <span className="hero rhero" aria-hidden="true" data-vt="" ref={ref} style={{ aspectRatio: hero.vb[2] / hero.vb[3], '--eye': ((hero.eye - hero.vb[1]) / hero.vb[3]).toFixed(3), '--vt': 'hero' } as CSSProperties} />;
 }
 
-/** Картон під доком (стоїть у ньому останнім); задня стінка це .ct--back просто перед доком, за місцями. wide: малюнок на всю ширину. */
+/** Картон під доком (стоїть у ньому останнім); задня стінка це .ct--back просто перед доком, за місцями. fixed: низ коробки за краєм екрана. */
 export function Carton({ phone, fixed = phone }: { phone: boolean; fixed?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {

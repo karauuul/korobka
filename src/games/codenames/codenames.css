@@ -747,6 +747,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 @media (max-width:767px){
   .cn-fin{gap:8px 10px;margin-top:0}
   .cn-fin__face{height:40px;padding:0 12px}
+  .cn-fin__n{display:none}   /* хід одним рядком: другий сховався б у коробці; нік каже фішка */
 }
 
 
