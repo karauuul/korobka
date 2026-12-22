@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { RoomBoot } from '../shared/protocol.ts';
 import type { Avatar } from '../shared/avatar.ts';
-import { renderRoom, roomDescription } from './boot.ts';
+import { renderRoom, roomDescription, warmAttr } from './boot.ts';
 
 const AV: Avatar = { c: 1, s: 'leaf', p: 'solid' };
 const HTML = '<head><title>коробка</title><!--og--></head><body><!--boot--></body>';
@@ -36,4 +36,16 @@ test('OG кімнати: ніки з лапками, < і & екрановані
   assert.equal(html.match(/<script/g)?.length, 1);   // лише сам boot
   // $& і $1 у ніку не розгортаються заміною
   assert.equal(meta(renderRoom(HTML, room(['$&$1']), ''), 'og:description'), '1 онлайн · $&#38;$1');
+});
+
+test('Прогрів на головній: кімната й ігри без того, що сторінка вже має, без повторів; без збірки порожньо', () => {
+  const attr = warmAttr('<script src="/assets/index.js"></script><link href="/assets/shared.js">', '<script src="/assets/room.js"></script><link href="/assets/shared.js">', {
+    entry: { main: { js: ['/assets/main.js', '/assets/shared.js'], css: ['/assets/main.css'] } },
+    games: { masks: { js: ['/assets/Game.js', '/assets/main.js'], css: ['/assets/Game.css'] } },
+  });
+  assert.deepEqual(JSON.parse(attr.match(/^ data-warm="([^"]*)"$/)![1].replaceAll('&#34;', '"')), {
+    room: ['/assets/room.js', '/assets/main.js', '/assets/main.css'], masks: ['/assets/Game.js', '/assets/Game.css'],
+  });
+  assert.equal(warmAttr('', '', { games: {} }), '');
+  assert.match(warmAttr('', '"/assets/room.js"', {}), /room\.js/);   // без preload.json сервер стартує
 });

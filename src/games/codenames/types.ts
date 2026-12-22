@@ -10,7 +10,7 @@ export type Tile = { word: string; key: Key; by: PlayerId | null; clue: number |
 export type Clue = { team: Team; word: string; number: number | 'inf'; targets: number[]; by: PlayerId; similar: string | null };
 // ended: endGame, без переможця; players: хто сидів за столом у мить кінця (той, хто прийшов на підсумки, не грав);
 // teams: їхні команди в ту мить, тож вихід із кімнати після кінця не міняє переможців
-export type Over = { winner: Team | null; reason: 'all' | 'black' | 'gift' | 'ended'; players: PlayerId[]; teams: Record<PlayerId, Team> };
+export type Over = { winner: Team | null; reason: 'all' | 'black' | 'gift' | 'ended' | 'miss'; players: PlayerId[]; teams: Record<PlayerId, Team> };
 export type LogEvent =
   | { kind: 'clue'; team: Team; word: string; number: number | 'inf' }
   | { kind: 'reveal'; card: number; by: PlayerId }
@@ -37,7 +37,10 @@ export type State = {
   // розсадку вже хтось міняв руками (сів, пересадив, перемішав): доти кожен, хто заходить у підготовку, розсаджує стіл наново,
   // як колись запуск (рівні суми перемог, підказують ті, хто за вечір ще не підказував)
   touched: boolean;
+  duo?: Duo | null;                                  // партія двох (duo.ts); null чи немає поля: звичайна
 };
+/** Партія двох: ключі обох сторін (лише сервер), нейтральні для кожної сторони (хто відкривав), ходи, що лишились, і чи вже без права на помилку. */
+export type Duo = { keys: Record<Team, Key[]>; tried: Record<Team, number[]>; turns: number; sudden: boolean };
 export const TIMERS = [0, 60, 90, 120] as const;
 export type Timer = (typeof TIMERS)[number];
 
@@ -65,7 +68,10 @@ export type View = {
   log: LogEntry[];
   words: string[];                                                   // слова компанії; список бачить кожен, панель лише той, хто керує
   timer: Timer; deadline: number | null;                             // таймер ходу в секундах (0 вимкнено) і кінець відліку фази в годиннику сервера
+  duo: DuoView | null;                                               // партія двох; board[i].key тоді лише мій ключ
 };
+/** done: чиїх агентів уже знайдено всіх; guess: хто зараз відкриває; keys: обидва ключі, лише після over. */
+export type DuoView = Omit<Duo, 'keys'> & { done: Team[]; guess: Team[]; keys: Record<Team, Key[]> | null };
 
 export type Action =
   | { type: 'seat'; team: null }

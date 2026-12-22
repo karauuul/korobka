@@ -71,9 +71,10 @@ const cnCands: Cands = (w) => {
   for (const x of ids) for (const t of ['a', 'b'] as const) out.push({ type: 'setRole', player: x, team: t, role: 'captain' });
   if (w.rng() < 0.05) for (const x of ids) out.push({ type: 'setRole', player: x, team: pick(['a', 'b'], w.rng), role: 'guesser' });
   const free = s.board.map((t, i) => (t.by === null ? i : -1)).filter((i) => i >= 0);
-  const others = free.filter((i) => s.board[i].key === s.team);
+  const others = s.duo ? [] : free.filter((i) => s.board[i].key === s.team);
   out.push({ type: 'clue', word: `слово${s.turn}`, number: 1, targets: others.slice(0, 1) });
-  for (const i of free.slice(0, 6)) out.push({ type: 'reveal', card: i, turn: s.turn }, { type: 'reveal', card: i, turn: s.turn }, { type: 'mark', card: i });
+  // удвох: плитки, нейтральні для того, хто ходить, пропускаємо, інакше кандидатів могло б не лишитись
+  for (const i of free.filter((i) => !s.duo || !s.duo.tried.a.includes(i) && !s.duo.tried.b.includes(i)).slice(0, 6)) out.push({ type: 'reveal', card: i, turn: s.turn }, { type: 'reveal', card: i, turn: s.turn }, { type: 'mark', card: i });
   out.push({ type: 'endTurn', turn: s.turn });
   return out;
 };
@@ -116,6 +117,10 @@ const cnCheck: Check = (w) => {
   for (const v of [...ids(w), null]) {
     const view = codenames.view(s, v) as CnView;
     const me = v === null ? null : s.seats[v];
+    if (s.duo && s.phase !== 'over') {
+      assert.equal(view.duo!.keys, null);
+      assert.deepEqual(view.board.map((t) => t.key), s.board.map((t, i) => (t.by !== null ? t.key : me ? s.duo!.keys[me.team][i] : null)), `ключ партнера видно ${v}`);
+    }
     if (s.phase !== 'over' && me?.role !== 'captain') for (const [i, t] of view.board.entries()) if (s.board[i].by === null) assert.equal(t.key, null, `ключ видно ${v}`);
   }
 };
@@ -166,10 +171,14 @@ const mkCheck: Check = (w) => {
 type Game = { name: string; def: Def; min: number; max: number; cands: Cands; check: Check; playing: (s: unknown) => boolean };
 const GAMES_: Game[] = [
   { name: 'codenames', def: codenames as Def, min: 4, max: 12, cands: cnCands, check: cnCheck, playing: (s) => ['clue', 'guess'].includes((s as CnState).phase) },
+  { name: 'codenames-duo', def: codenames as Def, min: 2, max: 2, cands: cnCands, check: cnCheck, playing: (s) => ['clue', 'guess'].includes((s as CnState).phase) },
   { name: 'whoami', def: whoami as Def, min: 3, max: 10, cands: whCands, check: whCheck, playing: (s) => ['write', 'play'].includes((s as WhState).phase) },
   { name: 'detective', def: detective as Def, min: 4, max: 8, cands: dcCands, check: dcCheck, playing: (s) => ['word', 'play', 'discuss', 'vote'].includes((s as DcState).phase) },
   { name: 'masks', def: masks as Def, min: 4, max: 8, cands: mkCands, check: mkCheck, playing: (s) => ['show', 'turn', 'under', 'claim', 'power'].includes((s as MkState).phase) },
 ];
+
+/** Кодові імена вдвох: один із двох не на зв’язку, другий чекає (замінити нікого, вихід лише «Завершити»). */
+const awaits = (w: World) => !!(w.s as CnState).duo && w.members.some((m) => !m.online && (w.s as CnState).seats[m.id]);
 
 /** Хтось може зробити крок, що міняє стан, крім завершення (той, хто керує, теж: його аварійні дії і є вихід із завислого ходу). */
 function canMove(g: Game, w: World): boolean {
@@ -230,7 +239,7 @@ function fuzz(g: Game, seed: number, n: number, steps: number) {
     g.check(w);
     // застрягання шукаємо, лише коли хтось є на зв’язку
     // у підготовці людей може просто бракувати: застрягання шукаємо в партії
-    if (i % 4 === 0 && g.playing(w.s) && w.members.some((m) => m.online) && !canMove(g, w)) assert.fail(`${g.name} seed ${seed}: застрягла у ${JSON.stringify((w.s as { phase: string }).phase)}\n${w.trail.slice(-20).join('\n')}`);
+    if (i % 4 === 0 && g.playing(w.s) && w.members.some((m) => m.online) && !awaits(w) && !canMove(g, w)) assert.fail(`${g.name} seed ${seed}: застрягла у ${JSON.stringify((w.s as { phase: string }).phase)}\n${w.trail.slice(-20).join('\n')}`);
   }
   return { leaves, joins, matches, played, phases };
 }

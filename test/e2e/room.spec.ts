@@ -59,13 +59,18 @@ test('кімната на двох: посилання, живий профіл�
   await expect(host.locator('.band__title')).toContainText('Кодові');
   await expect(guest.locator('.band__title')).toContainText('Кодові');
 
-  // людей бракує: і в того, хто керує, і в гостя головна дія кличе друзів, на значку скільки бракує (не вимкнена «Ще 2 гравці»)
+  // двоє вже можуть грати вдвох; третій за столом знову кличе друзів, на значку скільки бракує (не вимкнена «Ще 1 гравець»)
   await expect(guest.getByRole('button', { name: 'Почати' })).toHaveCount(0);
+  await expect(host.getByRole('button', { name: 'Почати' })).toBeEnabled();
+  const third = await (await browser.newContext()).newPage();
+  await third.goto(url);
+  await third.fill('#nick', 'Марко');
+  await third.getByRole('button', { name: 'Увійти' }).click();
   for (const p of [host, guest]) {
     await expect(p.locator('.lob-dock .btn--more')).toBeEnabled();
-    await expect(p.locator('.lob-dock .btn--more')).toHaveText('Запросити+2');
+    await expect(p.locator('.lob-dock .btn--more')).toHaveText('Запросити+1');
   }
-  // «Запросити +2» у доці копіює посилання на кімнату; у шапці поки лише код, без другої такої самої кнопки (скрін власника 06.12)
+  // «Запросити +1» у доці копіює посилання на кімнату; у шапці поки лише код, без другої такої самої кнопки (скрін власника 06.12)
   await expect(host.locator('.bar .invite .btn')).toBeHidden();
   await expect(host.locator('.bar .code-inline')).toBeVisible();
   const invite = host.locator('.lob-dock .btn--more');
@@ -84,7 +89,7 @@ test('кімната на двох: посилання, живий профіл�
   // телефон на 320: та сама кімната без горизонтального скролу
   const narrow = await (await browser.newContext({ viewport: { width: 320, height: 640 }, storageState: await host.context().storageState() })).newPage();
   await narrow.goto(url);
-  await expect(narrow.locator('main.launch .place:not(.place--free)')).toHaveCount(2);
+  await expect(narrow.locator('main.launch .place:not(.place--free)')).toHaveCount(3);
   expect(await narrow.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 

@@ -15,11 +15,11 @@ export function standings(ev: readonly Played[], members: readonly MemberView[])
 }
 
 /** Поточна серія: перемоги поспіль від останньої партії, яку людина грала. Партії без неї й партії без переможця
- *  (той, хто керує, завершив посеред гри) серію не рвуть. */
+ *  (той, хто керує, завершив посеред гри) серію не рвуть; спільна поразка (Кодові імена вдвох) рве. */
 export function streaks(ev: readonly Played[]): Record<UserId, number> {
   const out: Record<UserId, number> = {}, done = new Set<UserId>();
   for (let i = ev.length - 1; i >= 0; i--) {
-    if (!ev[i].winners.length) continue;
+    if (!ev[i].winners.length && ev[i].reason !== 'black' && ev[i].reason !== 'miss') continue;
     for (const id of ev[i].players) {
       if (done.has(id)) continue;
       if (ev[i].winners.includes(id)) out[id] = (out[id] ?? 0) + 1;

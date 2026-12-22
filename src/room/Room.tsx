@@ -4,7 +4,7 @@
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { UserId } from '../shared/protocol.ts';
-import { useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
+import { useShown, useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
 import { rulesTurn } from '../shared/rules.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
@@ -167,6 +167,7 @@ export function App() {
   const openProfile = useCallback(() => setProfile(true), []);
   const endGame = useCallback((game?: GameId) => endSession({ t: 'game.end', game }), [endSession]);
   const host = !!me && room?.hostId === me.id;
+  const over = useShown((session?.view as { phase?: unknown } | undefined)?.phase === 'over');   // шапка міняється, коли стіл уже показав кінець
   const pick = useMemo(() => (host ? (id: UserId, at: Anchor) => setMenu({ id, at }) : undefined), [host]);   // меню гравця лише в того, хто керує
 
   if (s.full) {
@@ -188,7 +189,6 @@ export function App() {
   const phase = (session.view as { phase?: unknown }).phase;
   const peeking = s.peek === session.id && phase !== 'setup';   // підготовка й так кімната: підглядати нічого
   const playing = phase !== 'setup' && !peeking;                // екран партії чи підсумків: шапка компактна
-  const over = phase === 'over';
   const picked = menu ? room.members.find((m) => m.id === menu.id) : undefined;
   // хвилини партії: від її старту (годинник сервера, зведений до клієнта); після кінця стоять на тривалості (matchEndedAt)
   // старт партії невідомий (сесія старої збірки до наступного старту) чи підсумки без кінця: без хвилин, а не число з лобі чи що росте
@@ -197,7 +197,7 @@ export function App() {
   const until = peeking && session.matchEndedAt != null ? session.matchEndedAt + s.skew : undefined;
   const live = peeking ? statusOf(session.game, session.view, room) : undefined;
   const acts = host ? hostActionsOf(session.game, session.view) : [];
-  const hasCrown = playing && acts.length > 0;
+  const hasCrown = playing && (acts.length > 0 || (host && phase === 'over' && !over));
   const connOn = s.offline || s.restarting || s.back;
   const bar = { room, me, online, inGame: playing, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile,
     crown: hasCrown ? setCrown : undefined, fresh: s.arrived, live, ret: toGame };

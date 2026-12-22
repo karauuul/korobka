@@ -181,7 +181,11 @@ export async function clean(ps: Person[]) {
 export function leak(game: GameId, view: unknown, me: string): string | null {
   if (game === 'codenames') {
     const v = view as CnView;
-    if (v.phase === 'over' || v.me?.role === 'captain') return null;
+    if (v.phase === 'over') return null;
+    // удвох ключ у кожного свій: глядач не бачить жодного, у гравця обох одразу немає (що це саме його ключ, звіряє codenames-duo.spec.ts)
+    if (v.duo?.keys) return 'обидва ключі посеред партії';
+    if (v.duo && v.clues.some((c) => c.targets !== null && c.by !== me)) return 'задумані плитки партнера';
+    if (v.me?.role === 'captain') return null;
     if (v.board.some((t) => t.by === null && t.key !== null)) return 'ключ невідкритої плитки';
     if (v.clues.some((c) => c.targets !== null && c.by !== me)) return 'задумані плитки чужої підказки';
   }

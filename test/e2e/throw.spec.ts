@@ -54,6 +54,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       await synced(w, id, people);
       for (const p of people) await expect.poll(() => anchors(p.page, ids, false), `гра ${p.name}`).toEqual(one);
       for (const p of people) {
+        await expect(p.page.locator('.flights > *')).toHaveCount(0);   // «Хто я?»: картка в польоті імені не має, після роздачі має кожна
         const t = await twins(p.page);
         expect([t.names > 0, t.twins], `імена переходу ${p.name}`).toEqual([true, []]);
       }
@@ -65,6 +66,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       for (const p of idle) {
         const page = p.page, more = page.locator('.rail--c > .rail__e');
         const stuck = page.locator(`.thr[data-to="${to}"]`), sticker = page.locator('.rail:not(.rail--c) .rail__e, .rail__w .rail__e');
+        await expect(page.locator('.rail').first()).toBeVisible();   // «Хто я?»: рейка з’являється, коли картку роздано
         await expect(stuck).toHaveCount(0);   // чужі попередні вже відпали
         for (let i = 0; i < 4; i++) {
           if (await more.count()) {

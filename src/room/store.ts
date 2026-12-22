@@ -41,6 +41,13 @@ export function screen(s: State): 'room' | 'setup' | 'play' | 'over' | null {
   return phase === 'setup' ? 'setup' : phase === 'over' ? 'over' : 'play';
 }
 
+/** Партія скінчилась відкриттям плитки (Кодові імена): вона ще летить, і екран міняє вона, а не перехід. Знімок старого екрана на мить
+ *  спинив би стіл саме перед останньою плиткою, тобто видав би кінець раніше за неї. */
+const flying = (s: State) => {
+  const ses = s.room?.session, over = (ses?.view as { over?: { reason?: string } | null } | undefined)?.over;
+  return ses?.game === 'codenames' && !!over && over.reason !== 'ended';
+};
+
 /** Нова збірка сервера: тихо перезавантажитись можна лише там, де нічого не йде (v1 3.4): кімната, тобто підготовка гри (сесія
  *  в setup є завжди, тож «без сесії» майже не буває), або прихована вкладка. Посеред партії й у підсумках чекаємо. */
 export function reloadable(room: RoomView | null, hidden: boolean): boolean {
@@ -83,7 +90,7 @@ export function set(patch: Partial<State>, still = false) {
   if (held && still && wait) return notify();
   if (held) return;
   const now = screen(state);
-  if (!still && was && now && was !== now) {
+  if (!still && was && now && was !== now && !(was === 'play' && now === 'over' && flying(state))) {
     held = true;
     // екран гри без завантаженого чанка в новому знімку мав би знак очікування, і дошка згасла б замість перельоту: чекаємо
     // чанк до CHUNK_WAIT, далі перехід (зміни за цей час ідуть тим самим рендером) або, якщо чанк ще не прийшов, без переходу

@@ -11,18 +11,17 @@
 .mk-purse{height:24px;padding:0 8px 0 5px;border-radius:var(--r-full);display:inline-flex;align-items:center;gap:5px;background:var(--s2);border:1px solid var(--line);
   font:600 13px/1 var(--font-body);color:var(--t1);white-space:nowrap}
 
-/* картка маски: 3:4, лице з малюнком над гранню */
+/* картка маски: 3:4, лице з малюнком над гранню; справжня двобічна, повертає її shared/turn.ts */
 .mk-card{--mk-bg:#2a1f45;--mk-edge:#140e24;position:relative;display:block;width:100%;aspect-ratio:3/4;border-radius:14%/10.5%;flex:none}
 .mk-card::before{content:"";position:absolute;inset:4% 0 -4%;border-radius:inherit;background:var(--mk-edge);box-shadow:var(--sh-vol)}
 .mk-card__f{position:absolute;inset:0;border-radius:inherit;overflow:hidden;display:grid;place-items:center;background:var(--mk-bg);box-shadow:inset 0 1px 0 rgb(255 255 255/.1),inset 0 0 0 1px rgb(255 255 255/.06)}
 .mk-card__f svg{width:118%;height:auto;flex:none}
+.mk-card:not(.is-face) .mk-card__f{background:#36275c}
 .mk-card:not(.is-face) .mk-card__f svg{width:100%;height:100%}
-.mk-card.is-face .mk-card__f{animation:mk-flip 380ms var(--ease-out) both}
-@keyframes mk-flip{0%{transform:perspective(600px) rotateY(90deg)}100%{transform:none}}   /* справжній оберт; назад сорочкою дзеркально (Card) */
-.mk-card.is-true{transform:translateY(-6px);transition:transform var(--d-slow) var(--ease-pop)}
-.mk-card.is-true .mk-card__f{outline:2.5px solid #ffc24a;outline-offset:2px}
-.mk-card.is-false .mk-card__f{outline:2.5px solid var(--danger);outline-offset:2px}
-.mk-card.is-false{transform:rotate(-5deg);transition:transform var(--d-slow) var(--ease-out)}
+/* велика: на лиці ще й ім’я, маска вище */
+.mk-card.is-named .mk-card__f svg{width:104%;margin-top:-22%}
+.mk-card__n{position:absolute;left:0;right:0;bottom:7.5%;text-align:center;font-family:var(--font-display);font-weight:600;line-height:1;letter-spacing:var(--ls-display);color:var(--t1);white-space:nowrap}
+.mk-card__n[data-ink]{color:var(--ink)}
 
 /* таймер: смужка тане одним рухом */
 .mk-timer{display:inline-flex;align-items:center;gap:10px;font:600 15px/1 var(--font-body);color:var(--t1)}
@@ -35,194 +34,199 @@
 .mk-dk svg{width:calc(var(--dw)*.94);height:calc(var(--dw)*.94)}
 
 /* ================= стіл ================= */
+/* Розкладку рахує plan.ts з розміру .mk-stage; сюди приходять --cw картка, --sw і --sh місце, --lh підпис, --g проміжок,
+   --rail борт, --dd циферблат, --bw оголошена маска. Рядок ходу сталої висоти, тож стіл не міняє розміру ні в якій фазі. */
 .app:has(.mk){height:100dvh;min-height:640px}
-/* overflow-x:clip: місця з минулої розкладки (поворот телефона) не розширюють сторінку до перерахунку, а мобільний масштаб не залипає */
-.mk{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px;overflow-x:clip}
-/* розміри місця зареєстровані: getComputedStyle віддає px, і розкладка в Game.tsx рахує з тих самих чисел, що й стиль */
-@property --cw{syntax:'<length>';inherits:true;initial-value:72px}
-@property --sw{syntax:'<length>';inherits:true;initial-value:108px}
-@property --sh{syntax:'<length>';inherits:true;initial-value:166px}
-/* стіл: плита (лице над гранню, як синя плита Кодових імен) з вдавленим сукном; верхній ряд місць над плитою, нижній під нею.
-   Картка лежить на сукні, підпис назовні за бортом. Картка росте з вікном: ширина й висота екрана мінус каркас (смуга, док) */
-.mk-stage{--mk-pl:#3b2a63;--mk-pl-e:#1d1433;--mk-well:#21163d;   /* та сама слива, що й плита гри на головній */
-  
-  --cw:clamp(60px,min(8.6vw,(100dvh - 560px)*.375),132px);--lh:40px;--rail:12px;--pe:8px;--rr:40px;--g:calc(var(--rail) + var(--pe) + 22px);
-  --sw:max(184px,calc(var(--cw)*1.6));--sh:calc(var(--cw)*4/3 + var(--g) + var(--lh));
-  position:relative;flex:1;min-height:0;width:min(100%,calc(var(--k,3)*max(var(--cw)*2.6,200px)),1180px);margin:0 auto}
-.mk-felt{position:absolute;inset:calc(var(--lh) + 8px + var(--pe)) 0 calc(var(--lh) + 8px);isolation:isolate;display:flex;border-radius:var(--rr);
-  padding:var(--rail) var(--rail) calc(var(--rail) + var(--pe))}
-.mk-felt::before{content:"";position:absolute;z-index:-2;inset:var(--pe) 0 0;border-radius:inherit;box-shadow:var(--sh-vol);
-  background:linear-gradient(90deg,color-mix(in oklab,var(--mk-pl-e) 62%,#000),var(--mk-pl-e) 14px,var(--mk-pl-e) calc(100% - 14px),color-mix(in oklab,var(--mk-pl-e) 62%,#000))}
-.mk-felt::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--pe);border-radius:inherit;background:var(--mk-pl);
-  box-shadow:inset 0 1px 0 rgb(255 255 255/.2),inset 0 -1px 0 rgb(0 0 0/.22)}
-.mk-well{flex:1;min-width:0;border-radius:calc(var(--rr) - var(--rail));background:var(--mk-well);box-shadow:inset 0 2px 0 rgb(0 0 0/.4),inset 0 -1px 0 rgb(255 255 255/.12);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
-.mk-felt__top{flex:none;display:flex;justify-content:center;gap:10px}   /* у потоці: на низькому екрані банер не налазить на годинник */
-.mk-clock,.mk-pot,.mk-goal{height:32px;padding:0 12px;border-radius:var(--r-full);display:inline-flex;align-items:center;gap:8px;background:rgb(0 0 0/.28);
-  font:600 15px/1 var(--font-body);color:var(--t1);white-space:nowrap}
-.mk-clock .i{--s:16px;color:var(--t2)}
-.mk-pot__g{width:22px;height:16px;flex:none;position:relative}
-.mk-pot__g::before,.mk-pot__g::after{content:"";position:absolute;left:0;width:16px;height:16px;border-radius:50%;background:#ffc24a;box-shadow:inset 0 -2px 0 rgb(0 0 0/.28),0 1px 0 rgb(0 0 0/.5)}
-.mk-pot__g::after{left:7px;top:-3px}
+.mk{flex:1;min-height:0;display:flex;flex-direction:column;gap:22px;overflow-x:clip;overflow-y:visible}
+.mk-stage{--mk-pl:#3b2a63;--mk-pl-e:#1d1433;--mk-well:#21163d;--pe:8px;--rr:44px;   /* та сама слива, що й плита гри на головній */
+  position:relative;flex:1;min-height:0}
+.mk-felt{position:absolute;inset:0;border-radius:var(--rr);background:var(--mk-pl-e);box-shadow:var(--sh-vol)}
+.mk-felt::before{content:"";position:absolute;inset:0 0 var(--pe);border-radius:inherit;background:var(--mk-pl);box-shadow:inset 0 1px 0 rgb(255 255 255/.2),inset 0 -1px 0 rgb(0 0 0/.22)}
+.mk-felt::after{content:"";position:absolute;inset:var(--rail,12px) var(--rail,12px) calc(var(--rail,12px) + var(--pe));border-radius:calc(var(--rr) - var(--rail,12px));background:var(--mk-well);
+  box-shadow:inset 0 2px 0 rgb(0 0 0/.4),inset 0 -1px 0 rgb(255 255 255/.12)}
 
-/* центр столу */
-.mk-mid{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0;max-width:80%;animation:mk-in 260ms var(--ease-out) both}
-@keyframes mk-in{from{transform:translateY(8px) scale(.96);opacity:0}}
-.mk-mid__t{display:inline-flex;align-items:center;gap:10px;font:600 var(--mk-fs,17px)/1.2 var(--font-body);color:var(--t1);white-space:nowrap}
-.mk-mid__t .av{--size:28px}
-.mk-mid__card{width:clamp(52px,calc(var(--cw)*.6),80px)}
-.mk-mid__say{display:inline-flex;align-items:center;gap:8px;font:600 var(--mk-fs,17px)/1.2 var(--font-body);white-space:nowrap;max-width:100%}
-.mk-mid__say b{overflow:hidden;text-overflow:ellipsis}
-.mk-mid__say .av{--size:26px}
-.mk-mid__say .i{--s:18px;color:var(--t2)}
-.mk-mid__yes{display:flex;gap:6px}
-.mk-mid__yes .av{--size:24px}
-.mk-mid__yes .av{animation:mk-pop 260ms var(--ease-pop) both}
-@keyframes mk-pop{from{transform:scale(.4);opacity:0}}
-.mk-mid__side{display:contents}
-.mk-mid__echo{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 4px;border-radius:var(--r-full);background:rgb(0 0 0/.28);font:600 13px/1 var(--font-body);color:var(--t2)}
-.mk-mid__echo svg{width:24px;height:24px}
-.mk-mid__echo.is-hit{color:#ffc24a}
-.mk-mid__echo.is-miss{color:var(--danger)}
-.mk-mid--under{order:-1}   /* над годинником: картки під столом лягають нижче центру */
-.mk-mid--claim .mk-mid__card{animation:mk-drop 360ms var(--ease-pop) both}
-@keyframes mk-drop{from{transform:translateY(-24px) rotate(-8deg);opacity:0}}
+/* годинник до півночі: стрілки йдуть разом із сектором, що лишився; під віялом масок ховається */
+.mk-dial{position:absolute;width:var(--dd);height:var(--dd);margin:calc(var(--dd)/-2) 0 0 calc(var(--dd)/-2);transition:opacity 160ms var(--ease-out),scale 240ms var(--ease-out)}
+.mk-dial__svg{display:block;width:100%;height:auto;overflow:visible}
+.mk-hand{transform-box:view-box;transform-origin:100px 100px;transition:transform 480ms var(--ease-pop)}
+.mk-sector{fill:#ffc24a}
+.mk-sector.is-late{fill:var(--acc)}
+.mk-stage.is-cover :is(.mk-dial,.mk-pot,.mk-big){opacity:0}
+.mk-stage.is-cover .mk-dial{scale:.9}
 
-/* місце за столом */
-.mk-spot{position:absolute;left:0;top:0;width:var(--sw);height:var(--sh);display:flex;flex-direction:column;align-items:center;gap:var(--g);padding:0;text-align:center;
-  transition:transform var(--d-slow) var(--ease-out),opacity var(--d-base) var(--ease-out);--on:var(--bg)}
-.mk-spot.is-up{flex-direction:column-reverse}
-.mk-dance{display:contents}
-.mk-spot__card{position:relative;width:var(--cw);flex:none;transition:transform 440ms var(--ease-in-out)}
-.mk-spot__card.is-under{z-index:5;transform:translate(var(--ux),var(--uy))}
-.mk-spot__card.is-under .mk-card{animation:mk-shuf-a 1.4s 460ms var(--ease-in-out) infinite}
-.mk-spot__card.is-under:not(.is-by) .mk-card{animation-name:mk-shuf-b}
+/* скарбничка: стос монет і число */
+.mk-pot{position:absolute;translate:-50% -50%;display:flex;align-items:flex-end;gap:12px;transition:opacity 160ms var(--ease-out)}
+.mk-stack{--mw:46px;--mh:20px;--st:9px;position:relative;width:calc(var(--mw) + 3px);height:calc(var(--mh) + 5px + var(--st)*3);flex:none}
+.mk-stack::before{content:"";position:absolute;left:0;bottom:0;width:var(--mw);height:var(--mh);border-radius:50%;background:rgb(0 0 0/.3);box-shadow:var(--sock)}
+.mk-stack i{position:absolute;left:calc(mod(var(--i),2)*3px);bottom:calc(var(--i)*var(--st));width:var(--mw);height:var(--mh);border-radius:50%;background:#a8761a}
+.mk-stack i::after{content:"";position:absolute;inset:-5px 0 5px;border-radius:50%;background:#ffc24a;border:2px solid #ffdc8c}
+.mk-pot__n{font:600 26px/1 var(--font-display);letter-spacing:var(--ls-display);color:#ffc24a}
+.mk-stage.is-rows .mk-pot{flex-direction:column;align-items:center;gap:6px}
+.mk-stage.is-rows .mk-stack{--mw:38px;--mh:17px;--st:7px}
+.mk-stage.is-rows .mk-pot__n{font-size:18px}
+
+/* чий хід: рамка переїжджає від місця до місця */
+.mk-ring{position:absolute;left:-6px;top:-6px;width:calc(var(--cw) + 12px);height:calc(var(--cw)*4/3*1.04 + 12px);border:3px solid var(--t1);border-radius:calc(var(--cw)*.14 + 6px);opacity:0;
+  transition:translate 380ms var(--ease-in-out),opacity 160ms var(--ease-out);pointer-events:none}
+.mk-ring.is-on{opacity:1}
+
+/* місце: гніздо, картка на ньому, підпис під нею */
+.mk-spot{position:absolute;left:0;top:0;width:var(--sw);height:var(--sh);transition:translate var(--d-slow) var(--ease-out),opacity var(--d-base) var(--ease-out);--on:var(--mk-well)}
+.mk-spot.is-out{z-index:6}
+.mk-spot::before{content:"";position:absolute;left:calc((var(--sw) - var(--cw))/2);top:0;width:var(--cw);height:calc(var(--cw)*4/3*1.04);border-radius:calc(var(--cw)*.14);background:rgb(0 0 0/.22);box-shadow:var(--sock)}
+.mk-spot__card{position:absolute;left:calc((var(--sw) - var(--cw))/2);top:0;width:var(--cw);aspect-ratio:3/4;transition:translate 340ms var(--ease-in-out),scale 340ms var(--ease-in-out),rotate 240ms var(--ease-out),opacity 160ms var(--ease-out)}
+/* під столом: обидві маски на годиннику кружляють однаково, хоч міняють їх, хоч ні */
+.mk-spot__card.is-under{animation:mk-shuf-a 1.4s 460ms var(--ease-in-out) infinite}
+.mk-spot__card.is-under:not(.is-by){animation-name:mk-shuf-b}
 @keyframes mk-shuf-a{0%,100%{transform:none}25%{transform:translate(55%,-14%) rotate(8deg)}50%{transform:translateX(110%)}75%{transform:translate(55%,12%) rotate(-6deg)}}
 @keyframes mk-shuf-b{0%,100%{transform:none}25%{transform:translate(-55%,12%) rotate(-6deg)}50%{transform:translateX(-110%)}75%{transform:translate(-55%,-14%) rotate(8deg)}}
-.mk-know{--kn:clamp(34px,calc(var(--cw)*.32),42px);position:absolute;right:-8px;bottom:-6px;width:var(--kn);height:var(--kn);border-radius:10px;background:var(--s3);border:2px solid var(--mk-well);
-  display:grid;place-items:center;overflow:hidden}
-.mk-know svg{width:88%;height:88%}
-.mk-eye{position:absolute;left:50%;top:30%;--s:28px;margin-left:-14px;color:var(--t1);animation:mk-eye 1.8s var(--ease-out) both;pointer-events:none}
+.mk-spot__card.is-pass{opacity:.5}
+.mk-spot.is-chair .mk-spot__card:not(.is-under,.is-duel){opacity:.82}
+/* вирок: справжня виростає, самозванець хилиться й осідає */
+.mk-spot__card .mk-card__f{transition:outline-color 160ms;outline:0 solid transparent}
+.mk-spot__card.is-true .mk-card__f{outline:3px solid #ffc24a;outline-offset:2px}
+.mk-spot__card.is-true>.mk-card{translate:0 -3%}
+.mk-spot__card.is-false{rotate:-6deg}
+.mk-spot__card.is-duel.is-false{rotate:-8deg}
+.mk-spot__card.is-duel>.mk-card,.mk-spot__card.is-duel>.mk-stamp{transition:scale 260ms var(--ease-pop),translate 260ms var(--ease-out)}
+.mk-spot__card.is-duel.is-true>.mk-card{scale:1.08}
+.mk-spot__card.is-duel.is-false>.mk-card{translate:0 14px;scale:.92}
+.mk-spot__card.is-duel.is-false>.mk-stamp{scale:.92}
+.mk-spot:has(>.is-true){z-index:7}
+.mk-stamp{position:absolute;left:50%;top:70%;z-index:2;margin-left:calc(var(--cw)*-.52);width:calc(var(--cw)*1.04);height:max(18px,calc(var(--cw)*.2));border-radius:max(5px,calc(var(--cw)*.055));
+  display:grid;place-items:center;font:600 max(9.5px,calc(var(--cw)*.128))/1 var(--font-body);white-space:nowrap;rotate:-7deg}
+.mk-stamp.is-true{background:#ffc24a;color:var(--ink);box-shadow:0 2px 0 rgb(0 0 0/.45)}
+.mk-stamp.is-false{background:#5c1626;color:#ffb3ab;box-shadow:0 2px 0 rgb(0 0 0/.5)}
+.mk-duel__av{position:absolute;left:50%;bottom:calc(var(--cw)*-.16);translate:-50% 0;z-index:3;--on:var(--mk-well)}
+.mk-duel__av .av{--size:calc(var(--cw)*.24);display:block}
+
+/* моя маска в кутку картки */
+.mk-know{--kn:clamp(28px,calc(var(--cw)*.42),60px);position:absolute;right:calc(var(--kn)*-.28);bottom:-5%;width:var(--kn);height:var(--kn);border-radius:26%;background:#36305c;border:2px solid var(--mk-well);display:grid;place-items:center;z-index:2}
+.mk-know svg{width:86%;height:86%}
+.mk-eye{position:absolute;left:50%;top:34%;--s:calc(var(--cw)*.36);margin-left:calc(var(--s)/-2);color:var(--t1);animation:mk-eye 1.8s var(--ease-out) both;pointer-events:none}
 @keyframes mk-eye{0%{transform:scale(.5);opacity:0}15%{transform:none;opacity:1}75%{opacity:1}100%{transform:translateY(-10px);opacity:0}}
-/* підпис за бортом: фішка, під ніком дукати (як місце в лобі) */
-.mk-spot__lab{height:var(--lh);flex:none;max-width:100%;min-width:0;display:grid;grid-template-columns:auto minmax(0,max-content);grid-template-rows:auto auto;
-  column-gap:10px;row-gap:3px;align-content:center;align-items:center;text-align:left}
-.mk-spot__lab.is-chair{display:flex;align-items:center;justify-content:center}
-.mk-spot__who{display:contents}
-.mk-spot__who .av{--size:36px;grid-row:1/3}
+
+/* підпис: фішка, нік, під ним дукати */
+.mk-spot__lab{position:absolute;left:calc((var(--sw) - var(--cw))/2);bottom:0;height:var(--lh);width:max-content;max-width:calc((var(--sw) + var(--cw))/2 - 4px);display:grid;grid-template-columns:auto minmax(0,auto);grid-template-rows:auto auto;
+  column-gap:9px;row-gap:2px;align-content:center;align-items:center;--on:var(--mk-well)}
+.mk-spot__lab .av{--size:34px;grid-row:1/3}
 .mk-spot__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px/1.2 var(--font-body);color:var(--t1)}
-.mk-spot__lab .mk-purse{justify-self:start;height:20px;padding:0 7px 0 4px;font-size:12px;gap:4px}
-.mk-spot__lab .mk-coin{--cs:12px}
-.mk-spot__chair{width:34px;height:18px;border-radius:8px 8px 4px 4px;background:var(--s3);box-shadow:var(--up)}   /* стілець видно на сукні */
-.mk-spot.is-chair .mk-spot__card{opacity:.82}
-.mk-spot.is-chair .mk-spot__card.is-under{opacity:1}   /* під столом обидві картки однаково щільні: крізь стілець не просвічує сусід */
-.mk-spot.is-away .mk-spot__who{color:var(--t3)}
-.mk-spot.is-active .mk-spot__card .mk-card__f{outline:2.5px solid var(--t1);outline-offset:3px}
-.mk-spot.is-active .mk-card.is-true .mk-card__f{outline-color:#ffc24a}
-.mk-said{position:absolute;top:-12px;left:50%;transform:translateX(-50%);z-index:6;height:24px;padding:0 9px;border-radius:var(--r-full);display:inline-flex;align-items:center;
-  background:var(--s3);border:1px solid var(--line-2);font:600 13px/1 var(--font-body);color:var(--t2);white-space:nowrap;animation:mk-pop 240ms var(--ease-pop) both}
-.mk-spot.is-up .mk-said{top:calc(var(--sh) - var(--cw)*4/3 - 12px)}
-.mk-said.is-yes{background:var(--acc);border-color:transparent;color:var(--on-acc)}
-.mk-said.is-true{background:#ffc24a;border-color:transparent;color:var(--ink)}
-.mk-said.is-false{background:var(--s3);color:var(--danger);rotate:-7deg;animation:mk-stamp 210ms var(--ease-out) backwards}   /* печатка самозванцю падає */
-@keyframes mk-stamp{from{scale:1.6;opacity:0}}
-.mk-ok{position:absolute;top:-8px;right:calc((var(--sw) - var(--cw))/2 - 10px);--s:16px;width:24px;height:24px;border-radius:50%;background:var(--ok);color:var(--ink);mask:none;
-  display:grid;place-items:center}
-.mk-ok::after{content:"";width:14px;height:14px;background:currentColor;mask:var(--i) center/contain no-repeat}
-.mk-spot.is-up .mk-ok{top:calc(var(--sh) - var(--cw)*4/3 - 8px)}
-.mk-stage.is-choosing .mk-spot:not(.is-can){opacity:.4}
-button.mk-spot{--edge:2px;--face:.mk-spot__card;cursor:pointer}
-button.mk-spot .mk-spot__card{transition:transform var(--d-fast) var(--ease-out)}
-button.mk-spot .mk-card__f{outline:2px dashed var(--line-3);outline-offset:3px}
-@media (hover:hover){button.mk-spot:hover .mk-spot__card{transform:translateY(-4px)}button.mk-spot:hover .mk-card__f{outline:2.5px solid var(--acc);outline-style:solid}}
-
-.mk-flies{position:absolute;inset:0;pointer-events:none;z-index:20}
-.mk-fly{position:absolute;left:-8px;top:-8px;--cs:16px;opacity:0}
-
-/* док: моя маска й дукати, дії ходу */
-.mk-dock{flex:none;display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
-.mk[data-phase="over"] .mk-dock{visibility:hidden}   /* під підсумками порожній док не виглядає з-за картки */
-.mk-dock__in{--on:var(--s1);width:min(100%,640px);padding:12px;border-radius:var(--r-4);background:var(--s1);border:1px solid transparent;display:flex;flex-direction:column;gap:12px}
-.mk-dock__row{display:flex;align-items:center;gap:12px;min-height:52px}
-.mk-acts:has(.rail){--rail-bg:var(--s1)}
-@media (max-width:767px){.mk-hold__p{display:none}.mk-hold:has(+.rail){padding:0 4px;gap:8px}}   /* поруч з наліпками місце лише нікові */
-.mk-acts{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-end}
-.mk-acts>.btn{--h:52px;border-radius:14px;flex:1 1 0;min-width:0;padding:0 14px}
-.mk-acts>.btn--icon{flex:none;width:52px;padding:0}
-.mk-acts>.btn--primary{font-size:18px}
-.mk-hold{flex:1;height:52px;border-radius:14px;justify-content:flex-start;padding:0 14px 0 10px}
-.mk-hold .hold__t{display:inline-flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis}
-.mk-hold .hold__t b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
-.mk-ic{width:24px;height:24px;flex:none}
-.mk-dock__t{flex:1;display:inline-flex;align-items:center;gap:10px;min-width:0;font:600 17px/1.2 var(--font-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mk-dock__t .i{--s:20px;color:var(--t2)}
-.mk-dock__t svg{width:28px;height:28px;flex:none}
-.mk-dock__power .mk-card{width:36px}
-.mk-fan{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;animation:mk-in 220ms var(--ease-out) both}
-.mk-fan__b{--face:.mk-card;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px 8px;border-radius:12px;font:600 13px/1.1 var(--font-body);color:var(--t2);min-width:0}
-.mk-fan__b .mk-card{width:48px}
-.mk-fan__b span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (hover:hover){.mk-fan__b:hover{background:var(--s3);color:var(--t1)}}
-
-/* десктоп: центр столу смугою між рядами карток: годинник, банер (картка ліворуч, текст праворуч), скарбничка */
-@media (min-width:768px){
-  .mk-stage{--mk-fs:clamp(17px,calc(var(--cw)*.16),20px)}
-  .mk-well{flex-direction:row;gap:28px}
-  .mk-felt__top{display:contents}
-  .mk-pot{order:2}
-  .mk-mid{flex-direction:row;gap:16px;max-width:none;min-width:0}
-  .mk-mid__side{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
-  .mk-mid--under{order:0;min-width:calc(var(--cw)*4.4);visibility:hidden}   /* місце для двох масок, що кружляють під столом; хто міняє, видно в доці */
-  .mk-spot__card.is-under{transform:translate(var(--ux),var(--uy)) scale(.84)}   /* смуга між рядами нижча за дві картки з кружлянням */
-}
-/* планшет стоячи (820×1180): місця навпіл над і під столом (Game.tsx TALL), картка з ширини ряду, а не 8.6vw: на 8 гравцях
-   було 70 px і напівпорожнє сукно, тепер 115. Підпис місця не ширший за свою частку ряду */
-@media (min-width:768px) and (max-width:1023px) and (orientation:portrait){
-  .mk-stage{--cw:clamp(60px,min(calc((100vw - 2 * var(--page-pad)) / var(--k,3) / 1.6),(100dvh - 560px) * .375),132px);
-    --sw:min(max(184px,calc(var(--cw) * 1.6)),calc((100vw - 2 * var(--page-pad)) / var(--k,3)))}
-}
-/* телефон: ряд над столом, стіл, ряд під столом, док під пальцем */
+.mk-spot__lab .mk-purse{justify-self:start;height:18px;padding:0;gap:5px;background:none;border:0;font-size:15px;color:#ffc24a}
+.mk-spot__lab .mk-coin{--cs:13px}
+.mk-spot.is-away .mk-spot__n{color:var(--t3)}
+/* телефон: підпис по центру місця */
+.is-rows .mk-spot__lab{left:0;width:var(--sw);max-width:none;justify-content:center}
 @media (max-width:767px){
-  .app:has(.mk){height:100dvh;min-height:0;padding-top:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));gap:8px}
+  .mk-spot__lab{column-gap:6px;row-gap:0}
+  .mk-spot__lab .av{--size:26px}
+  .mk-spot__lab .mk-purse{font-size:14px;height:16px;gap:4px}
+  .mk-spot__lab .mk-coin{--cs:11px}
+}
+.is-tight .mk-spot__lab{left:0;width:var(--sw);max-width:none;grid-template-columns:auto auto;column-gap:5px;row-gap:3px;justify-content:center}
+.is-tight .mk-spot__n{grid-area:1/1/2/3;text-align:center;justify-self:center;max-width:100%}
+.is-tight .mk-spot__lab .av{--size:20px;grid-area:2/1;justify-self:end}
+
+/* відповідь і щойно застосована сила: ярлик на верхньому краї картки */
+.mk-said{position:absolute;top:-11px;left:50%;translate:-50% 0;z-index:7;height:24px;padding:0 10px;border-radius:var(--r-full);display:inline-flex;align-items:center;gap:5px;
+  background:var(--s3);font:600 13px/1 var(--font-body);color:var(--t1);white-space:nowrap;animation:mk-pop 240ms var(--ease-pop) both}
+@keyframes mk-pop{from{transform:scale(.6)}}
+.mk-said.is-yes{background:var(--acc);color:var(--on-acc)}
+.mk-did{padding:0 10px 0 5px}
+.mk-did svg{width:20px;height:20px}
+.mk-did.is-hit{background:#ffc24a;color:var(--ink)}
+.mk-did.is-miss{color:#ffb3ab}
+.is-tight .mk-said{font-size:12px;padding:0 7px}
+.is-tight .mk-did{padding-left:4px}
+.mk-ok{position:absolute;top:-8px;left:calc((var(--sw) + var(--cw))/2 - 18px);width:26px;height:26px;border-radius:50%;background:var(--ok);color:var(--ink);mask:none;display:grid;place-items:center;
+  outline:2px solid var(--mk-well);animation:mk-pop 220ms var(--ease-pop) both}
+.mk-ok::after{content:"";width:15px;height:15px;background:currentColor;mask:var(--i) center/contain no-repeat}
+
+/* вибір цілі: кнопка поверх місця, решта притихає */
+.mk-stage.is-choosing .mk-spot:not(.is-can,.is-out){opacity:.4}
+.mk-pick{--edge:2px;--face:.mk-spot__card;position:absolute;inset:-6px -2px;z-index:8;border-radius:18px}
+.mk-spot.is-can .mk-card__f{outline:2px dashed var(--line-3);outline-offset:3px}
+@media (hover:hover){.mk-spot.is-can:hover .mk-spot__card{translate:0 -5px;transition-duration:160ms}.mk-spot.is-can:hover .mk-card__f{outline:3px solid var(--acc)}}
+
+/* оголошена маска посеред столу, поверх годинника */
+.mk-big{position:absolute;width:var(--bw);height:calc(var(--bw)*4/3);margin:calc(var(--bw)*-2/3) 0 0 calc(var(--bw)/-2);z-index:8;pointer-events:none;transition:opacity 160ms var(--ease-out)}
+.mk-big[data-at="tag"]{z-index:9}
+.mk-big__p{position:absolute;inset:0;transition:transform 340ms var(--ease-in-out),opacity 80ms 240ms linear}
+.mk-big[data-at="fall"] .mk-big__p{transition:transform 300ms var(--ease-in),opacity 80ms 220ms linear}
+.mk-big__l{position:absolute;inset:0;transition:rotate 260ms 250ms var(--ease-pop)}
+.mk-big[data-at="tag"] .mk-card__f{outline:6px solid var(--mk-well)}
+.mk-big .mk-timer{position:absolute;left:0;right:0;bottom:-30px;gap:0}
+.mk-big .mk-timer__bar{width:100%;height:14px;padding:3px;border-radius:7px;background:#150e29}
+.mk-big .mk-timer__bar i{border-radius:4px}
+.mk-big .mk-timer b{position:absolute;opacity:0}
+.mk-big__by{position:absolute;left:50%;top:0;translate:-50% -52%;--on:#2a1d4b}
+.mk-big__by .av{--size:clamp(34px,calc(var(--bw)*.24),52px);display:block}
+.mk-rival{position:absolute;top:calc(16% + var(--i)*24%);right:0;translate:52% 0}
+.mk-rival.is-left{right:auto;left:0;translate:-52% 0}
+.mk-rival .av{--size:clamp(30px,calc(var(--bw)*.21),46px);display:block}
+
+/* віяло масок посеред столу */
+.mk-fan{position:absolute;inset:0;z-index:8;pointer-events:none}
+.mk-fan__b{--face:.mk-card;pointer-events:auto;position:absolute;width:calc(var(--w) + 8px);padding:4px 4px 0;translate:-50% calc(var(--w)*-2/3 - 4px);display:flex;flex-direction:column;align-items:center;
+  gap:calc(var(--w)*.06 + 4px);font:600 clamp(12px,calc(var(--w)*.15),17px)/1.2 var(--font-body);color:var(--t1);border-radius:14px;white-space:nowrap}
+.mk-fan__b .mk-card{width:var(--w)}
+@media (hover:hover){.mk-fan__b .mk-card{transition:translate 160ms var(--ease-out)}.mk-fan__b:hover .mk-card{translate:0 -6px}}
+
+.mk-coin--fly{--cs:20px;box-shadow:inset 0 -3px 0 rgb(0 0 0/.28),inset 0 1px 0 rgb(255 255 255/.45)}
+
+/* ================= рядок ходу ================= */
+.mk-dock{--on:var(--bg);--rail-bg:var(--bg);position:relative;flex:none;height:60px;display:flex;align-items:center;gap:20px}
+.mk[data-phase="over"]:not([data-end]) .mk-dock{visibility:hidden}   /* під підсумками рядок не виглядає з-за картки */
+.mk[data-end="last"] .mk-dock{animation:mk-out 200ms linear 1500ms forwards}
+@keyframes mk-out{to{opacity:0;visibility:hidden}}
+.mk-dock .mk-err{position:absolute;left:50%;bottom:calc(100% + 12px);translate:-50% 0;z-index:12;padding:12px 16px;border-radius:12px;background:var(--s3);box-shadow:var(--sh-pop);color:var(--t1);white-space:nowrap}
+.mk-hold{flex:1 1 0;min-width:0;container-type:inline-size;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;row-gap:5px;align-content:center;align-items:center}
+.mk-hold>:is(.av-wrap,.btn,.mk-card){grid-row:1/3}
+.mk-hold .av{--size:56px}
+.mk-hold .av-wrap{--bs:20px}
+.mk-hold>.mk-card{width:42px}
+.mk-hold__n{grid-row:1/3;font-family:var(--font-display);font-weight:600;line-height:1.1;letter-spacing:var(--ls-display);white-space:nowrap;color:var(--t1);font-size:min(34px,calc((100cqi - 76px)*var(--em,.03)))}
+.mk-hold__n:has(+*){grid-row:auto;font-size:min(26px,calc((100cqi - 76px)*var(--em,.03)))}
+.mk-hold__s{display:inline-flex;align-items:center;gap:6px;font:600 15px/1.1 var(--font-body);color:var(--t2);white-space:nowrap}
+.mk-hold__s svg{width:22px;height:22px;margin:-4px 0}
+.mk-hold:not(:has(>:is(.av-wrap,.btn,.mk-card))){grid-template-columns:minmax(0,1fr)}
+.mk-acts{flex:none;display:flex;align-items:center;gap:12px}
+.mk-acts>.btn{--h:56px;border-radius:16px;min-width:168px;padding:0 22px;font-size:17px}
+.mk-acts>.btn--primary{font-size:19px;min-width:196px}
+.mk-acts>.btn .i{--s:21px}
+.mk-dock__t{flex:none;min-width:96px;text-align:right;font:600 28px/1 var(--font-display);letter-spacing:var(--ls-display);color:var(--t1)}
+
+
+@media (max-width:1100px){
+  .mk-acts{gap:8px}
+  .mk-acts>.btn{min-width:0;padding:0 18px;font-size:16px}
+  .mk-acts>.btn--primary{min-width:0;font-size:17px}
+  .mk-dock__t{font-size:24px;min-width:80px}
+}
+@media (max-width:767px){
+  .app:has(.mk){height:100dvh;min-height:0;padding:8px 4px max(8px,env(safe-area-inset-bottom));gap:8px}
+  /* кінець партії стола не стискає (results.css): згорнутий аркуш лягає на порожній рядок ходу, а дуель, що кінчає бал, його не виказує */
+  .app.app--play.is-over:has(.mk){padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .app:has(.mk)>.mbar{padding-inline:8px}
   .mk{gap:8px}
-  /* місця лежать на самій плиті: стіл на всю сцену з бортом назовні (margin), картка росте з шириною ряду й висотою екрана */
-  .mk-stage{--kb:3;--cf:.62;--sw:calc((100vw - 2 * var(--page-pad) - 20px)/var(--kb));--cw:clamp(min(67px,calc(var(--sw)*var(--cf))),calc((100dvh - 464px)*.375),min(90px,calc(var(--sw)*.8)));
-    --sh:calc(var(--cw)*4/3 + 52px);--rail:6px;--pe:6px;--rr:28px;width:calc(100% - 20px);margin:16px auto 12px}
-  .mk-stage[data-n="7"],.mk-stage[data-n="8"]{--kb:4;--cf:.7}
-  .mk-felt{inset:-16px -10px -12px}
-  .mk-spot{--on:var(--mk-well)}
-  .mk-spot__card.is-under{transform:translate(var(--ux),var(--uy)) scale(.7)}
-  .mk-well{gap:8px}
-  .mk-clock,.mk-pot{height:28px;padding:0 10px;font-size:13px}
-  .mk-mid{gap:8px}
-  .mk-mid__card{width:52px}
-  .mk-mid__say,.mk-mid__t{font-size:15px}
-  /* підпис як і був: фішка з ніком у рядок, дукати під ним */
-  .mk-spot{gap:4px}
-  .mk-spot__lab{display:contents}
-  .mk-spot__who{display:flex;align-items:center;gap:5px;max-width:100%;min-width:0;margin-top:4px}
-  .mk-spot__who .av{--size:18px;grid-row:auto}
-  .mk-spot__n{font-size:13px}
-  .mk-spot__lab .mk-purse{justify-self:auto;height:22px;padding:0 8px 0 5px;font-size:12px;gap:5px}
-  .mk-spot__chair{display:none}   /* стілець це маска без ніка */
-  .mk-know{--kn:28px;right:-8px;border-radius:8px}
-  .mk-purse{height:22px;font-size:12px}
-  .mk-purse .mk-coin{--cs:12px}
-  .mk-dock__in{padding:8px;gap:8px;border-radius:18px}
-  .mk-dock__row{gap:8px;min-height:52px}
-  .mk-acts:has(>.btn:nth-child(3))>.btn .i{display:none}
+  .mk-stage{--pe:6px;--rr:30px}
+  .mk-dock{height:60px;padding:0 10px;gap:8px}
+  .mk-hold{column-gap:10px;row-gap:3px}
+  .mk-hold .av{--size:44px}
+  .mk-hold>.btn{width:52px;--h:52px}
+  .mk-hold__n{font-size:min(26px,calc((100cqi - 58px)*var(--em,.03)))}
+  .mk-hold__n:has(+*){font-size:min(20px,calc((100cqi - 58px)*var(--em,.03)))}
+  .mk-hold__s{font-size:13px}
+  .mk-hold__s svg{width:18px;height:18px}
+  /* мої дії на весь рядок: хто ходить, каже рамка, а оголошена маска посеред столу */
+  .mk-dock.has-acts>.mk-hold{display:none}
+  .mk[data-phase="show"] .mk-dock.has-acts>.mk-hold{display:grid}
+  .mk-dock.has-acts>.mk-acts{flex:1}
   .mk-acts{gap:6px}
-  .mk-acts>.btn{padding:0 8px;font-size:15px;gap:6px}
-  .mk-acts>.btn--primary{font-size:16px}
-  .mk-acts>.btn .i{--s:18px}
-  .mk-fan{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-  .mk-fan__b{padding:4px 2px 6px;font-size:12px}
-  .mk-fan__b .mk-card{width:42px}
+  .mk-acts>.btn,.mk-acts>.btn--primary{--h:54px;flex:1 1 auto;padding:0 10px;font-size:16px;gap:6px}
+  .mk-dock[data-n="3"] .btn .i{display:none}
+  .mk-dock .mk-timer__bar{width:56px}
 }
 /* телефон боком: стіл на дві смуги місць не вміщається у 320–430 px висоти, тож сторінка гортається, а не сплющує стіл (як від 768: min-height 640) */
 @media (max-width:767px) and (max-height:600px){.app:has(.mk){height:auto;min-height:620px}}
 /* вікно нижче за стіл (телефон боком, низький ноут: min-height 620/640): сторінка гортається, дія лишається в кадрі */
-@media (max-height:660px){.mk-dock{position:sticky;bottom:0;z-index:5;padding-top:8px;background:var(--bg)}}
-@media (max-width:359px){
-  .mk-acts>.btn .i{display:none}
-}
+@media (max-height:660px){.mk-dock{position:sticky;bottom:0;z-index:12;background:var(--bg)}}
