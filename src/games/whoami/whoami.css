@@ -102,6 +102,7 @@
 .wh-got,.wh-stamp{position:absolute;z-index:6;white-space:nowrap;pointer-events:none;font-family:var(--font-display);font-weight:700;line-height:1;text-transform:uppercase;letter-spacing:.01em}
 .wh-got>span,.wh-stamp{display:flex;align-items:center;height:28px;padding:0 10px;border-radius:8px}
 .wh-got{right:10px;top:-10px;font-size:13px}
+.wh-play[data-over] .wh-seat:not(.is-asker)>.wh-got{top:auto;bottom:14px}   /* підсумки: слово вгорі картки, печатка внизу, нік і місце відкриті */
 .wh-got>span{background:var(--k);color:var(--ink);border-bottom:2px solid color-mix(in oklab,var(--k) 50%,#000)}
 .is-asker>.wh-got{right:56px;top:84px;font-size:56px}
 .is-asker>.wh-got>span{height:104px;padding:0 34px;border-radius:24px;border-bottom-width:7px}

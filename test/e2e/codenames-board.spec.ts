@@ -406,7 +406,7 @@ for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768]] as const) 
     await page.evaluate(() => document.fonts.ready);
     const r = await page.evaluate(() => {
       const box = (e: Element) => e.getBoundingClientRect(), bar = box(document.querySelector('.res')!), foot = box(document.querySelector('.res__cta')!);
-      const body = [...document.querySelectorAll('.res__top, .res__win li')].map(box);
+      const body = [...document.querySelectorAll('.res__top, .res__win li')].map(box).filter((b) => b.width);   // без переможця люди вже стоять обабіч поля, у смузі їх немає
       return {
         tiles: [...document.querySelectorAll('.cn-board .tile')].filter((t) => box(t).bottom > bar.top).length,
         out: body.filter((b) => b.top < bar.top || b.bottom > bar.bottom || b.right > foot.left).length,

@@ -82,7 +82,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
             await expect(eye.locator(`.thr[data-to="${to}"]`), 'бачать інші').toHaveCount(1);
             await page.waitForTimeout(450);   // відлуння вже прийшло, наліпка долетіла
             expect([await stuck.count(), await page.locator('.tfx__r').count()], 'відлуння свого кидка').toEqual([1, 0]);
-            expect(await covers(page, '.thr'), `${p.name}: наліпка на дошці чи полі`).toBe(false);
+            await expect.poll(() => covers(page, '.thr'), { message: `${p.name}: наліпка на дошці чи полі`, timeout: 500, intervals: [50] }).toBe(false);   // на телефоні політ через усе поле триває до 480 мс
           }
         }
         await page.waitForTimeout(500);
