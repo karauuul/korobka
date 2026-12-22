@@ -9,6 +9,8 @@
 .res__handle{position:absolute;z-index:3;inset:0 0 auto;height:44px;padding:0 20px;display:grid;place-items:center;border:0;border-radius:28px 28px 0 0;background:none;color:var(--t1);cursor:pointer}
 .res.is-folded .res__handle{height:56px;padding-top:8px}
 .res__handle:focus-visible{outline:2px solid var(--t1);outline-offset:-4px}
+/* плитки ігор і наліпки заходять під неї (телефон боком: уся верхня смуга): вони зверху, інакше тап по грі згорнув би аркуш */
+.res__next{position:relative;z-index:4}
 .res__grip{position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--line-3);transition:background-color var(--d-fast) var(--ease-out)}
 @media (hover:hover){.res__handle:hover .res__grip{background:var(--t3)}}
 .res__line{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px/1.2 var(--font-body);font-variant-numeric:tabular-nums;opacity:0;transition:opacity var(--d-base) var(--ease-out)}
@@ -23,7 +25,7 @@
 
 /* ---------- назва й факти ---------- */
 .res__top{position:relative;--rail-bg:var(--s2);order:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:44px;padding-right:52px}
-.res__top>.rail{position:absolute;right:-6px;top:0}
+.res__top>.rail{position:absolute;z-index:4;right:-6px;top:0}
 .res__top:not(:has(.rail)){padding-right:0;min-height:0}
 .res__top.is-bare{position:absolute}   /* лише заголовок для скрінрідера */
 .res__t{outline:none}
@@ -120,7 +122,7 @@
 @container plate (max-height:100px){.res__win .res__word,.res__win .res__x{display:none}.res__end{font-size:12px}}
 
 /* наліпка тому, хто сам на плакаті: кнопка на його знаку внизу праворуч, рейка виїжджає чорнилом */
-.res__body>.rail{--rail-bg:var(--ink);position:absolute;z-index:2;right:calc(var(--p) + 8px);top:calc(18px + var(--h,214px) - 60px)}
+.res__body>.rail{--rail-bg:var(--ink);position:absolute;z-index:4;right:calc(var(--p) + 8px);top:calc(18px + var(--h,214px) - 60px)}
 
 /* ---------- решта ---------- */
 /* сітка рівних колонок --rc; кегль ніка за найдовшим (--em), тож жоден не обрізаний */
