@@ -16,8 +16,9 @@ export type Shown =
   | { kind: 'live'; ap: PlayerId; others: PlayerId[]; plays: PlayView[]; recap: null }
   | { kind: 'recap'; ap: PlayerId; others: PlayerId[]; plays: PlayView[]; recap: Recap };
 
-export function shown(v: View): Shown | null {
-  if (v.phase === 'word' && v.last && !v.plays.length) {
+/** late: партія щойно скінчилась, та стіл ще показує останній вирок. */
+export function shown(v: View, late = false): Shown | null {
+  if ((v.phase === 'word' || late) && v.last && !v.plays.length) {
     const r = v.last;
     // хто пішов після вердикту, лишається на столі минулого раунду: його картки ще лежать
     const others = [...after(v.seats.includes(r.ap) ? v.seats : [r.ap, ...v.seats], r.ap)];
@@ -53,17 +54,30 @@ export function standings(v: View): { id: PlayerId; score: number; rounds: numbe
   }));
 }
 
-/** Голоси проти кожного в розіграному раунді. */
-/** Ритм вердикту (spec 6.5, «барабанний дріб»): жетони падають по одному в порядку місць, пауза, тоді штамп і звук.
- *  step: крок жетона (від 6 голосів коротший), at: мить штампа від знімка, order: хто голосував, у порядку місць. */
-export function verdictBeat(r: Recap, seats: PlayerId[]) {
-  const order = Object.keys(r.votes).filter((by) => r.votes[by]).sort((a, b) => seats.indexOf(a) - seats.indexOf(b));
-  const step = order.length >= 6 ? 220 : 320;
-  return { order, step, at: 300 + order.length * step + 600 };
-}
+/** Хто голосував, у порядку місць: так падають фішки голосів. */
+export const votersOf = (r: Recap, seats: readonly PlayerId[]) =>
+  Object.keys(r.votes).filter((by) => r.votes[by]).sort((a, b) => seats.indexOf(a) - seats.indexOf(b));
 
+/** Голоси проти кожного в розіграному раунді. */
 export function tally(r: Recap): Record<PlayerId, PlayerId[]> {
   const out: Record<PlayerId, PlayerId[]> = {};
   for (const [by, t] of Object.entries(r.votes)) if (t) (out[t] ??= []).push(by);
   return out;
+}
+
+/** Сцена скінчилась (або її й не було): усе на місці. */
+export const DONE = 99;
+export type Scene = { kind: string | null; epoch: unknown; step: number; live: boolean };
+/** Чистий крок сцени: нова kind починається з 0, лише коли попередня їй передує (runs) на тому самому сокеті й у тій самій партії і рух
+ *  увімкнено; інакше одразу кінець. live: подія сталась на очах, навіть якщо без руху (тоді звук усе одно лунає). */
+export function sceneStep(was: Scene | null, kind: string | null, epoch: unknown, runs: (prev: string | null) => boolean, still: boolean): Scene {
+  if (was && was.kind === kind && was.epoch === epoch) return was;
+  const live = !!was && was.epoch === epoch && kind !== null && runs(was.kind);
+  return { kind, epoch, live, step: live && !still ? 0 : DONE };
+}
+
+/** Рука, у якій місця не рухаються: нова картка стає туди, звідки зіграли; інша партія чи інша кількість карток: як роздали. */
+export function keepHand(old: readonly string[], hand: string[]): string[] {
+  const fresh = hand.filter((c) => !old.includes(c));
+  return old.length === hand.length ? old.map((c) => (hand.includes(c) ? c : fresh.shift()!)) : hand;
 }
