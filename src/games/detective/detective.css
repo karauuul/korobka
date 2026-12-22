@@ -5,13 +5,7 @@
   --dc-chalk:#ece5d6;--dc-chalk-e:#9d968a;--dc-dos:#25141b;--dc-dos-e:#12080c}
 
 .dc{--ce:4px;display:flex;flex-direction:column;gap:16px;min-width:0;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-.dc-sp{flex:1}
-/* док лобі телефона: «Почати» не стискається нижче свого тексту, «Запускає …» бере місце, а не ділить навпіл */
-.dc-lobby .dock__in>.btn--primary{flex:1 0 auto}
-.dc-lobby .dock__in>.hold{flex:1 1 auto}
 .dc-err{font:500 var(--fs-small)/1.3 var(--font-body);color:var(--danger)}
-.dc-h{display:flex;align-items:center;gap:8px;font:600 17px/1 var(--font-body);letter-spacing:-.01em}
-.dc-h .num{color:var(--t2);font-weight:500}
 
 /* ---------- картка: лице 2:3 над гранню; сорочка вином з паперовим обідком і бурштиновим колом ---------- */
 /* радіус у відсотках (коло на 2:3): cqi на самому контейнері не рахується від нього ж */
@@ -43,54 +37,8 @@ button.dc-card{--edge:calc(var(--ce) - 1px);--base:::before;cursor:zoom-in;paddi
   box-shadow:inset 0 1px 0 rgb(255 255 255/.16),inset 0 -1px 0 rgb(0 0 0/.22)}
 
 /* ================= лобі ================= */
-.dc-band{display:flex;flex-direction:column;gap:12px;min-width:0}
-@media (min-width:768px) and (max-width:1023px){.app:has(.dc-lobby){min-height:100dvh}.dc-lobby{flex:1}.dc-lobby .dc-dock{margin-top:auto}}
-.dc-band__t{font:600 28px/32px var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
-
-/* сорочки віялом на плиті: колода чекає на стіл */
-.dc-plate--lobby{height:188px;overflow:hidden}
-.dc-fan{position:absolute;left:50%;bottom:calc(-30px + var(--pe));width:0;height:0}
-.dc-fan .dc-card{position:absolute;left:-52px;bottom:0;width:104px;transform-origin:50% 180%;transform:rotate(calc(var(--i) * 12deg)) translateY(calc(var(--i) * var(--i) * 4px))}
-
-/* місця: картки гравців свого кольору (codenames.css .places), двома колонками на телефоні */
-.dc-places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-.dc-places>li{display:flex;min-width:0}
-.dc-places>li>.dc-place{overflow:hidden}
-.dc-place{--pe:4px;position:relative;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:8px;row-gap:4px;
-  width:100%;min-width:0;padding:8px;border-radius:var(--r-3);text-align:left;color:inherit}
-.dc-place__i{grid-row:1/3;width:14px;font:600 13px/1 var(--font-body);color:var(--t3);text-align:center}
-.dc-place .av-wrap{grid-row:1/3;--bs:16px}
-.dc-place .av{--size:40px}
-.dc-place__n{display:flex;align-items:center;gap:6px;min-width:0;font:600 15px/1.2 var(--font-body);white-space:nowrap}
-.dc-nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dc-place__s{display:flex;align-items:center;gap:4px;font:500 13px/1 var(--font-body);color:var(--t2);font-variant-numeric:tabular-nums}
-.dc-place__s .i{--s:14px}
-.dc-place__s .pill-me{margin-left:4px}
-.dc-places>li[data-c]>.dc-place{--on:var(--av);border-bottom:var(--pe) solid color-mix(in oklab,var(--av) 54%,#000);color:var(--ink);
-  background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),var(--sh-vol)}
-.dc-places>li[data-pat="dots"]>.dc-place{--pat-size:14px 14px}
-.dc-places>li[data-c] .dc-place__i{color:rgb(16 17 20/.68)}
-.dc-places>li[data-c] .dc-place__s{color:rgb(16 17 20/.66)}
-.dc-places>li[data-c] .av{--eh:0px}
-.dc-places>li[data-c] .av::before{display:none}
-.dc-places>li[data-c] .av::after{inset:0;background:var(--shape,none) center/62% 62% no-repeat;box-shadow:none}
-.dc-places>li[data-c] .av.is-me{outline:0}
-.dc-places>li[data-c] .pill-me{background:var(--ink);color:var(--t1)}
-.dc-places>li[data-me]>.dc-place{outline:2px solid var(--t1);outline-offset:3px}
-.dc-places>li[data-c]>.dc-place:has(.av.is-away){border-bottom-color:transparent;background-color:color-mix(in oklab,var(--av) 22%,#1c1c24);box-shadow:none;color:var(--t2)}
-.dc-places>li[data-c]>.dc-place:has(.av.is-away) .av::after{opacity:.55}
-.dc-place--free{background:var(--sock-bg);border-color:transparent;box-shadow:var(--sock);color:var(--t2);min-height:60px}
-.dc-place__slot{grid-row:1/3;width:40px;height:40px;border-radius:30%;background:rgb(0 0 0/.25);box-shadow:var(--sock);display:grid;place-items:center}
-.dc-place--free .dc-place__n{grid-row:1/3;display:block;white-space:normal;line-height:1.15;font-weight:500}
-button.dc-place--free{color:var(--t1);cursor:pointer}
-button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var(--dc-amb)}
-.dc-watch{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.dc .who{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:10px;max-width:220px;
-  background:var(--s2);border:1px solid var(--line);font:600 15px/1 var(--font-body);color:var(--t1)}
-.dc .who>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* без цього аватар глядача брав розмір з codenames.css, лише якщо ті вже вантажились, і без них вилазив з фішки (скрін власника 06.12) */
-.dc .who .av{--size:28px}
-@media (hover:hover){.dc button.who:hover{background:var(--s3)}}
+/* колода: room/lobby.tsx Seats deck */
+.dc-lobby .dc-card{--ce:4px;width:100%}
 
 /* ================= стіл ================= */
 /* смуга: раунд і статус ліворуч, конверт праворуч */
@@ -251,10 +199,6 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
 
 /* ================= від 1024: стіл ліворуч, досьє праворуч, дія під рукою без дока ================= */
 @media (min-width:768px){
-  .dc-band__t{font:600 32px/40px var(--font-display)}
-  .dc-plate--lobby{height:240px}
-  .dc-fan .dc-card{left:-64px;width:128px}
-  .dc-places{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
   .dc-dossier{grid-template-columns:repeat(3,minmax(0,1fr))}
   .dc-strip__s{font-size:20px}
 }
@@ -280,14 +224,6 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
   .dock.dc-act{position:static;padding:0;background:none}
   .dc-act{grid-area:act}
   .dc-act .dock__in{max-width:640px;margin:0 auto;padding:0}
-  /* док внизу вікна, як в інших лобі: між місцями й доком порожньо, а не док посеред сторінки */
-  .app:has(.dc-lobby){min-height:100dvh}
-  .dc-lobby{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto auto minmax(0,1fr) auto;
-    grid-template-areas:"band plate" "seats seats" ". ." "dock dock";column-gap:32px;row-gap:24px}
-  .dc-band{grid-area:band;align-self:start;gap:24px}
-  .dc-plate--lobby{grid-area:plate;height:260px}
-  .dc-seats{grid-area:seats}
-  .dc-dock{grid-area:dock}
   /* підсумки: галерея раундів прокручується в себе, сторінка стоїть; рахунок і дії несе аркуш (room/Results.tsx) */
   .dc-final{grid-area:final;min-height:0;display:flex;flex-direction:column}
   .dc-gallery{min-height:0;overflow-y:auto;scrollbar-width:thin}

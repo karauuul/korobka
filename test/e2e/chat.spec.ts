@@ -240,14 +240,14 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     await shot(olia, 'chat-06-game-sheet');
     await olia.page.getByRole('button', { name: 'Закрити' }).click();
     await shot(olia, 'chat-07-game-phone');
-    // клавіша 4 поза полем кидає «вогонь», у полі чату це просто цифра
+    // клавіша 4 поза полем кидає «вогонь» у того, на кого чекає стіл (Throw.tsx), у полі чату це просто цифра
     await host.page.locator('.chat__in').fill('');
     await host.page.locator('.chat__in').press('4');
     await expect(host.page.locator('.chat__in')).toHaveValue('4');
     await host.page.locator('.chat__in').fill('');
     await host.page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await host.page.keyboard.press('4');
-    await expect(marko.page.locator('.tfx__r[data-r="вогонь"]')).toHaveCount(1);
+    await expect(marko.page.locator('.tfx__r[data-r="вогонь"], .thr')).toHaveCount(1);
 
     // перепідключення: Марко без мережі пропускає повідомлення, після повернення історія з ним і лічильник
     await marko.page.keyboard.press('Escape');

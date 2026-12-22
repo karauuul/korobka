@@ -51,6 +51,65 @@
 .hold__t{min-width:0;overflow:hidden;text-overflow:ellipsis}   /* «Запускає Олександра-Марія» у доці телефона на 360 */
 @media (max-width:767px){:root{--dock-h:72px;scroll-padding-bottom:calc(var(--dock-h) + 24px)}}   /* фокус клавіатури не ховається під док */
 
+/* ---------- лобі (room/lobby.tsx): верх, місця на весь зріст, док. Одна розкладка на всі ігри з Seats ---------- */
+.lob{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
+.lob__top{position:relative;z-index:1;container-type:inline-size;display:flex;flex-direction:column;gap:10px;min-width:0}
+.lob__t{font:600 clamp(32px,5.3cqw,72px)/1.06 var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
+.lob__row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;max-width:calc(100cqw - 34cqw)}
+.lob__err{font:500 var(--fs-small)/1.3 var(--font-body);color:var(--danger)}
+.lob .hold{min-width:0}
+/* док телефона: «Почати» не стискається нижче свого тексту, «Запускає …» бере місце, а не ділить навпіл */
+.lob .dock__in>.btn--primary{flex:1 0 auto}
+.lob .dock__in>.hold{flex:1 1 auto}
+.seats{--dw:clamp(84px,11cqw,150px);--gap:12px;position:relative;isolation:isolate;flex:1;min-width:0;container-type:inline-size;display:flex;flex-direction:column;gap:12px}
+/* колода виглядає з-за місць: низ карток ховається за плитами (.seats__l над нею) */
+.seats__deck{position:absolute;z-index:-1;right:calc(var(--dw)*.4);bottom:100%;width:calc(var(--dw)*2.8);height:calc(var(--dw)*1.04);pointer-events:none}
+.seats__deck>span{position:absolute;left:50%;top:calc(var(--dw)*.06);width:var(--dw);margin-left:calc(var(--dw)*-.5);transform-origin:50% 200%;transform:rotate(calc(var(--i)*11deg))}
+/* колонками в один ряд, а вужчі за 96 px діляться на два */
+.seats__l{--one:calc((100% - (var(--n) - 1)*var(--gap))/var(--n) - .5px);--two:calc((100% - (var(--rows) - 1)*var(--gap))/var(--rows) - .5px);
+  flex:1;display:grid;gap:var(--gap);grid-auto-rows:minmax(190px,1fr);grid-template-columns:repeat(auto-fit,minmax(max(var(--one),min(var(--two),(96px - var(--one))*9999)),1fr))}
+.seats__l>li{min-width:0;container-type:size}
+.seat{--nw:calc(100cqw - 32px);--sz:min(170px,100cqw - 40px,100cqh - 124px);width:100%;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;padding:18px 10px calc(16px + var(--e));text-align:center}
+.seat.pp{--rr:min(36px,22cqw)}
+.seat__n{display:inline-flex;align-items:baseline;gap:7px;max-width:100%;font:600 clamp(14px,calc(var(--nw)/var(--l)/.6),22px)/1.2 var(--font-body);letter-spacing:-.01em;white-space:nowrap}   /* --l: літер у ніку */
+.seat__t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.seat__i{font:600 .7em/1 var(--font-body);color:rgb(16 17 20/.62)}
+.seat__s{--bs:clamp(18px,calc(var(--sz)*.2),30px);--on:var(--av)}
+.seat__w{display:inline-flex;align-items:center;gap:6px;font:600 clamp(17px,16cqw,26px)/1 var(--font-body);color:rgb(16 17 20/.72)}
+.seat__w .i{--s:.8em}
+.seats__l>li[data-me]>.seat{outline:2px solid var(--t1);outline-offset:3px}
+.seat.is-away{color:var(--t2)}
+.seat.is-away::before{background-color:color-mix(in oklab,var(--av) 22%,#1c1c24);border-bottom-color:transparent;box-shadow:none}
+.seat.is-away :is(.seat__i,.seat__w){color:inherit}
+.seat.is-away .seat__w{font-size:15px;font-weight:500}
+.seat.is-away .sign{opacity:.55}
+.seat--free{border-radius:min(36px,22cqw);background:linear-gradient(var(--sock-bg),var(--sock-bg)),var(--bg);box-shadow:var(--sock);grid-template-rows:auto;align-content:center;gap:12px;padding:10px;color:var(--t2)}
+button.seat--free{font:600 clamp(15px,14cqw,20px)/1.2 var(--font-body);color:var(--t1);cursor:pointer}
+button.seat--free .i{--s:28px;color:var(--acc)}
+.seats__w{display:flex;flex-wrap:wrap;gap:8px}
+.seats__w .who{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:10px;max-width:220px;background:var(--s2);border:1px solid var(--line);font:600 15px/1 var(--font-body)}
+.seats__w .av{--size:28px}
+.seats__w .who>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:767px){
+  .lob{gap:14px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .lob__row{max-width:none;gap:10px}
+  .lob__row .meta{column-gap:10px}
+  .lob__row .meta>span{gap:5px}
+  .lob__row>.lset{flex:1 0 100%}
+  /* колода бере лише висоту, що лишилась: на низькому екрані з повним столом її немає */
+  .seats{--dw:84px;--gap:8px;--dh:clamp(0px,100dvh - 310px - var(--rows)*92px,118px)}
+  .seats__deck{position:relative;right:auto;bottom:auto;align-self:center;width:100%;height:var(--dh);margin-bottom:calc(-1*min(var(--dh),40px));clip-path:inset(-20px 0 0)}
+  .seats__l{grid-auto-rows:minmax(64px,1fr);grid-template-columns:repeat(2,minmax(0,1fr))}
+  .seats__l>li:last-child:nth-child(odd){grid-column:1/-1}
+  .seat{--nw:calc(100cqw - var(--sz) - 40px);--sz:min(92px,100cqh - 26px,40cqw);grid-template:auto auto/auto minmax(0,1fr);align-content:center;justify-items:start;gap:4px 12px;padding:8px 10px calc(8px + var(--e)) 14px;text-align:left}
+  .seat.pp{--e:5px;--rr:22px}
+  .seat__s{grid-area:1/1/3/2}
+  .seat__n{align-self:end;font-size:clamp(14px,calc(var(--nw)/var(--l)/.6),17px)}
+  .seat__w{align-self:start;font-size:15px}
+  .seat--free{border-radius:22px;grid-template:auto/auto auto;justify-content:center;padding:8px}
+  button.seat--free{font-size:17px}
+}
+
 /* ---------- рух від подій: хто прийшов, сідає; людей досить. Лише transform/opacity ---------- */
 /* фішка сідає на місце: у шапці, в місцях сцени, навколо поля, у «Гравцях» телефона. Лише id, яких не було в попередньому знімку */
 .is-new{animation:sit 340ms ease-out}

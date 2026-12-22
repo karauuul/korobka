@@ -650,92 +650,39 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 @keyframes cn-wave{from{background-color:var(--cn-cl);outline-color:transparent}}
 @keyframes cn-wave-e{from{background-color:var(--cn-cl-e)}}
 
-.res__t.is-a,.res__t.is-b{color:var(--tc)}
 /* аркуш підсумків спільний (styles/results.css); тут лише вирішальний хід Кодових імен */
 /* вирішальний хід: підказка → плитка в кольорі ключа → хто відкрив; серія вогником на картці переможця */
-.res__move{container-type:inline-size;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 12px;margin-top:-4px}
-.res__clue{--on:var(--cn-cream);display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 6px;border-radius:12px;background:var(--cn-cream);color:var(--ink);
+.cn-fin{container-type:inline-size;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 12px;margin-top:-4px}
+.cn-fin__clue{--on:var(--cn-cream);display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 6px;border-radius:12px;background:var(--cn-cream);color:var(--ink);
   border-bottom:3px solid var(--cn-cream-e);box-shadow:inset 0 1px 0 #fff,var(--sh-vol);font:700 15px/1 var(--font-body);letter-spacing:.04em;white-space:nowrap}
-.res__clue{max-width:100%;min-width:0}
-.res__clue .av{--size:26px;flex:none}
+.cn-fin__clue{max-width:100%;min-width:0}
+.cn-fin__clue .av{--size:26px;flex:none}
 /* підказка до 24 літер (межа поля): кегль від ширини рядка й довжини слова (--len), не більше 15 px; еліпсис лише як запобіжник */
-.res__cw{min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em;font-size:clamp(10px,calc((100cqi - 82px) / (var(--len) * .76)),15px)}
-@container (max-width:280px){.res__clue{gap:5px;padding-inline:5px}}   /* запас на цілі пікселі гліфів (Linux) */
-.res__clue b{flex:none;min-width:26px;height:26px;padding:0 5px;border-radius:7px;display:inline-grid;place-items:center;background:var(--ink);color:var(--cn-cream);
+.cn-fin__w{min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em;font-size:clamp(10px,calc((100cqi - 82px) / (var(--len) * .76)),15px)}
+@container (max-width:280px){.cn-fin__clue{gap:5px;padding-inline:5px}}   /* запас на цілі пікселі гліфів (Linux) */
+.cn-fin__clue b{flex:none;min-width:26px;height:26px;padding:0 5px;border-radius:7px;display:inline-grid;place-items:center;background:var(--ink);color:var(--cn-cream);
   font:600 14px/1 var(--font-display);letter-spacing:0}
-.res__arr{--s:18px;color:var(--t3);transform:scaleX(-1)}
-.res__card{display:block;perspective:600px}
-.res__flip{display:grid;transform-style:preserve-3d;transform:rotateY(180deg)}
+.cn-fin__arr{--s:18px;color:var(--t3);transform:scaleX(-1)}
+.cn-fin__card{display:block;perspective:600px}
+.cn-fin__flip{display:grid;transform-style:preserve-3d;transform:rotateY(180deg)}
 /* плитка мовою дошки: закрита темно-синя з гранню, на звороті відкрита в кольорі масті */
-.res__face{grid-area:1/1;height:44px;padding:0 16px;border-radius:11px;display:grid;place-items:center;white-space:nowrap;backface-visibility:hidden;
+.cn-fin__face{grid-area:1/1;height:44px;padding:0 16px;border-radius:11px;display:grid;place-items:center;white-space:nowrap;backface-visibility:hidden;
   font:600 15px/1 var(--font-display);letter-spacing:.02em;color:#fff;background:var(--cn-cl);border-bottom:4px solid var(--cn-cl-e);box-shadow:inset 0 1px 0 rgb(255 255 255/.14),var(--sh-vol)}
-.res__key{transform:rotateY(180deg);border-bottom-width:0;box-shadow:var(--sh-vol)}
-.res__key.is-a{background:var(--cn-op-a);color:var(--cn-op-a-t)}
-.res__key.is-b{background:var(--cn-op-b);color:var(--cn-op-b-t)}
-.res__key.is-n{background:var(--cn-op-n);color:var(--cn-op-n-t)}
-.res__key.is-x{background:var(--cn-black);color:var(--t1);outline:2px solid rgb(243 241 236/.9);outline-offset:-2px}
-.res__by{display:inline-flex;align-items:center;gap:8px;min-width:0;font:600 15px/1 var(--font-body)}
-.res__by .av{--size:30px}
-.res__byn{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.res.is-live .res__flip{animation:res-flip .7s var(--ease-out) calc(var(--res-at,0ms) + 200ms) backwards}
-.res.is-live .res__by{animation:res-pop .45s var(--ease-out) calc(var(--res-at,0ms) + 600ms) backwards}
+.cn-fin__key{transform:rotateY(180deg);border-bottom-width:0;box-shadow:var(--sh-vol)}
+.cn-fin__key.is-a{background:var(--cn-op-a);color:var(--cn-op-a-t)}
+.cn-fin__key.is-b{background:var(--cn-op-b);color:var(--cn-op-b-t)}
+.cn-fin__key.is-n{background:var(--cn-op-n);color:var(--cn-op-n-t)}
+.cn-fin__key.is-x{background:var(--cn-black);color:var(--t1);outline:2px solid rgb(243 241 236/.9);outline-offset:-2px}
+.cn-fin__by{display:inline-flex;align-items:center;gap:8px;min-width:0;font:600 15px/1 var(--font-body)}
+.cn-fin__by .av{--size:30px}
+.cn-fin__n{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res.is-live .cn-fin__flip{animation:res-flip .7s var(--ease-out) calc(var(--res-at,0ms) + 200ms) backwards}
+.res.is-live .cn-fin__by{animation:res-pop .45s var(--ease-out) calc(var(--res-at,0ms) + 600ms) backwards}
 @keyframes res-flip{from{transform:rotateY(0)}}
 @keyframes res-pop{from{opacity:0;transform:scale(.6)}}
 @media (max-width:767px){
-  .res__move{gap:8px 10px;margin-top:0}
-  .res__face{height:40px;padding:0 12px}
-}
-/* десктоп: підсумки смугою під дошкою, ключ видно весь, підказки в рейках клацаються. Останній хід лишається в історії, решта гравців у рейках */
-@media (min-width:1024px){
-  .app[data-game="codenames"].is-over{padding-bottom:176px}
-  .app[data-game="codenames"] .res{bottom:20px;width:min(1360px,calc(100% - 2 * var(--page-pad)));max-height:none;border-radius:var(--r-4);border-bottom-width:1px}
-  .app[data-game="codenames"] .res:not(.is-folded) .res__handle{display:none}
-  .app[data-game="codenames"] .res__in{flex-direction:row;align-items:center;min-height:104px;padding:0 20px 0 24px}
-  .app[data-game="codenames"] .res__body{flex:1 1 0;min-width:0;flex-direction:row;align-items:center;gap:28px;padding:12px 0;overflow:visible}
-  .app[data-game="codenames"] .res__top{flex:none;align-items:flex-start;text-align:left;gap:6px}
-  .app[data-game="codenames"] .res__t{font-size:26px}
-  .app[data-game="codenames"] .res__s{font-size:13px}
-  .app[data-game="codenames"] :is(.res__move,.res__rest){display:none}
-  .app[data-game="codenames"] .res__win{flex:1 1 0;min-width:0;justify-content:flex-start;gap:10px}
-  .app[data-game="codenames"] .res__win li{width:auto;flex-direction:row;gap:10px;padding:8px 14px 8px 8px}
-  .app[data-game="codenames"] .res__win .av{--size:36px}
-  .app[data-game="codenames"] :is(.res__n,.res__w){margin:0}
-  .app[data-game="codenames"] .res__n{max-width:120px}
-  .app[data-game="codenames"] .res__foot{border:0;padding:12px 0 12px 20px}
-  .app[data-game="codenames"] .res__cta{padding:0}
-  .app[data-game="codenames"] .res__next{margin-bottom:8px}
-  .app[data-game="codenames"] .res__game{height:42px}
-  .app[data-game="codenames"] .res__game:is([data-down],[aria-pressed="true"]){height:39px}
-  .app[data-game="codenames"] .res__cta .btn--primary{min-width:0}
-  .app[data-game="codenames"] .res__socks{--w:104px;gap:0}
-  .app[data-game="codenames"] .res__sock+.res__sock{margin-left:min(4px,(var(--w) - var(--n)*22px)/(var(--n) - 1))}
-  /* троє й більше переможців: нижчі картки у два ряди, смуга не росте */
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)){gap:8px}
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)) li{--pe:3px;gap:8px;padding:4px 10px 4px 6px;border-radius:12px}
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)) .av{--size:28px}
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)) .av-wrap{--bs:13px}
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)) .res__n{max-width:76px}
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)) .delta{display:none}
-}
-/* низьке вікно: смуга тонша, плитки дошки лишаються такими, щоб знак ключа не лягав на слово */
-@media (min-width:1024px) and (max-height:820px){
-  .app[data-game="codenames"].is-over{padding-bottom:136px}
-  .app[data-game="codenames"] .res{bottom:12px}
-  .app[data-game="codenames"] .res__foot{padding-block:10px 8px}
-  .app[data-game="codenames"] .res__next{margin-bottom:5px}
-  .app[data-game="codenames"] .res__game{height:36px}
-  .app[data-game="codenames"] .res__game:is([data-down],[aria-pressed="true"]){height:33px}
-}
-/* вужче за 1280 смузі бракує місця: ніки переможців лишаються скрінрідеру, склад видно в рядку команд */
-@media (min-width:1024px) and (max-width:1279px){
-  .app[data-game="codenames"] .res__body{gap:20px}
-  .app[data-game="codenames"] .res__win .res__n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .app[data-game="codenames"] .res__win .delta{display:none}
-  .app[data-game="codenames"] .res__socks{--w:64px}
-  .app[data-game="codenames"] .res__win{gap:8px}
-  .app[data-game="codenames"] .res__win li:nth-child(n){--pe:3px;gap:4px;padding:4px 8px 4px 4px;border-radius:12px}
-  .app[data-game="codenames"] .res__win li .av{--size:28px}
-  .app[data-game="codenames"] .res__win li .av-wrap{--bs:13px}
+  .cn-fin{gap:8px 10px;margin-top:0}
+  .cn-fin__face{height:40px;padding:0 12px}
 }
 
 

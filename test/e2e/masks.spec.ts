@@ -78,14 +78,14 @@ test('Бал масок: повна партія на 4, обмін під ст�
     await host.page.getByRole('dialog').getByRole('button', { name: /Бал масок/ }).click();
     for (const p of all) {
       await expect(p.page.locator('main.mk-lobby')).toBeVisible();
-      await expect(p.page.locator('.mk-places .mk-place:not(.mk-place--free)')).toHaveCount(4);
+      await expect(p.page.locator('.seat.pp')).toHaveCount(4);
     }
     // хто встав, сідає назад з вільного місця: «Сісти» на сторінці одне (скрін власника 06.12); Денис сидить останнім, порядок той самий
     const den = all[3];
     await den.page.locator('.mk-ldock').getByRole('button', { name: 'Дивитися' }).click();
     await expect(den.page.getByRole('button', { name: /Сісти/ })).toHaveCount(1);
-    await den.page.locator('button.mk-place--free').click();
-    for (const p of all) await expect(p.page.locator('.mk-places .mk-place:not(.mk-place--free)')).toHaveCount(4);
+    await den.page.locator('button.seat--free').click();
+    for (const p of all) await expect(p.page.locator('.seat.pp')).toHaveCount(4);
     await expect(all[2].page.getByRole('button', { name: S.mkStart })).toHaveCount(0);
     // правила шторкою поверх лобі: сила кожної маски там, сокет живий
     await host.page.locator('.mk-lobby a[href="/rules/masks"]').click();
@@ -95,7 +95,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
     await host.page.keyboard.press('Escape');
     await expect(host.page.locator('dialog.rs')).toHaveCount(0);
     await host.page.getByRole('radio', { name: '22:00' }).click();
-    await expect(all[1].page.locator('.mk-band .meta')).toContainText('22:00');
+    await expect(all[1].page.locator('.mk-lobby .meta')).toContainText('22:00');
     await shot(host, '01-lobby-host');
     await shot(all[1], '01-lobby-guest');
     await host.page.getByRole('button', { name: S.mkStart }).click();
@@ -267,7 +267,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
     for (const p of all) await expect(p.page.locator('dialog.res')).toContainText(S.mkNoWinner);
     await host.page.getByRole('button', { name: S.mkToRoom }).click();
     for (const p of all) await expect(p.page.locator('main.mk-lobby')).toBeVisible();
-    await expect(host.page.locator('.mk-places .mk-place:not(.mk-place--free)')).toHaveCount(4);
+    await expect(host.page.locator('.seat.pp')).toHaveCount(4);
 
     // інша гра прямо з підсумків: один тап того, хто керує, і всі в її лобі
     await host.page.getByRole('button', { name: S.mkStart }).click();

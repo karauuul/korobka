@@ -136,7 +136,7 @@ async function room(browser: Browser, names: [string, number][], base: string): 
     await g.page.getByRole('button', { name: 'Увійти' }).click();
     await expect(g.page.locator('main.dc-lobby')).toBeVisible();
   }
-  for (const p of all) await expect(p.page.locator('.dc-places > li:not(.is-free)')).toHaveCount(all.length);
+  for (const p of all) await expect(p.page.locator('.seat.pp')).toHaveCount(all.length);
   return all;
 }
 
@@ -301,8 +301,8 @@ test('Змовник: коротка партія на 5 до підсумків
     await lina.page.locator('.dc-dock').getByRole('button', { name: 'Дивитися' }).click();
     await expect(lina.page.getByRole('button', { name: /Сісти/ })).toHaveCount(1);
     await expect(lina.page.locator('.dc-dock').getByRole('button', { name: 'Дивитися' })).toHaveCount(0);
-    await lina.page.locator('button.dc-place--free').click();
-    for (const p of all) await expect(p.page.locator('.dc-places > li:not(.is-free)')).toHaveCount(5);
+    await lina.page.locator('button.seat--free').click();
+    for (const p of all) await expect(p.page.locator('.seat.pp')).toHaveCount(5);
     await host.page.getByRole('radio', { name: 'Коротка' }).click();
     for (const p of all) await expect(p.page.locator('.dc-len__n')).toHaveText('5 раундів');
     await shot(host, 'lobby-host');

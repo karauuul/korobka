@@ -29,7 +29,7 @@ export function Rail({ actor, compact }: { actor: UserId | null; compact?: boole
     const t = setTimeout(close, 3000);
     return () => clearTimeout(t);
   }, [open]);
-  if (actor && actor === get().me?.id) return null;
+  if (actor && actor === get()?.me?.id) return null;   // фікстури гри живуть без сховища кімнати
   const hit = (i: number, el: Element) => {
     const s = el.firstElementChild!;
     if (!sendReact(i, actor, s.getBoundingClientRect())) return void shake(el);

@@ -4,13 +4,27 @@
 //     плашкою;
 //  2. налаштування того, хто керує, окремим рядком: ямки вибору й «Свої слова»; решта бачить обране серед фактів;
 //  3. док: я і мій стан, мої дії тихими плашками, праворуч інструменти того, хто керує, і головна дія.
-import type { ReactNode } from 'react';
-import type { GameId } from '../games/meta.ts';
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { GAMES, type GameId } from '../games/meta.ts';
+import { A, EIN, EO, hop } from '../shared/motion.ts';
 import { openRules, plainClick } from '../shared/rules.ts';
-import type { RoomView } from '../shared/protocol.ts';
+import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { Evening } from './Evening.tsx';
-import { cls } from './ui.tsx';
+import { GamePick } from './pick.tsx';
+import { Av, Nick, anchorOf, cls, menuable, vtAv, type Anchor } from './ui.tsx';
+
+/** Верх лобі: назва з вибором гри, факти (children: свої факти гри), налаштування того, хто керує, і відмова. setup: я керую і зараз підготовка. */
+export function LobbyTop({ game, room, watchers, setup, sets, err, clock, children }:
+  { game: GameId; room: RoomView; watchers: number; setup: boolean; sets?: ReactNode; err?: string | null; clock?: string; children?: ReactNode }) {
+  return (
+    <section className="lob__top" aria-labelledby="lob-t">
+      <div className="gtitle"><h1 className="lob__t" id="lob-t" tabIndex={-1}>{GAMES[game].title}</h1><GamePick game={game} host={setup} /></div>
+      <div className="lob__row"><Facts game={game} room={room} watchers={watchers} clock={clock}>{children}</Facts>{setup && sets && <Setup>{sets}</Setup>}</div>
+      {err && <p className="lob__err" role="status">{err}</p>}
+    </section>
+  );
+}
 
 /** «Правила» в лобі: одна кнопка на всі ігри, шторка поверх кімнати; Cmd/Ctrl-клік лишає пряме посилання. */
 export const RulesBtn = ({ game }: { game: GameId }) => (
@@ -82,3 +96,78 @@ export const PhoneDock = ({ children }: { children: ReactNode }) => <div classNa
 export const Hold = ({ av, text, name }: { av: ReactNode; text: string; name: string }) => (
   <span className="hold">{av}<span className="hold__t">{text} <b>{name}</b></span></span>
 );
+
+/** Новачок падає на своє місце зі стисненням при посадці, решта ледь підскакує хвилею від нього. list: будь-який предок місць; місце це li,
+ *  у якому стоїть якір людини (data-who). ids: GameProps.arrived; кілька новачків разом падають по черзі. */
+export function useArrivals(list: RefObject<HTMLElement | null>, ids: readonly UserId[] = []) {
+  const fell = useRef(new Set<UserId>());   // arrived тримається 1,5 с і приходить з кожним знімком: кожен падає раз
+  const next = useRef(0);
+  useLayoutEffect(() => {
+    const was = fell.current, now = new Set<UserId>();
+    for (const id of ids) {
+      const li = list.current?.querySelector(`[data-who="${CSS.escape(id)}"]`)?.closest('li');
+      if (was.has(id)) { now.add(id); continue; }
+      if (!li) continue;   // місця ще немає: впаде, коли з’явиться
+      now.add(id);
+      const t = performance.now(), wait = Math.max(0, next.current - t), land = 290;
+      next.current = t + wait + 90;
+      A(li.firstElementChild, [
+        { transform: 'translateY(-160px) scale(.94,1.06)', opacity: 0, easing: EIN },
+        { opacity: 1, offset: 0.2 },
+        { transform: 'translateY(0) scale(1.05,.92)', opacity: 1, offset: 0.55, easing: EO },
+        { transform: 'translateY(-6px) scale(.985,1.015)', opacity: 1, offset: 0.76 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: land / 0.55, delay: wait });
+      const all = [...li.parentElement!.children], at = all.indexOf(li);
+      all.forEach((x, i) => x !== li && hop(x.firstElementChild, 3, wait + land + Math.abs(i - at) * 25));
+    }
+    fell.current = now;
+  });
+}
+
+/**
+ * Місця лобі: кожен за столом це плита свого кольору на весь зріст (телефон: дві колонки до доку), під ними глядачі.
+ * min: скільки місць стоїть, навіть вільними. onPick: меню гравця (ro, підгляд посеред партії: лише там, де воно щось дає).
+ * onSit: я можу сісти, тоді перше вільне місце це «Сісти». order: порядкові номери. deck: лиця карток гри, віялом виглядають з-за місць.
+ */
+export function Seats({ room, seats, me, host, min, ro, order, deck, arrived, onPick, onSit }: {
+  room: RoomView; seats: readonly UserId[]; me: UserId; host: UserId; min: number; ro?: boolean; order?: boolean; deck?: readonly ReactNode[];
+  arrived?: readonly UserId[]; onPick?: (id: UserId, at: Anchor) => void; onSit?: () => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useArrivals(ref, arrived);
+  const sat = seats.flatMap((id) => room.members.find((m) => m.id === id) ?? []);
+  const watch = room.members.filter((m) => m.online && !seats.includes(m.id));
+  const n = Math.max(min, sat.length + (onSit ? 1 : 0));
+  const can = (id: UserId) => !!onPick && (!ro || menuable(room, me, id));
+  const pick = (id: UserId, name: string) => ({ type: 'button' as const, 'aria-haspopup': 'dialog' as const, 'aria-label': S.cnPlayerMenu(name),
+    onClick: (e: { currentTarget: Element }) => onPick!(id, anchorOf(e.currentTarget)) });
+  return (
+    <section className="seats" ref={ref} aria-label={S.seated} style={{ '--n': n, '--rows': Math.ceil(n / 2) } as CSSProperties}>
+      {deck && <div className="seats__deck" aria-hidden="true">{deck.map((x, i) => <span key={i} style={{ '--i': i - (deck.length - 1) / 2 } as CSSProperties}>{x}</span>)}</div>}
+      <ol className="seats__l">
+        {sat.map((m, i) => {
+          const p = { className: cls('seat pp', !m.online && 'is-away'), 'data-c': m.avatar.c, 'data-pat': m.avatar.p === 'solid' ? undefined : m.avatar.p };
+          const body = <>
+            <span className="seat__n" style={{ '--l': m.name.length + (order ? 2 : 0) } as CSSProperties}>{order && <b className="seat__i num">{i + 1}</b>}<span className="seat__t"><Nick name={m.name} /></span>{m.id === me && <span className="sr-only">{S.you}</span>}</span>
+            <span className="av-wrap seat__s" {...vtAv(m.id)}><i className="sign" data-shape={m.avatar.s} />
+              {m.id === host && <span className="host" role="img" aria-label={S.hostTitle(m.name)}><i className="i i-crown" /></span>}</span>
+            {m.online ? <span className="seat__w num" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span> : <span className="seat__w">{S.away}</span>}
+          </>;
+          return <li key={m.id} data-me={m.id === me || undefined}>{can(m.id) ? <button {...p} {...pick(m.id, m.name)}>{body}</button> : <div {...p}>{body}</div>}</li>;
+        })}
+        {Array.from({ length: n - sat.length }, (_, i) => <li key={`free${i}`}>{onSit && i === 0
+          ? <button className="seat seat--free" type="button" onClick={onSit}><i className="i i-plus" />{S.dcSeat}</button>
+          : <div className="seat seat--free"><span className="sr-only">{S.dcFree}</span></div>}</li>)}
+      </ol>
+      {watch.length > 0 && (
+        <ul className="seats__w" aria-label={S.cnWatchers}>
+          {watch.map((m) => {
+            const body = <><Av a={m.avatar} me={m.id === me} vt={m.id} /><span><Nick name={m.name} /></span></>;
+            return <li key={m.id}>{can(m.id) ? <button className="who" {...pick(m.id, m.name)}>{body}</button> : <span className="who">{body}</span>}</li>;
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

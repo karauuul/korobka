@@ -3,10 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
-import { GamePick } from '../../room/pick.tsx';
 import { Rail } from '../../room/Throw.tsx';
-import { InviteMore, Live, Nick, PHONE, anchorOf, menuable, roomShort, useMedia, vtAv, who as whoAt, type Anchor } from '../../room/ui.tsx';
-import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
+import { InviteMore, Live, Nick, PHONE, roomShort, useMedia, vtAv, type Anchor } from '../../room/ui.tsx';
+import { Fact, Hold, LobbyDock, LobbyTop, Me, PhoneDock, Seats, Seg } from '../../room/lobby.tsx';
 import { useGlow } from '../../shared/attention.ts';
 import { upperEm } from '../../shared/fit.ts';
 import { calm, cssVar, motion } from '../../shared/flip.ts';
@@ -26,7 +25,7 @@ import './detective.css';
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
 type Ctx = {
   v: View; room: RoomView; me: UserId; act: Act; err: string | null; notice: string | null; sealed: boolean;
-  who: (id: UserId | undefined | null) => MemberView | undefined; peek?: GameProps<View, Action>['peek']; pick?: (id: UserId, at: Anchor) => void;
+  who: (id: UserId | undefined | null) => MemberView | undefined; peek?: GameProps<View, Action>['peek']; pick?: (id: UserId, at: Anchor) => void; arrived?: readonly UserId[];
   open: (o: Zoom) => void;
 };
 /** Картка на весь екран: що показати й чий підпис. */
@@ -35,11 +34,11 @@ type Zoom = { card: string; caption: string; from: Element | null };
 const MIN = GAMES.detective.min, MAX = GAMES.detective.max;
 const upper = (w: string) => w.toLocaleUpperCase('uk');
 
-export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, arrived }: GameProps<View, Action>) {
   const [err, setErr] = useState<string | null>(null);
   const [zoom, setZoom] = useState<Zoom | null>(null);
   // щойно з головної: плита гри летить з плити на головній (shared/fly.ts)
-  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.dc-plate')), []);
+  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.seats__deck, .dc-plate')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);
@@ -52,7 +51,7 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
     return r.code;
   };
   const who = (id: UserId | undefined | null) => (id ? room.members.find((m) => m.id === id) : undefined);
-  const c: Ctx = { v, room, me, act, err, notice, sealed, who, peek, pick, open: setZoom };
+  const c: Ctx = { v, room, me, act, err, notice, sealed, who, peek, pick, arrived, open: setZoom };
   // своя рука вантажиться наперед: картка в руці не з’являється порожньою (spec 6.7 «Префетч»)
   useEffect(() => {
     for (const id of v.hand ?? []) {
@@ -69,10 +68,10 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
 
 /* ---------- дрібне ---------- */
 
-/** at: єдина фішка людини на екрані, її якір (room/ui.tsx who). */
+/** at: єдина фішка людини на екрані, її якір і ім’я переходу (room/ui.tsx vtAv): знак з плити лобі летить у неї. */
 function Av({ m, me, sm, at }: { m: MemberView; me?: boolean; sm?: boolean; at?: boolean }) {
   return <span className={`av${me ? ' is-me' : ''}${m.online ? '' : ' is-away'}${sm ? ' av--sm' : ''}`} data-c={m.avatar.c} data-shape={m.avatar.s}
-    data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} aria-hidden="true" {...(at ? whoAt(m.id) : {})} />;
+    data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} aria-hidden="true" {...(at ? vtAv(m.id) : {})} />;
 }
 
 
@@ -229,6 +228,7 @@ function Envelope({ v }: { v: View }) {
 /* ---------- лобі ---------- */
 
 const LENGTHS = ['standard', 'short'] as const;
+const DECK = [0, 1, 2, 3, 4].map((i) => <span key={i} className="dc-card is-back"><span className="dc-card__back" /></span>);
 
 function Lobby(c: Ctx) {
   const { v, room, me, act, who, peek, pick, err } = c;
@@ -236,14 +236,12 @@ function Lobby(c: Ctx) {
   const isHost = room.hostId === me;
   const host = who(room.hostId);
   const seated = v.seats.includes(me);
-  const watchers = room.members.filter((m) => m.online && !v.seats.includes(m.id));
+  const watchers = room.members.filter((m) => m.online && !v.seats.includes(m.id)).length;
   const online = (p: UserId) => who(p)?.live === true;
   const [block] = blockers(v.seats, v.cards, online);
   const n = v.seats.filter(online).length;
   const label = !block ? S.dcStart : block === 'NEED_PLAYERS' ? S.dcNeedPlayers(MIN - n) : block === 'TOO_MANY' ? S.dcTooMany : S.dcDeckSmall(v.cards);
   const rounds = v.seats.length <= 5 && v.length === 'standard' ? 2 * Math.max(v.seats.length, MIN) : Math.max(v.seats.length, MIN);
-  const canPick = (p: UserId) => !!pick && (!ro || menuable(room, me, p));
-  const free = Math.max(0, MIN - v.seats.length);
   const more = roomShort(room, MIN);   // людей у кімнаті бракує: головна дія кличе друзів
 
   const start = <button className="btn btn--primary" type="button" disabled={!!block} onClick={() => act({ type: 'start' })}>{!block && <i className="i i-play" />}{label}</button>;
@@ -258,58 +256,13 @@ function Lobby(c: Ctx) {
     : more > 0 ? <InviteMore id={room.id} need={more} /> : isHost ? <>{shuffle}{start}</> : host && <Hold av={<Av m={host} sm />} text={S.dcStarts} name={host.name} />;
 
   return (
-    <main className="dc dc-lobby" data-game="detective" data-phase={ro ? 'peek' : 'setup'}>
-      <section className="dc-band" aria-labelledby="dc-title">
-        <div className="gtitle"><h1 className="dc-band__t" id="dc-title" tabIndex={-1}>{GAMES.detective.title}</h1><GamePick game="detective" host={isHost && !ro} /></div>
-        <Facts game="detective" room={room} watchers={watchers.length}>
-          <Fact icon="retry"><span className="dc-len__n">{S.dcRounds(rounds)}</span></Fact>
-        </Facts>
-        {isHost && !ro && <Setup>
-          <Seg label={S.dcLength} items={LENGTHS} value={v.length} text={(l) => (l === 'standard' ? S.dcStandard : S.dcShort)} onPick={(l) => act({ type: 'length', value: l })} />
-        </Setup>}
-        {(err ?? c.notice) && <p className="dc-err" role="status">{err ?? c.notice}</p>}
-      </section>
-
-      <div className="dc-plate dc-plate--lobby" aria-hidden="true">
-        <div className="dc-fan">{[0, 1, 2, 3, 4].map((i) => <span key={i} className="dc-card is-back" style={{ '--i': i - 2 } as CSSProperties}><span className="dc-card__back" /></span>)}</div>
-      </div>
-
-      <section className="dc-seats" aria-labelledby="dc-seats-t">
-        <h2 className="dc-h" id="dc-seats-t">{S.dcSeats} <span className="num">{v.seats.length}</span></h2>
-        <ol className="dc-places">
-          {v.seats.map((p, i) => {
-            const m = who(p);
-            if (!m) return null;
-            const body = <>
-              <span className="dc-place__i num">{i + 1}</span>
-              <span className="av-wrap"><Av m={m} me={p === me} />{p === room.hostId && <span className="host" role="img" aria-label={S.hostTitle(m.name)}><i className="i i-crown" /></span>}</span>
-              <span className="dc-place__n"><span className="dc-nm"><Nick name={m.name} /></span></span>
-              <span className="dc-place__s">{m.online ? <><i className="i i-cup" />{m.wins}</> : S.away}{p === me && <span className="pill-me">{S.you}</span>}</span>
-            </>;
-            return (
-              <li key={p} data-me={p === me || undefined} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} {...vtAv(m.id)}>
-                {canPick(p)
-                  ? <button className="dc-place" type="button" aria-haspopup="dialog" aria-label={S.dcPlayerMenu(m.name)} onClick={(e) => pick!(p, anchorOf(e.currentTarget))}>{body}</button>
-                  : <div className="dc-place">{body}</div>}
-              </li>
-            );
-          })}
-          {Array.from({ length: Math.max(free, sit ? 1 : 0) }, (_, i) => (
-            <li key={`free${i}`} className="is-free">
-              {sit && i === 0
-                ? <button className="dc-place dc-place--free" type="button" onClick={() => act({ type: 'seat', on: true })}><span className="dc-place__i num">{v.seats.length + i + 1}</span><span className="dc-place__slot"><i className="i i-plus" /></span><span className="dc-place__n">{S.dcSeat}</span></button>
-                : <div className="dc-place dc-place--free"><span className="dc-place__i num">{v.seats.length + i + 1}</span><span className="dc-place__slot" /><span className="dc-place__n">{S.dcFree}</span></div>}
-            </li>
-          ))}
-        </ol>
-        {watchers.length > 0 && (
-          <ul className="dc-watch" aria-label={S.cnWatchers}>
-            {watchers.map((m) => <li key={m.id}>{canPick(m.id)
-              ? <button className="who" type="button" aria-haspopup="dialog" aria-label={S.dcPlayerMenu(m.name)} onClick={(e) => pick!(m.id, anchorOf(e.currentTarget))}><Av m={m} me={m.id === me} sm /><span><Nick name={m.name} /></span></button>
-              : <span className="who"><Av m={m} me={m.id === me} sm /><span><Nick name={m.name} /></span></span>}</li>)}
-          </ul>
-        )}
-      </section>
+    <main className="lob dc-lobby" data-game="detective" data-phase={ro ? 'peek' : 'setup'}>
+      <LobbyTop game="detective" room={room} watchers={watchers} setup={isHost && !ro} err={err ?? c.notice}
+        sets={<Seg label={S.dcLength} items={LENGTHS} value={v.length} text={(l) => (l === 'standard' ? S.dcStandard : S.dcShort)} onPick={(l) => act({ type: 'length', value: l })} />}>
+        <Fact icon="retry"><span className="dc-len__n">{S.dcRounds(rounds)}</span></Fact>
+      </LobbyTop>
+      <Seats room={room} seats={v.seats} me={me} host={room.hostId} min={MIN} ro={ro} order deck={DECK} arrived={c.arrived} onPick={pick}
+        onSit={sit ? () => act({ type: 'seat', on: true }) : undefined} />
 
       <LobbyDock className="dc-dock" phone={phone} acts={mine}
         me={me_ && !phone && <Me av={<Av m={me_} />} head={seated ? S.seated : S.watchingMe} />} end={lead} />
@@ -583,19 +536,14 @@ function DcResults({ v, room, me, act, who, sealed, err, notice, endSession, liv
   const rows = standings(v);
   const win = rows.filter((r) => r.win), rest = rows.filter((r) => !r.win);
   const pts = new Map(rows.map((r) => [r.id, r.score]));
-  const names = win.map((r) => who(r.id)?.name).filter(Boolean).join(', ');
-  const one = win.length === 1 ? who(win[0].id) : undefined;
   const h = v.history.at(-1);
   const few = v.over?.reason === 'few';
   const sub = [win.length ? S.dcPts(win[0].score) : null, S.dcRounds(v.history.length), few ? S.dcOverFew : null].filter(Boolean).join(' · ');
   return (
-    <Results id="dc-res" room={room} me={me} who={who} sealed={sealed} msg={err ?? notice}
-      label={win.length ? S.resWin : S.resOver} title={win.length ? names : S.dcResults}
-      color={one ? { color: `var(--av-${one.avatar.c})` } : undefined} sub={sub}
-      line={win.length ? `${S.resWin} · ${names} · ${S.dcPts(win[0].score)}` : `${S.resOver} · ${S.dcRounds(v.history.length)}`}
-      move={h && <p className="res__fact"><b className="res__fact-w">{upper(h.word)}</b><span className="nw">{who(h.conspirator)?.name ?? ''} · {h.caught ? S.dcGot : S.dcMiss}</span></p>}
-      winners={win.map((r) => r.id)} winTail={(p) => <span className="res__word">{S.dcPts(pts.get(p) ?? 0)}</span>}
-      rest={rest.map((r) => r.id)} restTail={(p) => <span className="res__pts num">{pts.get(p) ?? 0}</span>}
+    <Results id="dc-res" room={room} me={me} sealed={sealed} msg={err ?? notice}
+      title={win.length ? undefined : S.dcResults} sub={sub}
+      last={h && { word: upper(h.word), text: `${who(h.conspirator)?.name ?? ''} · ${h.caught ? S.dcGot : S.dcMiss}` }}
+      winners={win.map((r) => r.id)} rest={rest.map((r) => r.id)} of={(p) => ({ pts: S.dcPts(pts.get(p) ?? 0) })}
       back={{ label: S.dcToRoom, onClick: () => endSession() }} again={{ label: S.dcAgain, onClick: () => act({ type: 'rematch' }) }} next={endSession}
       live={live} rise={live} at={live ? 600 : 0} fly={!live} />
   );

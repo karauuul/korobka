@@ -12,7 +12,7 @@ import { SOON } from '../../room/games.ts';
 import { GamePick } from '../../room/pick.tsx';
 import { InviteMore, Live, Nick, SoonTile, anchorOf, cls, lightDismiss, menuable, roomShort, softCancel, vtAv, who as whoAt, type Anchor } from '../../room/ui.tsx';
 import { Rail } from '../../room/Throw.tsx';
-import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
+import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup, useArrivals } from '../../room/lobby.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { play } from '../../shared/audio.ts';
 import { S } from '../../shared/strings/index.ts';
@@ -70,9 +70,9 @@ const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
 type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; play: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined;
-  peek?: GameProps<View, Action>['peek']; pick?: (id: UserId, at: Anchor) => void; skew: number };
+  peek?: GameProps<View, Action>['peek']; pick?: (id: UserId, at: Anchor) => void; arrived?: readonly UserId[]; skew: number };
 
-export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, arrived, skew = 0 }: GameProps<View, Action>) {
   const phone = usePhone(), play = usePlayPhone();
   const [err, setErr] = useState<string | null>(null);
   // щойно з головної: дошка (лобі чи партії) летить з плити гри (shared/fly.ts); на широкому дереві плита це стіл з доком
@@ -91,7 +91,7 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   };
   const who = (id: UserId | undefined) => room.members.find((m) => m.id === id);
   // notice: відмова дії, яку послала оболонка (завершити партію з меню корони), тим самим рядком, що й відмова своєї дії
-  const ctx: Ctx = { v, room, me, act, phone, play, err, notice, sealed, who, peek, pick, skew };
+  const ctx: Ctx = { v, room, me, act, phone, play, err, notice, sealed, who, peek, pick, arrived, skew };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
   // підготовка це кімната; «← Кімната» посеред партії показує її ж, лише для читання (peek)
   return v.phase === 'setup' || peek ? <Lobby {...ctx} /> : <Play {...ctx} endSession={endSession} glow={glow} />;
@@ -278,6 +278,7 @@ function Lobby(c: Ctx) {
   const mine = room.members.find((m) => m.id === me);
   const root = useRef<HTMLElement>(null);
   useSeatFlight(root, v, phone);
+  useArrivals(root, c.arrived);
   const [panel, setPanel] = useState(false);
   const own = v.words ?? [];
   const words = isHost && !ro && (
@@ -1167,12 +1168,12 @@ function CnResults({ v, room, me, act, who, sealed, err, notice, endSession, liv
   const finSay = finTile ? [clue && S.cnClueAria(whom(clue.by)?.name ?? '', clue.word, num(clue.number)),
     S.cnSay(tileWord(finTile.word), S.cnKey[finTile.key ?? 'n'], whom(finTile.by ?? '')?.name)].filter(Boolean).join('. ') : undefined;
   return (
-    <Results id="cn-res" room={room} me={me} who={who} sealed={sealed} msg={err ?? notice}
-      label={w ? S.cnWin : S.cnOver} title={w ? S.cnTeam[w] : S.cnNoWinner} tone={w ? `is-${w}` : undefined}
+    <Results id="cn-res" room={room} me={me} sealed={sealed} msg={err ?? notice}
+      title={w ? S.cnTeam[w] : S.cnNoWinner} tone={w ?? undefined}
       sub={w ? <>{reason}<b className="nw">{score(w)}</b> · {seg(other(w))}</> : <>{seg('a')} · {seg('b')}</>}
-      line={w ? `${S.cnWin} · ${S.cnTeam[w]} · ${score(w)}` : `${S.cnOver} · ${S.cnTeam.a} ${score('a')} · ${S.cnTeam.b} ${score('b')}`}
+      fact={w ? score(w) : `${S.cnTeam.a} ${score('a')} · ${S.cnTeam.b} ${score('b')}`}
       describe={finSay} move={move && <Decisive move={move} v={v} whom={whom} />}
-      winners={w ? of(w) : []} winTone={w ? `is-${w}` : undefined} capt={(p) => v.seats[p]?.role === 'captain'}
+      winners={w ? of(w) : []} of={(p) => ({ capt: v.seats[p]?.role === 'captain' })}
       rest={w ? of(other(w)) : TEAMS.flatMap(of)}
       back={{ label: S.cnChange, onClick: () => act({ type: 'toSetup' }) }} again={{ label: S.cnAgain, onClick: () => act({ type: 'rematch' }) }} next={endSession}
       live={live} rise={rise} at={at} fly={fly} />
@@ -1184,20 +1185,20 @@ function CnResults({ v, room, me, act, who, sealed, err, notice, endSession, liv
 function Decisive({ move, v, whom }: { move: NonNullable<ReturnType<typeof decisive>>; v: View; whom: (p: UserId) => MemberView | undefined }) {
   const tile = v.board[move.card], key = tile.key ?? 'n', c = move.clue, capt = c && whom(c.by), by = whom(move.by);
   return (
-    <div className="res__move" aria-hidden="true">
+    <div className="cn-fin">
       {c && (
-        <span className={`res__clue is-${c.team}`}>
-          {capt && <Av m={capt} />}<span className="res__cw" style={{ '--len': [...c.word].length } as CSSProperties}>{upper(c.word)}</span><b>{num(c.number)}</b>
+        <span className={`cn-fin__clue is-${c.team}`}>
+          {capt && <Av m={capt} />}<span className="cn-fin__w" style={{ '--len': [...c.word].length } as CSSProperties}>{upper(c.word)}</span><b>{num(c.number)}</b>
         </span>
       )}
-      {c && <i className="i i-back res__arr" />}
-      <span className="res__card">
-        <span className="res__flip">
-          <span className="res__face">{upper(tile.word)}</span>
-          <span className={`res__face res__key is-${key}`}>{upper(tile.word)}</span>
+      {c && <i className="i i-back cn-fin__arr" />}
+      <span className="cn-fin__card">
+        <span className="cn-fin__flip">
+          <span className="cn-fin__face">{upper(tile.word)}</span>
+          <span className={`cn-fin__face cn-fin__key is-${key}`}>{upper(tile.word)}</span>
         </span>
       </span>
-      {by && <span className="res__by"><Av m={by} /><span className="res__byn"><Nick name={by.name} /></span></span>}
+      {by && <span className="cn-fin__by"><Av m={by} /><span className="cn-fin__n"><Nick name={by.name} /></span></span>}
     </div>
   );
 }

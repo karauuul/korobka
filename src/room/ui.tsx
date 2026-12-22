@@ -47,7 +47,7 @@ export function Nick({ name }: { name: string }) {
   return b ? <span className="nk"><span>{a}</span><span>{b}</span></span> : <>{name}</>;
 }
 
-export function Who({ a, host, me, name, ...at }: { a: Avatar; host: boolean; me?: boolean; name: string; 'data-who'?: UserId }) {
+export function Who({ a, host, me, name, ...at }: { a: Avatar; host: boolean; me?: boolean; name: string; vt?: UserId; 'data-who'?: UserId }) {
   return (
     <span className="av-wrap">
       <Av a={a} me={me} {...at} />

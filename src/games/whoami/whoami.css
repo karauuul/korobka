@@ -156,65 +156,19 @@ button.wh-seat__b{cursor:pointer}
 .wh-dock .hold{height:52px}
 
 /* ---------- підготовка ---------- */
-.wh-lobby{gap:28px}
-@media (min-width:768px) and (max-height:820px){.wh-lobby{gap:20px}}
-.wh-band{grid-area:band;display:flex;flex-direction:column;gap:18px;min-width:0}
-.wh-title{font:600 32px/40px var(--font-display);letter-spacing:var(--ls-display)}
 /* набори: ямка вибору (room-kit.css .lseg); п’ять пунктів на телефоні в два рядки */
 .lseg.wh-decks{flex-wrap:wrap;height:auto;min-height:40px}
-/* стіл підготовки: віяло посередині, гравці картками з обох боків (як команди навколо поля Кодових імен) */
-.wh-stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:32px;min-height:340px}
-.wh-pls{--ps:52px;--pg:14px;display:flex;flex-direction:column;justify-content:center;gap:var(--pg);min-width:0}
-.wh-lobby[data-n="9"] .wh-pls,.wh-lobby[data-n="10"] .wh-pls{--ps:40px;--pg:10px}
-.wh-pl{display:flex;min-width:0}
-/* гравець: лице його кольору з візерунком над гранню (грань нижньою межею), знак великий без власної плашки */
-.wh-pc{--pe:5px;position:relative;flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;
-  column-gap:14px;row-gap:7px;padding:10px 14px 10px 10px;border-radius:var(--r-tile);text-align:left;color:var(--ink);font:inherit;
-  background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av);border-bottom:var(--pe) solid color-mix(in oklab,var(--av) 54%,#000);
-  box-shadow:inset 0 1px 0 rgb(255 255 255/.5),var(--sh-vol)}
-.wh-pl[data-pat="dots"]>.wh-pc{--pat-size:14px 14px}
-button.wh-pc{--edge:2px;cursor:pointer}
-.wh-pc>.av-wrap{grid-row:1/3;--bs:20px;--on:var(--av)}
-.wh-pc .av{--size:var(--ps);--eh:0px}
-.wh-pc .av::before{display:none}
-.wh-pc .av::after{inset:0;background:var(--shape,none) center/70% 70% no-repeat;box-shadow:none}
-.wh-pc .av.is-me{outline:0}
-.wh-pc__h{align-self:end;display:flex;align-items:center;gap:8px;min-width:0;font:600 18px/1 var(--font-body);letter-spacing:-.01em;white-space:nowrap}
-.wh-pc__n{min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.2;margin:-2px 0}
-.wh-pc .pill-me{background:var(--ink);color:var(--t1)}
-.wh-pc__s{align-self:start;display:flex;align-items:center;gap:10px;font:500 13px/1 var(--font-body);color:rgb(16 17 20/.66);white-space:nowrap}
-.wh-pc__w{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
-.wh-pc__w .i{--s:14px;color:rgb(16 17 20/.68)}
-.wh-pl[data-me]>.wh-pc{outline:2px solid var(--t1);outline-offset:3px}
-.wh-pl.is-away>.wh-pc{--pe:2px;transform:translateY(3px);opacity:.5}
 @media (min-width:768px){.wh-dock__in>.btn--primary{flex:none}}
-/* лобі на всю ширину кімнати, як інші ігри; стіл партії лишається в 1200 */
-.wh-lobby{max-width:none}
-.wh-ldock{margin-top:auto}
-.wh-watch{display:flex;flex-wrap:wrap;gap:8px}
-.wh-watch li{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:10px;background:var(--s1);border:1px solid var(--line);font:600 15px/1 var(--font-body);max-width:220px}
-.wh-watch .av{--size:28px}
-.wh-watch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* обкладинка: віяло з трьох карток */
-.wh-art{position:relative;height:320px;display:grid;place-items:center;container-type:inline-size}
-/* віяло не ширше за середню колонку: на 1024 з десятьма гравцями крайні картки лягали під картки гравців */
-.wh-fan{--w:min(172px,40cqi);position:absolute;left:50%;top:50%;width:var(--w);height:calc(var(--w) * 1.36);margin:calc(var(--w) * -.68) 0 0 calc(var(--w) * -.5);border-radius:14px;
-  background:color-mix(in oklab,var(--av) 54%,#000);box-shadow:var(--sh-vol)}
-.wh-fan b{position:absolute;inset:0 0 7px;border-radius:inherit;display:grid;place-items:center;background:var(--av);color:var(--ink);font:700 19px/1 var(--font-display);
+
+/* картка колоди лобі (room/lobby.tsx Seats deck): слово вгорі, бо низ ховається за місцями. Новий набір: перевертається з новим словом */
+.wh-fan{position:relative;display:block;aspect-ratio:1/1.36;border-radius:14px;padding-bottom:.04em;background:color-mix(in oklab,var(--av) 54%,#000);box-shadow:var(--sh-vol);animation:fan-flip .5s var(--ease-spring) both}
+.wh-fan b{position:absolute;inset:0 0 5px;border-radius:inherit;display:grid;place-items:start center;padding-top:14%;background:var(--av);color:var(--ink);font:700 calc(var(--dw)*.125)/1 var(--font-display);
   box-shadow:inset 0 1px 0 rgb(255 255 255/.45)}
-.wh-fan:nth-child(1){transform:translateX(-68%) rotate(-13deg)}
-.wh-fan:nth-child(2){transform:translateX(68%) rotate(11deg)}
-.wh-fan:not(.is-back) b{align-content:start;padding-top:22%;font-size:20px}
-.wh-fan:nth-child(1) b{justify-items:start;padding-left:12%}
-.wh-fan:nth-child(2) b{justify-items:end;padding-right:6%}
-.wh-fan.is-back{background:#060608;transform:translateY(-6%) rotate(-2deg)}
-.wh-fan.is-back b{background:var(--s3);color:var(--av-1);font-size:84px;box-shadow:inset 0 1px 0 rgb(255 255 255/.1)}
-/* новий набір: бічні картки перевертаються з новими словами (key у Game.tsx), друга трохи пізніше */
-.wh-fan:not(.is-back){animation:fan-flip .5s var(--ease-spring) both}
-.wh-fan:nth-child(2){animation-delay:.06s}
+.wh-fan b .i{--s:36%;color:var(--ink)}
+.wh-fan.is-back{background:#060608;animation:none}
+.wh-fan.is-back b{background:var(--s3);color:var(--av-1);font-size:calc(var(--dw)*.5);box-shadow:inset 0 1px 0 rgb(255 255 255/.1)}
 @keyframes fan-flip{from{scale:0 1}}
-.wh-fan b .i{--s:40%;color:var(--ink);opacity:.85}
 
 /* ---------- свої картки ---------- */
 .wh-write{max-width:560px;align-items:stretch}
@@ -242,29 +196,11 @@ button.wh-pc{--edge:2px;cursor:pointer}
 /* ---------- телефон ---------- */
 @media (max-width:767px){
   .wh{--eh:4px;--pad:8px;gap:14px;padding-bottom:calc(132px + env(safe-area-inset-bottom))}
-  .wh-lobby{display:flex;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   .wh-write{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   .wh-play:has(.wh-dock.is-asker){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
   .wh-play:has(.wh-dock.is-over){padding-bottom:calc(88px + env(safe-area-inset-bottom))}
-  .wh-title{font:600 28px/32px var(--font-display)}
-  .wh-band{gap:12px}
   .lset .lseg.wh-decks{height:auto}
   .lset .lseg.wh-decks button{flex:1 0 auto}
-  .wh-stage{display:flex;flex-direction:column;gap:18px;min-height:0}
-  .wh-art{height:150px;width:100%}
-  .wh-fan{--w:88px}
-  .wh-fan b{inset:0 0 4px}
-  .wh-fan:not(.is-back) b{font-size:13px}
-  .wh-fan.is-back b{font-size:40px}
-  .wh-lobby:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-art{height:112px}
-  .wh-lobby:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-fan{--w:66px}
-  .wh-lobby:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]) .wh-fan:not(.is-back) b{font-size:10px}
-  .wh-pls{--ps:36px;--pg:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;width:100%}
-  .wh-pc{--pe:4px;column-gap:10px;row-gap:5px;padding:8px 10px 8px 8px}
-  .wh-pc>.av-wrap{--bs:16px}
-  .wh-pc__h{font-size:15px;gap:6px}
-  .wh-pc__s{font-size:12px}
-  .wh-pc .pill-me{height:18px;padding:0 6px;font-size:12px}
   .wh-table{gap:18px 10px;--cols:2}
   .wh-table.is-wide .wh-seat.is-me{grid-column:1/-1}
   .wh-table:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"]){--cols:3;gap:14px 8px}

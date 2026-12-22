@@ -133,7 +133,7 @@ for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {
       expect(await recs(page)).toEqual([]);   // перший знімок кімнати без переходу
 
       // гості щойно прийшли й ще сідають: чекаємо, доки сіли, і тоді летять усі четверо
-      await page.waitForFunction(() => !document.getAnimations().some((a) => ((a.effect as KeyframeEffect).target as Element | null)?.matches?.('.is-new')));
+      await page.waitForFunction(() => !document.getAnimations().some((a) => ((a.effect as KeyframeEffect).target as Element | null)?.matches?.('.is-new, .place')));
       // лобі → гра
       await page.getByRole('button', { name: 'Почати' }).click();
       await expect(page.locator('.cn-board .tile')).toHaveCount(25);

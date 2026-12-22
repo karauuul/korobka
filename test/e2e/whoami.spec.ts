@@ -62,7 +62,7 @@ test('«Хто я?»: повна партія на 4, своя картка сх
       await g.page.getByRole('button', { name: 'Увійти' }).click();
       await expect(g.page.locator('main.wh-lobby')).toBeVisible();
     }
-    for (const p of all) await expect(p.page.locator('.wh-lobby .wh-pl')).toHaveCount(4);
+    for (const p of all) await expect(p.page.locator('.wh-lobby .seat.pp')).toHaveCount(4);
     // шеврон біля назви лише в того, хто керує: інша гра і назад, підготовка міняється в усіх
     for (const p of all.slice(1)) await expect(p.page.locator('.gpick')).toHaveCount(0);
     await host.page.locator('.wh-lobby .gpick').click();
@@ -70,13 +70,13 @@ test('«Хто я?»: повна партія на 4, своя картка сх
     for (const p of all) await expect(p.page.locator('main.launch[data-game="codenames"]')).toBeVisible();
     await host.page.locator('.gpick').click();
     await host.page.getByRole('dialog').getByRole('button', { name: /Хто я\?/ }).click();
-    for (const p of all) await expect(p.page.locator('main.wh-lobby .wh-pl')).toHaveCount(4);
+    for (const p of all) await expect(p.page.locator('main.wh-lobby .seat.pp')).toHaveCount(4);
     // набір обирає той, хто керує; інші бачать вибір і не мають «Почати»
     await host.page.getByRole('radio', { name: 'Тварини' }).click();
     // набір у того, хто керує, ямкою вибору; решта бачить обраний серед фактів (room/lobby.tsx)
     await expect(host.page.getByRole('radio', { name: 'Тварини' })).toHaveAttribute('aria-checked', 'true');
     for (const p of all.slice(1)) {
-      await expect(p.page.locator('.wh-band .meta')).toContainText('Тварини');
+      await expect(p.page.locator('.wh-lobby .meta')).toContainText('Тварини');
       await expect(p.page.getByRole('radio')).toHaveCount(0);
     }
     await expect(all[2].page.getByRole('button', { name: 'Почати' })).toHaveCount(0);

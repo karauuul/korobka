@@ -2,11 +2,9 @@
 // Рух лише transform і opacity (shared/motion.ts). Події логу анімуються один раз, лише нові записи цього з’єднання.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
-import { GamePick } from '../../room/pick.tsx';
-import { SOON } from '../../room/games.ts';
 import { Rail } from '../../room/Throw.tsx';
-import { InviteMore, Live, Nick, SoonTile, anchorOf, menuable, roomShort, vtAv, who as whoAt } from '../../room/ui.tsx';
-import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
+import { InviteMore, Live, Nick, roomShort, vtAv, who as whoAt } from '../../room/ui.tsx';
+import { Fact, Hold, LobbyDock, LobbyTop, Me, PhoneDock, Seats, Seg } from '../../room/lobby.tsx';
 import { pickup } from '../../shared/fly.ts';
 import { A, EO, SPR, still } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
@@ -14,7 +12,7 @@ import { S } from '../../shared/strings/index.ts';
 import { GAMES, type GameId } from '../meta.ts';
 import { sfx } from './sfx.ts';
 import { actor } from './signal.ts';
-import { MaskFan, MaskSvg } from './svg.tsx';
+import { FAN, MaskSvg } from './svg.tsx';
 import { ART } from './art.ts';
 import { CLOCKS, MAX_SEATS, MIN_SEATS, type Action, type LogEntry, type Mask, type Move, type Spot, type View } from './types.ts';
 import { Results, useEnding } from '../../room/Results.tsx';
@@ -44,10 +42,10 @@ const isChair = (x: Spot) => x.startsWith('#');
 const REV_STEP = 450, REV_HOLD = 350;
 const name = (m: Mask) => S.mkMask[m];
 
-export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, skew = 0 }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, arrived, skew = 0 }: GameProps<View, Action>) {
   const phone = usePhone();
   const [err, setErr] = useState<string | null>(null);
-  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.mk-art') ?? document.querySelector<HTMLElement>('.mk-stage')), []);
+  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.seats__deck, .mk-stage')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);
@@ -61,7 +59,7 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   };
   const who: Who = (id) => (id ? room.members.find((m) => m.id === id) : undefined);
   const c: Ctx = { v, room, me, act, who, phone, err: err ?? notice, sealed, skew, endSession };
-  return v.phase === 'setup' || peek ? <Lobby c={c} peek={peek} pick={pick} /> : <Table c={c} />;
+  return v.phase === 'setup' || peek ? <Lobby c={c} peek={peek} pick={pick} arrived={arrived} /> : <Table c={c} />;
 }
 
 /* ---------- дрібне ---------- */
@@ -130,16 +128,16 @@ const clockOf = (v: View) => {
 
 /* ---------- лобі: кімната з підготовкою ---------- */
 
-function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek']; pick?: (id: UserId, at: ReturnType<typeof anchorOf>) => void }) {
+const DECK = FAN.map((m) => <span key={m} className="mk-dk" style={{ background: ART[m].bg }}><MaskSvg m={m} /></span>);
+
+function Lobby({ c, peek, pick, arrived }: { c: Ctx } & Pick<GameProps<View, Action>, 'peek' | 'pick' | 'arrived'>) {
   const { v, room, me, act, who, phone, err } = c;
   const ro = v.phase !== 'setup';
   const isHost = room.hostId === me, host = who(room.hostId);
-  const seated = v.seats.filter((p) => who(p));
-  const live = seated.filter((p) => who(p)?.live);
-  const watchers = room.members.filter((m) => m.online && !v.seats.includes(m.id));
+  const live = v.seats.filter((p) => who(p)?.live);
+  const watchers = room.members.filter((m) => m.online && !v.seats.includes(m.id)).length;
   const mine = v.seats.includes(me);
   const need = MIN_SEATS - live.length;
-  const canPick = (p: UserId) => !!pick && (!ro || menuable(room, me, p));
   const start = (
     <button className="btn btn--primary" type="button" disabled={need > 0} onClick={() => act({ type: 'start' })}>
       {need <= 0 && <i className="i i-play" />}{need > 0 ? S.mkNeed(need) : S.mkStart}
@@ -156,46 +154,10 @@ function Lobby({ c, peek, pick }: { c: Ctx; peek: GameProps<View, Action>['peek'
     : <Fact icon="clock" label={`${S.mkClock}: ${v.clock}:00`}>{v.clock}:00</Fact>;
   const me_ = who(me);
   return (
-    <main className="mk-lobby" data-phase={ro ? 'peek' : 'setup'}>
-      <section className="mk-band" aria-labelledby="mk-title">
-        <div className="gtitle"><h1 className="band__title" id="mk-title" tabIndex={-1}>{GAMES.masks.title}</h1><GamePick game="masks" host={isHost && !ro} /></div>
-        <Facts game="masks" room={room} watchers={watchers.length} clock="timer">{!setup && clock}</Facts>
-        {setup && <Setup>{clock}</Setup>}
-        {err && <p className="mk-err" role="status">{err}</p>}
-      </section>
-      {!phone && SOON.length > 0 && <div className="mk-soon">{SOON.map((id) => <SoonTile key={id} game={id} />)}</div>}
-      <MaskFan className="mk-art" />
-      <section className="mk-seats" aria-labelledby="mk-seats">
-        <h2 className="mk-h2" id="mk-seats">{S.mkPlayers}<span className="num">{seated.length} / {MAX_SEATS}</span></h2>
-        <ul className="mk-places">
-          {seated.map((p) => {
-            const m = who(p)!;
-            const body = <>
-              <Badged m={m} me={p === me} host={p === room.hostId} vt />
-              <span className="mk-place__n"><span className="mk-nm"><Nick name={m.name} /></span>{p === me && <span className="pill-me">{S.you}</span>}</span>
-              <span className="mk-place__s">{m.online ? <span className="mk-cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span> : S.away}</span>
-            </>;
-            return <li key={p} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} data-me={p === me || undefined}>{canPick(p)
-              ? <button className="mk-place" type="button" aria-haspopup="dialog" aria-label={S.mkPlayerMenu(m.name)} onClick={(e) => pick!(p, anchorOf(e.currentTarget))}>{body}</button>
-              : <div className="mk-place">{body}</div>}</li>;
-          })}
-          {!ro && !mine && v.seats.length < MAX_SEATS && (
-            <li><button className="mk-place mk-place--free" type="button" onClick={() => act({ type: 'seat', sit: true })}>
-              <span className="mk-slot"><i className="i i-plus" /></span><span className="mk-place__n">{S.mkJoin}</span>
-            </button></li>
-          )}
-          {Array.from({ length: Math.max(0, MIN_SEATS - seated.length - (!ro && !mine ? 1 : 0)) }, (_, i) => (
-            <li key={`e${i}`} aria-hidden="true"><div className="mk-place mk-place--free is-need"><span className="mk-slot" /></div></li>
-          ))}
-        </ul>
-      </section>
-      {watchers.length > 0 && (
-        <section className="mk-watch" aria-label={S.mkStand}>
-          <ul>{watchers.map((m) => <li key={m.id}>{pick && canPick(m.id)
-            ? <button className="who" type="button" aria-haspopup="dialog" aria-label={S.mkPlayerMenu(m.name)} onClick={(e) => pick(m.id, anchorOf(e.currentTarget))}><Av m={m} me={m.id === me} vt /><span><Nick name={m.name} /></span></button>
-            : <span className="who"><Av m={m} me={m.id === me} vt /><span><Nick name={m.name} /></span></span>}</li>)}</ul>
-        </section>
-      )}
+    <main className="lob mk-lobby" data-phase={ro ? 'peek' : 'setup'}>
+      <LobbyTop game="masks" room={room} watchers={watchers} setup={setup} err={err} clock="timer" sets={clock}>{!setup && clock}</LobbyTop>
+      <Seats room={room} seats={v.seats} me={me} host={room.hostId} min={MIN_SEATS} ro={ro} deck={DECK} arrived={arrived} onPick={pick}
+        onSit={!ro && !mine && v.seats.length < MAX_SEATS ? () => act({ type: 'seat', sit: true }) : undefined} />
       <LobbyDock className="mk-ldock" phone={phone} acts={seatBtn}
         me={me_ && !phone && <Me av={<Av m={me_} />} head={mine ? S.mkPlayers : S.watchingMe} />}
         end={peek ? <Live status={peek.status} since={peek.since} until={peek.until} lg onClick={peek.ret} /> : lead} />
@@ -421,7 +383,7 @@ function Table({ c }: { c: Ctx }) {
               {eyes[x] && <i key={eyes[x]} className="i i-eye mk-eye" aria-hidden="true" />}
             </span>
             {m ? <span className="mk-spot__lab">
-              <span className="mk-spot__who"><Av m={m} vt={false} /><span className="mk-spot__n"><Nick name={m.name} /></span></span>
+              <span className="mk-spot__who"><Av m={m} vt={v.phase !== 'over'} /><span className="mk-spot__n"><Nick name={m.name} /></span></span>
               <Purse n={v.coins[x] ?? 0} />
             </span> : isChair(x) && <span className="mk-spot__lab is-chair"><span className="mk-spot__chair" aria-hidden="true" /></span>}
             {answered !== undefined && <span className={`mk-said${answered ? ' is-yes' : ''}`}>{answered ? S.mkItsMe : S.mkPass}</span>}
@@ -601,22 +563,17 @@ function Dock({ c, mode, setMode, target, setTarget }: { c: Ctx; mode: null | 's
 /** Підсумки спільним аркушем (room/Results.tsx): переможці з маскою й гаманцем, причина кінця, решта з дукатами.
  *  «До кімнати» повертає всіх на місця (toSetup). */
 function MkResults({ c, live, next }: { c: Ctx; live: boolean; next: (game: GameId) => void }) {
-  const { v, room, me, act, who, sealed, err } = c;
+  const { v, room, me, act, sealed, err } = c;
   const o = v.over;
   if (!o) return null;
   const rows = [...o.players].sort((a, b) => (o.coins[b] ?? 0) - (o.coins[a] ?? 0));
   const win = rows.filter((p) => o.winners.includes(p)), rest = rows.filter((p) => !o.winners.includes(p));
-  const names = win.map((p) => who(p)?.name).filter(Boolean).join(', ');
-  const one = win.length === 1 ? who(win[0]) : undefined;
   const mask = (p: UserId) => v.faces?.[p];
   return (
-    <Results id="mk-res" room={room} me={me} who={who} sealed={sealed} msg={err}
-      label={win.length ? S.mkWin : S.mkOver} title={win.length ? names : S.mkNoWinner}
-      color={one ? { color: `var(--av-${one.avatar.c})` } : undefined}
-      sub={<>{o.reason === 'midnight' && <i className="i i-clock" />}{S.mkReason[o.reason]}</>}
-      line={`${win.length ? S.mkWin : S.mkOver} · ${win.length ? names : S.mkNoWinner} · ${S.mkReason[o.reason]}`}
-      winners={win} winTail={(p) => <span className="res__mk">{mask(p) && <span className="mk-res__mask" role="img" aria-label={name(mask(p)!)}><Card face={mask(p)!} /></span>}<Purse n={o.coins[p] ?? 0} /></span>}
-      rest={rest} restTail={(p) => <Purse n={o.coins[p] ?? 0} />}
+    <Results id="mk-res" room={room} me={me} sealed={sealed} msg={err}
+      title={win.length ? undefined : S.mkNoWinner} over={S.mkOver}
+      sub={<>{o.reason === 'midnight' && <i className="i i-clock" />}{S.mkReason[o.reason]}</>} fact={S.mkReason[o.reason]}
+      winners={win} rest={rest} of={(p) => ({ pts: <Purse n={o.coins[p] ?? 0} />, art: mask(p) && <span role="img" aria-label={name(mask(p)!)}><Card face={mask(p)!} /></span> })}
       back={{ label: S.mkToRoom, onClick: () => act({ type: 'toSetup' }) }} again={{ label: S.mkAgain, onClick: () => act({ type: 'rematch' }) }} next={next}
       live={live} rise={live} at={live ? 800 : 0} fly={!live} />
   );

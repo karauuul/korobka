@@ -2,10 +2,9 @@
 // Одне дерево на телефон і десктоп: розкладку міняє CSS (whoami.css), док на телефоні прилипає знизу.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
-import { GamePick } from '../../room/pick.tsx';
 import { Rail } from '../../room/Throw.tsx';
-import { Av, InviteMore, Live, Nick, PHONE, Who, anchorOf, cls, useMedia, who as whoAt } from '../../room/ui.tsx';
-import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
+import { Av, InviteMore, Live, Nick, PHONE, Who, cls, useMedia, who as whoAt } from '../../room/ui.tsx';
+import { Fact, Hold, LobbyDock, LobbyTop, Me, PhoneDock, Seats, Seg } from '../../room/lobby.tsx';
 import { upperEm } from '../../shared/fit.ts';
 import { pickup } from '../../shared/fly.ts';
 import { A, burst, EO, SOFT, still } from '../../shared/motion.ts';
@@ -25,10 +24,10 @@ const MIN = GAMES.whoami.min, MAX = GAMES.whoami.max;
 type Act = (a: Action) => Promise<string | null>;
 type Ctx = { v: View; room: RoomView; me: UserId; act: Act; err: string | null; sealed: boolean; who: (id: UserId | null | undefined) => MemberView | undefined };
 
-export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick }: GameProps<View, Action>) {
+export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, arrived }: GameProps<View, Action>) {
   const [err, setErr] = useState<string | null>(null);
   // щойно з головної: стіл летить з плити гри (shared/fly.ts)
-  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.wh-stage, .wh-table')), []);
+  useLayoutEffect(() => pickup(document.querySelector<HTMLElement>('.seats__deck, .wh-table')), []);
   useEffect(() => {
     if (!err) return;
     const t = setTimeout(() => setErr(null), 3000);
@@ -42,7 +41,7 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   };
   const who = (id: UserId | null | undefined) => (id ? room.members.find((m) => m.id === id) : undefined);
   const c: Ctx = { v, room, me, act, err: err ?? notice, sealed, who };
-  if (v.phase === 'setup' || peek) return <Lobby {...c} peek={peek} pick={pick} />;
+  if (v.phase === 'setup' || peek) return <Lobby {...c} peek={peek} pick={pick} arrived={arrived} />;
   if (v.phase === 'write') return <Write {...c} />;
   return <Table {...c} endSession={endSession} />;
 }
@@ -92,17 +91,18 @@ function MyNotes({ id, v, me }: { id: string; v: View; me: UserId }) {
 }
 
 /** Місце за столом: картка на лобі, під нею фішка, нік і лічильник питань. */
-function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit, onPick, notes }: {
+function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit, onPick, notes, over }: {
   p: UserId; c: CardView | null; word: string | null; back?: boolean; m: MemberView; me: boolean; host: boolean; asker?: boolean;
-  stamp?: { out: Out; n: number } | null; vote?: Answer; place?: number; limit?: number; onPick?: (el: Element) => void; notes?: ReactNode;
+  stamp?: { out: Out; n: number } | null; vote?: Answer; place?: number; limit?: number; onPick?: (el: Element) => void; notes?: ReactNode; over: boolean;
 }) {
+  const at = over ? whoAt(p) : { vt: p };   // підсумки мають свої фішки з іменами переходу, двох однакових бути не може
   const label = me && back ? S.whMyCard : S.whCardOf(m.name, back ? null : word);
   const body = <>
     <Card c={c} word={word} back={back} stamp={stamp}>{notes}</Card>
     <span className="wh-who">
       {vote
-        ? <span className="av-wrap"><Av a={m.avatar} me={me} {...whoAt(p)} /><span className={`wh-vb is-${vote}`} role="img" aria-label={S.whAnswer[vote]}>{VOTE_MARK[vote]}</span></span>
-        : <Who a={m.avatar} host={host} me={me} name={m.name} {...whoAt(p)} />}
+        ? <span className="av-wrap"><Av a={m.avatar} me={me} {...at} /><span className={`wh-vb is-${vote}`} role="img" aria-label={S.whAnswer[vote]}>{VOTE_MARK[vote]}</span></span>
+        : <Who a={m.avatar} host={host} me={me} name={m.name} {...at} />}
       <span className="wh-nick"><Nick name={m.name} /></span>
       {/* підсумки: місце замість лічильника (питання вже на печатці); на картці воно лягало б на слово */}
       {place !== undefined ? <span className="wh-place num">{place}</span> : !m.online ? <span className="wh-n">{S.away}</span> : c && limit && <span className="wh-n num">{S.whOf(c.asked, limit)}</span>}
@@ -117,16 +117,11 @@ function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit,
 
 /** Слова на віялі з обраного набору; свої слова: олівець на картках, бо слова ще ніхто не написав. */
 const FAN: Record<Deck, [string, string] | null> = { world: ['ЙОДА', 'ФРОДО'], ua: ['МАВКА', 'ЕНЕЙ'], animals: ['КІТ', 'ЛЕВ'], things: ['ЧАЙНИК', 'ЛОЖКА'], own: null };
-/** Обкладинка: віяло з трьох карток, середня сорочкою (моя). Новий набір: бічні картки перевертаються з новими словами. */
-const Art = ({ deck }: { deck: Deck }) => {
+/** Колода лобі: дві картки зі словами набору й моя сорочкою між ними. Новий набір: картки перевертаються з новими словами (key). */
+const deckOf = (deck: Deck) => {
   const w = FAN[deck];
-  return (
-    <div className="wh-art" aria-hidden="true">
-      <span key={`a-${deck}`} className="wh-fan" data-c="6"><b>{w ? w[0] : <i className="i i-edit" />}</b></span>
-      <span key={`b-${deck}`} className="wh-fan" data-c="2"><b>{w ? w[1] : <i className="i i-edit" />}</b></span>
-      <span className="wh-fan is-back"><b>?</b></span>
-    </div>
-  );
+  return [<span key={`a-${deck}`} className="wh-fan" data-c="6"><b>{w ? w[0] : <i className="i i-edit" />}</b></span>, <span className="wh-fan is-back"><b>?</b></span>,
+    <span key={`b-${deck}`} className="wh-fan" data-c="2"><b>{w ? w[1] : <i className="i i-edit" />}</b></span>];
 };
 
 const Err = ({ text }: { text: string | null }) => <p className="wh-err" role="status">{text}</p>;
@@ -136,30 +131,11 @@ const Wait = ({ m, text }: { m: MemberView | undefined; text: string }) => m ? <
 
 /* ---------- підготовка: це кімната ---------- */
 
-/** Гравець у підготовці: картка його кольору з візерунком і знаком, як картки друзів у кімнаті й місця Кодових імен. */
-function Player({ m, me, host, onPick }: { m: MemberView; me: boolean; host: boolean; onPick?: (el: Element) => void }) {
-  const body = <>
-    <Who a={m.avatar} host={host} name={m.name} />
-    <span className="wh-pc__h"><span className="wh-pc__n"><Nick name={m.name} /></span>{me && <span className="pill-me">{S.you}</span>}</span>
-    <span className="wh-pc__s">{m.online
-      ? <span className="wh-pc__w" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>
-      : <span>{S.away}</span>}</span>
-  </>;
-  return (
-    <li className={cls('wh-pl', !m.online && 'is-away')} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} data-me={me || undefined} data-id={m.id}>
-      {onPick
-        ? <button className="wh-pc" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => onPick(e.currentTarget)}>{body}</button>
-        : <div className="wh-pc">{body}</div>}
-    </li>
-  );
-}
-
-function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GameProps<View, Action>['peek']; pick?: GameProps<View, Action>['pick'] }) {
+function Lobby({ v, room, me, act, err, who, peek, pick, arrived }: Ctx & Pick<GameProps<View, Action>, 'peek' | 'pick' | 'arrived'>) {
   const ro = v.phase !== 'setup';
   const isHost = room.hostId === me;
   const host = who(room.hostId);
-  const seats = v.seats.map((p) => who(p)).filter((m) => !!m);
-  const watchers = room.members.filter((m) => m.online && !v.seats.includes(m.id));
+  const watchers = room.members.filter((m) => m.online && !v.seats.includes(m.id)).length;
   const me_ = who(me);
   // стіл на старті: усі, хто справді на зв’язку (сидять, далі глядачі), до MAX; так само рахує сервер (begin)
   const ready = Math.min(MAX, room.members.filter((m) => m.live).length);
@@ -175,27 +151,13 @@ function Lobby({ v, room, me, act, err, who, peek, pick }: Ctx & { peek?: GamePr
   // набір слів: той, хто керує, обирає в рядку налаштувань; решта бачить обраний серед фактів
   const setup = isHost && !ro;
   const deckText = (d: Deck) => <>{d === 'own' && <i className="i i-edit" />}{S.whDeck[d]}</>;
-  const player = (m: MemberView) => <Player key={m.id} m={m} me={m.id === me} host={m.id === room.hostId} onPick={pick ? (el) => pick(m.id, anchorOf(el)) : undefined} />;
-  // десктоп: гравці з обох боків віяла, як команди навколо поля Кодових імен; телефон: двома колонками під віялом
-  const half = Math.ceil(seats.length / 2);
   return (
-    <main className="wh wh-lobby" data-game="whoami" data-phase={ro ? 'peek' : 'setup'} data-n={seats.length}>
-      <section className="wh-band" aria-labelledby="wh-title">
-        <div className="gtitle"><h1 className="wh-title" id="wh-title" tabIndex={-1}>{GAMES.whoami.title}</h1><GamePick game="whoami" host={isHost && !ro} /></div>
-        <Facts game="whoami" room={room} watchers={watchers.length}>{!setup && <Fact icon="words" label={`${S.whDecks}: ${S.whDeck[v.deck]}`}>{S.whDeck[v.deck]}</Fact>}</Facts>
-        {setup && <Setup><Seg className="wh-decks" label={S.whDecks} items={DECKS} value={v.deck} text={deckText} onPick={(d) => act({ type: 'deck', deck: d })} /></Setup>}
-        <Err text={err} />
-      </section>
-      <div className="wh-stage">
-        {phone
-          ? <><Art deck={v.deck} /><ul className="wh-pls">{seats.map(player)}</ul></>
-          : <><ul className="wh-pls is-l">{seats.slice(0, half).map(player)}</ul><Art deck={v.deck} /><ul className="wh-pls is-r">{seats.slice(half).map(player)}</ul></>}
-      </div>
-      {watchers.length > 0 && (
-        <ul className="wh-watch" aria-label={S.cnWatchers}>
-          {watchers.map((m) => <li key={m.id}><Av a={m.avatar} me={m.id === me} /><span><Nick name={m.name} /></span></li>)}
-        </ul>
-      )}
+    <main className="lob wh-lobby" data-game="whoami" data-phase={ro ? 'peek' : 'setup'}>
+      <LobbyTop game="whoami" room={room} watchers={watchers} setup={setup} err={err}
+        sets={<Seg className="wh-decks" label={S.whDecks} items={DECKS} value={v.deck} text={deckText} onPick={(d) => act({ type: 'deck', deck: d })} />}>
+        {!setup && <Fact icon="words" label={`${S.whDecks}: ${S.whDeck[v.deck]}`}>{S.whDeck[v.deck]}</Fact>}
+      </LobbyTop>
+      <Seats room={room} seats={v.seats} me={me} host={room.hostId} min={MIN} ro={ro} deck={deckOf(v.deck)} arrived={arrived} onPick={pick} />
       <LobbyDock className="wh-ldock" phone={phone} me={me_ && !phone && <Me av={<Av a={me_.avatar} />} head={v.seats.includes(me) ? S.seated : S.watchingMe} />} end={side} />
       {phone && <PhoneDock>{side}</PhoneDock>}
     </main>
@@ -236,7 +198,7 @@ function Write({ v, room, me, act, err, sealed, who }: Ctx) {
       <ul className="wh-wrote" aria-label={S.whWritten}>
         {w.authors.map((p) => {
           const m = who(p);
-          return m && <li key={p} className={w.wrote.includes(p) ? 'is-done' : undefined}><Av a={m.avatar} me={p === me} className={w.wrote.includes(p) ? undefined : 'is-off'} {...whoAt(p)} />
+          return m && <li key={p} className={w.wrote.includes(p) ? 'is-done' : undefined}><Av a={m.avatar} me={p === me} className={w.wrote.includes(p) ? undefined : 'is-off'} vt={p} />
             <span><Nick name={m.name} /></span>{w.wrote.includes(p) && <i className="i i-check" aria-label={S.whWritten} />}</li>;
         })}
         {(!w.to || w.word !== null) && <li className="wh-wrote__r"><Rail actor={actor(v)} compact /></li>}
@@ -279,23 +241,16 @@ function useNews(v: View, root: RefObject<HTMLElement | null>) {
 
 /** Підсумки спільним аркушем (room/Results.tsx): хто вгадав найшвидше своїм кольором, кількість питань, слово кожного
  *  (і тих, хто не вгадав: його теж хочеться почути). «До кімнати» закриває сесію для всіх. */
-function WhResults({ v, room, me, act, err, sealed, who, endSession, winners, live }: Ctx & { endSession: (next?: GameId) => void; winners: UserId[]; live: boolean }) {
+function WhResults({ v, room, me, act, err, sealed, endSession, winners, live }: Ctx & { endSession: (next?: GameId) => void; winners: UserId[]; live: boolean }) {
   const o = v.over;
   if (!o) return null;
   const players = o.players.length ? o.players : v.seats;
   const rest = players.filter((p) => !winners.includes(p));
-  const names = winners.map((p) => who(p)?.name).filter(Boolean).join(', ');
-  const one = winners.length === 1 ? who(winners[0]) : undefined;
   const asked = winners.length ? v.cards[winners[0]]?.asked ?? 0 : 0;
-  const word = (p: UserId) => v.cards[p]?.word;
   return (
-    <Results id="wh-res" room={room} me={me} who={who} sealed={sealed} msg={err}
-      label={winners.length ? S.resWin : S.resOver} title={winners.length ? names : S.whNobody}
-      color={one ? { color: `var(--av-${one.avatar.c})` } : undefined}
-      sub={winners.length ? S.whQ(asked) : undefined}
-      line={winners.length ? `${S.resWin} · ${names} · ${S.whQ(asked)}` : `${S.resOver} · ${S.whNobody}`}
-      winners={winners} winTail={(p) => word(p) && <span className="res__word">{up(word(p)!)}</span>}
-      rest={rest} restTail={(p) => word(p) && <span className="res__word is-rest">{up(word(p)!)}</span>}
+    <Results id="wh-res" room={room} me={me} sealed={sealed} msg={err}
+      title={winners.length ? undefined : S.whNobody} sub={winners.length ? S.whQ(asked) : undefined}
+      winners={winners} rest={rest} of={(p) => ({ word: v.cards[p]?.word && up(v.cards[p].word) })}
       back={{ label: S.whToRoom, onClick: () => endSession() }} again={{ label: S.whAgain, onClick: () => act({ type: 'rematch' }) }} next={endSession}
       live={live} rise={live} at={live ? 1300 : 0} fly={!live} />
   );
@@ -365,7 +320,7 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
         {seats.map((p) => {
           const m = who(p), c = v.cards[p];
           if (!m || !c) return null;
-          return <Seat key={p} p={p} c={c} word={c.word} back={c.word === null} m={m} me={p === me} host={false} asker={p === v.asker}
+          return <Seat key={p} p={p} c={c} word={c.word} back={c.word === null} m={m} me={p === me} over={over} host={false} asker={p === v.asker}
             stamp={stamp && stamp.by === p ? stamp : null} vote={over ? undefined : v.votes[p]} place={place.get(p)} limit={v.limit}
             notes={p === me && c.word === null && <MyNotes key={match} id={match} v={v} me={me} />} />;
         })}

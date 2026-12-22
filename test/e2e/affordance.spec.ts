@@ -37,7 +37,7 @@ async function lobby(browser: Browser, game: keyof typeof GAMES) {
 
 /** Видимі кнопки й посилання сторінки, крім тих, що мають власне лице: місця гравців, ямки вибору, плитки ігор, логотип, фішка профілю. */
 const audit = (p: Page) => p.evaluate(() => {
-  const own = '.me-btn, .lseg, .place, .mk-place, .dc-place, .wh-pc, .who, .switch, .logo, .me-chip, .invite, dialog, .chat, .dock .live, .ldock .live';
+  const own = '.me-btn, .lseg, .place, .seat, .who, .switch, .logo, .me-chip, .invite, dialog, .chat, .dock .live, .ldock .live';
   const alpha = (c: string) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return 0; const v = m[1].split(/[ ,/]+/).filter(Boolean); return v.length > 3 ? Number(v[3]) : 1; };
   const bare: string[] = [];
   for (const el of document.querySelectorAll<HTMLElement>('button, a[href]')) {

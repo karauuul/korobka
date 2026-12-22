@@ -350,8 +350,8 @@ for (const width of [320, 375]) {
     const r = await page.evaluate(() => {
       const res = document.querySelector<HTMLElement>('.res')!, box = res.getBoundingClientRect(), cs = getComputedStyle(res);
       const [l, rt] = [box.left + parseFloat(cs.paddingLeft), box.right - parseFloat(cs.paddingRight)];
-      const parts = [...document.querySelectorAll<HTMLElement>('.res__clue, .res__clue > *, .res__card, .res__by')].map((e) => e.getBoundingClientRect());
-      const cw = document.querySelector<HTMLElement>('.res__cw')!;
+      const parts = [...document.querySelectorAll<HTMLElement>('.cn-fin__clue, .cn-fin__clue > *, .cn-fin__card, .cn-fin__by')].map((e) => e.getBoundingClientRect());
+      const cw = document.querySelector<HTMLElement>('.cn-fin__w')!;
       return {
         page: document.documentElement.scrollWidth - innerWidth, res: res.scrollWidth - res.clientWidth,
         out: parts.filter((p) => p.left < l - 0.5 || p.right > rt + 0.5).length,
