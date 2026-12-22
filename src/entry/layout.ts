@@ -34,7 +34,7 @@ export function layout(W: number, H: number, o: Ask): View {
   return {
     phone, short, W, H, u, fh, flap, cols, lite, peeks,
     half: (phone ? W / u - 18 : Math.min(1220, W / u - 2 * Math.max(12, (o.safe ?? 0) / u))) / 2,
-    hs: phone ? clamp(sky - 142, 90, 410) : clamp(sky - 40, 160, 500),
+    hs: phone ? clamp(sky - Math.max(42, 44 / u) - 116, 90, 410) : clamp(sky - 40, 160, 500),
     low: short ? (o.room ? 118 : 62) : 238,
   };
 }

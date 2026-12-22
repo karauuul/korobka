@@ -82,7 +82,7 @@ test('24 людини на 1440/768/390/320: без бічної прокрут�
       await expect(p.locator('.gm .watch')).toHaveAttribute('aria-label', '12 дивляться');
 
       // список усіх з «+N»: 24 рядки, однакові ніки з видимим « 2», нік з розміткою лишається текстом
-      await p.locator('.pm .ps-c').click({ position: { x: 20, y: 6 } });   // телефон: у другому ряду видно верх фішки
+      await p.locator('.pm .ps-c').click();
       const list = p.locator('dialog.plist');
       await expect(list).toBeVisible();
       await expect(list.locator('.pl-r')).toHaveCount(24);
@@ -147,7 +147,7 @@ test('копіювання: «Скопійовано» лише після ус�
 
     // прибрати: перший тап питає «Так, прибрати», другий прибирає
     const p = c.host;
-    await p.locator('.pm').click();
+    await p.locator('.pm .ps-c').click();
     const list = p.locator('dialog.plist');
     const row = list.locator('.pl-r', { hasText: 'Петро' });
     await row.getByRole('button', { name: 'Прибрати з кімнати: Петро' }).click();
