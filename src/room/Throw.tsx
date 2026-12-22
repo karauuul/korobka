@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { play } from '../shared/audio.ts';
 import { REACTIONS } from '../shared/chat.ts';
-import { throwAt } from '../shared/flip.ts';
+import { restBox, throwAt } from '../shared/flip.ts';
 import { A, SOFT, shake, still } from '../shared/motion.ts';
 import type { UserId } from '../shared/protocol.ts';
 import { stickerSvg } from '../shared/stickers.ts';
@@ -59,7 +59,7 @@ const push = (el: Element | null | undefined, x: number, y: number, px: number, 
 export function hurl({ by, e, to, from }: Thrown): boolean {
   const el = to ? whoEl(to) : null, hand = whoEl(by), src = from ?? (hand ?? document.querySelector('.chat-btn'))?.getBoundingClientRect();
   if (!to || !el || !src?.width) return false;
-  const b = el.getBoundingClientRect(), node = document.createElement('i'), size = Math.round(Math.min(88, Math.max(40, b.width * 1.2)));
+  const b = restBox(el), node = document.createElement('i'), size = Math.round(Math.min(88, Math.max(40, b.width * 1.2)));
   // місце займає вже в польоті: троє, що летять разом, сядуть поруч, а не одна на одну
   const all = (stuck.get(to) ?? []).filter((x) => x.isConnected);
   const spot = [0, 1, 2].find((i) => !all.some((x) => x.dataset.spot === `${i}`)) ?? Number(all[0].dataset.spot);
@@ -78,7 +78,7 @@ export function hurl({ by, e, to, from }: Thrown): boolean {
   // швидкість на старті й у мить удару: дуга вгору, тож замах угору, удар згори
   const lift = 90, dx = b.left + b.width / 2 - src.left - src.width / 2, dy = b.top + b.height / 2 - src.top - src.height / 2;
   const ms = Math.min(480, 340 + Math.hypot(dx, dy) * 0.12);
-  const hit = throwAt(node, src, el, { ms, lift, spin: -200, stick: STICK });
+  const hit = throwAt(node, src, { getBoundingClientRect: () => b } as Element, { ms, lift, spin: -200, stick: STICK });
   stuck.set(to, [...all, node]);
   if (!still()) {
     node.getAnimations()[0]?.effect?.updateTiming({ easing: 'linear' });   // кинуте не гальмує перед ціллю

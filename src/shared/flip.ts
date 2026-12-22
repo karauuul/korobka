@@ -49,6 +49,18 @@ export function flyBy(el: Element, [dx, dy]: [number, number], o: { ms: number; 
   ], { duration: o.ms, delay: o.delay, easing: o.ease, fill: 'backwards' });
 }
 
+/** Де el стане, коли його рух і рух предків скінчиться: ціль, яка ще летить на місце (роздача фішок на старті), інакше міряється на пів дорозі. */
+export function restBox(el: Element): DOMRect {
+  const live = document.getAnimations().flatMap((a) => {
+    const e = a.effect as KeyframeEffect | null, end = Number(e?.getComputedTiming().endTime);
+    return a.playState === 'running' && e?.target?.contains(el) && Number.isFinite(end) ? [{ a, end, was: a.currentTime }] : [];
+  });
+  for (const { a, end } of live) a.currentTime = end;
+  const b = el.getBoundingClientRect();
+  for (const { a, was } of live) a.currentTime = was;   // у тому ж кадрі: на екрані нічого не смикнулось
+  return b;
+}
+
 /* ---------- польоти ---------- */
 
 const live = new Set<() => void>();

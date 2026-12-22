@@ -75,6 +75,8 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
             await page.waitForTimeout(200);
             expect(await covers(page, '.rail__in'), 'рейка на дошці').toBe(false);
           }
+          // фішка ще летить на місце (як на старті партії): наліпка цілиться туди, де та стане, а не на дошку під нею
+          if (i === 0) await page.evaluate((to) => { for (const e of document.querySelectorAll(`[data-who~="${to}"]`)) e.animate([{ translate: '0 220px' }, { translate: '0 0' }], { duration: 900, easing: 'ease-in' }); }, to);
           await sticker.nth(i).click();
           if (i === 0) {
             await expect(stuck).toHaveCount(1);
