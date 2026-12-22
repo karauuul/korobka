@@ -141,6 +141,8 @@ test('Кодові імена: перезавантаження кожної р�
     await ivan.page.close();
     gone.add(ivan);
     const heir = rest.filter((p) => p !== ivan).sort((a, b) => live(w, id).members.get(a.id)! - live(w, id).members.get(b.id)!)[0];
+    // запас власника йде від закриття сокета, а навантажений браузер закриває сторінку й за 8 с після page.close()
+    await expect.poll(() => [...live(w, id).clients].some((c) => c.user === ivan.id), { timeout: 30_000 }).toBe(false);
     await heir.remote!.until((r) => r.hostId === heir.id, 'корона в наступного');
     const stay = rest.filter((p) => p !== ivan);
     for (const p of stay) await expect.poll(() => p.remote!.room?.hostId).toBe(heir.id);
