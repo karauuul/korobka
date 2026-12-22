@@ -1,0 +1,179 @@
+{
+ "key": "flow",
+ "thesis": "Nobody sits with empty hands: whatever you touch answers in the same frame, and whoever has to wait can throw something at the person who makes them wait.",
+ "shared": "Build these once, before the areas start.\n\n**1. Person anchor.** `who(id)` in src/room/ui.tsx returns only `{ 'data-who': id }`.\n- Today `data-who` comes only with `vtAv`, which also adds a view-transition name.\n- Put `who(id)` on every avatar in play screens: Хто я? Seat, Змовник ApSeat and Dossier, Бал масок spot label, Results rest row.\n- Exactly one anchor per person per screen.\n\n**2. Throw layer.** src/room/Throw.tsx, plus an extension of `TableFx` in Chat.tsx.\n- API: `throwAt({ e, by, to, from?: DOMRect })` for the flight and `<Rail actor={id} compact?>` for the buttons.\n- `actorOf(game, view): UserId | null` sits next to `turnOf` in src/room/games.ts.\n- Protocol: `chat.react { e, to? }` and `react { by, e, to? }`. The server ignores `to` if it is not a member. The rate limit stays 5 per 3 s.\n- The sender draws at once. The client keeps a small queue of its own sent stickers and drops the first matching echo within 2 s, otherwise the ×N combo counts twice. The sender's other tabs still get the echo.\n- Children of the layer are transform/opacity only, with `pointer-events: none`.\n- Verdict tokens (Змовник) and answer tokens (Хто я?) use the same `throwAt` flight with an avatar instead of a sticker.\n\n**3. Optimistic value.** `useSoon(serverValue, turnKey)` in src/room/soon.ts returns `[shown, set]`.\n- It is the `pend` / `pendSettled` pattern already in Codenames Game.tsx. `shown` changes in the same frame and clears when the snapshot catches up or `turnKey` changes.\n- On refusal it goes back over 180 ms EIN, plus the existing `shake` of ±4 px.\n- It never invents hidden data such as a key colour, a vote result or a mask.\n\n**4. Held button.** `press(el, promise)` in the same file.\n- For actions that cannot be predicted (Почати, Відкрити, Створити кімнату, Ще раз).\n- The face stays pushed onto its edge (translateY by the edge height) with `aria-busy` until the ack, then releases in 160 ms. No spinner and no colour change.\n\n**5. Frame budget.** Check with `jank()` from kit.ts.\n- Mounting a game: longest frame at most 100 ms at 4x CPU. Today the median is 167 ms with the view transition.\n- Everything else: at most 33 ms.\n- CLS 0 on every phase change.",
+ "ideas": [
+  {
+   "title": "Throw a sticker at the one who keeps you waiting",
+   "area": "shared",
+   "moment": "Every waiting minute. I counted enabled controls on the game screen right after the start with five players. In Кодові імена, 3 of 5 people have 0 buttons while the captain thinks. In Бал масок, 4 of 5 have 0. Their dock shows only a name (cn-clue-m.png, mk-turn-m.png) and most of it is empty. To react on a phone you tap chat, a sheet covers the lower third of the screen (flow/out/chat-open-m.png, s-chat.png), tap a sticker, then close: 3 taps. My own sticker appears 180 ms after the tap at 150 ms round trip.",
+   "spec": "**Where it sits**\n- The waiting dock keeps the acting person's chip and name on the left. Five stickers go on the right: регіт, ого, вогонь, ой, хм. They are 36 px with a 44 px hit area, in fixed order. The other three stay in chat.\n- Кодові імена, clue phase: rail inside the cream strip, strip height unchanged so the board rows do not shrink.\n- Кодові імена, guess phase: the strip carries the clue word, so the rail collapses to one 36 px sticker button at its right end. A tap slides the rail over the strip in 160 ms EO. It closes after a throw or 3 s.\n- Бал масок and Змовник: the rail fills the waiting dock. Змовник on the phone has no waiting dock today, so it gets a 64 px one.\n- Хто я?: compact button in the header row «Питає …», because the dock holds the four answers.\n- Results: compact button beside the title.\n\n**Tap: aim at the acting person**\n- 0 ms: the rail sticker squashes, reusing the `PRESS` keyframes from Chat.tsx.\n- 16 ms: a copy leaves from that exact spot and flies in an arc to the acting person's chip. 420 ms, lift 90 px, rotation from -200 to 8 degrees, scale 1 to .9, cubic-bezier(.3,0,.5,1).\n- 420 ms: impact. The sticker squashes to scale(1.25,.72) and settles in 180 ms. The chip recoils 5 px along the throw direction and returns in 260 ms SOFT. `tuk` plays, at most once per 400 ms.\n- It stays stuck, tilted 8 degrees, for 1600 ms. Then it peels off: rotate 40 degrees, fall 60 px, fade, 260 ms EIN. At most 3 stick; a fourth knocks the oldest off.\n- Everyone else sees the same flight from the thrower's chip to the target's chip.\n\n**Drag**\n- Dragging a sticker off the rail onto any chip throws it at that person. The chip under the finger lifts 3 px. Release elsewhere returns the sticker in 180 ms.\n\n**Desktop:** same rail in the bottom strip. Keys 1 to 8 keep working and aim at the acting person.\n**Reduced motion:** no flight. The sticker fades in on the target chip in 120 ms, stays 1.7 s, fades out.",
+   "files": "src/room/Throw.tsx (new), src/room/Chat.tsx, src/room/chat.ts, src/room/chat.css, src/room/games.ts (actorOf), src/shared/protocol.ts, src/server/rooms.ts, the waiting docks in all four Game.tsx",
+   "cost": "L",
+   "impact": 10,
+   "risk": "A thinking captain can be pestered. Stickers land only on the 28 to 36 px chip, never on the board or the clue field, and the 5 per 3 s limit stays. Dragging must not fight page scroll: `touch-action: none` on the rail only. If time is short, ship the tap and cut the drag."
+  },
+  {
+   "title": "The key is dealt: the lobby board stands up and becomes the real board",
+   "area": "codenames",
+   "moment": "First second after «Почати». In the slowed film (flow/start.png, frames 00 to 03) the finished board, already coloured for the captain, is there in frame 0. The tilted lobby board then fades on top of it as a ghost. Nothing is dealt. It also freezes: longest frame at 4x CPU has a median of 167 ms with the view transition and 67 ms without (6 runs each). «Ще раз» at 4x CPU gives a CLS of 0.085.",
+   "spec": "Skip the view transition for lobby to board only. Both screens hold a 5×5 board, so one object can carry the change.\n\n**Frames**\n- 0 ms: the real board mounts at the rectangle of the lobby art, tilted by `perspective(900px) rotateX(38deg)`, tiles blank blue.\n- 0 to 420 ms EO: it stands up and grows to its final place, transform on one layer.\n- At the same time the avatars fly from the lobby cards to the team rail with the existing `flyBy`: 420 ms, 30 ms apart, lift 18 px.\n- From 300 ms: words turn on along the diagonals. Each word goes from rotateX(-90deg) to flat in 200 ms, 28 ms per diagonal, 9 diagonals. All words are readable by about 750 ms.\n- Captain only, from 760 ms: the key arrives as a second diagonal wave. Tiles flip to their colour in 240 ms, 40 ms per diagonal. The black tile flips last, alone, 120 ms later, with `wood`.\n- Tiles and the clue field accept input from frame 0; motion never blocks.\n\n**«Ще раз»:** same waves without the stand-up. Old words fold away in 140 ms EIN, new ones unfold. Row height stays fixed, so CLS is 0.\n**Phone and desktop:** same timings. On desktop the dock and side panels stay still.\n**Reduced motion:** board and key appear together with a 120 ms fade.",
+   "files": "src/games/codenames/Game.tsx, src/games/codenames/codenames.css, src/room/store.ts and src/shared/vt.ts (let a screen change opt out)",
+   "cost": "M",
+   "impact": 9,
+   "risk": "The captain sees the key about 1.5 s after the start instead of at once. If that feels slow, start its wave at 500 ms. The mount itself still costs a long task (median about 66 ms at 4x), so start the animations in the frame after mount."
+  },
+  {
+   "title": "On my turn the presenter's cards stay in front of me",
+   "area": "detective",
+   "moment": "Змовник on a phone, the moment I choose a card. The choice only makes sense next to the presenter's cards, but the page scrolls the hand into view and pushes them away. With five players at 390×844, scrollY becomes 282 and the presenter's cards sit at y from -102 to 101, half off the screen and under the header (dc5-turn-1.png). At 360×640 they are gone completely (s-dc-turn.png), and also when the presenter picks a word (s-dc-word.png).",
+   "spec": "Remove the auto-scroll. The table changes shape on my turn so that everything needed fits one screen.\n\n**390×844**\n- Status strip: 64 px.\n- Presenter plate: 140 px, two cards 84×126, and a third dashed slot beside them for my card.\n- Other players: one 60 px row, each a chip with two mini cards 26×39.\n- Hand: grid of 3×2 cards, 112×168.\n- Dock: 64 px.\n\n**360×640**\n- Plate 100 px with cards 60×90, player row 48 px, hand as one snap row of cards 112×168 with the next card peeking.\n\n**Motion into my turn, 320 ms EIO**\n- Player folders shrink from the 2×2 grid into the row (FLIP, transform only).\n- The hand rises 40 px from the bottom edge.\n- The reverse runs when the turn passes.\n\n**Trying a card on**\n- Tapping a card in hand flies it to the dashed slot beside the presenter's pair in 220 ms EO, so I compare the pictures side by side.\n- Tapping another swaps them: the old one returns in 180 ms EIN.\n- «Зіграти» then sends it from the slot to my place.\n\n**Desktop:** layout already shows everything. Only the try-on slot is added.\n**Reduced motion:** layouts switch at once; the card appears in the slot with a 120 ms fade.",
+   "files": "src/games/detective/Game.tsx (Table, ApSeat, hand), src/games/detective/detective.css",
+   "cost": "L",
+   "impact": 9,
+   "risk": "Eight players at 360×640 need the player row to scroll sideways or drop to chips only. Production cards are detailed illustrations: 84×126 must stay readable, with the existing zoom for detail. The try-on slot is local only; others must not see it."
+  },
+  {
+   "title": "Every tap answers in the same frame",
+   "area": "shared",
+   "moment": "Measured with a 150 ms round trip, from finger down to the first visible change. Marking a tile in Кодові імена: 10 ms, because it is already optimistic. Everything else waits for the server: Хто я? «Так» 195 ms, Змовник «Зіграти» 186 ms, Бал масок «Готово» and «Це я!» 181 ms, a reaction 180 ms, Кодові імена «Відкрити» 188 ms, «Почати» 264 ms.",
+   "spec": "**Predictable actions use `useSoon`**\n- Хто я? answer: the button face drops 3 px onto its edge in 60 ms and my badge pops on my chip in 160 ms.\n- Змовник «Зіграти»: the card starts its 320 ms flight to my slot at once. I already know my own card.\n- Бал масок «Готово»: the check lands on my card at once.\n- Бал масок «Це я!»: my card lifts 10 px with the tag in 160 ms.\n- Reaction: it flies at once (see the throw idea).\n\n**Unpredictable actions use `press`**\n- «Відкрити»: the chosen tile lifts 6 px and leans 2 degrees within one frame, and the button stays pushed in. The flip starts when the server answers. The colour is never shown early.\n- «Почати», «Ще раз», «Створити кімнату»: the face stays down on its edge until the reply.\n\n**Refusal:** the value or card goes back in 180 ms EIN with a ±4 px shake and the existing error line.\n\nTarget: at most 50 ms from tap to the first changed frame at 4x CPU.\n**Reduced motion:** same instant state changes, without the travel.",
+   "files": "src/room/soon.ts (new), src/room/chat.ts, src/games/whoami/Game.tsx, src/games/detective/Game.tsx, src/games/masks/Game.tsx, src/games/codenames/Game.tsx",
+   "cost": "M",
+   "impact": 8,
+   "risk": "In Хто я? my vote can close the question by majority, so the pending value must clear when `q` changes. In Змовник, add my card locally to `plays` only until the snapshot has it, or it shows twice for a frame."
+  },
+  {
+   "title": "Reactions come from the person, not from the chat button",
+   "area": "shared",
+   "moment": "Mid-game in three of the four games. I sent a sticker from Марко and read where it appeared on Оля's phone. In Хто я?, Змовник and Бал масок it came out of the chat button in the header (x 304, y 60 to 64) because no avatar on those screens carries `data-who`: 0 anchors in play. In Кодові імена it rose from Марко's chip, with 5 anchors. Frames: who-whoami.png, who-detective.png, who-masks.png. The same gap hides message bubbles and the «пише» and «читає правила» badges in those games.",
+   "spec": "Add `who(id)` to the single visible avatar of each person on every play screen.\n- Хто я?: the chip under each card, in both its voted and unvoted form.\n- Змовник: the chip in each folder and the presenter's chip on the plate.\n- Бал масок: the chip under each card.\n- Results: winner cards and the losers' row.\n\nNo new motion. The existing pop (1700 ms), the message bubble (3200 ms) and the status badges start working in all games.\n\nAdd one assertion to the e2e journeys: in every game's play phase, each seated online person has exactly one `[data-who]` element with a size.\n**Reduced motion:** unchanged, it is already handled.",
+   "files": "src/room/ui.tsx, src/games/whoami/Game.tsx, src/games/detective/Game.tsx, src/games/masks/Game.tsx, src/room/Results.tsx, test/e2e",
+   "cost": "S",
+   "impact": 8,
+   "risk": "Do not reuse `vtAv` for this: it also sets a transition name, and two equal names abort a view transition. When results open, a person has a chip on the table and one in the sheet; `anchorOf` already takes the first one that is on screen and not covered."
+  },
+  {
+   "title": "The clue grows letter by letter before anyone can read it",
+   "area": "codenames",
+   "moment": "Кодові імена while a captain thinks, the longest silence of the evening. Non-captains stare at «Підказує Катя» with a small spark (cn-clue-m.png, s-cn.png). They cannot tell whether she is stuck, typing or away. Then the whole word appears at once.",
+   "spec": "**While the captain types**\n- Blank ivory keys appear in the clue strip, one per letter, 20×26 px with a 3 px edge, 4 px apart.\n- Each new key drops in from -8 px in 160 ms SPR. Deleted letters drop out in 120 ms EIN.\n- At most 10 keys; longer words stay at 10. When the field is empty, the spark returns.\n- Only the count is sent, never a letter. The client sends it at most every 400 ms.\n\n**When the clue is given**\n- The keys flip over from left to right, 30 ms apart, 220 ms each (rotateX), and the letters are on the other side. Then the number tile lands with `wood`.\n- A six-letter word takes about 370 ms.\n- If no draft was seen (reconnect, old client), the current entrance plays.\n\n**360 px:** keys shrink to 16×22 so ten fit beside the chip. The rail collapses to one button while keys are shown.\n**Desktop:** same in the strip under the board, keys 26×34.\n**Reduced motion:** keys appear and disappear without travel; the word replaces them with a 120 ms fade.",
+   "files": "src/games/codenames/Game.tsx, src/games/codenames/codenames.css, src/room/chat.ts, src/shared/protocol.ts (chat.status gets an optional n), src/server/rooms.ts",
+   "cost": "M",
+   "impact": 8,
+   "risk": "The length of a draft is a weak hint to both teams. It is not key data and both teams see it, but the owner should agree. Clients must ignore a count from anyone but the current captain. Do not copy this to Змовник: there it would leak the length of the secret word to the conspirator."
+  },
+  {
+   "title": "The black card holds the room: nothing else moves",
+   "area": "codenames",
+   "moment": "The last card of a game on a phone, the strongest second of the evening. In the same frame as the flip, the board collapses from 504 to 364 px because the dock goes away and the row height is released (black-00 to black-02, end-0 to end-1). Every word jumps under the player's eyes just when they should see only one tile. The sheet follows 1.9 s after the snapshot and covers the two lower rows.",
+   "spec": "**Freeze:** keep `--row-fit` and the dock's space until the sheet has settled. The board does not change size at any point of the ending.\n\n**Black card, using the existing constants**\n- 0 to 476 ms: the tile flips (LAND_AT).\n- 476 to 1400 ms: every other tile drops to 45% opacity in 200 ms and stays still. The black tile sinks onto its edge once, 6 px in 260 ms, with `stamp`. The dock fades out in 200 ms and leaves its space empty.\n- 1400 ms: the key wave runs as today (WAVE_BLACK_AT).\n- 1900 ms: the sheet rises over the board, not instead of it.\n\n**Win by the last word:** same freeze with the shorter pause (WAVE_AT 900).\n\n**After the sheet settles:** folding it with its handle shows the whole board at full size with the key.\n\n**360×640:** same behaviour; row height is already at its floor.\n**Desktop from 1024:** the strip under the board stays as is; only the 45% dim is added.\n**Reduced motion:** no dim and no sink; board size still frozen.",
+   "files": "src/games/codenames/Game.tsx (the docked / setRow effect), src/games/codenames/codenames.css",
+   "cost": "S",
+   "impact": 7,
+   "risk": "The history line under the board needs its place kept too, or the page height changes when the dock leaves. Check that the last row can still be scrolled above the sheet at 360×640."
+  },
+  {
+   "title": "Creating a room feels instant",
+   "area": "home",
+   "moment": "Host on a phone, from «Створити кімнату» to the lobby. At 150 ms round trip and 4x CPU it takes 1496 ms (median of 5), 1131 ms of it before the new page starts. Home never fetches anything of the room ahead of time. With the room's files already in the cache, the same tap takes 1096 ms (median of 5), with 698 ms before navigation. During that time only the button reacts.",
+   "spec": "**Prefetch on intent**\n- Triggers: first focus of the nick or code field, finger down on a game tile, or 2 s idle when a nick is already saved.\n- Then add `modulepreload` for the room entry and the chosen game, and `prefetch` for their CSS. The room adds about 105 KB compressed on top of home's 110 KB.\n- The server already knows the file list (dist/preload.json). It puts the links into a `<template>` in the page, as the invite page does with `#kb-game`.\n- Skip when `navigator.connection.saveData` is on. Fetch once per page.\n\n**Fill the remaining second with motion**\n- 0 ms: the button stays pushed in (`press`).\n- 0 to 240 ms: the chosen game tile lifts 10 px and its card fan opens by 6 degrees. The other tiles and the nick row slide down 24 px and fade, 30 ms apart, EIN.\n- The lifted tile holds that place until the page changes. The existing tile-to-board flight takes over from there.\n- On failure everything returns in 200 ms with the shake.\n\n**Desktop:** same; hover on «Грати» is also a trigger.\n**Reduced motion:** no lift and no slide; the button stays pushed and the prefetch still runs.",
+   "files": "src/entry/main.ts, src/server/boot.ts, index.html, src/styles/home.css, src/shared/fly.ts",
+   "cost": "M",
+   "impact": 7,
+   "risk": "About 105 KB is wasted for visitors who never open a room, hence the intent trigger. The flight reads the tile's rectangle when leaving, so take it after the lift."
+  },
+  {
+   "title": "Everyone's chip jumps into «Почати»",
+   "area": "room",
+   "moment": "Lobby, before the first game. A guest sees «Запускає Іван» and can only wait (cn-lobby-m.png, join-g7.png). The host cannot tell who is ready and who is still reading the rules or fetching a drink. In the results this is already solved: guests press «Хочу ще» and their chips fill the slots in the host's button.",
+   "spec": "Use the same gesture in the lobby.\n\n**Guest**\n- The still line «Запускає Іван» becomes a secondary button «Готово» with the host's chip beside it.\n- On tap the face stays down and my chip leaves my seat card and flies to the host's chip in 360 ms, lift 40 px. A second tap takes it back.\n\n**Host**\n- «Почати» gets one slot per online guest, the same component as in the results button.\n- Each chip lands with the drop spring in 300 ms and `tuk`. The button dips 2 px under each landing.\n- When all slots are full, the button hops 6 px once in 280 ms and `knock` plays.\n- The host can still start at any time; empty slots never block.\n\n**Everyone else:** a small check appears on the seat card of a person who is ready, 160 ms.\n\n**360 px:** slots overlap and stay within 84 px, the rule already used in the results.\n**Desktop:** same in the bottom strip.\n**Reduced motion:** chips appear in the slots with a 120 ms fade.",
+   "files": "src/room/lobby.tsx, src/room/Results.tsx (move the slots into a shared component), src/room/chat.ts, src/server/rooms.ts (allow room.want during setup), the four Lobby components",
+   "cost": "M",
+   "impact": 7,
+   "risk": "The want key must cover the setup phase and reset when the game or the match changes. Two slot rows must not appear when «Запросити +N» replaces «Почати»; show slots only on «Почати»."
+  },
+  {
+   "title": "Pick your next card while others play",
+   "area": "detective",
+   "moment": "Змовник, card rounds. Everyone plays strictly one after another: with five players that is eight separate turns per round. While I wait, tapping my hand only opens a full-screen picture. I can start choosing only when my turn begins, so all thinking happens in sequence and four people watch each time.",
+   "spec": "**While waiting in the play phase**\n- A tap on a hand card selects it, the same as on my turn: it lifts 14 px in 160 ms EO and gets the amber ring. A tap on another moves the choice. A tap on the same one lowers it.\n- The full-screen view moves to the eye button on the selected card, as it already works on my turn.\n- Nothing is sent. The choice is local and nobody sees it.\n\n**When my turn comes**\n- The chosen card is already raised. With the new layout it flies to the try-on slot in 220 ms.\n- «Зіграти» is ready at once, so the turn takes one tap.\n- If the presenter's second card changed my mind, I pick another as usual.\n\n**Never play automatically:** the tap on «Зіграти» stays mine.\n\n**Phone and desktop:** same.\n**Reduced motion:** the ring appears without the lift travel.",
+   "files": "src/games/detective/Game.tsx (hand: `can`, `sel`), src/games/detective/detective.css",
+   "cost": "S",
+   "impact": 7,
+   "risk": "People used to tapping for zoom will select instead; the eye button must be 44 px. The effect that clears `sel` when the hand changes must not clear a choice that is still in hand. I could not measure the time saved, because it depends on real people thinking."
+  },
+  {
+   "title": "The claimed mask takes the middle of the table",
+   "area": "masks",
+   "moment": "Бал масок on a phone, when someone says «Я Лев» and the others have 12 seconds to call the bluff. This is the heart of the game, yet the claimed mask is the smallest card on the screen: about 52 px wide in the centre, while the table cards are 90 px. Around it lie roughly 300 px of empty table (mk-claim.png). While waiting, the same name is shown twice, in the centre and in the dock (mk-turn-m.png).",
+   "spec": "**Claim**\n- 0 ms: the claimant's card on the table bounces 8 px.\n- 0 to 340 ms: a large card flies from that seat to the centre, growing from 90 to 132 px wide (104 px at 360×640), with a half-turn from back to the claimed face. SPR at the end, sound `snap`.\n- The claimant's chip, 36 px, sits on its lower edge. The name of the mask is below at 20 px.\n- The timer bar runs under the card, as wide as the card.\n\n**Answers**\n- «Це я!»: that person's chip flies from the seat and slams into the side of the big card in 300 ms. The card tilts 3 degrees away from it and stays tilted. The second challenger tilts it back.\n- «Пас»: the seat's card just dims to 60% in 160 ms.\n\n**Reveal**\n- The big card shrinks and flies to its true owner in 320 ms EIO. If nobody is the owner, it drops off the lower edge of the table in 260 ms EIN with `stamp`.\n- The existing one-by-one card flips keep their 450 ms step.\n\n**Idle centre:** keep only the clock and the pot. The acting person is shown once, by the ring on the seat and in the dock.\n\n**Desktop:** big card 148 px wide.\n**Reduced motion:** the big card fades in at the centre; no tilt.",
+   "files": "src/games/masks/Game.tsx (Center, Table), src/games/masks/masks.css",
+   "cost": "M",
+   "impact": 7,
+   "risk": "At 360×640 the gap between the two rows is about 210 px, so check the 104 px card with the clock row, with eight players too. The card's back must look the same for a true and a false claim."
+  },
+  {
+   "title": "Losers get the next move: «Реванш»",
+   "area": "room",
+   "moment": "Results on a phone for someone who just lost. The sheet shows only the winners large. The row with the losing team, including me, is cut in half by the footer at 390×844 (cn-over-m.png, end-final.png). My one action is a grey «Хочу ще», the same as for a winner.",
+   "spec": "**Losers' row**\n- It is never cut. On phones it moves out of the scrolling part and stands directly above the game tiles, one line, chips 32 px, overlapping when there are more than five. My chip keeps its light ring.\n\n**Button**\n- For anyone in that row the button reads «Реванш». Winners keep «Хочу ще». The message to the server is the same.\n- On tap the chip leaps from the row in an arc of 420 ms, lift 70 px, and lands beside the host's chip. On the host's screen it lands in the slot of «Ще раз».\n- A losing chip lands harder than a winning one: the host's button dips 4 px instead of 2 and plays `wood`.\n- When the whole losing side has pressed, the button rocks 2 degrees left and right once in 320 ms.\n\n**Teasing**\n- The compact throw button sits beside the title and aims at the first winner. Stickers can be dragged onto any winner's card.\n\n**360×640:** winner cards lie in a row as today and the losers' row is 28 px high.\n**Desktop from 1024 in Кодові імена:** no losers' row in the strip, since the side panels show them. Only the label changes.\n**Reduced motion:** chips appear in place with a 120 ms fade.",
+   "files": "src/room/Results.tsx, src/styles/results.css, src/shared/strings/common.ts",
+   "cost": "M",
+   "impact": 6,
+   "risk": "The results sheet was reworked twice this month, so keep its order of title, winners, tiles, actions. In Змовник and Бал масок the row also carries points or coins, which must still fit at 360 px. Skip «Реванш» when there is no winner."
+  },
+  {
+   "title": "The votes fly in one by one, and the table does not jump",
+   "area": "detective",
+   "moment": "Змовник verdict. Votes are secret until the last one, so this is a real reveal, but each vote is shown as a dot of about 8 px in the corner of a folder (verdict-02.png). At the stamp the status text wraps onto a second line and pushes the whole table down: CLS 0.068, longest frame 67 ms at 4x CPU.",
+   "spec": "**Votes as people**\n- Each voter's own chip, 28 px, lifts from their folder and flies to the folder of the person they accused. 360 ms, lift 40 px, using `throwAt`.\n- They go one at a time in the order and step already computed by `verdictBeat`. The folder dips 3 px under each hit with `tuk`.\n- Chips pile up along the lower edge of the folder, overlapping by 10 px. The pile itself shows who is suspected.\n\n**Stamp**\n- After the last chip, 400 ms of stillness.\n- «У змові» falls on the conspirator from scale 1.6 to 1 in 210 ms EO. Other folders drop to 55% in 200 ms.\n- If the group missed, the pile on the wrong person slides off the folder and fades in 260 ms EIN.\n- Points pop last, 160 ms.\n\n**No jump**\n- The status area always keeps the height of two lines on phones.\n- The presenter's plate keeps its voting size until the next round.\n\n**360×640:** chips 22 px.\n**Desktop:** same, chips 32 px.\n**Reduced motion:** chips and stamp appear in place, no pause.",
+   "files": "src/games/detective/Game.tsx (Dossier, useVerdict), src/games/detective/ui.ts (verdictBeat), src/games/detective/detective.css",
+   "cost": "M",
+   "impact": 6,
+   "risk": "With eight players the sequence must stay under about 2.5 s; shorten the step as the number of votes grows. If a player left during the vote there is no folder to start from, so start from the presenter's plate."
+  },
+  {
+   "title": "The answers land on my card",
+   "area": "whoami",
+   "moment": "Хто я?, for the person asking. I ask aloud and then watch a dim row of counters at the bottom (wh-asker.png). My big «?» card, the centre of the game, does nothing until a stamp appears. The answer should be felt on the card itself.",
+   "spec": "**Each vote**\n- The voter's chip, 28 px with the sign of the answer, flies from their seat to the lower edge of my card. 340 ms, lift 30 px, SPR landing, `tuk`.\n- «Так» lands on the right half, «Ні» on the left. «Не знаю» lands in the middle. «Вгадано» lands on top.\n- The card leans to the heavier side: 1 degree per vote of difference, at most 3, in 240 ms SOFT.\n\n**Question closes**\n- The chips slide to the winning side and off the card in 200 ms EIN. The existing stamp falls, and the card returns to level in 280 ms.\n- After a «Так» or «Ні», the new note row on my card appears from the place where the stamp was, 200 ms.\n\n**What others see**\n- The same on the asker's card, at its size on their screen. My own vote starts at once (`useSoon`).\n\nNo change in what the server sends: votes are already public today.\n\n**360×640:** chips 22 px. They overlap when more than four land on one side, and must not cover the notes.\n**Desktop:** same.\n**Reduced motion:** chips appear on the card without flight or lean.",
+   "files": "src/games/whoami/Game.tsx (Seat, Table), src/games/whoami/whoami.css",
+   "cost": "M",
+   "impact": 6,
+   "risk": "The question closes as soon as one answer has a majority, so the last chip may still be in the air when the stamp arrives. Hold the stamp until that chip lands, at most 340 ms. The card word must stay readable on other people's screens, so chips sit on the edge, not on the word."
+  },
+  {
+   "title": "A newcomer walks in, both on their phone and at the table",
+   "area": "room",
+   "moment": "Guest from a link, right after «Увійти». On the invite page my chip sits down at the drawn table, then the screen cuts to the lobby and my card is simply somewhere else (join-g2 to join-g3). It takes 793 ms at 150 ms round trip and 4x CPU. On the host's phone the new card is just present in the next frame while three other cards swap teams around it (join-h1 to join-h3), so it is hard to see who came.",
+   "spec": "**On the newcomer's phone**\n- The chip that sat down at the table stays on the screen while the lobby mounts, using the ghost technique already in shared/fly.ts.\n- When the lobby is drawn, the chip flies from the table seat to my seat card in 380 ms EO and the card unfolds from it: scaleX .4 to 1 in 220 ms, starting at 200 ms.\n- The rest of the lobby is still. With this carry-over, the fixed 600 ms minimum wait after «Увійти» can go.\n\n**On everyone else's screen**\n- First the arrival, then the swap. The new card drops into its seat from -60 px in 300 ms with the drop spring and `tuk`. Its nick is 1.15 times larger for 600 ms.\n- The team reshuffle starts 350 ms later with the existing 650 ms flights.\n- Two people arriving within one second drop 80 ms apart.\n\n**Phone and desktop:** same.\n**Reduced motion:** the card fades in within 120 ms and the reshuffle is instant.",
+   "files": "src/room/invite.ts, src/room/start.ts, src/shared/fly.ts, src/room/store.ts (the arrived list), the four Lobby components, src/styles/door.css",
+   "cost": "M",
+   "impact": 5,
+   "risk": "The first screen after entering may be a running game, not a lobby. Then the chip should fly to the avatar in the rail, or fade in 200 ms if there is none. Do not remove the 600 ms until the ghost survives the mount."
+  },
+  {
+   "title": "A lighter first entry into the room",
+   "area": "room",
+   "moment": "A returning player opens the room link on a cold cache. Lobby appears at 1148 ms (150 ms round trip, about 8 Mbps, 4x CPU) and at 1844 ms on the slower profile (about 1.6 Mbps). The page loads 214 KB in 39 requests. The results sheet is among them, though nobody needs it for the next 15 minutes: 25 KB raw, about 8 KB compressed, with 0% of its CSS and 16% of its JS used. Creating the AudioContext costs another 20 ms of CPU before the first tap.",
+   "spec": "**Results on demand**\n- Load Results.tsx and results.css with a dynamic import when the first match starts, in idle time, not with the lobby. By the end of any match they are in the cache.\n- Take them out of the per-game preload list in the build.\n- If the chunk is somehow late, the board with the key stays on screen until it arrives. There is no spinner.\n\n**Audio after the first gesture**\n- Create the AudioContext on the first pointer or key press, which browsers require for sound anyway. Fetching the samples in idle time can stay.\n\nNothing changes visually on phone, desktop or with reduced motion.\n\nExpected gain: about 40 ms of transfer on the slower profile and about 20 ms of CPU at 4x. It is small, so do it last.",
+   "files": "vite.config.ts (preload.json), the four Game.tsx (lazy Results), src/shared/audio.ts, src/room/main.tsx",
+   "cost": "S",
+   "impact": 3,
+   "risk": "A player who opens the link when the match is already over needs Results at once, so preload it in that case. `useEnding` lives in Results.tsx and is used by all games; move it out, or the import stays static."
+  }
+ ],
+ "remove": [
+  "The auto-scroll to the hand on my turn in Змовник (`scrollIntoView` in detective/Game.tsx): it hides the presenter's cards at the moment they are needed.",
+  "The view transition from lobby to board in Кодові імена: the median longest frame at 4x CPU is 167 ms with it and 67 ms without, and it shows a ghost of the lobby board over the real one.",
+  "The second display of the acting person in Бал масок: the name is in the centre of the table and in the dock at the same time. Keep the ring on the seat and the dock.",
+  "The still lines «Запускає …» in the lobby as the only thing a guest gets; the place becomes the «Готово» button.",
+  "The 8 px vote dots in Змовник: replaced by the voters' chips.",
+  "The fixed 600 ms minimum wait after «Увійти» on the invite page, once the chip carries over into the lobby.",
+  "The results sheet's JS and CSS from the lobby's first load.",
+  "Creating the AudioContext before the first gesture.",
+  "Do not build static HTML for the home page to speed up the first paint. I tested it with the same script: first contentful paint was 904 ms against 844 ms at 4x CPU, and 1040 ms against 1088 ms at 6x, so there is no gain. The script runs before the first paint either way.",
+  "Do not split main.js on the strength of its size alone. It holds React, and I have no breakdown showing a removable part."
+ ]
+}
