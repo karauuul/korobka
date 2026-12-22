@@ -116,6 +116,14 @@ test('«Хто я?»: повна партія на 4, своя картка сх
     await vote(vs, /^Так/);
     await expect(asker.page.locator('.wh-head__n')).toHaveText(/^1 з \d+$/);
     expect(await askerId(host)).toBe(asker.id);
+    // відповідь лягла рядком нотаток лише на його картку; текст переживає перезавантаження й до інших не йде
+    const noter = asker, note = noter.page.locator('.wh-seat.is-me .wh-notes input');
+    await expect(note).toHaveCount(1);
+    for (const p of vs) await expect(p.page.locator('.wh-notes')).toHaveCount(0);
+    await note.fill('має хвіст');
+    await noter.page.reload();
+    await expect(note).toHaveValue('має хвіст');
+    for (const p of vs) expect(await p.page.content()).not.toContain('має хвіст');
     // один «Ні» і «Далі» того, хто питає: хід іде далі
     await answer(vs[0], /^Ні/).click();
     await expect(answer(vs[0], /^Ні/)).toHaveAttribute('aria-pressed', 'true');
@@ -143,6 +151,7 @@ test('«Хто я?»: повна партія на 4, своя картка сх
         || (document.querySelector('.wh-seat.is-asker')?.getAttribute('data-id') ?? was) !== was, was)).toBe(true);
     }
     for (const p of all) await expect(p.page.locator('main.wh-play[data-phase="over"]')).toBeVisible();
+    await expect(noter.page.locator('.wh-notes')).toHaveCount(0);   // картка відкрита: на ній слово
     // на підсумках кожен бачить і своє слово; переможці в аркуші підсумків, слово кожного там же
     const fin = await Promise.all(all.map(table));
     for (const [i, p] of all.entries()) expect(fin[i][p.id], `${p.name}: своє слово відкрито`).toBe(seen[(i + 1) % all.length][p.id]);
