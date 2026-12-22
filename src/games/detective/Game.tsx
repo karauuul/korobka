@@ -1,6 +1,6 @@
 // Змовник, клієнт: лобі (кімната з підготовкою), стіл раунду, вердикт, фінал. Оболонка кімнати монтує це під шапкою.
 // Мова Кодових імен: стіл на кольоровій плиті гри (GAMES.detective.paint), тактильні картки з гранню, живі картки гравців.
-import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import type { UserId } from '../../shared/protocol.ts';
 import { InviteMore, Live, PHONE, Nick, roomShort, useMedia } from '../../room/ui.tsx';
@@ -37,8 +37,10 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   const who = (id: UserId | undefined | null) => (id ? room.members.find((m) => m.id === id) : undefined);
   const c: Ctx = { v, room, me, act, err, notice, sealed, who, peek, pick, arrived, open: setZoom };
   useEffect(() => { v.hand?.forEach(preload); }, [(v.hand ?? []).join()]);
+  const setup = useRef(false), began = setup.current && v.phase === 'word';   // партія почалась на цьому екрані
+  useEffect(() => { setup.current = v.phase === 'setup'; }, [v.phase]);
   return <>
-    {v.phase === 'setup' || peek ? <Lobby {...c} /> : <Table {...c} final={(live) => <Final {...c} endSession={endSession} live={live} />} />}
+    {v.phase === 'setup' || peek ? <Lobby {...c} /> : <Table {...c} began={began} final={(live) => <Final {...c} endSession={endSession} live={live} />} />}
     {zoom && <Viewer z={zoom} sealed={sealed} onClose={() => setZoom(null)} />}
   </>;
 }

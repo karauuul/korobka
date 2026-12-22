@@ -30,8 +30,8 @@
 .dc-word{flex:1;min-width:0;--big:44px;font-family:var(--font-display);font-weight:600;line-height:1;letter-spacing:-.03em;color:var(--dc-amb);text-wrap:balance}
 .dc-plate__cards{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;gap:14px;container-type:size}
 .dc-plate__slot{display:block}
-.dc-plate__slot:nth-child(1){rotate:-2deg}
-.dc-plate__slot:nth-child(2){rotate:2deg}
+.dc-plate__slot:nth-child(1){transform:rotate(-2deg)}
+.dc-plate__slot:nth-child(2){transform:rotate(2deg)}
 .dc-plate .dc-plate__slot .dc-card{width:min(calc((100cqh - 14px)*2/3),calc(50cqw - 10px),250px)}
 .dc-now{display:flex;align-items:center;gap:10px;min-width:0}
 .dc-now .av{--size:34px}
@@ -62,10 +62,10 @@
 .dc-plate:has(.dc-env.is-open){z-index:21}   /* картка конверта над досьє й рукою */
 
 /* конверт людини: крейда над гранню, клапан, печатка її фішкою; --ew ширина */
-.dc-let{--ew:120px;--le:clamp(3px,calc(var(--ew)*.024),6px);position:relative;isolation:isolate;display:block;flex:none;width:var(--ew);height:calc(var(--ew)*.64);margin-bottom:var(--le);border-radius:calc(var(--ew)*.05)}
+.dc-let{--ew:120px;--le:clamp(3px,2.4cqw,6px);container-type:inline-size;position:relative;isolation:isolate;display:block;flex:none;width:var(--ew);height:calc(var(--ew)*.64);margin-bottom:4px;border-radius:5%/7.8%}
 .dc-let::before{content:"";position:absolute;z-index:-1;inset:0 0 calc(-1*var(--le));border-radius:inherit;background:var(--dc-chalk);border-bottom:var(--le) solid var(--dc-chalk-e);box-shadow:inset 0 1px 0 #fff,var(--sh-vol)}
 .dc-let__flap{position:absolute;inset:0;width:100%;height:100%;fill:rgb(16 17 20/.07);stroke:rgb(16 17 20/.24);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
-.dc-let .av{--size:calc(var(--ew)*.27);position:absolute;left:50%;top:56%;translate:-50% -50%}
+.dc-let .av{--size:27cqw;position:absolute;left:50%;top:56%;translate:-50% -50%}
 
 /* ---------- слово: конверти на плиті ---------- */
 .dc-plate--word>.pp__cut .sign{--sz:150cqh;position:absolute;left:-22cqh;top:-26cqh;opacity:.22}
@@ -73,11 +73,11 @@
 .dc-w__h{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .dc-w__t{display:flex;flex-direction:column;gap:6px;min-width:0;font:600 28px/1.1 var(--font-display);letter-spacing:-.03em;color:var(--dc-chalk)}
 .dc-w__who{display:flex;align-items:center;gap:10px;min-width:0}
-.dc-w__who b{--big:28px;flex:1;min-width:0;white-space:nowrap}
-.dc-w__who:has(b){container-type:inline-size}
+.dc-w__n{flex:1;min-width:0;container-type:inline-size}
+.dc-w__who b{--big:28px;display:block;white-space:nowrap}
 .dc-w__who .av{--size:32px}
 .dc-lets{flex:1;min-height:0;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;container-type:size;margin-block:10px 14px;padding:0}
-.dc-lets>.dc-let{--ew:min(46cqw,calc((100cqh - 40px)/2/.64));margin:3px -1cqw 9px;rotate:var(--rot);translate:0 var(--dy)}
+.dc-lets>.dc-let{--ew:min(46cqw,calc((100cqh - 40px)/2/.64));margin:3px -1cqw 9px;transform:translateY(var(--dy)) rotate(var(--rot))}
 .dc-let:nth-child(4n+1){--rot:-7deg;--dy:-4px}.dc-let:nth-child(4n+2){--rot:4deg;--dy:4px}.dc-let:nth-child(4n+3){--rot:-3deg;--dy:0px}.dc-let:nth-child(4n+4){--rot:8deg;--dy:5px}
 .dc-play[data-many] .dc-lets>.dc-let{--ew:min(calc(88cqw/var(--cols)),calc((100cqh - 34px)/2/.64));margin-inline:calc((100cqw/var(--cols) - var(--ew))/2 - .2px)}
 
@@ -96,7 +96,7 @@
 /* ---------- досьє ---------- */
 /* fixed-стовпці числом людей: до чотирьох дві колонки, далі три; пара карток тоді лягає одна на одну зсувом */
 .dc-dossier{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
-.dc-dos{display:flex;min-width:0}
+.dc-dos{position:relative;display:flex;min-width:0}
 .dc-dos__in{--pe:4px;position:relative;isolation:isolate;flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px 8px calc(6px + var(--pe));border-radius:18px;text-align:left;color:var(--t1);
   outline:2px solid transparent;outline-offset:2px;transition:transform var(--d-fast) var(--ease-out),outline-color var(--d-fast) var(--ease-out)}
 .dc-dos__in::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--dc-dos);border-bottom:var(--pe) solid var(--dc-dos-e);box-shadow:inset 0 1px 0 rgb(255 255 255/.12),var(--sh-vol)}
@@ -105,11 +105,16 @@
 .dc-dos__h .av.is-me{outline-width:1.5px;outline-offset:1.5px}
 .dc-dos__n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 14px/1.2 var(--font-body)}
 .dc-dos__voted{--s:16px;color:var(--dc-amb)}
+/* тісно: позначка голосу сідає на ріг фішки, нік лишається цілим */
+.dc-play[data-many] .dc-dos__h{position:relative}
+.dc-play[data-many] .dc-dos__voted{--s:12px;position:absolute;left:12px;top:0;padding:1px;border-radius:50%;box-sizing:content-box}
+.dc-play[data-many="7"] .dc-dos__voted{left:50%;margin-left:4px}
 .dc-dos__cards{position:relative;flex:1;min-height:0;display:flex;justify-content:center;align-items:center;gap:6px}
 .dc-dos__slot{display:block;flex:none}
 .dc-dos__slot .dc-card{width:min(calc((100vw - 2*var(--page-pad) - 8px)/4 - 11px),calc(var(--H)*.107))}
 .dc-dos.is-cur .dc-dos__in{outline-color:var(--dc-amb)}
 .dc-dos.is-left{opacity:.5}
+.dc-dos:has(.dc-dos__tokens){z-index:1}   /* фішка голосу летить над сусідами */
 /* голосування: досьє це кнопка; обране піднімається в бурштиновому кільці */
 .dc-dos__pick{--edge:3px;--face:.dc-dos__in;position:absolute;z-index:2;inset:0;border-radius:inherit;cursor:pointer}
 .dc-dos.is-chosen .dc-dos__pick{z-index:0}
@@ -120,7 +125,7 @@
 .dc-dos.is-chosen .dc-dos__in{outline-color:var(--dc-amb);transform:translateY(-6px)}
 /* голоси: фішки тих, хто голосував, рядком по нижньому краю карток; багато лягають внахлест */
 .dc-dos__tokens{position:absolute;left:6px;right:6px;bottom:calc(8px + var(--pe));display:flex;justify-content:center;pointer-events:none}
-.dc-dos__tokens .av{--size:28px;margin-left:min(4px,calc((100% - 30px*var(--n))/var(--n)))}
+.dc-dos__tokens .av{--size:30px;margin-left:min(4px,calc((100% - 32px*var(--n))/var(--n)))}
 .dc-dos__tokens .av:first-child{margin-left:0}
 /* дельта очок: бурштинова пігулка */
 .dc-delta{flex:none;height:22px;padding:0 8px;border-radius:var(--r-full);display:inline-flex;align-items:center;background:var(--dc-amb);color:var(--dc-amb-t);
@@ -214,10 +219,18 @@
 .dc-v__all{position:absolute;inset:0;border-radius:var(--rr);--edge:0px;cursor:pointer}
 .dc-v__cards{position:relative;flex:1;min-height:0;display:flex;justify-content:center;align-items:center;gap:8px;container-type:size;pointer-events:none}
 .dc-v__cards .dc-card{width:min(calc((100cqh - 20px)*2/3),40cqw,230px);pointer-events:auto}
-.dc-v__cards>span:nth-child(1){rotate:-4deg}
-.dc-v__cards>span:nth-child(2){rotate:3deg}
+.dc-v__cards>span:nth-child(1){transform:rotate(-4deg)}
+.dc-v__cards>span:nth-child(2){transform:rotate(3deg)}
 .dc-stamp{--se:4px;position:absolute;left:50%;top:66%;translate:-50% -50%;rotate:-7deg;padding:.26em .42em .22em;border-radius:.26em;background:var(--dc-wine);border-bottom:var(--se) solid var(--dc-wine-e);box-shadow:var(--sh-vol);
   font:600 min(12cqw,22cqh,38px)/1 var(--font-display);letter-spacing:-.02em;text-transform:uppercase;color:var(--dc-amb);white-space:nowrap}
+
+/* сцени (scene.tsx): t0…t2 картки розкриваються, v0 голоси падають, v1 досьє змовника підіймається, v2 плакат росте, v3 штамп */
+.dc-play[data-beat^="t"] :is(.dc-word,.dc-plate__say,.dc-plate__now,.dc-act>*),.dc-play:is([data-beat="v0"],[data-beat="v1"]) :is(.dc-plate__say,.dc-plate__now,.dc-act>*),
+.dc-play[data-beat="v2"] :is(.dc-stamp,.dc-v__f),.dc-play[data-beat="v3"] .dc-v__f{visibility:hidden}
+.dc-dossier>*,.dc-play .dc-plate{transition:opacity 160ms var(--ease-out)}
+.dc-play[data-beat="v1"] :is(.dc-plate,.dc-dos:not(.is-x)){opacity:.25}
+.dc-play[data-beat="v1"] .dc-dos.is-x{z-index:2}
+.dc-play[data-beat="v1"] .is-x .dc-dos__in{transform:translateY(-8px) scale(1.03)}
 
 /* низький телефон: один ряд, гортається всередині себе; наступна картка визирає */
 @media (max-width:767px) and (max-height:759px){
@@ -317,9 +330,9 @@
   .dc-dos__cards{gap:10px}
   /* картка досьє: половина колонки або висота ряду мінус шапка й поля, що менше */
   .dc-dos__slot .dc-card{width:min(calc((var(--cell) - 28px - 10px)/2),calc((var(--row) - 82px)*2/3))}
-  .dc-dos__cards .dc-let{--ew:min(calc((var(--row) - 94px)/.64),calc((var(--cell) - 28px)*.56),190px);rotate:-3deg}
+  .dc-dos__cards .dc-let{--ew:min(calc((var(--row) - 94px)/.64),calc((var(--cell) - 28px)*.56),190px);transform:rotate(-3deg)}
   .dc-dos__slot~.dc-let,.dc-let:has(~.dc-dos__slot){order:1}
-  .dc-dos__tokens .av{--size:36px}
+  .dc-dos__tokens .av{--size:clamp(34px,calc(var(--cell)*.17),46px);margin-left:-6px}
   .dc-dos__mine{display:block;order:1;width:min(calc((var(--cell) - 28px - 10px)/2),calc((var(--row) - 82px)*2/3));aspect-ratio:2/3;border-radius:9px;background:rgb(0 0 0/.24);box-shadow:var(--sock)}
   .dc-play[data-many][data-stage="talk"] .dc-dos__cards{--cw:min(calc((var(--cell) - 24px)/1.36),calc((var(--row) - 78px)/2.12));--dx:calc(var(--cw)*.36);--dy:calc(var(--cw)*.6);margin-block:auto}
   .dc-play[data-many] .dc-dossier .dc-dos__n{font-size:clamp(11.5px,calc(var(--cell)*.082),17px);letter-spacing:-.01em}
@@ -340,7 +353,7 @@
   .dc-lets{margin:0;margin-right:var(--pad)}
   .dc-lets>.dc-let{--ew:min(28cqw,calc(100cqh*.9));margin:0 -1.8cqw}
   .dc-let:nth-child(4n+1){--rot:-9deg;--dy:-4cqh}.dc-let:nth-child(4n+2){--rot:-3deg;--dy:7cqh}.dc-let:nth-child(4n+3){--rot:4deg;--dy:-5cqh}.dc-let:nth-child(4n+4){--rot:10deg;--dy:5cqh}
-  .dc-play[data-many] .dc-lets>.dc-let{--ew:min(24cqw,calc(36cqh/.64));margin:1cqh -.4cqw 3cqh;translate:0 calc(var(--dy)*.4)}
+  .dc-play[data-many] .dc-lets>.dc-let{--ew:min(24cqw,calc(36cqh/.64));margin:1cqh -.4cqw 3cqh;transform:translateY(calc(var(--dy)*.4)) rotate(var(--rot))}
   .dc-compose.is-big{flex:none;grid-template-rows:1fr 1fr;align-items:center;gap:0 20px;margin-block:auto}
   .dc-plate--word:has(.dc-compose){grid-template-columns:minmax(0,49fr) minmax(0,48fr)}
   .dc-compose.is-big .dc-compose__w{align-self:end}
@@ -363,3 +376,6 @@
   .dc-v__cards .dc-card{width:min(calc((100cqh - 60px)*2/3),42cqw)}
   .dc-stamp{--se:7px;font-size:clamp(44px,14cqw,76px);left:40%;top:70%}
 }
+
+/* останній вирок ще на столі: сторінка зветься закінченою, а док підсумків прийде слідом */
+@media (max-width:767px){.app.app--play.is-over:has(.dc-play[data-beat]){padding-bottom:0}}

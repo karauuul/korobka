@@ -23,9 +23,9 @@ export type Zoom = { card: string; caption: string; from: Element | null };
 export const upper = (w: string) => w.toLocaleUpperCase('uk');
 
 /** at: єдина фішка людини на екрані, її якір і ім’я переходу (room/ui.tsx vtAv): знак з плити лобі летить у неї. */
-export function Av({ m, me, sm, at }: { m: MemberView; me?: boolean; sm?: boolean; at?: boolean }) {
+export function Av({ m, me, sm, at, k }: { m: MemberView; me?: boolean; sm?: boolean; at?: boolean; k?: string }) {
   return <span className={`av${me ? ' is-me' : ''}${m.online ? '' : ' is-away'}${sm ? ' av--sm' : ''}`} data-c={m.avatar.c} data-shape={m.avatar.s}
-    data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} aria-hidden="true" {...(at ? vtAv(m.id) : {})} />;
+    data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} data-k={k} aria-hidden="true" {...(at ? vtAv(m.id) : {})} />;
 }
 
 /* ---------- картка ---------- */
@@ -64,7 +64,7 @@ export function Card({ id, className, onOpen, label, delay = 0, still, k }: {
   const { shown, ref } = useTurn(id ?? null, { delay, ready: gate.promise, ms: still ? 0 : undefined });
   const face = !!shown, fail = face && now.fail, name = label ?? (face ? S.dcCard : undefined);
   return (
-    <span ref={ref} className={`dc-card${face ? ' is-face' : ' is-back'}${face && now.ok ? ' is-ready' : ''}${className ? ` ${className}` : ''}`} data-k={k}
+    <span ref={ref} className={`dc-card${face ? ' is-face' : ' is-back'}${face && now.ok ? ' is-ready' : ''}${className ? ` ${className}` : ''}`} data-k={k} data-card={k && id || undefined}
       role={name && !fail && !(onOpen && face) ? 'img' : undefined} aria-label={name && !fail && !(onOpen && face) ? name : undefined}>
       <span className="dc-card__back" aria-hidden="true" />
       {id && <img key={tries} ref={img} className="dc-card__img" src={cardUrl(id)} alt="" decoding={seen.has(id) ? 'sync' : 'async'} draggable={false} />}

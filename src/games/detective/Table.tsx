@@ -1,21 +1,25 @@
 // Змовник, стіл раунду (agent/design/v7): кожна фаза це один плакат. Слово: плита ведучого з конвертами й велика рука. Хід: картки
 // ведучого, люди з конвертами, рука. Обговорення й голосування: виставка без руки. Вирок: плита кольору змовника.
 // data-phase це правда сервера, data-stage те, що зараз на екрані.
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { MemberView, UserId } from '../../shared/protocol.ts';
 import { Rail } from '../../room/Throw.tsx';
 import { Nick, useMedia, who as whoAt } from '../../room/ui.tsx';
 import { useEnding } from '../../room/Results.tsx';
-import { useGlow } from '../../shared/attention.ts';
+import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { posterPx } from '../../shared/fit.ts';
-import { calm } from '../../shared/flip.ts';
+import { useHeld } from '../../shared/hold.ts';
+import { A, burst, hop } from '../../shared/motion.ts';
+import { holdDown } from '../../shared/press.ts';
+import { feel } from '../../shared/audio.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
-import { Av, Card, Envelope, Letter, upper, type Ctx } from './bits.tsx';
+import { Av, Card, Envelope, Letter, preload, upper, type Ctx } from './bits.tsx';
+import { DONE, FLIP, Stage, press, shock, slam, travel, useScene, voteStep } from './scene.tsx';
 import { actor, waitingOnMe } from './signal.ts';
 import { sound } from './sound.ts';
 import type { Action, PlayView, Recap } from './types.ts';
-import { after, cardsOf, current, shown, tally, verdictBeat, type Shown } from './ui.ts';
+import { after, cardsOf, current, shown, tally, votersOf, type Shown } from './ui.ts';
 import { cleanWord } from './word.ts';
 import './table.css';
 
@@ -26,56 +30,80 @@ const big = (t: string) => { const k = /\p{Ll}{2}/u.test(t) ? 1.12 : 1;   // о�
 /** «Пояснює» з «Пояснює Оля»: підпис окремо від ніка. */
 const verb = (f: (name: string) => string) => f('').trim();
 
-export function Table({ final, ...c }: Ctx & { final: (live: boolean) => ReactNode }) {
+export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (live: boolean) => ReactNode }) {
   const { v, room, me, act } = c;
   const glow = useGlow(), wide = useMedia('(min-width: 1024px)');
-  const ending = useEnding(v.phase === 'over');
   // хто вийшов з кімнати після вироку, лишається на плиті з ніком і знаком, що були видно
   const met = useRef(new Map<UserId, MemberView>());
   for (const m of room.members) met.current.set(m.id, m);
   const who: Ctx['who'] = (id) => c.who(id) ?? (id ? met.current.get(id) : undefined);
   const name = (id: UserId | null | undefined) => who(id)?.name ?? '';
 
-  const isHost = room.hostId === me;
-  const sh = shown(v), recap = sh?.recap ?? null, cur = current(v);
-  const myTurn = cur === me && (v.phase === 'word' || v.phase === 'play');
+  const isHost = room.hostId === me, match = room.session!.match, epoch = epochNow(), live = `${epoch}:${match}`;
+  // сцени (scene.tsx): розкриття карток, коли коло закінчилось, і вирок після останнього голосу. Дані живі завжди, відстає лише вигляд
+  const kind = v.phase === 'discuss' || v.phase === 'vote' ? `t${v.ri}` : v.last && (v.phase === 'word' || v.phase === 'over') ? `v${v.last.round}` : null;
+  const n = v.last && kind?.[0] === 'v' ? votersOf(v.last, v.seats).length : v.speakers.length - 1;
+  const v1 = 900 + voteStep(n) * Math.max(0, n - 1);   // голоси впали й полежали в тиші
+  const sc = useScene(kind, live, kind?.[0] === 't' ? [360, 780, 1240 + FLIP * (n - 1)] : [v1, v1 + 180, v1 + 700, v1 + 1120, ...(v.phase === 'over' ? [v1 + 2400] : [])],
+    (prev) => (kind![0] === 't' ? prev === null : prev === `t${v.last!.round}`));
+  const beat = sc.step === DONE ? undefined : `${sc.kind![0]}${sc.step}`;
+  const lay = useScene(v.phase === 'play' ? `p${v.plays.length}` : null, live, [340], () => true);   // зіграна картка ще в повітрі
+  useCueHold(!!beat || lay.step !== DONE);   // стук «твій хід» чекає, доки картка ляже чи вирок скінчиться
+
+  const late = v.phase === 'over' && !!beat;
+  const sh = shown(v, late), recap = sh?.recap ?? null;
+  const myTurn = current(v) === me && (v.phase === 'word' || v.phase === 'play');
+  const ahead = v.phase === 'play' && v.queue.slice(v.qi).includes(me);   // картку можна обрати наперед, поки ходять інші
   const voting = v.phase === 'vote' && v.voters.includes(me);
   const [look, setLook] = useState(false);   // вирок: усі картки раунду ще раз
-  const stage = v.phase === 'over' ? 'over' : recap ? (look ? 'talk' : 'verdict') : v.phase === 'word' ? 'word' : v.phase === 'play' ? 'play' : 'talk';
+  const votes = beat === 'v0' || beat === 'v1';
+  const stage = v.phase === 'over' && !late ? 'over' : recap ? (look || votes ? 'talk' : 'verdict') : v.phase === 'word' ? 'word' : v.phase === 'play' || beat === 't0' ? 'play' : 'talk';
+  const ending = useEnding(stage === 'over');
   const [sel, setSel] = useState<string | null>(null);
+  // нова картка лягає на місце зіграної: решта руки не рухається
+  const kept = useRef<string[]>([]), handX = useRef(0);
+  if (v.hand) {
+    const fresh = v.hand.filter((c) => !kept.current.includes(c));
+    kept.current = kept.current.length === v.hand.length ? kept.current.map((c) => (v.hand!.includes(c) ? c : fresh.shift()!)) : v.hand;
+  }
   const [target, setTarget] = useState<UserId | null>(null);
   const [word, setWord] = useState('');
-  const handRef = useRef<HTMLDivElement>(null);
 
   // обране скидається, коли картки вже немає в руці
   useEffect(() => { if (sel && !v.hand?.includes(sel)) setSel(null); }, [v.hand?.join()]);
   useEffect(() => { setTarget(v.myVote); }, [v.turn, v.myVote]);
   useEffect(() => { if (v.phase !== 'word') setWord(''); setLook(false); }, [v.phase, v.ri]);
 
-  // звуки подій (spec 6.7, audio.ts): усі картки перевернулись, вердикт, кінець; окремі картки й голоси мовчать, твій хід стукає оболонка
-  const plays = v.plays.length, votes = v.voted.length;
-  const stampT = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(stampT.current), []);
-  const prev = useRef({ plays, votes, phase: v.phase, round: v.last?.round ?? -1, turn: v.turn });
-  useEffect(() => {
-    const p = prev.current;
-    prev.current = { plays, votes, phase: v.phase, round: v.last?.round ?? -1, turn: v.turn };
-    if (v.turn <= p.turn && plays === p.plays && votes === p.votes && v.phase === p.phase) return;
-    if (v.phase === 'over' && p.phase !== 'over') return sound('end');
-    if ((v.last?.round ?? -1) > p.round && v.last) {
-      stampT.current = setTimeout(() => sound('stamp'), calm() ? 0 : verdictBeat(v.last, v.seats).at);
-      return;
+  // звуки й удари сцен (audio.ts): картки перевертаються, слово й штамп лягають, кінець партії. Без руху звук лунає одразу
+  const shot = useRef<string>(stage);   // яку фазу стіл показував на минулому русі
+  const root = useRef<HTMLElement>(null), was = useRef({ kind: sc.kind, beat });
+  useLayoutEffect(() => {
+    const p = was.current, el = root.current, q = (s: string) => el?.querySelector(s) ?? null, all = (s: string) => [...(el?.querySelectorAll(s) ?? [])];
+    was.current = { kind: sc.kind, beat };
+    if (p.kind !== sc.kind) { if (sc.live && !beat) sound(sc.kind![0] === 't' ? 'snap' : 'stamp'); return; }
+    if (p.beat === beat) return;
+    const show = () => all('.dc-act>*, .dc-act .dock__in>*, .dc-plate__now, .dc-plate__say').forEach((e) => A(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 }));
+    if (beat === 't2') {
+      sound('snap');
+      const i = sh!.others.indexOf(me);
+      if (i >= 0) all('.dc-dos[data-me] .dc-card').forEach((e) => hop(e, 5, FLIP * i));
     }
-    if (v.phase === 'discuss' && p.phase === 'play') return sound('snap');
-  }, [v.turn, plays, votes, v.phase]);
+    if (p.beat === 't2') { show(); press(q('.dc-word'), () => feel('stamp')); }
+    if (beat === 'v2') show();
+    if (beat === 'v3') slam(q('.dc-stamp'), 2.3, 210, () => { feel('stamp'); shock(el); if (recap!.caught) burst(q('.dc-stamp')!, { n: 12, color: 'var(--dc-amb)', reach: 170 }); });
+    if (p.beat === 'v3') all('.dc-v__f>*').forEach((e, i) => A(e, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: 60 * i }));
+  }, [sc.kind, beat]);
+  useEffect(() => { if (ending) sound('end'); }, [ending]);
+  // щойно розкрилось: малюнки вантажаться, поки лягає остання картка
+  useEffect(() => { v.plays.forEach((p) => p.card && preload(p.card)); }, [v.plays.length, v.phase]);
 
   const clean = cleanWord(word);
-  const deal = () => { if (sel && clean) void act({ type: 'chooseWord', card: sel, word: clean }); };
+  const deal = (el: HTMLElement | null) => { if (sel && clean) holdDown(el, act({ type: 'chooseWord', card: sel, word: clean })); };
 
   const round = recap ? recap.round : v.ri;
-  const pass = v.phase === 'play' ? (v.qi < (v.queue.length - 1) / 2 ? 1 : 2) : null;
   const zoomOf: ZoomOf = (card, by) => (el) => c.open({ card, caption: S.dcCardOf(name(by), round + 1), from: el });
 
+  const cur = current(v);
   // рядок статусу: коротко, без пояснень. Вирок і нового ведучого скрінрідер чує одним рядком
   const say = (() => {
     if (v.phase === 'over') return v.over?.reason === 'few' ? S.dcOverFew : S.dcResults;
@@ -90,9 +118,12 @@ export function Table({ final, ...c }: Ctx & { final: (live: boolean) => ReactNo
     : v.phase === 'discuss' ? { text: verb(S.dcExplains), m: who(cur), sub: away }
     : v.phase === 'vote' ? (voting && !v.voted.includes(me) ? { text: S.dcWhom } : { text: S.dcVoting, n: S.dcVotedN(v.voted.length, v.voters.length) })
     : { text: S.dcVotes };
+  // стіл не каже раніше за картку, хто ходить далі: рамка й рядок чекають, доки вона ляже
+  const pass: 1 | 2 | null = v.phase === 'play' ? (v.qi < (v.queue.length - 1) / 2 ? 1 : 2) : null;
+  const at = useHeld({ cur, line, pass }, v.plays.length > 1 && lay.step !== DONE || beat === 't0', live);
 
   // дія під рукою: на десктопі в плиті ведучого (у вироку рядком під плитою), на телефоні в доці
-  const compose = (cl: string) => <form className={`dc-compose ${cl}`} onSubmit={(e) => { e.preventDefault(); deal(); }}>
+  const compose = (cl: string) => <form className={`dc-compose ${cl}`} onSubmit={(e) => { e.preventDefault(); deal(e.currentTarget.querySelector('[type=submit]')); }}>
     {cl === 'is-big' && (sel
       ? <button type="button" className="dc-compose__card" aria-label={S.dcCard} onClick={() => setSel(null)}><Card key={sel} id={sel} k={`h:${sel}`} /></button>
       : <span className="dc-compose__card is-empty" aria-hidden="true" />)}
@@ -103,7 +134,7 @@ export function Table({ final, ...c }: Ctx & { final: (live: boolean) => ReactNo
   let action: ReactNode = null;
   if (recap && look) action = <button className="btn btn--secondary" type="button" onClick={() => setLook(false)}>{S.dcClose}</button>;
   else if (v.phase === 'word' && myTurn) action = stage === 'verdict' ? compose('is-bar') : null;   // без вироку поле стоїть на самій плиті
-  else if (v.phase === 'play' && myTurn) action = <button className="btn btn--primary" type="button" disabled={!sel} onClick={() => sel && void act({ type: 'playCard', card: sel, turn: v.turn })}>{sel ? S.dcPlay : S.dcPick}</button>;
+  else if (v.phase === 'play' && myTurn) action = <button className="btn btn--primary" type="button" disabled={!sel} onClick={(e) => sel && holdDown(e.currentTarget, act({ type: 'playCard', card: sel, turn: v.turn }))}>{sel ? S.dcPlay : S.dcPick}</button>;
   else if (v.phase === 'discuss') {
     const canSpeak = me === v.ap || isHost || me === cur, next = v.speakers[v.speaker + 1];
     if (canSpeak && next || me === v.ap || isHost) action = <>
@@ -112,7 +143,7 @@ export function Table({ final, ...c }: Ctx & { final: (live: boolean) => ReactNo
     </>;
   } else if (voting) {
     const t = target ? who(target) : undefined, same = !!target && target === v.myVote;
-    action = <button className="btn btn--primary" type="button" disabled={!t || same} onClick={() => target && void act({ type: 'vote', target, turn: v.turn })}>
+    action = <button className="btn btn--primary" type="button" disabled={!t || same} onClick={(e) => target && holdDown(e.currentTarget, act({ type: 'vote', target, turn: v.turn }))}>
       {t ? (same ? S.dcAccused(t.name) : S.dcAccuse(t.name)) : S.dcWhom}
     </button>;
   }
@@ -126,35 +157,43 @@ export function Table({ final, ...c }: Ctx & { final: (live: boolean) => ReactNo
     {idle && (tell || !action) && <Rail actor={on} compact={!!action} />}
   </>;
   const inPlate = wide && stage !== 'verdict' && <div className="dc-act">{acts(false)}</div>;
-  const n = sh?.others.length ?? 0;
+  const people = sh?.others.length ?? 0;
+  // чужа картка летить і лежить сорочкою, доки до неї не дійде переворот: у розкритті за порядком місць, у ведучого, щойно лягла
+  const blind = beat === 't0' || beat === 't1', air = lay.step !== DONE ? v.plays.length - 1 : -1;
+  const table = sh && { ...sh, plays: sh.plays.map((p, i) => (p.by !== me && (p.by === sh.ap ? i === air : blind) ? { ...p, card: null } : p)) };
 
   return (
-    <main className={`dc dc-play${glow ? ' is-glow' : ''}`} data-game="detective" data-phase={v.phase} data-stage={stage} data-role={v.role}
-      data-many={n > 4 ? n : undefined} data-hand={v.hand ? '' : undefined} style={{ '--n': n, '--cols': n > 6 ? 4 : n > 4 ? 3 : 2, '--rows': n > 2 ? 2 : 1 } as CSSProperties}>
+    <main ref={root} className={`dc dc-play${glow ? ' is-glow' : ''}`} data-game="detective" data-phase={v.phase} data-stage={stage} data-role={v.role}
+      data-many={people > 4 ? people : undefined} data-hand={v.hand ? '' : undefined} data-beat={beat} style={{ '--n': people, '--cols': people > 6 ? 4 : people > 4 ? 3 : 2, '--rows': people > 2 ? 2 : 1 } as CSSProperties}>
       <h1 className="sr-only" tabIndex={-1}>{GAMES.detective.title}</h1>
       <p className="sr-only dc-say" role="status">{msg ?? `${say}${away && ` · ${away}`}`}</p>
-      {stage === 'over' ? final(ending) : sh && <>
+      {stage === 'over' ? final(ending) : table && <>
         {stage === 'word' && <WordPlate {...c} who={who} slot={inPlate}>{myTurn && compose('is-big')}</WordPlate>}
         {stage === 'verdict' && recap && <Verdict {...c} who={who} r={recap} zoomOf={zoomOf} onAll={() => setLook(true)} />}
         {(stage === 'play' || stage === 'talk') && <>
-          <Plate {...c} who={who} sh={sh} line={line} round={round} pass={pass} zoomOf={zoomOf} slot={inPlate} rail={wide && idle && !!action && <Rail actor={on} compact />} faced={stage === 'talk'} />
-          <ol className="dc-dossier" aria-label={S.dcTable}>
-            {sh.others.map((p) => <Dossier key={p} {...c} who={who} p={p} sh={sh} cur={cur} zoomOf={zoomOf} faced={stage === 'talk'}
+          <Plate key={stage} {...c} v={beat === 't0' ? { ...v, phase: 'play' } : v} quiet={votes} who={who} sh={table} line={at.line} round={round} pass={at.pass} zoomOf={zoomOf} slot={inPlate} rail={wide && idle && !!action && <Rail actor={on} compact />} faced={stage === 'talk'} />
+          <ol key={`${stage}s`} className="dc-dossier" aria-label={S.dcTable}>
+            {table.others.map((p, i) => <Dossier key={p} {...c} who={who} p={p} sh={table} cur={at.cur} quiet={votes} doom={beat === 'v1'} delay={beat === 't2' ? i * FLIP : 0} zoomOf={zoomOf} faced={stage === 'talk'}
               pick={voting && p !== me && p !== v.ap && v.seats.includes(p) ? () => setTarget(p) : undefined} chosen={target === p && !recap} />)}
           </ol>
         </>}
         {stage === 'verdict' && wide && <div className="dc-act dc-act--row">{acts(true)}</div>}
-        {v.hand && stage !== 'talk' && <Hand ref={handRef} hand={v.hand} sel={sel} can={myTurn} out={stage === 'word' && myTurn} onSel={setSel} open={c.open} />}
+        {v.hand && stage !== 'talk' && <Hand key={`${stage}h`} x={handX} hand={kept.current} sel={sel} can={myTurn || ahead} out={stage === 'word' && myTurn} onSel={setSel} open={c.open} />}
       </>}
       {!wide && stage !== 'over' && (action || idle) && <footer className={`dock dc-act${action ? '' : ' is-wait'}`}><div className="dock__in">{acts(true)}</div></footer>}
+      {/* останнім: рух пускає, коли решта столу вже стоїть у новому кадрі */}
+      <Stage sig={[stage, v.plays.length, v.hand, stage === 'word' && sel, v.myVote, beat === 'v0'].join()} epoch={epoch} match={match} began={began} root={root}
+        move={(old, el) => { const from = shot.current; shot.current = stage;
+          travel(old, el, { me, ap: sh?.ap ?? null, order: sh?.others ?? [], stage, was: old.size ? from : '', from: beat === 'v2' ? recap!.conspirator : null, voters: recap && votersOf(recap, v.seats) }); }} />
     </main>
   );
 }
 
-/** Рука: шість карток. На моєму ході тап обирає (ще раз: знімає), інакше відкриває на весь екран. out: обрана картка лежить на плиті. */
-function Hand({ hand, sel, can, out, onSel, open, ref }: { hand: string[]; sel: string | null; can: boolean; out: boolean; onSel: (id: string | null) => void; open: Ctx['open']; ref: React.Ref<HTMLDivElement> }) {
+/** Рука: шість карток. Поки мій хід ще буде, тап обирає (ще раз: знімає), інакше відкриває на весь екран. out: обрана картка лежить на плиті. */
+function Hand({ hand, sel, can, out, onSel, open, x }: { x: { current: number }; hand: string[]; sel: string | null; can: boolean; out: boolean; onSel: (id: string | null) => void; open: Ctx['open'] }) {
   return (
-    <section className={`dc-hand${can ? ' is-mine' : ''}`} aria-label={S.dcHand} ref={ref}>
+    <section className={`dc-hand${can ? ' is-mine' : ''}`} aria-label={S.dcHand}
+      ref={(e) => { if (e && x.current) e.scrollLeft = x.current; }} onScroll={(e) => { x.current = e.currentTarget.scrollLeft; }}>
       <div className="dc-hand__row">
         {hand.map((id, i) => {
           const on = sel === id, zoom = (el: Element) => open({ card: id, caption: S.dcHand, from: el });
@@ -175,14 +214,14 @@ function Hand({ hand, sel, can, out, onSel, open, ref }: { hand: string[]; sel: 
 function WordPlate({ v, me, who, slot, children }: Ctx & { slot: ReactNode; children: ReactNode }) {
   const m = who(v.ap), to = v.ap ? after(v.seats, v.ap) : [];
   return (
-    <section className="pp dc-plate dc-plate--word" data-k="plate">
+    <section className="pp dc-plate dc-plate--word" data-k="p:">
       {m && <span className="pp__cut" aria-hidden="true"><i className="sign" data-shape={m.avatar.s} /></span>}
       <div className="dc-w__l">
         <header className="dc-w__h">
           <b className="dc-round">{S.dcRound(Math.min(v.ri + 1, v.rounds), v.rounds)}</b>
           {children && m && <span className="dc-plate__who"><Av m={m} me sm at /><span className="dc-plate__role">{S.dcRole.ap}</span> <b><Nick name={m.name} /></b></span>}
         </header>
-        {children || <h2 className="dc-w__t"><span>{verb(S.dcSeeks)}</span> {m && <span className="dc-w__who"><Av m={m} me={v.ap === me} at /><b style={big(m.name)}><Nick name={m.name} /></b></span>}</h2>}
+        {children || <h2 className="dc-w__t"><span>{verb(S.dcSeeks)}</span> {m && <span className="dc-w__who"><Av m={m} me={v.ap === me} at /><span className="dc-w__n"><b style={big(m.name)}><Nick name={m.name} /></b></span></span>}</h2>}
         {slot}
       </div>
       <div className="dc-lets">{to.map((p, i) => <Letter key={p} m={who(p)} i={i} at k={`e:${p}`} />)}</div>
@@ -200,10 +239,10 @@ const Now = ({ line }: { line: Line }) => (
 );
 
 /** Плита ведучого: раунд і хто веде, слово плакатом (у ході на його місці мій конверт), дві його картки, хто зараз, дія. */
-function Plate({ v, me, who, sh, line, round, pass, zoomOf, slot, rail, faced }: Ctx & { sh: Shown; line: Line; round: number; pass: 1 | 2 | null; zoomOf: ZoomOf; slot: ReactNode; rail: ReactNode; faced: boolean }) {
-  const m = who(sh.ap), word = sh.recap?.word ?? v.word, d = sh.recap?.deltas[sh.ap], mine = cardsOf(sh.plays, sh.ap).filter((x) => !!x);
+function Plate({ v, me, who, sh, line, round, pass, zoomOf, slot, rail, faced, quiet }: Ctx & { quiet: boolean; sh: Shown; line: Line; round: number; pass: 1 | 2 | null; zoomOf: ZoomOf; slot: ReactNode; rail: ReactNode; faced: boolean }) {
+  const m = who(sh.ap), word = sh.recap?.word ?? v.word, d = quiet ? 0 : sh.recap?.deltas[sh.ap], mine = cardsOf(sh.plays, sh.ap).filter((x) => !!x);
   return (
-    <section className="pp dc-plate dc-plate--table" data-k="plate" aria-label={S.dcApCards}>
+    <section className="pp dc-plate dc-plate--table" data-k="p:" aria-label={S.dcApCards}>
       <header className="dc-plate__h">
         <b className="dc-round">{S.dcRound(Math.min(round + 1, v.rounds), v.rounds)}{pass && <span className="dc-round__p"> · {S.dcPass(pass)}</span>}</b>
         {faced && <b className="dc-plate__say" aria-hidden="true">{line.text} {line.m ? <Nick name={line.m.name} /> : line.n}</b>}
@@ -221,28 +260,30 @@ function Plate({ v, me, who, sh, line, round, pass, zoomOf, slot, rail, faced }:
   );
 }
 
-/** Досьє гравця: фішка, нік, дві картки за колами (доки карток немає, його конверт), голоси, дельта очок. */
-function Dossier({ v, me, who, p, sh, cur, zoomOf, pick: choose, chosen, faced }: Omit<Ctx, 'pick'> & { p: UserId; sh: Shown; cur: UserId | null; zoomOf: ZoomOf; pick?: () => void; chosen: boolean; faced: boolean }) {
+/** Досьє гравця: фішка, нік, дві картки за колами (доки карток немає, його конверт), голоси, дельта очок. quiet: голоси ще падають, тож
+ *  ні очок, ні вироку; doom: вирок відомий, досьє змовника підіймається; delay: коли його картки перевертаються. */
+function Dossier({ v, me, who, p, sh, cur, zoomOf, pick: choose, chosen, faced, quiet, doom, delay }: Omit<Ctx, 'pick'> & { p: UserId; sh: Shown; cur: UserId | null; zoomOf: ZoomOf; pick?: () => void; chosen: boolean; faced: boolean;
+  quiet: boolean; doom: boolean; delay: number }) {
   const m = who(p), r: Recap | null = sh.recap;
-  const cards = cardsOf(sh.plays, p), d = r?.deltas[p];
+  const cards = cardsOf(sh.plays, p), d = quiet ? 0 : r?.deltas[p];
   const votes = r ? (tally(r)[p] ?? []) : v.phase === 'vote' && v.myVote === p ? [me] : [];
-  const one = (x: PlayView | undefined, i: number) => x && <span key={i} className="dc-dos__slot"><Card id={x.card} k={`c:${p}:${i}`}
+  const one = (x: PlayView | undefined, i: number) => x && <span key={i} className="dc-dos__slot"><Card id={x.card} delay={delay && delay + 60 * i} k={`c:${p}:${i}`}
     onOpen={x.card && (!choose || chosen) ? zoomOf(x.card, p) : undefined} label={x.card ? `${S.dcCard} ${i + 1}` : S.dcFaceDown} /></span>;
   return (
-    <li className={`dc-dos${p === cur && !r ? ' is-cur' : ''}${r?.conspirator === p ? ' is-x' : ''}${chosen ? ' is-chosen' : ''}${v.seats.includes(p) ? '' : ' is-left'}`} data-me={p === me || undefined} data-p={p}>
+    <li className={`dc-dos${p === cur && !r ? ' is-cur' : ''}${r?.conspirator === p && (doom || !quiet) ? ' is-x' : ''}${chosen ? ' is-chosen' : ''}${v.seats.includes(p) ? '' : ' is-left'}`} data-me={p === me || undefined} data-p={p}>
       {/* голосування: вибір це окрема кнопка поверх досьє (не обгортка: картки самі кнопки перегляду). Перший тап обирає,
           в обраному досьє кнопка йде під картки, і тап по картці відкриває її на весь екран */}
       <div className="dc-dos__in" data-k={`d:${p}`}>
         {choose && <button type="button" className="dc-dos__pick" aria-pressed={chosen} aria-label={m?.name} onClick={choose} />}
-        <span className="dc-dos__h">
+        <span className="dc-dos__h" data-k={`n:${p}`}>
           {m ? <Av m={m} me={p === me} sm at /> : <span className="av av--sm is-away" />}
           <span className="dc-dos__n">{m ? <Nick name={m.name} /> : ''}</span>
           {v.phase === 'vote' && v.voted.includes(p) && <i className="i i-check dc-dos__voted" role="img" aria-label={S.dcVoting} />}
           {!!d && <span className="dc-delta">+{d}</span>}
         </span>
-        <span className="dc-dos__cards">{!faced && p !== me && !cards[1] && <Letter m={m} k={`e:${p}`} />}{cards.map(one)}{!faced && p === me && !cards[1] && <span className="dc-dos__mine" aria-hidden="true" />}</span>
+        <span className="dc-dos__cards">{!faced && p !== me && !cards[1] && <Letter key={`e${cards.filter(Boolean).length}`} m={m} k={`e:${p}`} />}{cards.map(one)}{!faced && p === me && !cards[1] && <span className="dc-dos__mine" aria-hidden="true" />}</span>
         {votes.length > 0 && <span className="dc-dos__tokens" role="img" aria-label={`${S.dcVotes}: ${votes.length}`}>
-          {votes.map((by) => { const vm = who(by); return vm && <Av key={by} m={vm} />; })}
+          {votes.map((by) => { const vm = who(by); return vm && <Av key={by} m={vm} k={`t:${by}`} />; })}
         </span>}
       </div>
     </li>
@@ -253,10 +294,10 @@ function Dossier({ v, me, who, p, sh, cur, zoomOf, pick: choose, chosen, faced }
  *  Тап по плиті відкриває всі картки раунду. */
 function Verdict({ v, me, who, r, zoomOf, onAll }: Ctx & { r: Recap; zoomOf: ZoomOf; onAll: () => void }) {
   const m = who(r.conspirator), d = r.deltas[r.conspirator];
-  const { order } = verdictBeat(r, v.seats), hit = order.filter((p) => r.votes[p] === r.conspirator);
+  const order = votersOf(r, v.seats), hit = order.filter((p) => r.votes[p] === r.conspirator);
   const chip = (p: UserId) => { const x = who(p); return x && <Av key={p} m={x} me={p === me} at={p !== v.ap} />; };
   return (
-    <section className="pp dc-v" data-k="plate" data-c={m?.avatar.c} data-pat={m && m.avatar.p !== 'solid' ? m.avatar.p : undefined}>
+    <section className="pp dc-v" data-k="p:" data-c={m?.avatar.c} data-pat={m && m.avatar.p !== 'solid' ? m.avatar.p : undefined}>
       <span className="pp__cut" aria-hidden="true">{m && <i className="sign sign--ghost" data-shape={m.avatar.s} />}</span>
       <div className="dc-v__l">
         <b className="dc-v__w">{upper(r.word)}</b>

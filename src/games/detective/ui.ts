@@ -16,8 +16,9 @@ export type Shown =
   | { kind: 'live'; ap: PlayerId; others: PlayerId[]; plays: PlayView[]; recap: null }
   | { kind: 'recap'; ap: PlayerId; others: PlayerId[]; plays: PlayView[]; recap: Recap };
 
-export function shown(v: View): Shown | null {
-  if (v.phase === 'word' && v.last && !v.plays.length) {
+/** late: партія щойно скінчилась, та стіл ще показує останній вирок. */
+export function shown(v: View, late = false): Shown | null {
+  if ((v.phase === 'word' || late) && v.last && !v.plays.length) {
     const r = v.last;
     // хто пішов після вердикту, лишається на столі минулого раунду: його картки ще лежать
     const others = [...after(v.seats.includes(r.ap) ? v.seats : [r.ap, ...v.seats], r.ap)];
@@ -53,15 +54,11 @@ export function standings(v: View): { id: PlayerId; score: number; rounds: numbe
   }));
 }
 
-/** Голоси проти кожного в розіграному раунді. */
-/** Ритм вердикту (spec 6.5, «барабанний дріб»): жетони падають по одному в порядку місць, пауза, тоді штамп і звук.
- *  step: крок жетона (від 6 голосів коротший), at: мить штампа від знімка, order: хто голосував, у порядку місць. */
-export function verdictBeat(r: Recap, seats: PlayerId[]) {
-  const order = Object.keys(r.votes).filter((by) => r.votes[by]).sort((a, b) => seats.indexOf(a) - seats.indexOf(b));
-  const step = order.length >= 6 ? 220 : 320;
-  return { order, step, at: 300 + order.length * step + 600 };
-}
+/** Хто голосував, у порядку місць: так падають фішки голосів. */
+export const votersOf = (r: Recap, seats: readonly PlayerId[]) =>
+  Object.keys(r.votes).filter((by) => r.votes[by]).sort((a, b) => seats.indexOf(a) - seats.indexOf(b));
 
+/** Голоси проти кожного в розіграному раунді. */
 export function tally(r: Recap): Record<PlayerId, PlayerId[]> {
   const out: Record<PlayerId, PlayerId[]> = {};
   for (const [by, t] of Object.entries(r.votes)) if (t) (out[t] ??= []).push(by);
