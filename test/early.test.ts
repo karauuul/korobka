@@ -15,8 +15,8 @@ test('віддані сторінки: скрипт до CSS, у CSP хеш са
   const srv = await start({ port: 0, dataDir });
   try {
     const root = `http://localhost:${srv.port}`;
-    const { code } = await (await fetch(`${root}/api/rooms`, { method: 'POST', headers: { origin: root } })).json() as { code: string };
-    for (const path of [`/r/${code}`]) {
+    const { id } = await (await fetch(`${root}/api/rooms`, { method: 'POST', headers: { origin: root } })).json() as { id: string };
+    for (const path of [`/r/${id}`]) {
       const res = await fetch(root + path), html = await res.text(), csp = res.headers.get('content-security-policy') ?? '';
       const m = html.match(/<script>([\s\S]+?)<\/script>/);
       assert.ok(m, `${path}: вбудований скрипт`);
