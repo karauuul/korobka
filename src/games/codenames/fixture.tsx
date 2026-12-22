@@ -270,7 +270,7 @@ const f = FIXTURES[name]?.();
 const w = q.get('w');
 if (f && w && f.view.clues.length) f.view.clues[f.view.clues.length - 1] = { ...f.view.clues[f.view.clues.length - 1], word: w };
 const root = createRoot(document.getElementById('root')!);
-init({ me: f && { id: f.me } } as unknown as State);   // рейка наліпок питає, хто я (room/Throw.tsx)
+init({ me: f && { id: f.me }, arrived: [] } as unknown as State);   // рейка наліпок питає, хто я (room/Throw.tsx)
 // window.seal(): оболонка запечатує гру (офлайн чи рестарт сервера), як Room.tsx через проп sealed
 let sealed = false;
 (window as unknown as { seal: () => void }).seal = () => { sealed = true; draw(); };

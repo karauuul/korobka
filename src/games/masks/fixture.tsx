@@ -130,7 +130,7 @@ function Shell({ view, children }: { view: View; children: ReactNode }) {
   useTurnSignal('fixture', turn(view));
   return children;
 }
-init({ me: { id: me, name: '', avatar: ALL[0].avatar } } as Parameters<typeof init>[0]);   // рейка наліпок (Throw.tsx) бере мене зі стору
+init({ me: { id: me, name: '', avatar: ALL[0].avatar }, arrived: [] } as unknown as Parameters<typeof init>[0]);   // рейка наліпок (Throw.tsx) бере мене зі стору
 const root = createRoot(document.getElementById('root')!);
 function draw() {
   if (!preset && !q.has('play')) {
