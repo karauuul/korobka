@@ -13,6 +13,10 @@ type Toggle = { get(): boolean; set(v: boolean): void };
 type Api = {
   phone(): boolean; me: ProfileUpdate; changed(spin?: boolean): void; sound: Toggle; vibration(): Toggle | null;
   auth(): IndexBoot['auth']; signOut(): Promise<void>;
+  /** Гра на екрані: з неї починається рейтинг. */
+  game(): GameId;
+  /** Скільки запитів у друзі чекає: позначка на моїй фішці в шапці. */
+  asks(n: number): void;
   /** Чинна кімната цього вечора: посилання, щоб покликати друга, і хто вже там. */
   room(): { url: string; members: string[] } | null;
 };
@@ -28,29 +32,33 @@ const toggle = (k: string, label: string, icon: 'sound' | 'vib', on: boolean) =>
   `<button class="tg${on ? ' is-on' : ''}" type="button" data-tg="${k}" role="switch" aria-checked="${on}">${ic(icon, 20)}${label}<i aria-hidden="true"></i></button>`;
 
 function html() {
-  const { me } = api, vib = api.vibration();
+  const { me } = api;
   return `<i class="grab" aria-hidden="true"></i>` +
     `<div class="ac-h">${chip(me.avatar, 56)}<input class="ac-nick" id="acNick" maxlength="64" placeholder="${S.yourNick}" aria-label="${S.yourNick}" value="${esc(me.name)}" autocomplete="nickname" spellcheck="false" enterkeyhint="done">` +
     `<button class="x" type="button" data-x aria-label="${S.close}">${ic('x', 20, 2.2)}</button></div>` +
-    `<div class="pk" role="group" aria-label="${S.avShape}">${SHAPES.map((s) => `<button type="button" data-k="s" data-v="${s}" class="${me.avatar.s === s ? 'is-on' : ''}" aria-pressed="${me.avatar.s === s}" aria-label="${S.shapeNames[s]}"><svg viewBox="0 0 100 100" aria-hidden="true">${GLYPH[s]}</svg></button>`).join('')}</div>` +
+    '<div class="seg ac-tabs" id="acTabs" role="group" hidden></div><div class="ac-b" id="acBody"></div>';
+}
+function lookHtml() {
+  const { me } = api, vib = api.vibration();
+  return `<div class="pk" role="group" aria-label="${S.avShape}">${SHAPES.map((s) => `<button type="button" data-k="s" data-v="${s}" class="${me.avatar.s === s ? 'is-on' : ''}" aria-pressed="${me.avatar.s === s}" aria-label="${S.shapeNames[s]}"><svg viewBox="0 0 100 100" aria-hidden="true">${GLYPH[s]}</svg></button>`).join('')}</div>` +
     `<div class="pk pk--c" role="group" aria-label="${S.avColor}">${COLORS.map((c) => `<button type="button" data-k="c" data-v="${c}" data-c="${c}" class="${me.avatar.c === c ? 'is-on' : ''}" aria-pressed="${me.avatar.c === c}" aria-label="${S.colorNames[c]}"></button>`).join('')}</div>` +
     `<div class="pk pk--p" role="group" aria-label="${S.avPattern}" data-c="${me.avatar.c}">${PATTERNS.map((p) => `<button type="button" data-k="p" data-v="${p}" class="${me.avatar.p === p ? 'is-on' : ''}" aria-pressed="${me.avatar.p === p}" aria-label="${S.patternNames[p]}"><span${p === 'solid' ? '' : ` data-pat="${p}"`}></span></button>`).join('')}</div>` +
     (api.auth() === 'guest' ? `<div class="ac-s"><a class="gbtn" href="/auth/google?next=%2F">${googleMark()}${S.signInGoogle}</a></div>` : '') +
-    (api.auth() === 'account' ? '<div class="ac-s ac-in" id="acFriends" aria-busy="true"></div>' : '') +
     `<div class="ac-s">${toggle('sound', S.sound, 'sound', api.sound.get())}${vib ? toggle('vib', S.vibration, 'vib', vib.get()) : ''}</div>` +
     (api.auth() === 'account' ? `<div class="ac-s ac-in"><div class="ac-g">${googleMark()}${S.google}<button class="bt" type="button" data-out>${S.signOut}</button></div></div>` : '');
 }
 
 // ---------- друзі й рейтинг акаунта (product-v3 розділ 2): з GET /api/friends, дії POST /api/friends/{ask,accept} ----------
-let friends: Friends | null = null, rateG: GameId | null = null;
+// Вкладки з’являються, коли є що показати; у нового акаунта лише вигляд, як у гостя.
+const TABS = { friends: friendsHtml, rating: ratingHtml, history: historyHtml, look: lookHtml };
+type Tab = keyof typeof TABS;
+let friends: Friends | null = null, rateG: GameId | null = null, tab: Tab = 'look';
 const who = (p: Person, tail: string, act = '') =>
   `<div class="fr-r"${act}>${chip(p.avatar, 34)}<span>${esc(p.name)}</span>${tail}</div>`;
 const DAY = new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'short' });
 /** Своя участь у партії: перемога, місце (гра з місцями), поразка або лише зіграно (гра без переможця). */
 const outcome = (m: PastMatch) => (m.won ? S.won : m.place === null ? S.playedOnly : (GAMES[m.game] as GameMeta).result === 'places' ? S.place(m.place) : S.lost);
 function friendsHtml(f: Friends) {
-  const games = (Object.keys(f.rating) as GameId[]).filter((g) => f.rating[g]?.length);
-  if (!rateG || !games.includes(rateG)) rateG = games[0] ?? null;
   const room = api.room();
   // друг на зв’язку: де він; покликати можна лише в чинну кімнату, посиланням (model розділ 2: без сповіщень-запрошень)
   const friend = (p: Friends['friends'][number]) => {
@@ -63,17 +71,21 @@ function friendsHtml(f: Friends) {
     ...f.friends.map((p) => who(p, friend(p))),
     ...f.outgoing.map((p) => who(p, `<small>${S.asked}</small>`)),
   ].join('');
+  const played = f.played.map((p) => who(p, `<button class="add" type="button" data-fq="${p.id}" aria-label="${esc(S.addFriend(p.name))}">${ic('plus', 18, 2.4)}</button>`)).join('');
+  return (list ? `<div class="fl">${list}</div>` : '') + (played ? `<div class="ac-t">${S.playedWith}</div><div class="fl">${played}</div>` : '');
+}
+function historyHtml(f: Friends) {
   const past = f.history.slice(0, 8).map((m) => `<div class="hi-r${m.won ? ' is-won' : ''}"><span>${GAMES[m.game].title}</span>` +
     `<small class="num">${DAY.format(m.at)}</small><b>${outcome(m)}</b></div>`).join('');
-  const played = f.played.map((p) => who(p, `<button class="add" type="button" data-fq="${p.id}" aria-label="${esc(S.addFriend(p.name))}">${ic('plus', 18, 2.4)}</button>`)).join('');
+  return past && `<div class="hl">${past}</div>`;
+}
+function ratingHtml(f: Friends) {
+  const games = (Object.keys(f.rating) as GameId[]).filter((g) => f.rating[g]?.length);
+  if (!rateG || !games.includes(rateG)) rateG = games.includes(api.game()) ? api.game() : games[0] ?? null;
   const rows = rateG ? (f.rating[rateG] ?? []).slice(0, 5).map((r) =>
     `<div class="rr${r.me ? ' is-me' : ''}"><span class="rk num">${r.place}</span>${chip(r.avatar, 32)}<span>${esc(r.name)}</span><b class="num">${r.wins}</b><small class="num">${S.ofPlays(r.plays)}</small></div>`).join('') : '';
-  return (list ? `<div class="ac-t">${S.friends}<i class="num">${f.friends.length}</i></div><div class="fl">${list}</div>` : '') +
-    (played ? `<div class="ac-t">${S.playedWith}</div><div class="fl">${played}</div>` : '') +
-    (rows ? `<div class="ac-t">${S.rating}</div>` +
-      (games.length > 1 ? `<div class="seg" role="group" aria-label="${S.rating}">${games.map((g) => `<button type="button" data-rg="${g}" class="${g === rateG ? 'is-on' : ''}" aria-pressed="${g === rateG}">${GAMES[g].title}</button>`).join('')}</div>` : '') +
-      `<div class="rt">${rows}</div>` : '') +
-    (past ? `<div class="ac-t">${S.history}<i class="num">${f.history.length}</i></div><div class="hl">${past}</div>` : '');
+  return rows && (games.length > 1 ? `<div class="seg seg--g" role="group" aria-label="${S.rating}" style="--n:${games.length === 4 ? 2 : Math.min(3, games.length)}">${games.map((g) => `<button type="button" data-rg="${g}" class="${g === rateG ? 'is-on' : ''}" aria-pressed="${g === rateG}">${GAMES[g].title}</button>`).join('')}</div>` : '') +
+    `<div class="rt">${rows}</div>`;
 }
 /** Покликати друга: на сенсорному телефоні системне «Поділитися», інакше посилання в буфер («Скопійовано» лише після успіху).
  *  Не вийшло: посилання виділеним полем на місці кнопки, його копіюють руками. */
@@ -95,25 +107,40 @@ async function invite(b: HTMLElement) {
     inp.select();
   }
 }
-function paintFriends() {
-  const box = root.querySelector<HTMLElement>('#acFriends');
-  if (!box || !friends) return;
-  box.removeAttribute('aria-busy');
-  box.innerHTML = friendsHtml(friends);
-  box.hidden = !box.innerHTML;
+/** Новий вміст, а фокус лишається на тій самій кнопці; зникла кнопка («Прийняти») віддає його хрестику, щоб він не вийшов з аркуша. */
+function fill(box: HTMLElement, html: string) {
+  const a = document.activeElement, at = a && box.contains(a) ? [...a.attributes].find((x) => x.name.startsWith('data-') && x.value) : undefined, had = !!a && box.contains(a);
+  box.innerHTML = html;
+  if (had) ((at && box.querySelector<HTMLElement>(`[${at.name}="${CSS.escape(at.value)}"]`)) ?? root.querySelector<HTMLElement>('.x'))?.focus({ preventScroll: true });
 }
-async function loadFriends(path = '/api/friends', body?: object) {
+function paintTabs() {
+  const box = root.querySelector<HTMLElement>('#acBody'), bar = root.querySelector<HTMLElement>('#acTabs');
+  if (!box || !bar) return;
+  const f = friends, list = f ? (Object.keys(TABS) as Tab[]).filter((t) => t === 'look' || TABS[t](f)) : ['look' as Tab];
+  if (!list.includes(tab)) tab = 'look';
+  bar.hidden = list.length < 2;
+  if (f) fill(bar, list.map((t) => {
+    const n = t === 'friends' ? f.incoming.length || f.friends.length : 0;
+    return `<button type="button" data-t="${t}" class="${t === tab ? 'is-on' : ''}" aria-pressed="${t === tab}">${S[t]}${n ? `<i class="num${f.incoming.length ? ' is-ask' : ''}">${n}</i>` : ''}</button>`;
+  }).join(''));
+  if (tab !== 'look') fill(box, TABS[tab](f!));
+  else if (box.dataset.t !== 'look') fill(box, lookHtml());   // вигляд від друзів не залежить: не чіпаємо
+  box.dataset.t = tab;
+}
+export async function loadFriends(path = '/api/friends', body?: object) {
   try {
     const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) } : { signal: AbortSignal.timeout(8000) });
-    if (r.ok) friends = await r.json() as Friends;
+    if (r.ok) api.asks((friends = await r.json() as Friends).incoming.length);
   } catch { /* мережа: лишаємо, що було */ }
-  paintFriends();
+  paintTabs();
 }
 
 export function openSheet(from: HTMLElement) {
   if (sheetOpen()) return;
   opener = from;
   root.innerHTML = `<div class="hscrim"></div><div class="panel acct" role="dialog" aria-modal="true" aria-label="${S.profile}">${html()}</div>`;
+  tab = friends && friendsHtml(friends) ? 'friends' : 'look';
+  paintTabs();
   const panel = root.querySelector<HTMLElement>('.panel')!, scrim = root.querySelector<HTMLElement>('.hscrim')!;
   if (api.phone()) document.body.classList.add('is-lock');
   A(scrim, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
@@ -121,7 +148,7 @@ export function openSheet(from: HTMLElement) {
     { duration: api.phone() ? 300 : 280, easing: api.phone() ? SPR : EO });
   scrim.addEventListener('click', closeSheet);
   panel.addEventListener('click', onClick);
-  if (api.auth() === 'account') { paintFriends(); void loadFriends(); }
+  if (api.auth() === 'account') void loadFriends();
   panel.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
     if (t.id !== 'acNick') return;
@@ -153,9 +180,18 @@ function onClick(e: MouseEvent) {
   if (b.dataset.fa) return void loadFriends('/api/friends/accept', { id: b.dataset.fa });
   if (b.dataset.fi) return void invite(b);
   if (b.dataset.fq) { b.setAttribute('aria-busy', 'true'); return void loadFriends('/api/friends/ask', { id: b.dataset.fq }); }
+  if (b.dataset.t) {
+    const box = root.querySelector<HTMLElement>('#acBody')!;
+    if (api.phone()) box.style.minHeight = `${box.offsetHeight}px`;   // коротша вкладка не стискає аркуш: вкладки лишаються під пальцем
+    tab = b.dataset.t as Tab;
+    paintTabs();
+    box.scrollTop = 0;
+    A(box, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220 });
+    return;
+  }
   if (b.dataset.rg) {
     rateG = b.dataset.rg as GameId;
-    paintFriends();
+    paintTabs();
     A(root.querySelector('.rt'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
     return;
   }
@@ -186,7 +222,7 @@ export function paintSheet() {
     b.classList.toggle('is-on', on);
     b.setAttribute('aria-pressed', String(on));
   }
-  panel.querySelector<HTMLElement>('.pk--p')!.dataset.c = String(me.avatar.c);
+  panel.querySelector<HTMLElement>('.pk--p')?.setAttribute('data-c', String(me.avatar.c));
   const nick = panel.querySelector<HTMLInputElement>('#acNick')!;
   if (document.activeElement !== nick && nick.value !== me.name) nick.value = me.name;
 }

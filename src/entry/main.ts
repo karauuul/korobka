@@ -31,6 +31,8 @@ function sheetApi() {
     sound: { get: () => !isMuted(), set: (v: boolean) => setMuted(!v) },
     vibration: () => (phone() && canVibrate() ? { get: () => !isStill(), set: (v: boolean) => setStill(!v) } : null),
     auth: () => st.auth,
+    game: () => st.game,
+    asks: (n: number) => { st.asks = n; paintTop(); },
     room: () => (st.room ? { url: `${location.origin}/r/${st.room.id}`, members: st.room.members.map((m) => m.id) } : null),
     async signOut() {
       try { await fetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) }); } catch { /* мережа: перезавантаження покаже, що вийшло */ }
@@ -38,11 +40,13 @@ function sheetApi() {
     },
   };
 }
+const loadSheet = () => (sheetLoad ??= import('./sheet.ts').then((m) => { m.setupSheet(sheetApi()); return (sheetMod = m); }));
 function openSheet(from: HTMLElement) {
   if (sheetMod) return sheetMod.openSheet(from);
-  sheetLoad ??= import('./sheet.ts').then((m) => { m.setupSheet(sheetApi()); return (sheetMod = m); });
-  void sheetLoad.then((m) => m.openSheet(from));
+  void loadSheet().then((m) => m.openSheet(from));
 }
+/** Друзі акаунта наперед, щоб профіль відкрився одразу на них. */
+const loadFriends = () => void loadSheet().then((m) => m.loadFriends(), () => {});
 
 watchHidden();
 touchFeedback();
@@ -62,6 +66,8 @@ const st = {
   room: boot.room,
   /** Google: чи є вхід і хто я (product-v3 розділ 2); champs: чемпіони на плитках ігор. Оновлюються разом з boot. */
   auth: boot.auth, champs: boot.champs,
+  /** Запити в друзі, що чекають на мене. */
+  asks: boot.asks ?? 0,
   /** Відкритий поповер рейтингу: гра. */
   pop: null as GameId | null,
   digits: '', err: '', copied: false,
@@ -352,12 +358,12 @@ function paintHead() {
 /** Вбудовані браузери месенджерів: Google там вхід блокує (disallowed_useragent), тож кнопку не показуємо. */
 const IN_APP = /FBAN|FBAV|Instagram|Line\/|Telegram|; wv\)|MicroMessenger/.test(navigator.userAgent);
 function paintTop() {
-  const r = $('#topR'), sig = `${me.avatar.c}${me.avatar.s}${me.avatar.p}|${phone()}|${st.auth}`;
+  const r = $('#topR'), sig = `${me.avatar.c}${me.avatar.s}${me.avatar.p}|${phone()}|${st.auth}|${st.asks}`;
   if (r.dataset.sig === sig) return;
   r.dataset.sig = sig;
   // вхід Google лише гостю і лише коли його налаштовано; повертає туди ж, де людина була
   r.innerHTML = (st.auth === 'guest' && !IN_APP ? `<a class="bt" href="/auth/google?next=%2F">${googleMark()}${phone() ? S.google : S.signInGoogle}</a>` : '') +
-    `<button class="meb" type="button" data-act="acct" aria-label="${S.profile}" aria-haspopup="dialog">${chip(me.avatar, 34)}</button>`;
+    `<button class="meb" type="button" data-act="acct" aria-label="${st.asks ? S.profileAsks(st.asks) : S.profile}" aria-haspopup="dialog">${chip(me.avatar, 34)}${st.asks ? `<i class="num" aria-hidden="true">${st.asks}</i>` : ''}</button>`;
 }
 
 function repaintMe(spin = false) {
@@ -927,11 +933,12 @@ async function refresh(force = false) {
     const b = await reply.json() as IndexBoot;
     if (request !== refreshId) return;
     retryBoot = false;
-    const sig = (x: Pick<IndexBoot, 'room' | 'auth' | 'champs'>) => JSON.stringify([x.room, x.auth, x.champs]);
+    const sig = (x: Pick<IndexBoot, 'room' | 'auth' | 'champs' | 'asks'>) => JSON.stringify([x.room, x.auth, x.champs, x.asks ?? 0]);
     if (sig(b) === sig(st)) return;
     st.room = b.room;
     st.auth = b.auth ?? 'off';
     st.champs = b.champs ?? {};
+    if ((b.asks ?? 0) !== st.asks) { st.asks = b.asks ?? 0; loadFriends(); }
     if (!st.room || !iHost()) st.tabs = false;
     paintAll(true);
     followPick();
@@ -990,4 +997,5 @@ const idle = (self as unknown as { requestIdleCallback?: (cb: () => void, o?: { 
 setTimeout(() => (idle ? idle(warmAudio, { timeout: 1500 }) : warmAudio()), 900);   // перший тап не чекає запуску аудіосистеми
 // герой час від часу нагадує про себе сам, на рух миші він не зважає
 setInterval(() => { if (!document.hidden && !sheetOpen() && !rulesOpen()) act(); }, 9000);
+if (st.auth === 'account') setTimeout(loadFriends, 600);
 if (cleanText(me.name)) setTimeout(() => warm(st.game), 1000);   // свій: кімната вже під рукою, хоч би звідки він у неї пішов

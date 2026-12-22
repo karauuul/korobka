@@ -27,6 +27,9 @@ body.is-lock{overflow:hidden}
 .top .bt{padding:0 clamp(14px,20*var(--u),26px);font-size:clamp(14px,17*var(--u),20px)}
 .meb{width:var(--h);display:grid;place-items:center;flex:none}
 .meb .av{--size:calc(var(--h) - 14px)!important}
+.meb{position:relative}
+.meb>i{position:absolute;top:-6px;right:-6px}
+.meb>i,.ac-tabs i{min-width:20px;height:20px;padding:0 5px;border-radius:10px;display:grid;place-items:center;background:var(--acc);color:#231829;font:700 12px/1 var(--fb);font-style:normal}
 @media (hover:hover){.top .bt:hover,.meb:hover{background-color:#fff}}
 
 /* ---------- назва гри ---------- */
@@ -297,6 +300,20 @@ body[data-m="phone"] .pop{width:calc(100vw - 24px);max-width:340px}
 .seg{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
 .seg button{flex:none;height:36px;padding:0 12px 2px;border-radius:11px;background:var(--tile);box-shadow:var(--up);font:600 13.5px/1 var(--fb);color:var(--t2);display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .seg button.is-on{background:var(--t1);color:var(--ink);box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgb(0 0 0/.3)}
+/* ігри рейтингу рівною сіткою (--n колонок), щоб остання не лишалась сама */
+.seg--g{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.seg--g button,.ac-tabs button{justify-content:center;padding-inline:4px}
+/* вкладки акаунта стоять на місці, гортається лише вміст під ними */
+.ac-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-top:14px;padding:0 0 4px;flex:none}
+.ac-tabs[hidden]{display:none}
+.ac-tabs button{height:44px}
+.ac-tabs i:not(.is-ask){min-width:0;padding:0;background:none;color:inherit;opacity:.75}
+.acct{display:flex;flex-direction:column}
+.acct>*{flex:none}
+.ac-b{flex:0 1 auto;min-height:min(380px,44vh);overflow:auto;overscroll-behavior:contain;scrollbar-width:none;margin:0 -18px -18px;padding:0 18px 18px}
+.ac-b::-webkit-scrollbar{display:none}
+.ac-b>:first-child{margin-top:12px}
+body[data-m="phone"] .ac-b{margin:0 -16px calc(-24px - env(safe-area-inset-bottom));padding:0 16px calc(24px + env(safe-area-inset-bottom))}
 
 /* ---------- усі в кімнаті: список з «+N» і плит; меню того, хто керує ---------- */
 .plist{margin:auto;width:min(420px,calc(100vw - 24px));max-height:min(640px,calc(100dvh - 48px));padding:14px;border:0;border-radius:24px;background:var(--s1);color:var(--t1);box-shadow:var(--sh-vol),inset 0 0 0 1px var(--line-2);overflow:auto;overscroll-behavior:contain}
