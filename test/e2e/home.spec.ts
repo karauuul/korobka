@@ -277,7 +277,7 @@ for (const w of [1440, 390] as const) {
       seen.add(f.key);
       if (!f.ring || (!f.shadow && f.ratio < 3)) bad.push(`${f.key}: ${f.ratio.toFixed(2)}`);
     }
-    expect(seen.size, 'цілей фокуса').toBeGreaterThan(7);
+    expect(seen.size, `цілей фокуса: ${[...seen].join(', ')}`).toBeGreaterThan(browserName === 'webkit' ? 5 : 7);   // Safari посилань у колі Tab не має
     expect(bad, 'кільце зливається з тлом').toEqual([]);
     await ctx.close();
   });

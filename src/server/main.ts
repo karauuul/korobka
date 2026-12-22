@@ -20,7 +20,7 @@ import { ProfileBody, SESSION_KEY, checkSid, newUserId, readSid, sidClear, sidCo
 import { createGoogle, googleFromEnv, safeNext, type GoogleConf } from './google.ts';
 import { warmAttr, injectBoot, renderRoom, type Preload } from './boot.ts';
 import { openDb } from './db.ts';
-import { VT_HUSH_CSP } from './vt-hush.ts';
+import { EARLY_CSP } from './early.ts';
 import { listen } from './listen.ts';
 import { createHub, type Clock, type Defs } from './rooms.ts';
 import { CARD_PATH, cardsDir, devCard, listCards } from './cards.ts';
@@ -47,7 +47,7 @@ const TYPES: Record<string, string> = {
   '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.m4a': 'audio/mp4',
 };
 const SECURITY = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' " + VT_HUSH_CSP + "; img-src 'self' data:; " +
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' " + EARLY_CSP + "; img-src 'self' data:; " +
     `connect-src 'self'${WS_ORIGIN && ` ${WS_ORIGIN}`}; style-src 'self' 'unsafe-inline'; font-src 'self'; ` +
     "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff',

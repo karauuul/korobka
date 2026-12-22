@@ -5,7 +5,7 @@
 /* виміри телефона (table.ts useRow) читає лише сам елемент: не успадковуються, тож запис не перераховує стилі всього дерева */
 @property --cn-dock{syntax:'*';inherits:false}
 @property --row-fit{syntax:'*';inherits:false}
-/* стіл гри: синя плита Кодових імен (GAMES.codenames.paint, плита на головній), віконце й плитки мовою прев’ю (home.css .well, .w) */
+/* стіл гри: синя плита Кодових імен (GAMES.codenames.paint), віконце й плитки мовою прев’ю (home.css .well, .w) */
 :root{--cn-pl:#2a43c4;--cn-pl-e:#15206b;--cn-well:#16247a;--cn-cl:#1d2d8f;--cn-cl-e:#0e1650;--cn-cl-mine:#2b3fb4;--cn-cream:#f3f1ec;--cn-cream-e:#9d968a;
   --cn-op-a:#ff6b3d;--cn-op-a-t:#1c0b04;--cn-op-b:#86a3ff;--cn-op-b-t:#0a1238;--cn-op-n:#e8e1d0;--cn-op-n-t:#1b1810}
 .i-minus{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><path d='M5 12h14'/></svg>")}
@@ -91,7 +91,7 @@ button.place{cursor:pointer}
 .places.is-n5 .place__h{font-size:15px}
 .places.is-n5 .place{row-gap:6px;column-gap:12px}
 .place.is-away .place__h{color:var(--t3)}
-/* гравець це картка свого кольору з візерунком і знаком, як картки друзів у кімнаті (home.css .ps): лице над гранню (грань нижньою
+/* гравець це картка свого кольору з візерунком і знаком, як картки людей у кімнаті (.ps): лице над гранню (грань нижньою
    межею, бо ::after зайнятий кільцем пересадки); я у світлому кільці; той, хто не на зв’язку, лягла й вицвіла */
 .places>li[data-c]>.place{--pe:5px;--on:var(--av);padding:8px 14px 8px 8px;border-bottom:var(--pe) solid color-mix(in oklab,var(--av) 54%,#000);color:var(--ink);
   background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),var(--sh-vol)}
@@ -253,7 +253,7 @@ li.place--free{width:auto}
 .roster__b{display:flex;align-items:center;gap:12px;min-width:0;border-radius:10px;font:inherit;color:inherit}
 .cn .team--b .roster__b{flex-direction:row-reverse}
 .roster__n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
-/* широкий екран: гравець це картка свого кольору з візерунком і знаком (home.css .ps), лице над гранню; я у світлому кільці,
+/* широкий екран: гравець це картка свого кольору з візерунком і знаком, лице над гранню; я у світлому кільці,
    той, хто не на зв’язку, лягла й вицвіла, як фішка */
 @media (min-width:1280px){
   .cn .score{align-self:stretch}
@@ -317,7 +317,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .cn .team--b .words{justify-content:flex-end}
 .cn .team--b .score__d{margin-right:.04em}
 
-/* поле і док під ним на синій плиті гри: плита це лице над гранню (home.css .sl), дошка у вдавленому віконці */
+/* поле і док під ним на синій плиті гри: плита це лице над гранню, дошка у вдавленому віконці */
 .table{--ppx:16px;--ppy:16px;--pe:6px;--tg:16px;--tb:72px;display:grid;grid-template-rows:minmax(0,1fr) var(--tb);row-gap:var(--tg);min-height:0;min-width:0;
   position:relative;isolation:isolate;padding:var(--ppy) var(--ppx) calc(var(--ppy) + var(--pe));border-radius:32px}
 .table::before,.cn-m .cn-board::before{content:"";position:absolute;z-index:-2;inset:var(--pe) 0 0;border-radius:inherit;box-shadow:var(--sh-vol);
@@ -325,7 +325,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .table::after,.cn-m .cn-board::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--pe);border-radius:inherit;background:var(--cn-pl);
   box-shadow:inset 0 1px 0 rgb(255 255 255/.18),inset 0 -1px 0 rgb(0 0 0/.22)}
 .cn .cn-board{--wp:12px;padding:var(--wp);border-radius:24px;background:var(--cn-well);box-shadow:inset 0 2px 0 rgb(0 0 0/.4),inset 0 -1px 0 rgb(255 255 255/.15)}
-/* док на плиті: ліворуч кремова табличка підказки (home.css .clue-f), праворуч дії ходу */
+/* док на плиті: ліворуч кремова табличка підказки, праворуч дії ходу */
 .cn-bar{--g:12px;position:relative;display:flex;align-items:stretch;gap:var(--g);min-width:0}
 .cn-bar>.foot:not(:has(.btn)){margin-left:calc(-1 * var(--g))}   /* без кнопки смуга на всю ширину поля */
 .cn-bar .btn{align-self:center;--h:56px;border-radius:16px}
@@ -403,7 +403,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 
 /* поле: один кегль на всю дошку з найширшого слова, nowrap, без переносів. Десктоп: Unbounded великими (--max-em-d рахує Game.tsx
    з метрик шрифту); телефон: Onest з великої літери (view.maxEm, та сама формула й числа, що в scripts/lint-words.ts).
-   Дошка лежить у віконці синьої плити гри, тієї самої, що на головній (home.css .well): плитки темно-сині з гранню */
+   Дошка лежить у віконці синьої плити гри: плитки темно-сині з гранню */
 .cn-board{--tile-cap:18px;position:relative;isolation:isolate;container-type:inline-size;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:var(--board-gap)}
 /* плитка: лице над гранню. Обидва шари псевдоелементами під вмістом (грань ::before, лице ::after), коробка кнопки містить і грань */
 .tile{--t-tile:clamp(9px,calc(((100cqi - 4 * var(--board-gap)) / 5 - 2 * (var(--tile-pad) + 1px)) / var(--max-em-d,var(--max-em))),var(--tile-cap));
@@ -758,10 +758,6 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 /* широке дерево: рамка переходу це вся плита (дошка, док під нею й відступи плити), а не лише віконце дошки */
 .cn .cn-board__vt{inset:calc(-1 * (var(--wp) + var(--ppy))) calc(-1 * (var(--wp) + var(--ppx))) calc(-1 * (var(--wp) + var(--tg) + var(--tb) + var(--ppy) + var(--pe)));border-radius:32px}
 .is-vt .cn-board__vt{view-transition-name:art}
-/* кімната → головна (перехід між сторінками, html.is-nav-vt): поле лобі чи рамка дошки партії летить у плиту гри головної (ім’я table,
-   home.css), як туди з неї (shared/fly.ts). Лише одне: у лобі поле, у партії рамка дошки */
-.is-nav-vt:not(:has(.fly-ghost)) .launch .band__art .art__vt{view-transition-name:table}
-.is-nav-vt:not(:has(.fly-ghost,.launch .band__art)) .cn-board__vt{view-transition-name:table}
 
 /* телефон боком (низький, ширина 568–1023, Game.tsx PHONE): команди рейками обабіч дошки, дошка й док на екран заввишки без прокрутки.
    Стоїть у кінці файлу: правила телефона (max-width:767px) вище, а 740×360 підпадає і під них */

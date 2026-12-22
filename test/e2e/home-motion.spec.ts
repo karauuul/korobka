@@ -49,9 +49,9 @@ test('зменшений рух: одразу готовий стан', async ({
   const p = await (await browser.newContext({ viewport: SIZES[390], reducedMotion: 'reduce' })).newPage();
   await p.goto('/');
   await p.locator('.tab[data-g="masks"]').click();
-  // ніщо не їде: лишається тільки коротке проступання
+  // ніщо не їде: лишається тільки коротке проступання (втиск самої кнопки під пальцем не рахується)
   expect(await p.evaluate(() => [document.querySelectorAll('.world').length, ...document.querySelector('#stage')!.getAnimations({ subtree: true })
-    .flatMap((x) => (x.effect as KeyframeEffect).getKeyframes().flatMap((k) => ['transform', 'translate', 'scale', 'clipPath'].filter((n) => n in k)))])).toEqual([1]);
+    .filter((x) => !(x.effect as KeyframeEffect).target!.matches('button')).flatMap((x) => (x.effect as KeyframeEffect).getKeyframes().flatMap((k) => ['transform', 'translate', 'scale', 'clipPath'].filter((n) => n in k)))])).toEqual([1]);
 });
 
 test('сам на головній: нік з 12 літер цілий у полі на 320, 390 і 1440', async ({ browser }) => {
