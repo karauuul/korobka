@@ -8,6 +8,7 @@ import { Nick, useMedia, who as whoAt } from '../../room/ui.tsx';
 import { useEnding } from '../../room/Results.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { posterPx } from '../../shared/fit.ts';
+import { scanVars } from '../../shared/flip.ts';
 import { useHeld } from '../../shared/hold.ts';
 import { A, burst, hop, off } from '../../shared/motion.ts';
 import { holdDown } from '../../shared/press.ts';
@@ -166,6 +167,7 @@ export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (li
   };
   // партія почалась на цьому екрані: рука піднімається, печатки конвертів прилітають з лобі переходом
   useLayoutEffect(() => { if (began && !off()) move(new Map(), root.current!); }, []);
+  useEffect(() => { const t = setTimeout(scanVars, 1000); return () => clearTimeout(t); }, []);   // стіл уже стоїть: перший політ не чекатиме
 
   return (
     <main ref={root} className={`dc dc-play${glow ? ' is-glow' : ''}`} data-game="detective" data-phase={v.phase} data-stage={stage} data-role={v.role}
