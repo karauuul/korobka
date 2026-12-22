@@ -37,10 +37,11 @@ export function thin(p: readonly number[], tol = 1.4): number[] {
   const keep = new Uint8Array(n), todo: [number, number][] = [[0, n - 1]];
   keep[0] = keep[n - 1] = 1;
   while (todo.length) {
-    const [a, b] = todo.pop()!, ax = p[a * 2], ay = p[a * 2 + 1], dx = p[b * 2] - ax, dy = p[b * 2 + 1] - ay, len = Math.hypot(dx, dy);
+    const [a, b] = todo.pop()!, ax = p[a * 2], ay = p[a * 2 + 1], dx = p[b * 2] - ax, dy = p[b * 2 + 1] - ay, sq = dx * dx + dy * dy;
     let far = 0, at = -1;
     for (let i = a + 1; i < b; i++) {
-      const x = p[i * 2] - ax, y = p[i * 2 + 1] - ay, d = len ? Math.abs(x * dy - y * dx) / len : Math.hypot(x, y);
+      // до відрізка, а не до прямої: інакше рух туди й назад по одній лінії (штриховка) зникав би
+      const x = p[i * 2] - ax, y = p[i * 2 + 1] - ay, t = sq ? Math.max(0, Math.min(1, (x * dx + y * dy) / sq)) : 0, d = Math.hypot(x - t * dx, y - t * dy);
       if (d > far) { far = d; at = i; }
     }
     if (far > tol) { keep[at] = 1; todo.push([a, at], [at, b]); }

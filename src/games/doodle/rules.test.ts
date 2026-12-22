@@ -176,6 +176,7 @@ test('ink: рядок туди й назад, межі поля, прорідж�
   assert.deepEqual(unpack(''), []);
   const line = Array.from({ length: 100 }, (_, i) => [i * 4, i * 4]).flat();
   assert.deepEqual(thin(line), [0, 0, 396, 396]);
+  assert.deepEqual(thin([100, 500, 900, 500, 110, 500]), [100, 500, 900, 500, 110, 500]);   // туди й назад
   const arc = Array.from({ length: 200 }, (_, i) => [500 + 400 * Math.cos(i / 32), 500 + 400 * Math.sin(i / 32)]).flat(), t = thin(arc);
   assert.ok(t.length < arc.length / 3 && t.length > 16, String(t.length));
 });
