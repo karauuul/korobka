@@ -52,30 +52,43 @@
 @media (max-width:767px){:root{--dock-h:72px;scroll-padding-bottom:calc(var(--dock-h) + 24px)}}   /* фокус клавіатури не ховається під док */
 
 /* ---------- лобі (room/lobby.tsx): верх, місця на весь зріст, док. Одна розкладка на всі ігри з Seats ---------- */
+/* широке вікно: компанія на всю ширину, як на головній (home.css .stage), а не посеред порожніх країв */
+@media (min-width:1441px){.app:has(>.play>.lob){max-width:2000px}}
 .lob{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
 .lob__top{position:relative;z-index:1;container-type:inline-size;display:flex;flex-direction:column;gap:10px;min-width:0}
-.lob__t{font:600 clamp(32px,5.3cqw,72px)/1.06 var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
-.lob__row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;max-width:calc(100cqw - 34cqw)}
+.lob__t{font:600 clamp(32px,5.3cqw,80px)/1.06 var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
+/* рядок фактів закінчується перед колодою: її ширина тут і в .seats рахується з тієї самої ширини лобі */
+.lob__row{--dw:clamp(72px,11cqw,156px);display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;max-width:calc(100cqw - var(--dw)*3.75)}
+@media (min-width:768px){.lob__row .lseg{flex:0 1 auto}}
+/* вузьке лобі (планшет сторч, 1024 з чатом): факти йдуть над колодою, поступаються їй лише налаштування під ними */
+@media (min-width:768px){@container (max-width:760px){.lob__row{max-width:none;flex-direction:column;align-items:flex-start}.lob__row>.lset{max-width:calc(100cqw - var(--dw)*3.9)}}}
+/* шапка кімнати поруч з чатом на 1024: «← Головна» знаком, інакше вона налазить на лого */
+@media (min-width:768px) and (max-width:1339px){html.chat-side .app:has(>.play>.lob) .capsule>a.btn{width:var(--h);padding:0;gap:0;font-size:0}}
 .lob__err{font:500 var(--fs-small)/1.3 var(--font-body);color:var(--danger)}
 .lob .hold{min-width:0}
 /* док телефона: «Почати» не стискається нижче свого тексту, «Запускає …» бере місце, а не ділить навпіл */
-.lob .dock__in>.btn--primary{flex:1 0 auto}
-.lob .dock__in>.hold{flex:1 1 auto}
-.seats{--dw:clamp(84px,11cqw,150px);--gap:12px;position:relative;isolation:isolate;flex:1;min-width:0;container-type:inline-size;display:flex;flex-direction:column;gap:12px}
-/* колода виглядає з-за місць: низ карток ховається за плитами (.seats__l над нею) */
-.seats__deck{position:absolute;z-index:-1;right:calc(var(--dw)*.4);bottom:100%;width:calc(var(--dw)*2.8);height:calc(var(--dw)*1.04);pointer-events:none}
-.seats__deck>span{position:absolute;left:50%;top:calc(var(--dw)*.06);width:var(--dw);margin-left:calc(var(--dw)*-.5);transform-origin:50% 200%;transform:rotate(calc(var(--i)*11deg))}
-/* колонками в один ряд, а вужчі за 96 px діляться на два */
-.seats__l{--one:calc((100% - (var(--n) - 1)*var(--gap))/var(--n) - .5px);--two:calc((100% - (var(--rows) - 1)*var(--gap))/var(--rows) - .5px);
-  flex:1;display:grid;gap:var(--gap);grid-auto-rows:minmax(190px,1fr);grid-template-columns:repeat(auto-fit,minmax(max(var(--one),min(var(--two),(96px - var(--one))*9999)),1fr))}
-.seats__l>li{min-width:0;container-type:size}
-.seat{--nw:calc(100cqw - 32px);--sz:min(170px,100cqw - 40px,100cqh - 124px);width:100%;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;padding:18px 10px calc(16px + var(--e));text-align:center}
+.lob .dock__in .btn--primary{flex:1 0 auto}
+.lob .dock__in .hold{flex:1 1 auto}
+.lead{display:contents}
+.seats{--dw:clamp(72px,11cqw,156px);--gap:12px;position:relative;isolation:isolate;flex:1;min-width:0;container-type:inline-size;display:flex;flex-direction:column;gap:12px}
+/* колода виглядає з-за місць: низ карток ховається за плитами (.seats__l над нею), а між плитами її видно лише до заокруглень */
+.seats__deck{position:absolute;z-index:-1;right:calc(var(--dw)*.4);bottom:100%;width:calc(var(--dw)*2.8);height:calc(var(--dw)*1.04);clip-path:inset(-200px -200px -30px);pointer-events:none}
+.seats__deck>span{position:absolute;left:50%;top:calc(var(--dw)*.06);width:var(--dw);margin-left:calc(var(--dw)*-.5);transform-origin:50% 200%;transform:rotate(calc(var(--i)*var(--fan,11deg)))}
+@property --w{syntax:'<length>';inherits:true;initial-value:0px}   /* ширина місця в px, спільна для всіх, тож однаковий і кегль */
+/* Місця. --l: ширина найдовшого ніка в em, --ix: ще й номера, --n: скільки місць, --rows: скільки в ряді, коли рядів два. Колонками в один ряд, доки найдовший
+   нік влазить у --mc; вужче, і рядів два. Останній неповний ряд розтягується. Кегль ніка один на всіх, рахований тут, від ширини .seats */
+.seats__l{--mc:calc((var(--l) + var(--ix))*15px + 18px);--one:calc((100cqi - (var(--n) - 1)*var(--gap))/var(--n) - .5px);--two:calc((100cqi - (var(--rows) - 1)*var(--gap))/var(--rows) - .5px);
+  --w:max(var(--one),min(var(--two),(var(--mc) - var(--one))*9999));
+  flex:1;min-height:0;display:flex;flex-wrap:wrap;gap:var(--gap);font:600 clamp(13px,calc((var(--w) - 18px)/(var(--l) + var(--ix))),24px)/1.2 var(--font-body)}
+/* плита абсолютна: її ріст у русі (seats-fx.ts) не перераховує розкладку всього стола, у 14 разів дешевше */
+.seats__l>li{flex:1 1 var(--w);min-width:0;min-height:148px;container-type:size;contain:layout}
+.seat{--sz:min(260px,66cqw,100cqh - 122px);position:absolute;inset:0;width:100%;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;padding:18px 8px calc(16px + var(--e));font:inherit;text-align:center}
 .seat.pp{--rr:min(36px,22cqw)}
-.seat__n{display:inline-flex;align-items:baseline;gap:7px;max-width:100%;font:600 clamp(14px,calc(var(--nw)/var(--l)/.6),22px)/1.2 var(--font-body);letter-spacing:-.01em;white-space:nowrap}   /* --l: літер у ніку */
+.seat__n{display:inline-flex;align-items:baseline;gap:.4em;max-width:100%;letter-spacing:-.01em;white-space:nowrap}
 .seat__t{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.seat__i{font:600 .7em/1 var(--font-body);color:rgb(16 17 20/.62)}
-.seat__s{--bs:clamp(18px,calc(var(--sz)*.2),30px);--on:var(--av)}
-.seat__w{display:inline-flex;align-items:center;gap:6px;font:600 clamp(17px,16cqw,26px)/1 var(--font-body);color:rgb(16 17 20/.72)}
+.seat__i{font-size:.72em;color:rgb(16 17 20/.62)}
+.seat__s{--bs:clamp(18px,calc(var(--sz)*.18),36px);--on:var(--av)}
+.seat__w{display:inline-flex;align-items:center;gap:6px;font:600 clamp(17px,16cqw,28px)/1 var(--font-body);color:rgb(16 17 20/.72)}
 .seat__w .i{--s:.8em}
 .seats__l>li[data-me]>.seat{outline:2px solid var(--t1);outline-offset:3px}
 .seat.is-away{color:var(--t2)}
@@ -83,13 +96,21 @@
 .seat.is-away :is(.seat__i,.seat__w){color:inherit}
 .seat.is-away .seat__w{font-size:15px;font-weight:500}
 .seat.is-away .sign{opacity:.55}
-.seat--free{border-radius:min(36px,22cqw);background:linear-gradient(var(--sock-bg),var(--sock-bg)),var(--bg);box-shadow:var(--sock);grid-template-rows:auto;align-content:center;gap:12px;padding:10px;color:var(--t2)}
-button.seat--free{font:600 clamp(15px,14cqw,20px)/1.2 var(--font-body);color:var(--t1);cursor:pointer}
-button.seat--free .i{--s:28px;color:var(--acc)}
+@container (max-height:230px){.seat{--sz:min(66cqw,100cqh - 84px);padding:12px 8px calc(10px + var(--e))}.seat__w{font-size:17px}}
+/* вільне місце: заглибина тієї самої форми, у ній ледь видно, що тут стоятиме знак */
+.seat--free{border-radius:min(36px,22cqw);background:linear-gradient(rgb(255 255 255/.035),rgb(255 255 255/.035)),#060609;box-shadow:inset 0 4px 0 #000,inset 0 0 0 1.5px rgb(255 255 255/.13);
+  grid-template-rows:auto;align-content:center;gap:12px;padding:10px;color:var(--t2)}
+.seat--free .sign{background:rgb(255 255 255/.09);mask:var(--shape) center/contain no-repeat}
+button.seat--free{font:600 clamp(15px,14cqw,20px)/1.2 var(--font-body);color:var(--t1);cursor:pointer;transition:background-color var(--d-fast) var(--ease-out)}
+button.seat--free .i{--s:32px;color:var(--acc)}
+@media (hover:hover){button.seat--free:hover{background-color:#14141b}}
 .seats__w{display:flex;flex-wrap:wrap;gap:8px}
 .seats__w .who{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:10px;max-width:220px;background:var(--s2);border:1px solid var(--line);font:600 15px/1 var(--font-body)}
 .seats__w .av{--size:28px}
 .seats__w .who>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* планшет сторч: колонка на весь зріст була б смужкою, тож від чотирьох місць два ряди */
+@media (min-width:768px) and (max-aspect-ratio:1/1){.seats__l:has(>:nth-child(4)){--mc:999px}}
+@media (min-width:768px) and (max-height:820px){.app:has(>.play>.lob){padding-bottom:24px;gap:22px}.lob{gap:16px}}
 @media (max-width:767px){
   .lob{gap:14px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
   .lob__row{max-width:none;gap:10px}
@@ -99,15 +120,30 @@ button.seat--free .i{--s:28px;color:var(--acc)}
   /* колода бере лише висоту, що лишилась: на низькому екрані з повним столом її немає */
   .seats{--dw:84px;--gap:8px;--dh:clamp(0px,100dvh - 310px - var(--rows)*92px,118px)}
   .seats__deck{position:relative;right:auto;bottom:auto;align-self:center;width:100%;height:var(--dh);margin-bottom:calc(-1*min(var(--dh),40px));clip-path:inset(-20px 0 0)}
-  .seats__l{grid-auto-rows:minmax(64px,1fr);grid-template-columns:repeat(2,minmax(0,1fr))}
-  .seats__l>li:last-child:nth-child(odd){grid-column:1/-1}
-  .seat{--nw:calc(100cqw - var(--sz) - 40px);--sz:min(92px,100cqh - 26px,40cqw);grid-template:auto auto/auto minmax(0,1fr);align-content:center;justify-items:start;gap:4px 12px;padding:8px 10px calc(8px + var(--e)) 14px;text-align:left}
+  .seats__l{--w:calc(50cqi - 4.5px);font-size:clamp(12px,calc((var(--w) - 34px)/(var(--l) + var(--ix))),18px)}
+  .seats__l>li{min-height:48px}
+  /* висока картка: знак ліворуч угорі, перемоги праворуч, нік рядком унизу на всю ширину, тож довгий не ріжеться */
+  .seat{--sz:min(112px,100cqh - 52px);grid-template:minmax(0,1fr) auto/minmax(0,1fr) auto;justify-items:start;gap:6px 8px;padding:12px 14px calc(10px + var(--e));text-align:left}
   .seat.pp{--e:5px;--rr:22px}
-  .seat__s{grid-area:1/1/3/2}
-  .seat__n{align-self:end;font-size:clamp(14px,calc(var(--nw)/var(--l)/.6),17px)}
-  .seat__w{align-self:start;font-size:15px}
-  .seat--free{border-radius:22px;grid-template:auto/auto auto;justify-content:center;padding:8px}
+  .seat__s{grid-area:1/1}
+  .seat :is(.seat__s,.seat__n){transform-origin:0 50%}   /* ростуть від лівого краю картки (seats-fx.ts) */
+  .seat__n{grid-area:2/1/3/3}
+  .seat__w{grid-area:1/2;align-self:start;font-size:17px}
+  .seat.is-away .seat__w{font-size:13px}
+  .seat--free{--sz:min(76px,100cqh - 48px);border-radius:22px;grid-template:auto/auto auto;justify-content:center;padding:8px}
   button.seat--free{font-size:17px}
+  button.seat--free .i{--s:24px}
+  /* низька картка (повний стіл на малому екрані): усе в рядок, знак поступається ніку */
+  @container (max-height:98px){
+    .seat{--sz:min(100cqh - 18px,var(--w)*.23);grid-template:1fr auto auto 1fr/auto minmax(0,1fr);gap:3px 9px;padding:3px 8px calc(3px + var(--e)) 11px;font-size:clamp(12px,calc((var(--w)*.77 - 29px)/var(--l)),17px)}
+    .seat__s{--bs:16px;grid-area:1/1/5/2;align-self:center}
+    .seat__n{grid-area:2/2}
+    .seat__w,.seat.is-away .seat__w{grid-area:3/2;font-size:13px}
+    .seat__i{position:absolute;right:12px;bottom:calc(9px + var(--e));font-size:13px}
+    .seat--free .sign{display:none}
+  }
+  .seats__w .who{height:44px}
+  .lob .meta{flex-wrap:nowrap;white-space:nowrap}
 }
 
 /* ---------- рух від подій: хто прийшов, сідає; людей досить. Лише transform/opacity ---------- */
@@ -268,12 +304,13 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
 .door__live b{color:var(--t1);font-weight:600}
 .door__live .dot{animation:live 1.6s var(--ease-in-out) infinite alternate}
 @keyframes live{to{opacity:.35}}
-/* посадка (Enter на кроці профілю): моя фішка підстрибує на своє місце, нік стає в ряд; 600 мс, лише transform і opacity */
-.is-landing .ring__av--me{animation:land .6s var(--ease-out) both}
-@keyframes land{38%{translate:0 -2.4em;animation-timing-function:cubic-bezier(.5,0,.9,.4)}72%{translate:0 0;animation-timing-function:var(--ease-out)}86%{translate:0 -.4em}}
-.player--me{animation:seat-in .36s .24s var(--ease-spring) both}
-@keyframes seat-in{from{opacity:0;transform:translateY(8px) scale(.8)}}
+/* посадка (Enter): моя фішка піднімається зі стола (240 мс, arrive.ts RAISE) і висить, доки не прийде кімната, а далі летить на своє
+   місце переходом. Не вийшло: сідає назад */
+.ring__av--me{transition:translate .24s var(--ease-out)}
+.is-landing .ring__av--me{translate:-50% calc(-50% - 2.4em);animation:held .7s .24s var(--ease-in-out) infinite alternate}
+@keyframes held{to{transform:translateY(-.7em)}}   /* мережа думає: фішка ледь гойдається в руці */
 @media (min-width:1024px) and (min-height:760px){.app--invite{height:100dvh}}
+@media (min-width:1600px) and (min-height:900px){.app--invite{max-width:1720px}}   /* сцена росте за вікном, а не стоїть острівцем */
 @media (max-width:767px){
   .app--invite{padding-bottom:calc(var(--btn-lg) + 40px + env(safe-area-inset-bottom))}
   .dock--kb{bottom:var(--kb,0px)}
@@ -289,19 +326,21 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
    а так він і в польоті той самий, що на екрані). Центр дошки в cqw/cqh арту (.art-cn тут контейнер), тож рахується і всередині рамки */
 /* аватар, якого не видно (поза вікном, за краєм блока, під доком), без імені: data-vt-off ставить shared/vt.ts перед знімком */
 .is-vt [data-vt]:not([data-vt-off]){view-transition-name:var(--vt)}
+/* місце лобі: знак лежить на плиті, а сам летів би чорним по чорному. На час переходу він фішка: лице кольору людини, рівне знакові */
+.is-vt .seat__s{--b:min(var(--sz)*.3,(100cqw - var(--sz))/2);padding:var(--b);margin:calc(-1*var(--b));border-radius:calc(var(--b) + var(--sz)*.18);background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av)}
+@media (max-width:767px){.is-vt .seat__s{--b:10px}}
+.is-vt .seat__s>.host{right:calc(var(--bs)*-.2);top:calc(var(--bs)*-.2)}
 .is-vt::view-transition-group(*){animation-duration:300ms;animation-timing-function:var(--ease-in-out);z-index:1}
 /* дошка під аватарами. Знімки дошки міняються за перші --d-base, далі летить лише новий: зрізаний краєм арту старий
    (сцена кімнати на 1440) і велика дошка над смугою підказки й заголовком не летять увесь переліт */
 .is-vt::view-transition-group(art){z-index:0}
+.is-vt .door[data-game="codenames"] .art__vt{view-transition-name:art}   /* двері запрошення: їхній стіл стає столом лобі */
 .is-vt::view-transition-old(art),.is-vt::view-transition-new(art){animation-duration:var(--d-base);animation-timing-function:var(--ease-in-out)}
 /* заголовок сцени й лобі над дошкою, що летить (на екрані дошка під ним), і не летить: старий зникає одразу, як решта
    старого екрана, новий стоїть на місці з першого кадру */
 .is-vt::view-transition-group(hero-t),.is-vt::view-transition-group(band-t){z-index:2}
 .is-vt::view-transition-old(hero-t),.is-vt::view-transition-old(band-t){animation:none;opacity:0}
 .is-vt::view-transition-new(hero-t),.is-vt::view-transition-new(band-t){animation:none}
-/* край старого знімка, де арт різав дошку, розмитий (маска статична, рухається лише opacity) */
-.is-vt::view-transition-old(art){mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent),
-  linear-gradient(transparent,#000 8%,#000 92%,transparent);mask-composite:intersect}
 /* хто є лише на одному з двох екранів, з’являється чи гасне на місці, коротко */
 .is-vt::view-transition-old(*):only-child,.is-vt::view-transition-new(*):only-child{animation-duration:var(--d-base)}
 /* телефон: пігулка живої гри на місці «←» лише крапкою (стан і хвилини в доці під пальцем, скрінрідер чує стан і тут) */

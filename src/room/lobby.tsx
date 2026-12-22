@@ -4,14 +4,19 @@
 //     плашкою;
 //  2. налаштування того, хто керує, окремим рядком: ямки вибору й «Свої слова»; решта бачить обране серед фактів;
 //  3. док: я і мій стан, мої дії тихими плашками, праворуч інструменти того, хто керує, і головна дія.
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { GAMES, type GameId } from '../games/meta.ts';
-import { A, EIN, EO, hop } from '../shared/motion.ts';
+import { A, EIN, EO, SOFT, SPR, hop, off } from '../shared/motion.ts';
+import { SHAPES } from '../shared/avatar.ts';
+import onest from '../shared/onest600.json' with { type: 'json' };
+import { useHeld } from '../shared/hold.ts';
 import { openRules, plainClick } from '../shared/rules.ts';
 import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { Evening } from './Evening.tsx';
 import { GamePick } from './pick.tsx';
+import { LAND, useSeatsFx } from './seats-fx.ts';
+import { get } from './store.ts';
 import { Av, Nick, anchorOf, cls, menuable, vtAv, type Anchor } from './ui.tsx';
 
 /** Верх лобі: назва з вибором гри, факти (children: свої факти гри), налаштування того, хто керує, і відмова. setup: я керую і зараз підготовка. */
@@ -75,6 +80,26 @@ export const Me = ({ av, head, sub, className }: { av: ReactNode; head: ReactNod
   <span className={cls('ldock__me', className)}>{av}<span className="ldock__t"><b>{head}</b>{sub && <span>{sub}</span>}</span></span>
 );
 
+/** Головна дія дока відповідає на новачка: стоїть, як була, доки фішка не вдариться об стіл, тоді змінюється й підскакує, тож видно, хто
+ *  зробив «Почати» можливим. Лише вигляд: кнопка весь час жива. Перший показ, зміна того, хто керує, і без руху: одразу. */
+function Lead({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null), was = useRef<string | null>(null);
+  const came = get().arrived.join(), [done, setDone] = useState(came), held = came !== '' && came !== done && !off();
+  useEffect(() => {
+    if (!held) return setDone(came);
+    const t = setTimeout(() => setDone(came), LAND);
+    return () => clearTimeout(t);
+  }, [came]);
+  useLayoutEffect(() => {
+    const btn = ref.current?.querySelector<HTMLButtonElement>('.btn--primary'), now = btn ? `${btn.disabled}${btn.textContent}` : null, old = was.current;
+    was.current = now;
+    if (!btn || old === null || old === now) return;
+    A(btn, [{ transform: 'translateY(3px)' }, { transform: `translateY(${btn.disabled || btn.matches('.btn--more') ? -3 : -9}px)`, offset: 0.35 }, { transform: 'none' }], { duration: 420, easing: SOFT });
+    A(btn.querySelector('.need'), [{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 420, easing: SPR });
+  });
+  return <span className="lead" ref={ref}>{useHeld(children, held)}</span>;
+}
+
 /**
  * Док лобі. Десктоп: смуга внизу вікна, ліворуч я з моїми діями, праворуч end (інструменти й головна дія).
  * Телефон: та сама смуга без тла в потоці під місцями (я й мої дії), головна дія в доці під пальцем (PhoneDock).
@@ -84,13 +109,13 @@ export function LobbyDock({ className, me, acts, end, phone }: { className?: str
     <footer className={cls('ldock', className)}>
       {me}
       {acts && <span className="ldock__acts">{acts}</span>}
-      {!phone && <><span className="ldock__sp" />{end}</>}
+      {!phone && <><span className="ldock__sp" /><Lead>{end}</Lead></>}
     </footer>
   );
 }
 
 /** Док телефона: головна дія (чи хто запускає) на всю ширину під пальцем. */
-export const PhoneDock = ({ children }: { children: ReactNode }) => <div className="dock"><div className="dock__in">{children}</div></div>;
+export const PhoneDock = ({ children }: { children: ReactNode }) => <div className="dock"><div className="dock__in"><Lead>{children}</Lead></div></div>;
 
 /** Гість: на місці «Почати» хто запускає; стан, а не кнопка, тож без плашки (той самий у доці десктопа й телефона). */
 export const Hold = ({ av, text, name }: { av: ReactNode; text: string; name: string }) => (
@@ -111,19 +136,25 @@ export function useArrivals(list: RefObject<HTMLElement | null>, ids: readonly U
       now.add(id);
       const t = performance.now(), wait = Math.max(0, next.current - t), land = 290;
       next.current = t + wait + 90;
+      const r = li.getBoundingClientRect();
+      // спершу новачок: розсадка, яку змінив його прихід (Codenames useSeatFlight, той самий коміт), рушає після удару
+      for (const x of list.current!.querySelectorAll('[data-fly]')) for (const a of x.getAnimations()) a.effect?.updateTiming({ delay: Number(a.effect.getTiming().delay) + wait + land });
       A(li.firstElementChild, [
-        { transform: 'translateY(-160px) scale(.94,1.06)', opacity: 0, easing: EIN },
-        { opacity: 1, offset: 0.2 },
-        { transform: 'translateY(0) scale(1.05,.92)', opacity: 1, offset: 0.55, easing: EO },
-        { transform: 'translateY(-6px) scale(.985,1.015)', opacity: 1, offset: 0.76 },
-        { transform: 'none', opacity: 1 },
-      ], { duration: land / 0.55, delay: wait });
+        { transform: `translateY(${-(r.bottom)}px) scale(.96,1.05)`, zIndex: 3, easing: EIN },
+        { transform: 'translateY(0) scale(1.05,.92)', zIndex: 3, offset: 0.55, easing: EO },
+        { transform: 'translateY(-6px) scale(.985,1.015)', zIndex: 3, offset: 0.76 },
+        { transform: 'none', zIndex: 3 },
+      ], { duration: land / 0.55, delay: wait, easing: 'linear', id: 'fall' });   // linear: криві стоять у кадрах, а A() інакше додає ще й свою
       const all = [...li.parentElement!.children], at = all.indexOf(li);
       all.forEach((x, i) => x !== li && hop(x.firstElementChild, 3, wait + land + Math.abs(i - at) * 25));
     }
     fell.current = now;
   });
 }
+
+const adv: Record<string, number> = onest.adv, WIDEST = Math.max(...Object.values(adv));
+/** Ширина ніка в em (Onest 600), не менша за справжню: літеру поза таблицею рахуємо найширшою. */
+export const nickEm = (name: string) => [...name].reduce((w, ch) => w + (ch === ' ' ? 300 : adv[ch] ?? WIDEST), 0) / onest.upm;
 
 /**
  * Місця лобі: кожен за столом це плита свого кольору на весь зріст (телефон: дві колонки до доку), під ними глядачі.
@@ -135,21 +166,22 @@ export function Seats({ room, seats, me, host, min, ro, order, deck, arrived, on
   arrived?: readonly UserId[]; onPick?: (id: UserId, at: Anchor) => void; onSit?: () => void;
 }) {
   const ref = useRef<HTMLElement>(null);
-  useArrivals(ref, arrived);
+  useSeatsFx(ref, arrived);
   const sat = seats.flatMap((id) => room.members.find((m) => m.id === id) ?? []);
   const watch = room.members.filter((m) => m.online && !seats.includes(m.id));
   const n = Math.max(min, sat.length + (onSit ? 1 : 0));
+  const longest = Math.max(4, ...sat.map((m) => nickEm(m.name)));   // один кегль на всіх, з найдовшого ніка
   const can = (id: UserId) => !!onPick && (!ro || menuable(room, me, id));
   const pick = (id: UserId, name: string) => ({ type: 'button' as const, 'aria-haspopup': 'dialog' as const, 'aria-label': S.cnPlayerMenu(name),
     onClick: (e: { currentTarget: Element }) => onPick!(id, anchorOf(e.currentTarget)) });
   return (
-    <section className="seats" ref={ref} aria-label={S.seated} style={{ '--n': n, '--rows': Math.ceil(n / 2) } as CSSProperties}>
+    <section className="seats" ref={ref} aria-label={S.seated} style={{ '--n': n, '--rows': Math.ceil(n / 2), '--l': longest, '--ix': order ? 0.9 : 0, '--fan': `${deck && deck.length < 5 ? 19 : 11}deg` } as CSSProperties}>
       {deck && <div className="seats__deck" aria-hidden="true">{deck.map((x, i) => <span key={i} style={{ '--i': i - (deck.length - 1) / 2 } as CSSProperties}>{x}</span>)}</div>}
       <ol className="seats__l">
         {sat.map((m, i) => {
           const p = { className: cls('seat pp', !m.online && 'is-away'), 'data-c': m.avatar.c, 'data-pat': m.avatar.p === 'solid' ? undefined : m.avatar.p };
           const body = <>
-            <span className="seat__n" style={{ '--l': m.name.length + (order ? 2 : 0) } as CSSProperties}>{order && <b className="seat__i num">{i + 1}</b>}<span className="seat__t"><Nick name={m.name} /></span>{m.id === me && <span className="sr-only">{S.you}</span>}</span>
+            <span className="seat__n">{order && <b className="seat__i num">{i + 1}</b>}<span className="seat__t"><Nick name={m.name} /></span>{m.id === me && <span className="sr-only">{S.you}</span>}</span>
             <span className="av-wrap seat__s" {...vtAv(m.id)}><i className="sign" data-shape={m.avatar.s} />
               {m.id === host && <span className="host" role="img" aria-label={S.hostTitle(m.name)}><i className="i i-crown" /></span>}</span>
             {m.online ? <span className="seat__w num" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span> : <span className="seat__w">{S.away}</span>}
@@ -158,7 +190,7 @@ export function Seats({ room, seats, me, host, min, ro, order, deck, arrived, on
         })}
         {Array.from({ length: n - sat.length }, (_, i) => <li key={`free${i}`}>{onSit && i === 0
           ? <button className="seat seat--free" type="button" onClick={onSit}><i className="i i-plus" />{S.dcSeat}</button>
-          : <div className="seat seat--free"><span className="sr-only">{S.dcFree}</span></div>}</li>)}
+          : <div className="seat seat--free"><i className="sign" data-shape={SHAPES[(sat.length + i) % SHAPES.length]} /><span className="sr-only">{S.dcFree}</span></div>}</li>)}
       </ol>
       {watch.length > 0 && (
         <ul className="seats__w" aria-label={S.cnWatchers}>

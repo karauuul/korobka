@@ -782,6 +782,8 @@ test.describe('смуга зв’язку', () => {
       await page.evaluate(() => document.fonts.ready);
 
       const qs = ['.mbar', '.mbar .back', '.cn-board', '.m-clue'];
+      // роздача (v7): стіл ще встає, коли плитки вже є; міряємо поле, що стоїть
+      await expect.poll(() => page.locator('.cn-board').evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
       const before = await boxes(page, qs);
       const conn = page.locator('.conn'), game = page.locator('.play > *').first();
       await expect(conn).not.toHaveClass(/\bis-on\b/);

@@ -42,12 +42,21 @@ test('десктоп: каретка вже в «Нік», Enter саджає з
 
   const guest = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await guest.addInitScript(AUDIO);
+  await guest.addInitScript(() => {
+    const flew: string[] = [], was = document.startViewTransition;
+    Object.assign(window, { flew });
+    document.startViewTransition = function (this: Document, f: ViewTransitionUpdateCallback) {
+      const t = was.call(this, f);
+      // пара є: група рухається зі старого місця на нове
+      void t.ready.then(() => { for (const a of document.getAnimations()) { const n = /^::view-transition-group\((.+)\)$/.exec((a.effect as KeyframeEffect).pseudoElement ?? ''); if (n) flew.push(n[1]); } }, () => {});
+      return t;
+    } as typeof was;
+  });
   await guest.goto(url);
   await expect(guest.locator('#nick')).toBeFocused();
   await expect(guest.locator('.door__live')).toHaveText('Кодові імена');   // гри ще немає: лише обрана, без крапки й хвилин
   await expect(guest.locator('.door__live .dot')).toHaveCount(0);
-  // посадка триває, поки летить POST профілю (LAND 600 мс у Profile.tsx лише нижня межа): POST тримаємо, доки посадку не роздивились,
-  // інакше під навантаженням дві перевірки поспіль ловлять уже кімнату
+  // фішка піднята, поки летить POST профілю: тримаємо його, доки це не роздивились
   let land!: () => void;
   const landed = new Promise<void>((r) => { land = r; });
   await guest.route('**/api/profile', async (r) => {
@@ -56,12 +65,13 @@ test('десктоп: каретка вже в «Нік», Enter саджає з
   });
   await guest.keyboard.type('Оля');
   await guest.keyboard.press('Enter');
-  // посадка: мій аватар на світлому місці, нік у ряду гравців, і лише потім кімната
   await expect(guest.locator('.door.is-landing')).toBeVisible();
-  await expect(guest.locator('.door__party .player--me')).toContainText('Оля');
   land();
   await expect(guest.locator('main.launch')).toContainText('Іван');
   await expect(host.locator('main.launch')).toContainText('Оля');
+  // двері стають лобі одним переходом: летить стіл і обидві фішки, моя теж, а не різкий кадр
+  await expect.poll(() => guest.evaluate(() => (window as unknown as { flew: string[] }).flew.length)).toBe(3);
+  expect(await guest.evaluate(() => (window as unknown as { flew: string[] }).flew)).toContain('art');
   // увійшла лише клавіатурою, без жодного pointer: стук «твій хід» однаково має чим звучати
   expect(await audio(guest)).toEqual(['running']);
 });

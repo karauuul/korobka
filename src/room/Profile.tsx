@@ -7,6 +7,7 @@ import type { ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
 import { cleanText } from '../shared/text.ts';
+import { arrive } from './arrive.ts';
 import { connect, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
 import { Av, cls, lightDismiss, shut, softCancel } from './ui.tsx';
@@ -19,12 +20,11 @@ export function ProfileStep({ retry }: { retry: ReactNode }) {
     let release: (() => void) | undefined;
     void import('./invite.ts').then(({ invite }) => {
       if (!box.current) return;
-      release = invite(box.current, get(), async (me, until) => {
+      release = invite(box.current, get(), async (me, since) => {
         set({ me, landing: true });
         connect();
-        await new Promise<void>(done => setTimeout(done, Math.max(0, until - performance.now())));
+        await arrive(since, () => { if (get().me) set({ landing: false }); });
         if (!get().me) throw new Error('cookie');
-        set({ landing: false });
       });
     }).catch(() => setFailed(true));
     return () => release?.();

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { warmAudio } from '../shared/audio.ts';
 import { watchHidden } from '../shared/hidden.ts';
 import type { Profile, RoomBoot } from '../shared/protocol.ts';
+import { arrive } from './arrive.ts';
 import { onPreloadError, pending, preloadGame } from './games.ts';
 import { connect } from './net.ts';
 import { App } from './Room.tsx';
@@ -20,17 +21,20 @@ export function prepare(info: Pick<State, 'id' | 'code' | 'game' | 'pick' | 'pre
   if (idle) idle(warmAudio, { timeout: 1500 });
   else setTimeout(warmAudio, 800);
 
-  return async (me: Profile, until: number, release?: () => void) => {
+  // release: гість з дверей (invite.ts), since: мить його Enter
+  return async (me: Profile, since: number, release?: () => void) => {
     if (!boot.me) set({ me });
     connect();
-    const wait = Math.max(0, until - performance.now());
-    if (wait) await new Promise<void>(resolve => setTimeout(resolve, wait));
+    const show = () => {
+      release?.();
+      const root = createRoot(document.getElementById('root')!);
+      flushSync(() => root.render(<App />));
+    };
+    if (release) return arrive(since, show);
     // Знімок уже тут, а модуль ще чекає виконання. Без цього Suspense показує знак попри отримані байти.
     const id = get().room?.session?.game;
     const loading = id && pending(id);
     if (loading) await Promise.race([loading, new Promise<void>(resolve => setTimeout(resolve, CHUNK_WAIT))]);
-    release?.();
-    const root = createRoot(document.getElementById('root')!);
-    flushSync(() => root.render(<App />));
+    show();
   };
 }
