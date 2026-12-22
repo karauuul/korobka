@@ -148,7 +148,7 @@
 .is-tight .mk-did{padding-left:4px}
 .mk-ok{position:absolute;top:-8px;left:calc((var(--sw) + var(--cw))/2 - 18px);width:26px;height:26px;border-radius:50%;background:var(--ok);color:var(--ink);mask:none;display:grid;place-items:center;
   outline:2px solid var(--mk-well);animation:mk-pop 220ms var(--ease-pop) both}
-.mk-ok::after{content:"";width:15px;height:15px;background:currentColor;mask:var(--i) center/contain no-repeat}
+.mk-ok::after{content:"";width:15px;height:15px;background:currentColor;mask:var(--i) var(--ico-p,50%)/var(--ico-s,contain) no-repeat}
 
 /* вибір цілі: кнопка поверх місця, решта притихає */
 .mk-stage.is-choosing .mk-spot:not(.is-can,.is-out){opacity:.4}
