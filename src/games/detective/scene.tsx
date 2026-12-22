@@ -38,14 +38,13 @@ export type Rects = Map<string, DOMRect>;
 const keyed = (root: Element) => new Map([...root.querySelectorAll<HTMLElement>('[data-k]')].map((e) => [e.dataset.k!, e]));
 const measure = (m: Map<string, HTMLElement>): Rects => new Map([...m].map(([k, e]) => [k, e.getBoundingClientRect()]));
 
-/** Де все лежало перед комітом, у якому змінився sig; після нього кличе move. Новий сокет: без руху. Партія почалась на очах (began чи
- *  «Ще раз»): старих місць немає, усе прилітає від ведучого й знизу. */
-export class Stage extends Component<{ sig: string; epoch: number; match: number; began: boolean; root: React.RefObject<HTMLElement | null>; move: (old: Rects, root: HTMLElement) => void }> {
+/** Де все лежало перед комітом, у якому змінився sig; після нього кличе move. Новий сокет: без руху. «Ще раз»: старих місць немає, рука
+ *  піднімається знизу, як і на старті. */
+export class Stage extends Component<{ sig: string; epoch: number; match: number; root: React.RefObject<HTMLElement | null>; move: (old: Rects, root: HTMLElement) => void }> {
   getSnapshotBeforeUpdate(p: Stage['props']) {
     const { sig, epoch, match, root } = this.props;
     return p.sig === sig || p.epoch !== epoch || !root.current || off() ? null : p.match === match ? measure(keyed(root.current)) : new Map();
   }
-  componentDidMount() { if (this.props.began && this.props.root.current && !off()) this.props.move(new Map(), this.props.root.current); }
   componentDidUpdate(_: unknown, __: unknown, old: Rects | null) { if (old && this.props.root.current) this.props.move(old, this.props.root.current); }
   componentWillUnmount() { clearFlights(); }
   render() { return null; }
@@ -95,7 +94,7 @@ export function travel(old: Rects, root: HTMLElement, o: Move) {
     } else if (t === 'n') {
       if (moved) void flyIn(el, a, { to: b, arc: 0, ms: turn ? 420 : 220 });
     } else if (t === 'e') {
-      const f = turn ? a ?? chip(o.ap!) : undefined;
+      const f = turn && o.was ? a ?? chip(o.ap!) : undefined;   // на старті партії печатки прилітають з лобі самі (перехід, vtAv)
       // мій конверт лягає на плиту останнім, і лише він летить копією в шарі: досьє в розмітці далі за плиту, решті шар не потрібен
       if (f) void flyIn(el, f, { to: b, layer: id === o.me, ms: 420, arc: 36, spin: a ? 0 : -8, delay: DEAL * (id === o.me ? o.order.length - 1 : i < 0 ? 0 : i) });
       else if (moved) void flyIn(el, a, { to: b, arc: 0, ms: 220 });

@@ -9,13 +9,13 @@ import { useEnding } from '../../room/Results.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { posterPx } from '../../shared/fit.ts';
 import { useHeld } from '../../shared/hold.ts';
-import { A, burst, hop } from '../../shared/motion.ts';
+import { A, burst, hop, off } from '../../shared/motion.ts';
 import { holdDown } from '../../shared/press.ts';
 import { feel } from '../../shared/audio.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { Av, Card, Envelope, Letter, preload, upper, type Ctx } from './bits.tsx';
-import { DONE, FLIP, Stage, press, shock, slam, travel, useScene, voteStep } from './scene.tsx';
+import { DONE, FLIP, Stage, press, shock, slam, travel, useScene, voteStep, type Rects } from './scene.tsx';
 import { actor, waitingOnMe } from './signal.ts';
 import { sound } from './sound.ts';
 import type { Action, PlayView, Recap } from './types.ts';
@@ -162,6 +162,14 @@ export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (li
   const blind = beat === 't0' || beat === 't1', air = lay.step !== DONE ? v.plays.length - 1 : -1;
   const table = sh && { ...sh, plays: sh.plays.map((p, i) => (p.by !== me && (p.by === sh.ap ? i === air : blind) ? { ...p, card: null } : p)) };
 
+  const move = (old: Rects, el: HTMLElement) => {
+    const from = shot.current;
+    shot.current = stage;
+    travel(old, el, { me, ap: sh?.ap ?? null, order: sh?.others ?? [], stage, was: old.size ? from : '', from: beat === 'v2' ? recap!.conspirator : null, voters: recap && votersOf(recap, v.seats) });
+  };
+  // партія почалась на цьому екрані: рука піднімається, печатки конвертів прилітають з лобі переходом
+  useLayoutEffect(() => { if (began && !off()) move(new Map(), root.current!); }, []);
+
   return (
     <main ref={root} className={`dc dc-play${glow ? ' is-glow' : ''}`} data-game="detective" data-phase={v.phase} data-stage={stage} data-role={v.role}
       data-many={people > 4 ? people : undefined} data-hand={v.hand ? '' : undefined} data-beat={beat} style={{ '--n': people, '--cols': people > 6 ? 4 : people > 4 ? 3 : 2, '--rows': people > 2 ? 2 : 1 } as CSSProperties}>
@@ -181,10 +189,7 @@ export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (li
         {v.hand && stage !== 'talk' && <Hand key={`${stage}h`} x={handX} hand={kept.current} sel={sel} can={myTurn || ahead} out={stage === 'word' && myTurn} onSel={setSel} open={c.open} />}
       </>}
       {!wide && stage !== 'over' && (action || idle) && <footer className={`dock dc-act${action ? '' : ' is-wait'}`}><div className="dock__in">{acts(true)}</div></footer>}
-      {/* останнім: рух пускає, коли решта столу вже стоїть у новому кадрі */}
-      <Stage sig={[stage, v.plays.length, v.hand, stage === 'word' && sel, v.myVote, beat === 'v0'].join()} epoch={epoch} match={match} began={began} root={root}
-        move={(old, el) => { const from = shot.current; shot.current = stage;
-          travel(old, el, { me, ap: sh?.ap ?? null, order: sh?.others ?? [], stage, was: old.size ? from : '', from: beat === 'v2' ? recap!.conspirator : null, voters: recap && votersOf(recap, v.seats) }); }} />
+      <Stage sig={[stage, v.plays.length, v.hand, stage === 'word' && sel, v.myVote, beat === 'v0'].join()} epoch={epoch} match={match} root={root} move={move} />
     </main>
   );
 }
