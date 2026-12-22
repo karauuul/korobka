@@ -60,7 +60,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
         await expect(page.locator('.seats__w')).toHaveCount(0);
         await expect(page.locator('.seats__l > [data-me]')).toHaveCount(1);
       }
-      for (let i = 3; i < max; i++) await bot(w, `Гравець ${i}`, id);
+      for (let i = 3; i < max; i++) await bot(w, i === 3 ? 'Всеволодович' : `Гравець ${i}`, id);
       await expect(page.locator('.seat.pp')).toHaveCount(max);
       await expect(free).toHaveCount(0);
       expect(Object.values(await fell()).every((n) => n === 1), 'кожен падає раз').toBe(true);
@@ -69,6 +69,8 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       await enter(w, guest, id);
       await expect(guest.page.locator('.seat.pp')).toHaveCount(max);
       for (const p of [page, guest.page]) expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'ширше за вікно').toBeLessThanOrEqual(0);
+      for (const p of [page, guest.page]) expect(await p.locator('.seat__t').evaluateAll((all) => all.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent)), 'обрізані ніки').toEqual([]);
+      expect(await page.locator('.seat__n').evaluateAll((all) => new Set(all.map((n) => getComputedStyle(n).fontSize)).size), 'один кегль на стіл').toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'повний стіл у вікні').toBeLessThanOrEqual(0);
     } finally {
       await w.close();
