@@ -38,7 +38,7 @@ jobs:
       - if: steps.same.outputs.skip != '1'
         run: npm ci
       - if: steps.same.outputs.skip != '1'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - if: steps.same.outputs.skip != '1'
         run: npm run check
       - if: steps.same.outputs.skip != '1'

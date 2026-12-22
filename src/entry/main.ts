@@ -10,6 +10,7 @@ import { holdDown, touchFeedback } from '../shared/press.ts';
 import type { Friends, HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { watchHidden } from '../shared/hidden.ts';
+import { styled } from '../shared/styled.ts';
 import { keyAction } from '../shared/keys.ts';
 import { cleanText, clipNick, isCode, nickParts, roomCode, roomLink } from '../shared/text.ts';
 import { GAMES, GAME_IDS, isGame, type GameId, type GameMeta } from '../games/meta.ts';
@@ -960,6 +961,7 @@ addEventListener('pageshow', (e) => {
 });
 
 // ---------- старт ----------
+await styled();   // далі все міряється
 // «назад» з кімнати без bfcache: браузер міг узяти сторінку з кешу історії зі старим boot, свіжий стан одразу, а не за 10 с
 if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward') void refresh(true);
 wakeOnGesture();   // звук з першого тапу (audio.ts); синтез вантажиться лише тоді
