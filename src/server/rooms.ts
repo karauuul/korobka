@@ -742,6 +742,11 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     for (const r of live.values()) for (const c of r.clients) if (!c.home && c.user === user) send(c.ws, { t: 'friends' });
   }
 
+  /** Людина ввійшла через Google: акаунтам за тим самим столом (і її власній сторінці кімнати) є що спитати про друзів. */
+  function signedIn(user: UserId) {
+    for (const r of live.values()) if (r.members.has(user)) for (const c of r.clients) if (!c.home && db.isAccount(c.user)) send(c.ws, { t: 'friends' });
+  }
+
   /** Створення кімнати (POST /api/rooms) годинником кімнат: новий id і вільний код; null, якщо 50 кодів поспіль зайняті. */
   function create(owner: UserId, pick: GameId): { id: string; code: string } | null {
     const now = clock.now();
@@ -828,6 +833,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
       commit(r);
       broadcast(r);
     }
+    signedIn(to);
     log('merged', { rooms: rooms.length });
     return 'done';
   }
@@ -898,5 +904,5 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
   }
 
-  return { connect, profile, profileChanged, peek, leave, manage, gather, befriended, create, find, present, visit, merge, stop, sweep, live };
+  return { connect, profile, profileChanged, peek, leave, manage, gather, befriended, signedIn, create, find, present, visit, merge, stop, sweep, live };
 }

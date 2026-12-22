@@ -300,6 +300,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       if (own) db.dropPending(own);
       else db.putUser({ id, name: '', avatar: randomAvatar() }, now);
       db.setGoogle(sub, id);
+      hub.signedIn(id);
       log('google_linked');
       return id;
     }

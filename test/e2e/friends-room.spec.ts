@@ -51,6 +51,15 @@ test('друзі одразу після партії: «+» у підсумка
   await expect(o.page.locator('.fr-b')).toHaveCount(0);   // додавати більше нікого
   await expect(g.page.locator('dialog.res')).toBeVisible();
   await expect(g.page.locator('.fr-b')).toHaveCount(0);
+  // гість увійшов через Google, поки всі ще в підсумках: його одразу можна додати
+  const own = `http://127.0.0.1:${w.srv.port}`;
+  await g.ctx.addCookies((await g.ctx.cookies(w.base)).map(({ name, value }) => ({ name, value, url: own })));
+  fg.state.sub = 'sub-g';
+  await g.ctx.request.get(`${own}/auth/google`);
+  for (const p of [h, o, g]) await expect(btn(p)).toBeVisible();
+  await btn(h).click();
+  await dh.getByRole('button', { name: S.addFriend('Гість') }).click();
+  await expect(btn(g).locator('.fr-b__n')).toHaveText('1');
   expect([...h.errors, ...o.errors, ...g.errors]).toEqual([]);
   await w.close();
   await fg.close();

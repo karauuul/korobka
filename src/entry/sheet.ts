@@ -107,8 +107,11 @@ async function invite(b: HTMLElement) {
     inp.select();
   }
 }
-/** Новий вміст, а фокус лишається на тій самій кнопці; зникла кнопка («Прийняти») віддає його хрестику, щоб він не вийшов з аркуша. */
+const filled = new WeakMap<HTMLElement, string>();
+/** Новий вміст (той самий не чіпаємо: «Скопійовано» біля друга пережило б оновлення списку), а фокус лишається на тій самій кнопці; зникла кнопка («Прийняти») віддає його хрестику, щоб він не вийшов з аркуша. */
 function fill(box: HTMLElement, html: string) {
+  if (filled.get(box) === html) return;
+  filled.set(box, html);
   const a = document.activeElement, at = a && box.contains(a) ? [...a.attributes].find((x) => x.name.startsWith('data-') && x.value) : undefined, had = !!a && box.contains(a);
   box.innerHTML = html;
   if (had) ((at && box.querySelector<HTMLElement>(`[${at.name}="${CSS.escape(at.value)}"]`)) ?? root.querySelector<HTMLElement>('.x'))?.focus({ preventScroll: true });

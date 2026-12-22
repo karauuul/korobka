@@ -155,6 +155,9 @@ test('профіль акаунта: історія партій, друг «н�
   await expect(row.locator('small')).toHaveText('на сайті');
   await row.getByRole('button', { name: 'Покликати в кімнату: Богдан' }).click();
   await expect(row.locator('.inv')).toHaveClass(/is-done/);
+  // список, що прийшов тим часом без змін, «Скопійовано» не стирає
+  await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(row.locator('.inv')).toHaveClass(/is-done/);
   expect(await copied(a)).toBe(link);
   // історія: лише своя участь, від найсвіжішої
   await sheet.getByRole('button', { name: 'Партії' }).click();
