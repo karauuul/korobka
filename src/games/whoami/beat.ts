@@ -8,7 +8,7 @@ import type { Out, View } from './types.ts';
 /** Мс від знімка: фішки поїхали, штамп відповіді, переворот, печатка «Вгадано» (вона ж у sfx.ts). */
 export const AT = { chips: 60, stamp: 220, flip: 140, got: 700 } as const;
 /** Скільки стіл тримає попередній хід: те саме питання далі, хід пішов, картку відкрито. */
-const HOLD = { stay: 380, pass: 900, open: 1400 } as const;
+export const HOLD = { stay: 380, pass: 900, open: 1400 } as const;
 /** Остання картка партії відкрилась, стіл відпущено: за скільки приходять підсумки. */
 export const END_AT = 500;
 

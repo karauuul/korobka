@@ -358,7 +358,7 @@ function rest(plate: HTMLElement, from: DOMRect, b: DOMRect, R: number) {
 function useNews(v: View, beat: Beat | null, root: RefObject<HTMLElement | null>) {
   const seen = useRef<number | null>(null);
   useLayoutEffect(() => {
-    for (const e of fresh(v.log, seen.current)) sfx.news(e);
+    for (const e of fresh(v.log, seen.current)) sfx.news(e, !!beat?.hold);
     seen.current = lastN(v.log, seen.current);
   }, [v.log]);
   useLayoutEffect(() => {

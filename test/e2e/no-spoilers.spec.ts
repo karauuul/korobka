@@ -44,6 +44,12 @@ test('«Хто я?»: остання картка партії', async ({ browse
   const { w, id, all, by } = await table(browser, 'whoami', ['Іван', 'Оля', 'Марко']);
   try {
     const st = () => truth<Wh>(w, id);
+    let end = all[0];
+    for (const p of all) await p.page.evaluate(() => {
+      const w = window as unknown as { heard: [string, boolean][]; __sfx: { push(s: string): void } };
+      w.heard = [];
+      w.__sfx = { push: (s) => { w.heard.push([s, !document.querySelector('.wh-dock')]); } };
+    });
     const got = async () => { const s = st(); for (const p of all) if (p.id !== s.asker && st().q === s.q && st().phase === 'play') await p.remote!.must({ type: 'vote', q: s.q, answer: 'got' }); };
     await all[0].remote!.must({ type: 'start' });
     for (let left = 3; left > 0; left--) {
@@ -51,13 +57,18 @@ test('«Хто я?»: остання картка партії', async ({ browse
       await expect(a.page.locator('.wh-seat.is-asker.is-me')).toHaveCount(1);
       await a.page.waitForTimeout(1500);   // попередній хід догорів
       if (Object.values(st().cards).filter((c) => c.status === 'in').length > 1) { await got(); continue; }
+      end = a;
       const views = await quiet(a.page, '.wh-seat.is-asker .wh-card:not(.is-back)', got);
       expect(st().phase).toBe('over');
       expect(views).toHaveLength(1);
       await expect(a.page.locator('dialog.res')).toBeVisible();
       await expect(a.page.locator('#wh-res')).toBeFocused();
+      await expect.poll(() => a.page.evaluate(() => (window as unknown as { heard: [string, boolean][] }).heard.map((x) => x[0]))).toContain('end');
       break;
     }
+    // звук кінця разом із підсумками, а не поки картка ще лягає
+    const heard = await end.page.evaluate(() => (window as unknown as { heard: [string, boolean][] }).heard);
+    expect(heard).toContainEqual(['end', true]);
     for (const p of all) expect(p.errors).toEqual([]);
   } finally { await w.close(); }
 });
@@ -111,5 +122,20 @@ test('Змовник: слово й вирок скрінрідеру не ра�
       await expect(p.locator('.dc-say')).toContainText(st().history.at(-1)!.caught ? 'Спіймали' : 'Не спіймали');
       await expect(p.locator('.dc-play')).not.toHaveAttribute('data-beat', { timeout: 8000 });
     }
+  } finally { await w.close(); }
+});
+
+test('Бал масок з клавіатури: «Обмін» веде фокус на першу ціль, Escape знімає вибір', async ({ browser }) => {
+  const { w, id, all } = await table(browser, 'masks', ['Іван', 'Оля', 'Марко', 'Денис']);
+  try {
+    const st = () => truth<Mk>(w, id), p = all[0].page;
+    await all[0].remote!.must({ type: 'start' });
+    for (const x of all) await x.remote!.must({ type: 'ready' });
+    while (st().step < st().seats.length || st().seats[st().active] !== all[0].id) await all.find((x) => x.id === st().seats[st().active])!.remote!.must({ type: 'peek', turn: st().turn });
+    await p.getByRole('button', { name: 'Обмін' }).press('Enter');
+    await expect(p.locator('.mk-pick').first()).toBeFocused();
+    await p.keyboard.press('Escape');
+    await expect(p.locator('.mk-pick')).toHaveCount(0);
+    await expect(p.getByRole('button', { name: 'Обмін' })).toBeVisible();
   } finally { await w.close(); }
 });
