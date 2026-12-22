@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { S } from '../../src/shared/strings/index.ts';
-import { closeContexts } from './support.ts';
+import { closeContexts, net } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
@@ -15,14 +15,14 @@ let ip = 0;
 
 /** Кімната на n гравців: той, хто керує, на viewport, решта на 390; обрана гра. */
 async function table(browser: Browser, n: number, game: keyof typeof TITLE, viewport: { width: number; height: number }) {
-  const host = await (await browser.newContext({ viewport, extraHTTPHeaders: { 'x-real-ip': `10.89.0.${++ip}` } })).newPage();
+  const host = await (await browser.newContext({ viewport, extraHTTPHeaders: { 'x-real-ip': `10.89.${net}.${++ip}` } })).newPage();
   await host.goto('/');
   await host.fill('#nick', NAMES[0]);
   await host.getByRole('button', { name: 'Створити кімнату' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   const guests: Page[] = [];
   for (let i = 1; i < n; i++) {
-    const g = await (await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { 'x-real-ip': `10.89.1.${++ip}` } })).newPage();
+    const g = await (await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { 'x-real-ip': `10.89.${net}.${++ip}` } })).newPage();
     await g.goto(host.url());
     await g.fill('#nick', NAMES[i]);
     await g.getByRole('button', { name: 'Увійти' }).click();
@@ -156,7 +156,7 @@ test('тісний телефон: док Змовника вміщає дії, 
   await expect(dc.host.locator('.dc-lobby .gpick'), 'зі Змовника можна змінити гру, як з інших лобі').toBeVisible();
   expect(await spill(dc.host, '.dc-lobby .dock .btn--more')).toBe(false);
   for (let i = 1; i < 4; i++) {
-    const g = await (await browser.newContext({ viewport: { width: 320, height: 640 }, extraHTTPHeaders: { 'x-real-ip': `10.89.1.${++ip}` } })).newPage();
+    const g = await (await browser.newContext({ viewport: { width: 320, height: 640 }, extraHTTPHeaders: { 'x-real-ip': `10.89.${net}.${++ip}` } })).newPage();
     await g.goto(dc.host.url()); await g.fill('#nick', NAMES[i]); await g.getByRole('button', { name: 'Увійти' }).click();
     await expect(g.locator('.play main')).toBeVisible();
     dc.guests.push(g);

@@ -1,5 +1,8 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
+/** Байт адреси від номера воркера: лічильник IP у файлі свій у кожного воркера, і без нього паралельні тести ділили б ліміти сервера (10 кімнат/хв). */
+export const net = Number(process.env.TEST_WORKER_INDEX ?? 0) % 256;
+
 /** afterEach: контексти тесту закриваються. Живі сторінки (сокети, нескінченні анімації) інакше лишаються у воркері до кінця файла,
  *  а у WebKit на macOS кожна ще й малюється через WindowServer: наступні тести воркера гальмують до таймаутів. */
 export async function closeContexts({ browser }: { browser: Browser }) {

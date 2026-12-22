@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { closeContexts } from './support.ts';
+import { closeContexts, net } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
@@ -13,7 +13,7 @@ const NAMES = ['Іван', 'Оля', 'Марко', 'Ліна'];
 let ip = 0;
 
 async function lobby(browser: Browser, game: keyof typeof GAMES) {
-  const host = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'x-real-ip': `10.91.0.${++ip}` } })).newPage();
+  const host = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'x-real-ip': `10.91.${net}.${++ip}` } })).newPage();
   await host.goto('/');
   await host.fill('#nick', NAMES[0]);
   await host.getByRole('button', { name: 'Створити кімнату' }).click();
