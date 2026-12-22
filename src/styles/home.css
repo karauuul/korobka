@@ -323,6 +323,9 @@ body[data-m="phone"] .whp,body[data-m="phone"] .whp-a{gap:7px}
 .gs.is-over{z-index:4}
 .gs.is-over,.gs.is-over *{pointer-events:none}
 .gbody.is-one>.gs:not(.is-under){z-index:4}
+/* роздача з колоди: нахилені плити не обрізає блок, що вміє гортатись */
+body .gbody.is-deal{overflow:visible!important}
+.gbody.is-deal .hfan{transition:none}
 .gs-hole{min-width:0;border-radius:var(--r)}
 /* миша над плиткою: обкладинка випрямляється й підіймається на 10 px, бічні картки розходяться */
 .hfan{transition:rotate 240ms var(--ease-out),transform 240ms var(--ease-out)}

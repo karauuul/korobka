@@ -1284,7 +1284,8 @@ document.addEventListener('click', (e) => {
     // у кімнаті гру обирає лише той, хто керує, і вибір одразу спільний; решта бачить обрану, без плиток
     if (inRoom() && !iHost()) return;
     const id = act === 'open' ? a.dataset.g as GameId : null;
-    switchGames(id, true);
+    // кадр дотику зайнятий втиском і пробудженням звуку, плита починає рости з наступного
+    requestAnimationFrame(() => switchGames(id, true));
     if (id && inRoom()) void pickGame(id);
   }
   else if (act === 'shuf') {
@@ -1374,8 +1375,16 @@ document.addEventListener('focusout', (e) => {
   if (t.id === 'nick') setTimeout(() => { if (st.ask && !cleanText(me.name) && document.activeElement !== t) nickDone(false); }, 160);
 });
 
-let rz: ReturnType<typeof setTimeout> | undefined;
-addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { resetSafeX(); paintAll(); if (sheetOpen()) paintSheet(); }, 60); });
+let rz: ReturnType<typeof setTimeout> | undefined, sized = '';
+/** Від чого залежить розкладка: телефон лише від ширини (layout.ts), тож адресний рядок і клавіатура нічого не перемальовують і руху не рвуть. */
+const sizeKey = () => `${document.documentElement.clientWidth}${phone() ? '' : `x${innerHeight}`}`;
+addEventListener('resize', () => {
+  clearTimeout(rz);
+  rz = setTimeout(() => {
+    if (sizeKey() !== sized) { resetSafeX(); paintAll(); sized = sizeKey(); }
+    if (sheetOpen()) paintSheet();
+  }, 60);
+});
 
 // ---------- спільний вибір гри в кімнаті ----------
 /** Гра, яку той, хто керує, щойно обрав і запит ще в дорозі: свіжий boot зі старою грою не повертає плиту назад. */
@@ -1475,18 +1484,18 @@ wakeOnGesture();   // звук з першого тапу (audio.ts); синте
 gone();
 buildGames();
 paintAll();
+sized = sizeKey();
 syncLink();
-// вхід: плити піднімаються по черзі за 300 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
+// вхід: плити ігор роздаються з однієї колоди, раз за сесію вкладки (повернення з кімнати без роздачі)
 const directRulesMatch = location.pathname.match(/^\/rules\/(\w+)$/);
 const directRules: GameId | null = directRulesMatch && isGame(directRulesMatch[1]) ? directRulesMatch[1] : null;
 let seen = false;
 try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
-const afterIntro = seen || directRules || still() ? 0 : 420;
 const refitNames = () => {
   for (const el of $$('.ps:not(.is-gone)', peopleBox)) if (el.dataset.k === 'me') fitMe(el); else fitName(el, $('.ps-name', el).dataset.n ?? '');
   if (inRoom() && !iHost()) paintSeats();
 };
-void document.fonts?.ready.then(() => { if (afterIntro) setTimeout(refitNames, afterIntro); else refitNames(); });
+void document.fonts?.ready.then(refitNames);
 /** Блоки міняються місцями: розкладка перебудовується, блоки доїжджають на нові місця (лише transform). */
 function swapBlocks(a: BlockId, b: BlockId) {
   const was = new Map($$(':scope > [data-b]', stage).map((el) => [el, el.getBoundingClientRect()]));
@@ -1506,7 +1515,28 @@ if (directRules) {
     document.title = 'коробка';
   }, { topic: decodeURIComponent(location.hash.slice(1)) || undefined });   // /rules/codenames#tries: одразу ця відповідь
 }
-if (!seen && !directRules) {
-  const parts = [...$$('.ps, .pm', peopleBox), $('#slot'), ...$$('.gbody > :not([hidden])', gamesBox)];
-  parts.forEach((p, i) => A(p, [{ transform: 'translateY(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: EO, delay: i * 40 }));
+if (!seen && !directRules && !inRoom()) deal();
+/** Коробку відкрито: чотири плити лежать колодою посеред блоку (на телефоні на місці першої), «Кодові імена» зверху, і розлітаються на
+ *  свої місця. Непрозорі з першого кадру; моя плита й смуга коду стоять. Тап посеред роздачі одразу відкриває плиту (endSwap). */
+function deal() {
+  const body = $('.gbody', gamesBox), tiles = $$('.gs:not([hidden])', body), ph = phone();
+  if (still() || document.hidden || tiles.length < 2) return;
+  const box = (ph ? tiles[0] : body).getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+  const rects = tiles.map((t) => t.getBoundingClientRect()), tilt = [-6, -2, 2, 5];
+  body.classList.add('is-deal');
+  const as = tiles.flatMap((t, i) => {
+    const r = rects[i], k = 4 * i, o = { delay: 60 + i * 45, duration: 380, easing: SOFT };
+    t.style.zIndex = String(tiles.length - i);
+    return [
+      A(t, [{ translate: `${cx - r.left - r.width / 2 + k}px ${cy - r.top - r.height / 2 + k}px`, rotate: ph ? '0deg' : `${tilt[i % 4]}deg` }, { translate: '0 0', rotate: '0deg' }], o),
+      // приземлення: лице на 2 px у грань
+      A($('.sl-f', t), [{ translate: '0 0' }, { translate: '0 2px', offset: 0.4 }, { translate: '0 0' }], { delay: o.delay + 150, duration: 180, easing: EO }),
+    ];
+  }).filter((a) => !!a);
+  const me = {
+    end() { for (const a of as) a.cancel(); for (const t of tiles) t.style.zIndex = ''; body.classList.remove('is-deal'); },
+    done: Promise.allSettled(as.map((a) => a.finished)),
+  };
+  swap = me;
+  void me.done.then(() => { if (swap === me) endSwap(); });
 }
