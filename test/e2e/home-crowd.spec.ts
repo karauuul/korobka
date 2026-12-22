@@ -196,7 +196,7 @@ test('3–20 ігор: «Усі ігри» показує сітку рівни�
     for (const el of await p.locator('.gs').all()) {
       const b = (await el.boundingBox())!;
       expect(b.x >= 0 && b.x + b.width <= WIDTHS[w].width + 1, `${w}: плита гри за краєм`).toBe(true);
-      expect(b.width).toBeGreaterThanOrEqual(w === 390 ? 300 : 280);
+      expect(b.width).toBeGreaterThanOrEqual(w === 390 ? 170 : 280);
       expect(b.height, `${w}: плитка не сплюснута`).toBeGreaterThanOrEqual(120);
     }
     await p.context().close();

@@ -26,10 +26,12 @@ export function playerActions(v: View, p: PlayerId): PlayerAction[] {
   const to = (t: Team): PlayerAction => ({ key: `to-${t}`, label: S.cnMoveTo[t], icon: 'i-swap', msg: act({ type: 'setRole', player: p, team: t, role: 'guesser' }) });
   const seat = v.seats[p];
   if (!seat) return (['a', 'b'] as const).filter((t) => size(t) < TEAM_MAX).map(to);
+  const watch: PlayerAction = { key: 'watch', label: S.cnToWatch, icon: 'i-close', msg: act({ type: 'setRole', player: p, team: null }) };
+  if (size('a') + size('b') === 2) return [watch];   // двоє за столом грають удвох: команд і ролей немає
   const o: Team = seat.team === 'a' ? 'b' : 'a';
   return [
     ...(seat.role === 'captain' ? [] : [{ key: 'capt', label: S.cnWillCaptain, icon: 'i-eye', msg: act({ type: 'setRole', player: p, team: seat.team, role: 'captain' }) }]),
     ...(size(o) < TEAM_MAX ? [to(o)] : []),
-    { key: 'watch', label: S.cnToWatch, icon: 'i-close', msg: act({ type: 'setRole', player: p, team: null }) },
+    watch,
   ];
 }

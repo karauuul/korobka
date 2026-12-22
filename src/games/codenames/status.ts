@@ -10,12 +10,19 @@ import type { View } from './types.ts';
 export function status(v: View, name: (id: PlayerId) => string | undefined): GameStatus {
   if (v.phase === 'setup') return { text: S.cnSeating };
   if (v.phase === 'over') return { text: S.cnResults, tone: v.over?.winner ?? undefined };
+  if (v.duo) return duoStatus(v, name);
   if (v.phase === 'clue') {
     const capt = Object.entries(v.seats).find(([, s]) => s?.team === v.team && s.role === 'captain')?.[0];
     const n = capt && name(capt);
     if (n) return { text: S.cnGivesBy(n), tone: v.team };
   }
   return { text: S.cnTurn[v.team], tone: v.team };
+}
+
+/** Удвох: хто підказує чи відгадує; без права на помилку відкривають обоє, а коли ключ одного вичерпано, лише він сам. Колір один, спільний. */
+function duoStatus(v: View, name: (id: PlayerId) => string | undefined): GameStatus {
+  const by = v.phase === 'clue' ? [v.team] : v.duo!.guess, n = name(Object.keys(v.seats).find((p) => v.seats[p]?.team === by[0]) ?? '');
+  return { text: by.length > 1 || !n ? S.cnSudden : v.phase === 'clue' ? S.cnGivesBy(n) : S.cnGuessesBy(n), tone: 'b' };
 }
 
 /** Глядач для чату столу (позначка біля ніка): без місця за столом. */

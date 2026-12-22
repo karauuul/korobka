@@ -4,11 +4,11 @@
 // Головна кімнати не тримає й сокета не відкриває: «Покликати друзів», «Грати» і код ведуть туди, а повернення того самого
 // вечора бере кімнату з boot.
 import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
-import { canVibrate, isMuted, isStill, play as sfx, setMuted, setStill, wakeOnGesture } from '../shared/audio.ts';
+import { canVibrate, isMuted, isStill, play as sfx, setMuted, setStill, wakeOnGesture, warmAudio } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
-import { A, bump, EIN, EO, pop, shake, still, T } from '../shared/motion.ts';
+import { A, bump, EIN, EIO, EO, pop, shake, SOFT, still, T } from '../shared/motion.ts';
 import { stash } from '../shared/fly.ts';
-import { touchFeedback } from '../shared/press.ts';
+import { holdDown, touchFeedback } from '../shared/press.ts';
 import type { Friends, HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { watchHidden } from '../shared/hidden.ts';
@@ -133,10 +133,30 @@ function changed(spin = false) {
 /** Перехід у кімнату: спершу профіль на сервер, щоб кімната не питала його вдруге (не довше 2 с). */
 async function go(url: string) {
   await Promise.race([push(), wait(2000)]);
+  endSwap();
   // плита, з якої дошка кімнати полетить (shared/fly.ts): та сама, що під переходом між сторінками має ім’я table (home.css)
   stash(gamesBox.querySelector('.gbody.is-one .gs:not([hidden]), .gbody.is-all .gs[data-g="codenames"]'), url);
   location.assign(url);
+  await wait(8000);   // сторінка вже йде; якщо перехід обірвався, кнопка відпускається
 }
+// Кімната й гра дотягуються за наміром (палець чи миша на грі, поле ніка чи коду), щоб перехід узяв їх з кешу. Перелік дає сервер (boot.ts, warmAttr)
+const WARM = JSON.parse(bootTag?.dataset.warm ?? '{}') as Record<string, string[] | undefined>;
+const warmed = new Set<string>();
+function warm(game?: string) {
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  for (const f of [...WARM.room ?? [], ...WARM[game ?? ''] ?? []]) {
+    if (warmed.has(f)) continue;
+    warmed.add(f);
+    fetch(f, { priority: 'low' }).then((r) => r.blob()).catch(() => warmed.delete(f));
+  }
+}
+const warmFor = (e: Event) => {
+  const a = (e.target as Element).closest?.<HTMLElement>('[data-act=open],[data-act=go],[data-act=play-friends],[data-act=call],[data-act=back],#code,.nick');
+  if (!a) return;
+  const g = a.dataset.g ?? st.room?.pick ?? 'codenames';
+  // плитка спершу росте: завантаження не забирає в неї кадрів
+  setTimeout(warm, a.dataset.act === 'open' ? GROW + 100 : 0, g);
+};
 
 // ---------- плити людей ----------
 const stage = $('#stage'), peopleBox = $('#people'), inviteBox = $('#invite'), gamesBox = $('#games');
@@ -185,15 +205,26 @@ function nameInto(el: HTMLElement, name: string) {
 const nameHtml = (name: string) => { const [a, b] = nickParts(name); return `<span class="nm"><span>${esc(a)}</span>${b ? `<span>${esc(b)}</span>` : ''}</span>`; };
 
 /** Ширина напису кеглем px шрифтом ніків (полотно міряє без розкладки). */
-let meter: CanvasRenderingContext2D | null = null, nickFont = '';
-function textW(t: string, px: number, weight = 600) {
+let meter: CanvasRenderingContext2D | null = null, nickFont = '', nickHead = '';
+function textW(t: string, px: number, weight = 600, font = '') {
   meter ??= document.createElement('canvas').getContext('2d');
   if (!meter) return t.length * px * 0.6;
   nickFont ||= getComputedStyle(document.body).getPropertyValue('--font-body').trim() || 'sans-serif';
-  meter.font = `${weight} ${px}px ${nickFont}`;
-  return meter.measureText(t).width;
+  meter.font = `${weight} 100px ${font || nickFont}`;
+  return (meter.measureText(t).width * px) / 100;
 }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Сам на головній: нік у великому полі на плиті, Unbounded до 36 px, довгий нік меншає, доки влазить (не менше 16: iOS не наближає). */
+function fitField(el: HTMLElement) {
+  const inp = $<HTMLInputElement>('.nick', el), t = cleanText(me.name) || S.yourNick, max = Math.min(36, inp.offsetHeight * (phone() ? 0.34 : 0.4));
+  nickHead ||= getComputedStyle(document.body).getPropertyValue('--font-display').trim() || 'sans-serif';
+  el.style.setProperty('--nf', `${clamp((inp.clientWidth - 2 * parseFloat(getComputedStyle(inp).paddingLeft)) / (textW(t, 1, 600, nickHead) * 1.02), 16, max).toFixed(1)}px`);
+}
+const isSolo = () => people().length === 1;
+function fitMe(el: HTMLElement) {
+  if (peopleBox.classList.contains('is-solo') && el.isConnected) fitField(el);
+  else fitName(el, cleanText(me.name) || S.yourNick);
+}
 /** Нік на картці завжди цілий, без трьох крапок: спершу кегль меншає (не більш як на п’яту частину), далі нік стає у два рядки.
  *  Нік стоїть поза потоком картки, тож другий рядок не зсуває знак: знаки всіх карток лишаються на одній лінії. */
 function fitName(el: HTMLElement, name: string) {
@@ -217,16 +248,31 @@ function fitName(el: HTMLElement, name: string) {
   el.dataset.nl = String(lines);
 }
 
+/** Знак на весь плакат міняється як річ: старий падає за нижній край плити, новий приходить згори. */
+function dropSign(svg: SVGElement) {
+  for (const o of $$('.is-old', svg.parentElement!)) o.remove();
+  for (const a of svg.getAnimations()) a.cancel();
+  if (still()) return;
+  const old = svg.cloneNode(true) as SVGElement;
+  old.classList.add('is-old');
+  svg.after(old);
+  A(old, [{ translate: '0 0' }, { translate: '0 130%' }], { duration: T.tap, easing: EIN, fill: 'forwards' })?.finished.then(() => old.remove(), () => old.remove());
+  A(svg, [{ translate: '0 -130%' }, { translate: '0 0' }], { duration: 380, easing: SOFT, delay: 90 });
+}
 function paintPlate(el: HTMLElement, p: Person) {
   el.dataset.c = String(p.avatar.c);
   el.dataset.pat = p.avatar.p === 'solid' ? '' : p.avatar.p;
   const svg = $('.ps-g svg', el);
-  if (svg.dataset.g !== p.avatar.s) { svg.innerHTML = plateGlyph(p.avatar.s); svg.dataset.g = p.avatar.s; }
+  if (svg.dataset.g !== p.avatar.s) {
+    if (svg.dataset.g && p.me && isSolo()) dropSign(svg as Element as SVGElement);
+    svg.innerHTML = plateGlyph(p.avatar.s);
+    svg.dataset.g = p.avatar.s;
+  }
   if (p.me) {
     const inp = $<HTMLInputElement>('.nick', el);
     if (document.activeElement !== inp && inp.value !== me.name) inp.value = me.name;
     text($('.nick-l', el), cleanText(me.name));
-    fitName(el, cleanText(me.name) || S.yourNick);
+    fitMe(el);
     el.classList.toggle('is-ask', st.ask);
   } else {
     nameInto($('.ps-name', el), p.name);
@@ -367,7 +413,7 @@ function slabEl(id: GameId) {
   el.dataset.g = id;
   el.setAttribute('aria-labelledby', `g-${id}`);
   el.style.cssText = `--f:${g.paint.face};--g:${g.paint.edge};--ga:${g.paint.accent}`;
-  const words = g.title.split(' '), title = words.length > 1 ? `${words.slice(0, -1).join(' ')}<br> ${words.at(-1)}` : g.title;
+  const words = g.title.split(' '), title = g.title.length > 7 && words.length > 1 ? `${words.slice(0, -1).join(' ')}<br> ${words.at(-1)}` : g.title;
   // плівка до лиця: вона в формі плити й лягає під нього, як грань
   el.innerHTML = `<span class="wins" aria-hidden="true"></span><div class="sl-f"><button class="gs-open" type="button" data-act="open" data-g="${id}" aria-label="${g.title}"></button><div class="gs-h"><div><h3 class="gs-n" id="g-${id}">${title}</h3>${meta(id, !soon)}</div>` +
     `<div class="gs-r">${ORDER.length > 1 ? `<button class="gall" type="button" data-act="games">${ic('back', 20, 2.4)}<span>${S.allGames}</span></button>` : ''}` +
@@ -421,7 +467,7 @@ function previewDone(id: GameId, done: boolean) {
 function paintSeats() {
   const size = phone() ? 30 : 36, ppl = people().filter((p) => p.online);
   const host = st.room?.members.find((m) => m.host), mine = !inRoom() || iHost();
-  for (const el of $$('.gs', gamesBox)) {
+  for (const el of $$('.gs:not(.is-under, .is-over)', gamesBox)) {
     const gc = Number($('.gbody', gamesBox).style.getPropertyValue('--gc')) || 1;
     const id = el.dataset.g as GameId, box = $('.seats', el), gw = st.game ? gamesW() : (gamesW() - (gc - 1) * L.pg) / gc;
     // поруч з пігулкою «Запускає <нік>» місць менше: пігулка не наїжджає на фішки
@@ -431,10 +477,11 @@ function paintSeats() {
     const k = Math.max(GAMES[id].min, ppl.length), shown = Math.max(0, Math.min(k, soon ? Math.min(maxSeats, fitN) : maxSeats)), rest = !soon && ppl.length > shown ? 1 : 0;
     const lim = shown - rest;
     let h = '';
-    for (let i = 0; i < lim; i++) h += i < ppl.length ? chip(ppl[i].avatar, size, { label: ppl[i].me ? me.name || S.you : ppl[i].name, key: ppl[i].key }) : '<i></i>';
-    if (rest) h += `<em class="num">+${ppl.length - lim}</em>`;
+    // плитка без фішок: хто за столом, видно на плитах людей поруч, скільки треба, у рядку цифр, а внизу обкладинка
+    if (st.game) for (let i = 0; i < lim; i++) h += i < ppl.length ? chip(ppl[i].avatar, size, { label: ppl[i].me ? me.name || S.you : ppl[i].name, key: ppl[i].key }) : '<i></i>';
+    if (st.game && rest) h += `<em class="num">+${ppl.length - lim}</em>`;
     // за столом місць менше, ніж людей: решта дивиться (у кімнаті гра сама розсаджує перших max)
-    const watch = GAMES[id].spectators && inRoom() ? ppl.length - GAMES[id].max : 0;
+    const watch = GAMES[id].spectators && inRoom() && st.game ? ppl.length - GAMES[id].max : 0;
     if (watch > 0) h += `<em class="watch num" role="img" aria-label="${S.watching(watch)}"><i class="i i-eye" aria-hidden="true"></i>${watch}</em>`;
     if (box.dataset.sig === h) continue;
     const had = new Set($$('.av', box).map((a) => a.dataset.key));
@@ -505,7 +552,7 @@ function paintTop() {
 function repaintMe(spin = false) {
   const el = $$('.ps', peopleBox).find((x) => x.dataset.k === 'me');
   if (el) paintPlate(el, people()[0]);
-  if (el && spin) A($('.ps-g svg', el), [{ transform: 'scale(.7) rotate(-20deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO });
+  if (el && spin && !isSolo()) A($('.ps-g svg', el), [{ transform: 'scale(.7) rotate(-20deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO });
   paintTop();
   paintSeats();
   for (const pv of previews.values()) pv.repaintMe();
@@ -531,6 +578,7 @@ function setRootVar(k: string, v: string) {
   document.documentElement.style.setProperty(k, v);
 }
 function applyLayout() {
+  endSwap();
   const wide = L.side;
   const b = document.body;
   if (b.dataset.m !== L.M) b.dataset.m = L.M;
@@ -556,25 +604,28 @@ function applyLayout() {
     peopleBox.style.setProperty('--pw', `${L.tw}px`);
   }
   peopleBox.classList.toggle('is-row1', L.rows === 1);
-  peopleBox.classList.toggle('is-solo', L.M === 'phone' && people().length === 1);
+  // сам: мій знак плакатом і справжнє поле ніка; поруч з іграми (is-poster) поле під знаком, рядами воно праворуч від нього
+  peopleBox.classList.toggle('is-solo', isSolo());
+  peopleBox.classList.toggle('is-poster', isSolo() && L.side);
   for (const el of $$('.ps, .pm', peopleBox)) el.classList.add('is-flat');
-  for (const el of $$('.ps:not(.is-gone)', peopleBox)) fitName(el, el.dataset.k === 'me' ? cleanText(me.name) || S.yourNick : $('.ps-name', el).dataset.n ?? '');
+  for (const el of $$('.ps:not(.is-gone)', peopleBox)) if (el.dataset.k === 'me') fitMe(el); else fitName(el, $('.ps-name', el).dataset.n ?? '');
   // смуга коду: напис на кнопці посилання лише коли смуга досить широка (або стовпчиком на телефоні)
   document.getElementById('slot')?.classList.toggle('is-lbl', L.M === 'phone' || (wide ? L.Lw : L.Aw) >= 700);
   // ігри: одна вибрана на весь блок або всі плитками в тому самому блоці (рядками, від чотирьох у дві колонки)
-  const slabs = $$('.gs', gamesBox), body = $('.gbody', gamesBox), one = st.game;
+  const slabs = $$('.gs:not(.is-under)', gamesBox), body = $('.gbody', gamesBox), one = st.game;
   body.classList.toggle('is-one', !!one);
   body.classList.toggle('is-all', !one);
   body.classList.toggle('is-many', slabs.length >= 4);
-  // усі ігри: до трьох плиток стовпчиком, далі у дві чи три колонки, коли блок досить широкий; блок росте вниз разом зі сторінкою
-  const gw = gamesW();
-  body.style.setProperty('--gc', String(slabs.length > 6 && gw >= 960 ? 3 : slabs.length > 3 && gw >= 600 ? 2 : 1));
+  // усі ігри: до трьох плиток стовпчиком, від чотирьох дві колонки на будь-якій ширині (обкладинка на всю плиту, чотири гри на екрані),
+  // а коли ігор багато й місця досить, три; блок росте вниз разом зі сторінкою
+  body.style.setProperty('--gc', String(ORDER.length > 6 && gamesW() >= 960 ? 3 : ORDER.length > 3 ? 2 : 1));
   b.classList.toggle('is-allg', !one);
   for (const el of slabs) {
     el.hidden = !!one && el.dataset.g !== one;
     el.classList.toggle('is-tile', !one);
+    el.classList.toggle('is-big', !!one && L.side && gamesW() >= 1000);
+    paintFilm(el, !one);
   }
-  paintFilm(!one);
   // спершу віконце прев’ю видимої гри бере свою висоту, потім обкладинка підганяється під те, що лишилось
   if (one) ensurePreview(one)?.fit();
   fitFans();
@@ -583,33 +634,58 @@ function applyLayout() {
  *  смуга рейтингу серед друзів. Плівка стає гранню плити й росте до стелі; лице над нею коротшає, прев’ю потім підганяється (fit).
  *  Лише на плитах на весь зріст: у сітці 3+ ігор плита мала, і смуги лише з’їдали б її (council neon). */
 const ROW = { phone: 6, wide: 8 }, CAP = { phone: 4, wide: 5 };
-function paintFilm(many: boolean) {
-  for (const el of $$('.gs', gamesBox)) {
-    const box = el.querySelector<HTMLElement>('.wins');
-    if (!box) continue;
-    const f = many ? undefined : st.film[el.dataset.g as GameId], ph = phone();
-    const rows = [...(f?.rows ?? []).map((r) => r.map((c) => `<b data-c="${c}"></b>`).join('')),
-      ...(f?.band ? [f.band.map((x) => `<b data-c="${x.c}" style="flex-grow:${x.n}"></b>`).join('')] : [])];
-    const shown = rows.slice(-(ph ? CAP.phone : CAP.wide)), sig = shown.join('|');
-    el.classList.toggle('has-wins', shown.length > 0);
-    el.style.setProperty('--e', shown.length ? `${Math.max(ph ? 3 : 4, shown.length * (ph ? ROW.phone : ROW.wide))}px` : '');
-    el.style.setProperty('--fr', shown.length ? String(shown.length) : '');
-    if (box.dataset.sig === sig) continue;
-    const had = box.childElementCount;
-    box.dataset.sig = sig;
-    // рядки знизу вгору від найдавнішої (column-reverse): свіжа партія сідає нагору стосу
-    box.innerHTML = shown.map((r, i) => `<i${f?.band && i === shown.length - 1 ? ' class="is-band"' : ''}>${r}</i>`).join('');
-    const fresh = f?.band ? box.children[box.childElementCount - 2] : box.lastElementChild;
-    if (had && shown.length > had && fresh) A(fresh, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: T.enter, easing: EO, delay: 80 });
-  }
+function paintFilm(el: HTMLElement, many: boolean) {
+  const box = el.querySelector<HTMLElement>('.wins');
+  if (!box) return;
+  const f = many ? undefined : st.film[el.dataset.g as GameId], ph = phone();
+  const rows = [...(f?.rows ?? []).map((r) => r.map((c) => `<b data-c="${c}"></b>`).join('')),
+    ...(f?.band ? [f.band.map((x) => `<b data-c="${x.c}" style="flex-grow:${x.n}"></b>`).join('')] : [])];
+  const shown = rows.slice(-(ph ? CAP.phone : CAP.wide)), sig = shown.join('|');
+  el.classList.toggle('has-wins', shown.length > 0);
+  el.style.setProperty('--e', shown.length ? `${Math.max(ph ? 3 : 4, shown.length * (ph ? ROW.phone : ROW.wide))}px` : '');
+  el.style.setProperty('--fr', shown.length ? String(shown.length) : '');
+  if (box.dataset.sig === sig) return;
+  const had = box.childElementCount;
+  box.dataset.sig = sig;
+  // рядки знизу вгору від найдавнішої (column-reverse): свіжа партія сідає нагору стосу
+  box.innerHTML = shown.map((r, i) => `<i${f?.band && i === shown.length - 1 ? ' class="is-band"' : ''}>${r}</i>`).join('');
+  const fresh = f?.band ? box.children[box.childElementCount - 2] : box.lastElementChild;
+  if (had && shown.length > had && fresh) A(fresh, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: T.enter, easing: EO, delay: 80 });
+}
+/** Обкладинка на плитці w×h: [масштаб, центр x, центр y]. Передня картка (150×200) на дві третини ширини, на вузькій плитці майже
+ *  на всю, зрізана правим і нижнім краєм. Верх під назвою, а коли картка заходить під цифри, то під ними. fs: кегль назви, top: її
+ *  верх, meta і metaR: низ і правий край цифр під назвою у два рядки (назва в один рядок обкладинку не зсуває: вони на одній лінії). */
+function tileFan(w: number, h: number, fs: number, top: number, meta: number, metaR: number): [number, number, number] {
+  // вузька плитка: картка майже на всю ширину, але зсунута праворуч настільки, щоб слово на лівій бічній не різав край (122k)
+  const at = (y: number, dy: number): [number, number, number] => {
+    const k = Math.max(0.6, Math.min((h - y) / 144, Math.max(w * 0.667 / 150, Math.min((w + 14) / 197, 1.3))));
+    return [k, Math.max(122 * k + 4, Math.min(w * 0.71, w - 68 * k)), y + dy * k];
+  };
+  const t = at(top + 2.08 * fs, 108);
+  return t[1] - 86 * t[0] > metaR + 6 ? t : at(meta, 116);
 }
 function fitFans() {
   // clientWidth/clientHeight не залежать від CSS scale: читаємо всі видимі обкладинки одним пакетом, потім пишемо стилі
   const fans = $$('.gs:not([hidden]) .hfan', gamesBox);
-  const dims = fans.map((f) => [f, f.clientWidth, f.clientHeight] as const);
-  for (const [f, w, h] of dims) {
+  const dims = fans.map((f) => {
+    const w = f.clientWidth, h = f.clientHeight;
+    if (!w || !h) return [f, h, 0, ''] as const;
+    if (f.closest('.is-big')) {
+      // дуже широка плита: обкладинка плакатом праворуч, під кнопкою «Усі ігри», зрізана низом; хід гри ліворуч
+      const k = Math.min((h - 104) / 180, (w * 0.42) / 150);
+      return [f, h, k, `${(w * 0.26).toFixed(1)}px ${(104 + 114 * k - h / 2).toFixed(1)}px`] as const;
+    }
+    if (!f.closest('.is-tile')) return [f, h, Math.min(2, w / 320, h / 250), ''] as const;
+    const n = $('.gs-n', f.parentElement!), m = n.nextElementSibling as HTMLElement, last = m.children[1] as HTMLElement;
+    const fs = parseFloat(getComputedStyle(n).fontSize), two = Math.max(0, 2.08 * fs - n.offsetHeight);
+    const [k, x, y] = tileFan(w, h, fs, n.offsetTop, m.offsetTop + m.offsetHeight + two, last.offsetLeft + last.offsetWidth);
+    return [f, h, k, `${(x - w / 2).toFixed(1)}px ${(y - h / 2).toFixed(1)}px`] as const;
+  });
+  for (const [f, h, k, at] of dims) {
     f.style.visibility = h < 90 ? 'hidden' : '';
-    f.style.scale = w && h ? Math.min(1.4, w / 320, h / 250).toFixed(3) : '';
+    f.style.scale = k ? k.toFixed(3) : '';
+    f.style.translate = at;
+    f.style.setProperty('--k', (k || 1).toFixed(3));
   }
 }
 
@@ -626,8 +702,27 @@ function settle(ms: number) {
   settling = requestAnimationFrame(step);
 }
 const MOVE = 280;
-type Snap = { M: Layout['M']; side: boolean; rows: number; cols: string; blocks: Map<HTMLElement, DOMRect>; cards: Map<HTMLElement, DOMRect> };
+/** Мій знак до зміни складу: плакат і картка це та сама річ. */
+type Mine = { solo: boolean; card: DOMRect; sign: DOMRect };
+type Snap = { mine: Mine | null; M: Layout['M']; side: boolean; rows: number; cols: string; blocks: Map<HTMLElement, DOMRect>; cards: Map<HTMLElement, DOMRect> };
+const myPlate = () => $$('.ps:not(.is-gone)', peopleBox).find((x) => x.dataset.k === 'me');
+function mineNow(): Mine | null {
+  const el = myPlate();
+  return el ? { solo: peopleBox.classList.contains('is-solo'), card: el.getBoundingClientRect(), sign: $('.ps-g svg:not(.is-old)', el).getBoundingClientRect() } : null;
+}
+/** Прийшов друг: мій знак одним рухом стискається з плаката на картку, нік стає підписом угорі. Лишився сам: знак виростає назад,
+ *  поле заходить знизу. */
+function moveSign(was: Mine | null) {
+  const el = myPlate(), now = mineNow();
+  if (!el || !was || !now || was.solo === now.solo) return;
+  const c = (a: DOMRect, b: DOMRect) => [a.left + a.width / 2 - b.left - b.width / 2, a.top + a.height / 2 - b.top - b.height / 2];
+  const [ax, ay] = c(was.sign, was.card), [bx, by] = c(now.sign, now.card), o = { duration: MOVE + 80, easing: EO };
+  A($('.ps-g svg:not(.is-old)', el), [{ translate: `${ax - bx}px ${ay - by}px`, scale: String(was.sign.width / now.sign.width) }, { translate: '0 0', scale: '1' }], o);
+  if (now.solo) A($('.nick', el), [{ translate: '0 160%' }, { translate: '0 0' }], o);
+  else A($('.nick-l', el), [{ translate: '0 -200%' }, { translate: '0 0' }], o);
+}
 const snap = (): Snap => ({
+  mine: mineNow(),
   M: L.M, side: L.side, rows: L.rows, cols: getComputedStyle(stage).gridTemplateColumns,
   blocks: new Map($$(':scope > [data-b]', stage).map((el) => [el, el.getBoundingClientRect()])),
   cards: new Map($$(':scope > .sl:not(.is-gone)', peopleBox).map((el) => [el, el.getBoundingClientRect()])),
@@ -635,7 +730,7 @@ const snap = (): Snap => ({
 /** Склад компанії змінився (друг зайшов чи пішов, я вийшов з кімнати). Поки картки лишаються в один ряд, це один плавний рух:
  *  нова картка виростає завширшки з нуля, сусіди посуваються, колонка людей росте, а гра вужчає (ширини їдуть самою розкладкою,
  *  бо масштаб розтягнув би знаки й написи). Той, хто йде, так само згортається. Коли ряд ламається (два ряди, інша розкладка),
- *  блоки й картки доїжджають на нові місця зсувом, нові картки опускаються згори, ті, що йдуть, піднімаються. */
+ *  блоки й картки доїжджають на нові місця зсувом, нові картки виростають з точки, ті, що йдуть, у неї згортаються. */
 function movePeople(was: Snap, fresh: HTMLElement[], gone: HTMLElement[]) {
   const done = (el: HTMLElement, a: Animation | null) => { if (a) a.finished.then(() => el.remove(), () => el.remove()); else el.remove(); };
   const grow = was.M === L.M && was.side === L.side && was.rows === 1 && L.rows === 1;
@@ -643,16 +738,16 @@ function movePeople(was: Snap, fresh: HTMLElement[], gone: HTMLElement[]) {
   if (grow) {
     const cols = getComputedStyle(stage).gridTemplateColumns;
     if (cols !== was.cols) A(stage, [{ gridTemplateColumns: was.cols }, { gridTemplateColumns: cols }], o);
-    for (const el of fresh) A(el, [{ flexGrow: 0, marginInlineStart: pg, opacity: 0 }, { opacity: 1, offset: 0.6 }, { flexGrow: 1, marginInlineStart: '0px', opacity: 1 }], o);
-    for (const el of gone) done(el, A(el, [{ flexGrow: 1, marginInlineStart: '0px', opacity: 1 }, { opacity: 0, offset: 0.6 }, { flexGrow: 0, marginInlineStart: pg, opacity: 0 }], { ...o, fill: 'forwards' }));
+    for (const el of fresh) A(el, [{ flexGrow: 0, marginInlineStart: pg }, { flexGrow: 1, marginInlineStart: '0px' }], o);
+    for (const el of gone) done(el, A(el, [{ flexGrow: 1, marginInlineStart: '0px' }, { flexGrow: 0, marginInlineStart: pg }], { ...o, fill: 'forwards' }));
     if (!L.side) flip(was.blocks);
     settle(MOVE + 40);
     return;
   }
   flip(was.blocks);
   flip(was.cards);
-  for (const el of fresh) A(el, [{ transform: 'translateY(-24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], o);
-  for (const el of gone) done(el, A(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-24px)', opacity: 0 }], { duration: 200, easing: EIN, fill: 'forwards' }));
+  for (const el of fresh) A(el, [{ transform: 'scale(0)' }, { transform: 'none' }], o);
+  for (const el of gone) done(el, A(el, [{ transform: 'none' }, { transform: 'scale(0)' }], { duration: 200, easing: EIN, fill: 'forwards' }));
 }
 /** Елементи доїжджають зі старих місць на нові (лише transform). */
 function flip(was: Map<HTMLElement, DOMRect>, ms = MOVE) {
@@ -682,7 +777,7 @@ function paintAll(anim = false) {
   paintSeats();
   paintChamps();
   paintTop();
-  if (was && (fresh.length || gone.length)) movePeople(was, fresh, gone);
+  if (was && (fresh.length || gone.length)) { movePeople(was, fresh, gone); moveSign(was.mine); }
 }
 
 // ---------- чемпіони на плитках і рейтинг (home-final PR 2) ----------
@@ -767,8 +862,6 @@ let creating = false;
 async function createRoom(game?: GameId) {
   if (creating) return;
   creating = true;
-  const call = $('#slot .call');
-  call.setAttribute('aria-busy', 'true');
   // профіль і створення кімнати летять паралельно (sid уже в cookie з GET /), а не двома послідовними запитами
   void push();
   let err: string = S.roomFailed;
@@ -776,12 +869,14 @@ async function createRoom(game?: GameId) {
     const r = await fetch('/api/rooms', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: game ? JSON.stringify({ game }) : '', signal: AbortSignal.timeout(8000),
     });
-    if (r.status === 201) return void go(`/r/${((await r.json()) as { id: string }).id}`);
+    if (r.status === 201) {
+      await go(`/r/${((await r.json()) as { id: string }).id}`);   // creating лишається: повільний перехід не створить другу кімнату
+      return;
+    }
     if (r.status === 429) err = S.roomsTooMany;
     else if (r.status === 503) err = S.roomsFull;
   } catch { /* 8 с без відповіді або мережа */ }
   creating = false;
-  call.removeAttribute('aria-busy');
   st.err = err;
   paintSlot();
   shake($('#slot .hkeys'), 0.6);
@@ -819,7 +914,7 @@ async function play(game: GameId) {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game, go: true }), signal: AbortSignal.timeout(8000),
     });
   } catch { /* мережа: кімната однаково відкриється */ }
-  void go(`/r/${room.id}`);
+  await go(`/r/${room.id}`);
 }
 
 // ---------- усі в кімнаті: список з «+N» чи плити; у того, хто керує, ще й корона й «Прибрати» ----------
@@ -988,7 +1083,7 @@ function join(v: string, id: string) {
   st.join = v;
   st.joinId = id;
   paintSlot();
-  needNick(() => void go(`/r/${id}`));
+  needNick(() => holdDown($('#slot .call'), go(`/r/${id}`)));
 }
 /** Мертве посилання: сервер шле /r/<id> на /?gone=; старе цифрове посилання показує свої цифри червоними, нове лише «Кімната закрита». */
 function gone() {
@@ -1005,46 +1100,149 @@ function gone() {
   history.replaceState(null, '', '/');
 }
 
-/** Одна гра ↔ усі ігри, однаково в обидва боки: те, що було, стискається й гасне (120 мс), нове проступає звідти ж (220 мс).
- *  Точка росту це плитка вибраної гри: з неї гра розкривається на весь блок і в неї ж складається назад. */
-let swapping = false;
-/** Розгорнута плитка нижче краю: на телефоні «Грати» опинялось за екраном, і людина не бачила, що далі. Докручуємо так,
- *  щоб низ плитки з дією став у кадр, але верх із назвою не пішов за край. */
-function reveal(id: GameId | null) {
-  if (!id || !phone()) return;
-  const t = $$('.gs', gamesBox).find((x) => x.dataset.g === id);
-  if (!t) return;
-  const r = t.getBoundingClientRect(), by = Math.min(r.bottom - innerHeight + 16, r.top - 12);
-  if (by > 0) scrollBy({ top: by, behavior: still() ? 'auto' : 'smooth' });
+// ---------- одна гра ↔ усі ігри: тапнута плитка сама виростає в плиту й назад ----------
+/** Рух, що триває: зняти його сліди й стати в кінцевий стан. Кличуть нова зміна, розкладка й вихід зі сторінки. */
+let swap: { end: () => void; done: Promise<unknown> } | null = null;
+function endSwap() {
+  const s = swap;
+  swap = null;
+  s?.end();
+}
+/** Те, що переїжджає між плиткою й плитою, у вікні: лице, обкладинка (центр, масштаб, нахил), назва й цифри (верхній лівий кут, кегль). */
+type Spot = { f: DOMRect; a: [number, number, number, string]; n: [number, number, number]; m: [number, number, number] };
+function spot(el: HTMLElement): Spot {
+  const fan = $('.hfan', el), a = fan.getBoundingClientRect(), cs = getComputedStyle(fan);
+  const at = (x: HTMLElement): [number, number, number] => { const r = x.getBoundingClientRect(); return [r.left, r.top, parseFloat(getComputedStyle(x).fontSize)]; };
+  return { f: $('.sl-f', el).getBoundingClientRect(), a: [a.left + a.width / 2, a.top + a.height / 2, parseFloat(cs.scale) || 1, cs.rotate === 'none' ? '0deg' : cs.rotate], n: at($('.gs-n', el)), m: at($('.hmeta', el)) };
+}
+/** Кладе плиту гри чи сусіда на місце r поверх сітки (b: сам блок): сітка під ним уже інша. */
+function pin(el: HTMLElement, r: DOMRect, b: DOMRect, cls: string) {
+  el.hidden = false;
+  el.classList.add(cls);
+  for (const [k, v] of Object.entries({ left: r.left - b.left, top: r.top - b.top, width: r.width, height: r.height })) el.style.setProperty(k, `${v}px`);
+}
+function unpin(el: HTMLElement) {
+  el.classList.remove('is-under', 'is-over');
+  for (const k of ['left', 'top', 'width', 'height']) el.style.removeProperty(k);
+}
+const PIN = [{ outlineOffset: '0px' }, { outlineOffset: '1px' }];
+const GROW = 420, FOLD = 300, MORPH = 'cubic-bezier(.3,.1,.15,1)';
+/** Плита el між плиткою t і собою n: лице й грань відкриваються вікном (clip-path), обкладинка, назва й цифри їдуть ті самі, низ із ходом
+ *  гри виїжджає з-за краю плити. open: з плитки в плиту, інакше навпаки. */
+function morph(el: HTMLElement, t: Spot, n: Spot, open: boolean): (Animation | null)[] {
+  const o = { duration: open ? GROW : FOLD, easing: open ? MORPH : EIO, fill: 'both' } as const;
+  // outlineOffset тримає рух у головному потоці: transform на композиторі випереджав би clip-path на кадр-два, і вікно різало б назву
+  const run = (x: Element | null, tile: Keyframe, full: Keyframe, more: KeyframeAnimationOptions = {}) => A(x, open ? [{ ...tile, ...PIN[0] }, { ...full, ...PIN[1] }] : [{ ...full, ...PIN[0] }, { ...tile, ...PIN[1] }], { ...o, ...more });
+  const clip = { clipPath: `inset(${t.f.top - n.f.top}px ${n.f.right - t.f.right}px ${n.f.bottom - t.f.bottom}px ${t.f.left - n.f.left}px round var(--r))` }, all = { clipPath: 'inset(0px 0px 0px 0px round var(--r))' };
+  const text = (x: HTMLElement, a: number[], b: number[]) => run(x, { transformOrigin: '0 0', transform: `translate(${a[0] - b[0]}px,${a[1] - b[1]}px) scale(${a[2] / b[2]})` }, { transformOrigin: '0 0', transform: 'none' });
+  const fan = $('.hfan', el), at = getComputedStyle(fan).translate, [x0, y0] = (at === 'none' ? '0 0' : at).split(' ').map(parseFloat);
+  const low = $$(':scope > .well, :scope > .gs-b:not([hidden]), :scope > .wcta:not([hidden])', $('.sl-f', el)), floor = n.f.bottom - Math.min(n.f.bottom, ...low.map((x) => x.getBoundingClientRect().top));
+  return [
+    run($('.sl-f', el), clip, all),
+    run(el, clip, all, { pseudoElement: '::before' }),
+    run($('.wins', el), clip, all),
+    run(fan, { translate: `${x0 + t.a[0] - n.a[0]}px ${(y0 || 0) + t.a[1] - n.a[1]}px`, scale: String(t.a[2]), rotate: t.a[3] }, { translate: `${x0}px ${y0 || 0}px`, scale: String(n.a[2]), rotate: n.a[3] }),
+    text($('.gs-n', el), t.n, n.n),
+    text($('.hmeta', el), t.m, n.m),
+    run(el.querySelector('.hrules'), { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }, open ? { duration: 120, delay: 200 } : { duration: 60 }),
+    run($('.gs-r', el), { translate: '0 -160%' }, { translate: '0 0' }, open ? { duration: 280, delay: 140, easing: EO } : { duration: 160, easing: EIN }),
+    ...low.map((x, i) => run(x, { translate: `0 ${floor + 12}px` }, { translate: '0 0' }, open ? { duration: 340, delay: 90 + i * 40, easing: EO } : { duration: 180, easing: EIN })),
+  ];
+}
+/** Плитка вибраної гри, поки на екрані інша гра (гість за ведучим): розкладка на мить стає плитками й назад, усе до першого кадру. */
+function tileSpot(id: GameId): Spot {
+  const now = st.game;
+  st.game = null;
+  applyLayout();
+  const t = spot($(`.gs[data-g="${id}"]`, gamesBox));
+  st.game = now;
+  return t;
 }
 function switchGames(id: GameId | null, tapped = false) {
-  if (swapping || st.game === id) return;
-  const from = st.game, body = $('.gbody', gamesBox);
-  /** Центр плитки героя у відсотках блоку: звідти росте й туди складається. */
-  const origin = () => {
-    const hero = $$('.gs', gamesBox).find((x) => x.dataset.g === (id ?? from)), b = body.getBoundingClientRect(), r = hero?.getBoundingClientRect();
-    return r && b.width && b.height ? `${((r.left + r.width / 2 - b.left) / b.width) * 100}% ${((r.top + r.height / 2 - b.top) / b.height) * 100}%` : '50% 50%';
-  };
-  const apply = () => {
-    const o = id ? origin() : '';
+  if (st.game === id) return;
+  endSwap();
+  const from = st.game, body = $('.gbody', gamesBox), hero = $(`.gs[data-g="${id ?? from}"]`, gamesBox), y0 = scrollY;
+  const focus = () => $(id ? '.gall' : '.gs-open', hero).focus({ preventScroll: true });
+  if (still() || document.hidden) {
     st.game = id;
     applyLayout();
     paintSeats();
-    const to = id ? $(`.gs[data-g="${id}"] .gall`, gamesBox) : from ? $(`.gs[data-g="${from}"] .gs-open`, gamesBox) : null;
-    to?.focus({ preventScroll: true });
+    focus();
     if (tapped) reveal(id);   // лише свій тап: зміна гри хостом не крутить сторінку гостя
-    return o || origin();
+    return;
+  }
+  const under = $$('.gs:not([hidden])', body).filter((x) => x !== hero), rects = under.map((x) => x.getBoundingClientRect()), box = body.getBoundingClientRect();
+  let as: (Animation | null)[], hole: HTMLElement | null = null;
+  body.classList.add('is-swap');   // нахил обкладинки міряємо в кінцевому стані, а не посеред CSS-переходу наведення
+  if (id) {
+    // сусіди (чи плита попередньої гри) стоять, де стояли, і плита просто накриває їх
+    const t = from ? tileSpot(id) : spot(hero);
+    under.forEach((x, i) => {
+      if (from) { x.classList.remove('is-tile'); x.classList.toggle('is-big', L.side && gamesW() >= 1000); paintFilm(x, false); }
+      pin(x, rects[i], box, 'is-under');
+      x.inert = true;
+    });
+    st.game = id;
+    swap = null;
+    applyLayout();
+    paintSeats();
+    if (tapped) reveal(id);
+    const n = spot(hero), dy = scrollY - y0, up = (r: DOMRect) => new DOMRect(r.left, r.top - dy, r.width, r.height);
+    as = morph(hero, { f: up(t.f), a: [t.a[0], t.a[1] - dy, t.a[2], t.a[3]], n: [t.n[0], t.n[1] - dy, t.n[2]], m: [t.m[0], t.m[1] - dy, t.m[2]] }, n, true);
+    // плита лягає: лице на 2 px у грань
+    as.push(A($('.sl-f', hero), [{ translate: '0 0' }, { translate: '0 2px', offset: 0.4 }, { translate: '0 0' }], { duration: 160, delay: GROW - 60, easing: EO }));
+  } else {
+    // плитки вже на місцях, а плита ще лежить поверх і складається у свою; місце в сітці тримає hole
+    const r = hero.getBoundingClientRect();
+    st.game = null;
+    applyLayout();
+    const t = spot(hero);
+    hole = document.createElement('button');
+    hole.className = 'gs-hole';
+    hole.dataset.act = 'open';
+    hole.dataset.g = hero.dataset.g;
+    hole.tabIndex = -1;
+    hole.setAttribute('aria-hidden', 'true');
+    hero.before(hole);
+    hero.classList.remove('is-tile');
+    hero.classList.toggle('is-big', L.side && gamesW() >= 1000);
+    paintFilm(hero, false);
+    pin(hero, r, box, 'is-over');
+    fitFans();
+    paintSeats();
+    as = morph(hero, t, spot(hero), false);
+  }
+  // телефон: сторінку докручено одразу, а доїжджає вона тим самим рухом, що й плита
+  const dy = scrollY - y0;
+  if (dy) for (const x of [$('.top'), stage]) as.push(A(x, [{ translate: `0 ${dy}px`, ...PIN[0] }, { translate: '0 0', ...PIN[1] }], { duration: id ? GROW : FOLD, easing: id ? MORPH : EIO }));
+  if (id) focus();
+  const live = as.filter((a) => !!a), thaw = () => { void getComputedStyle($('.hfan', hero)).rotate; body.classList.remove('is-swap'); };
+  const me = {
+    end() {
+      for (const a of live) a.cancel();
+      for (const x of under) { unpin(x); x.inert = false; if (id) x.hidden = true; }
+      if (!hole) return thaw();
+      const back = document.activeElement !== document.body && hero.contains(document.activeElement);
+      hole.remove();
+      unpin(hero);
+      hero.classList.remove('is-big');
+      hero.classList.add('is-tile');
+      paintFilm(hero, true);
+      fitFans();
+      paintSeats();
+      if (back) focus();
+      thaw();
+    },
+    done: Promise.allSettled(live.map((a) => a.finished)),
   };
-  if (still()) { apply(); A(body, [{ opacity: 0 }, { opacity: 1 }], 120); return; }
-  swapping = true;
-  const out = A(body, [{ transformOrigin: origin(), transform: 'none', opacity: 1 }, { transformOrigin: origin(), transform: 'scale(.96)', opacity: 0 }], { duration: 120, easing: EIN, fill: 'forwards' });
-  const next = () => {
-    const o = apply();
-    out?.cancel();
-    swapping = false;
-    A(body, [{ transformOrigin: o, transform: 'scale(.96)', opacity: 0 }, { transformOrigin: o, transform: 'none', opacity: 1 }], { duration: 220, easing: EO });
-  };
-  if (out) out.finished.then(next, next); else next();
+  swap = me;
+  void me.done.then(() => { if (swap === me) endSwap(); });
+}
+/** Телефон: низ плити з «Грати» стає в кадр, але верх із назвою не йде за край. Прокрутка миттєва: рух веде switchGames. */
+function reveal(id: GameId | null) {
+  if (!id || !phone()) return;
+  const r = $(`.gs[data-g="${id}"]`, gamesBox).getBoundingClientRect(), by = Math.min(r.bottom - innerHeight + 16, r.top - 12);
+  if (by > 0) scrollBy({ top: by, behavior: 'instant' });
 }
 
 // ---------- події ----------
@@ -1065,7 +1263,7 @@ document.addEventListener('click', (e) => {
   if (act === 'go' || act === 'open' || act === 'play-friends') sfx('wood');   // натиск на плиту гри
   if (act !== 'leave' && st.leaveAsk) { st.leaveAsk = false; paintSlot(); }
   if (act === 'call') {
-    if (inRoom()) void go(`/r/${st.room!.id}`);
+    if (inRoom()) holdDown(a, go(`/r/${st.room!.id}`));
     else if (st.join) join(st.join, st.joinId);
     else if (typing()) {
       // кімнати немає чи вона повна: помилка лишається, клавіші здригаються (фокус поля стер би код разом з помилкою);
@@ -1076,16 +1274,16 @@ document.addEventListener('click', (e) => {
       if (st.digits.length < 4) $<HTMLInputElement>('#code').focus();
     } else {
       if (st.digits) { st.digits = ''; st.err = ''; $<HTMLInputElement>('#code').value = ''; paintSlot(); }
-      needNick(() => void createRoom());
+      needNick(() => holdDown(a, createRoom()));
     }
-  } else if (act === 'play-friends') needNick(() => void createRoom(a.dataset.g as GameId));
+  } else if (act === 'play-friends') needNick(() => holdDown(a, createRoom(a.dataset.g as GameId)));
   else if (act === 'go') {
     const id = a.dataset.g as GameId;
-    if (!inRoom()) return needNick(() => void createRoom(id));
+    if (!inRoom()) return needNick(() => holdDown(a, createRoom(id)));
     // людей бракує: «Грати» веде в кімнату, де кличуть друзів (раніше лише здригалась, і з головної не було дороги назад)
-    if (a.classList.contains('is-short') || a.classList.contains('is-live')) return void go(`/r/${st.room!.id}`);
-    void play(id);
-  } else if (act === 'back') void go(`/r/${st.room!.id}`);
+    if (a.classList.contains('is-short') || a.classList.contains('is-live')) return holdDown(a, go(`/r/${st.room!.id}`));
+    holdDown(a, play(id));
+  } else if (act === 'back') holdDown(a, go(`/r/${st.room!.id}`));
   else if (act === 'copy') void copyLink();
   else if (act === 'leave') {
     // перший тап питає «Так, вийти», другий виходить; сам питання знімається за 4 с
@@ -1106,7 +1304,8 @@ document.addEventListener('click', (e) => {
     // у кімнаті гру обирає лише той, хто керує, і вибір одразу спільний; решта бачить обрану, без плиток
     if (inRoom() && !iHost()) return;
     const id = act === 'open' ? a.dataset.g as GameId : null;
-    switchGames(id, true);
+    // кадр дотику зайнятий втиском і пробудженням звуку, плита починає рости з наступного
+    requestAnimationFrame(() => switchGames(id, true));
     if (id && inRoom()) void pickGame(id);
   }
   else if (act === 'shuf') {
@@ -1122,6 +1321,11 @@ document.addEventListener('click', (e) => {
     changed();
   }
 });
+// Палець уже на плитці: хід гри будується зараз, а не в кадрі, з якого плита починає рости
+document.addEventListener('pointerdown', (e) => {
+  const a = (e.target as Element).closest<HTMLElement>('.gs-open');
+  if (a) ensurePreview(a.dataset.g as GameId);
+}, { passive: true });
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id === 'nick') {
@@ -1191,8 +1395,16 @@ document.addEventListener('focusout', (e) => {
   if (t.id === 'nick') setTimeout(() => { if (st.ask && !cleanText(me.name) && document.activeElement !== t) nickDone(false); }, 160);
 });
 
-let rz: ReturnType<typeof setTimeout> | undefined;
-addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { resetSafeX(); paintAll(); if (sheetOpen()) paintSheet(); }, 60); });
+let rz: ReturnType<typeof setTimeout> | undefined, sized = '';
+/** Від чого залежить розкладка: телефон лише від ширини (layout.ts), тож адресний рядок і клавіатура нічого не перемальовують і руху не рвуть. */
+const sizeKey = () => `${document.documentElement.clientWidth}${phone() ? '' : `x${innerHeight}`}`;
+addEventListener('resize', () => {
+  clearTimeout(rz);
+  rz = setTimeout(() => {
+    if (sizeKey() !== sized) { resetSafeX(); paintAll(); sized = sizeKey(); }
+    if (sheetOpen()) paintSheet();
+  }, 60);
+});
 
 // ---------- спільний вибір гри в кімнаті ----------
 /** Гра, яку той, хто керує, щойно обрав і запит ще в дорозі: свіжий boot зі старою грою не повертає плиту назад. */
@@ -1247,6 +1459,8 @@ async function refresh(force = false) {
     if (!reply.ok) throw new Error('boot');
     const b = await reply.json() as IndexBoot, wasRoom = !!st.room;
     if (request !== refreshId) return;
+    // свій вибір гри повертається свіжим boot ще посеред руху: зміна кімнати стає на екран, щойно плита лягла
+    if (swap) { await swap.done; if (request !== refreshId) return; }
     retryBoot = false;
     const sig = (x: Pick<IndexBoot, 'room' | 'auth' | 'champs' | 'film'>) => JSON.stringify([x.room, x.auth, x.champs, x.film]);
     if (sig(b) === sig(st)) return;
@@ -1290,18 +1504,18 @@ wakeOnGesture();   // звук з першого тапу (audio.ts); синте
 gone();
 buildGames();
 paintAll();
+sized = sizeKey();
 syncLink();
-// вхід: плити піднімаються по черзі за 300 мс з кроком 40 мс, раз за сесію вкладки (повернення з кімнати без каскаду)
+// вхід: плити ігор роздаються з однієї колоди, раз за сесію вкладки (повернення з кімнати без роздачі)
 const directRulesMatch = location.pathname.match(/^\/rules\/(\w+)$/);
 const directRules: GameId | null = directRulesMatch && isGame(directRulesMatch[1]) ? directRulesMatch[1] : null;
 let seen = false;
 try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
-const afterIntro = seen || directRules || still() ? 0 : 420;
 const refitNames = () => {
-  for (const el of $$('.ps:not(.is-gone)', peopleBox)) fitName(el, el.dataset.k === 'me' ? cleanText(me.name) || S.yourNick : $('.ps-name', el).dataset.n ?? '');
+  for (const el of $$('.ps:not(.is-gone)', peopleBox)) if (el.dataset.k === 'me') fitMe(el); else fitName(el, $('.ps-name', el).dataset.n ?? '');
   if (inRoom() && !iHost()) paintSeats();
 };
-void document.fonts?.ready.then(() => { if (afterIntro) setTimeout(refitNames, afterIntro); else refitNames(); });
+void document.fonts?.ready.then(refitNames);
 /** Блоки міняються місцями: розкладка перебудовується, блоки доїжджають на нові місця (лише transform). */
 function swapBlocks(a: BlockId, b: BlockId) {
   const was = new Map($$(':scope > [data-b]', stage).map((el) => [el, el.getBoundingClientRect()]));
@@ -1321,7 +1535,33 @@ if (directRules) {
     document.title = 'коробка';
   }, { topic: decodeURIComponent(location.hash.slice(1)) || undefined });   // /rules/codenames#tries: одразу ця відповідь
 }
-if (!seen && !directRules) {
-  const parts = [...$$('.ps, .pm', peopleBox), $('#slot'), ...$$('.gbody > :not([hidden])', gamesBox)];
-  parts.forEach((p, i) => A(p, [{ transform: 'translateY(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.enter, easing: EO, delay: i * 40 }));
+if (!seen && !directRules && !inRoom()) deal();
+// після власного фокуса поля коду вище: він не намір
+for (const t of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(t, warmFor, { passive: true });
+const idle = (self as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+setTimeout(() => (idle ? idle(warmAudio, { timeout: 1500 }) : warmAudio()), 900);   // після роздачі, як у кімнаті: перший тап не чекає запуску аудіосистеми
+if (cleanText(me.name)) setTimeout(() => warm(st.room?.pick), 1000);   // свій: кімната вже під рукою, хоч би звідки він у неї пішов
+/** Коробку відкрито: чотири плити лежать колодою посеред блоку (на телефоні на місці першої), «Кодові імена» зверху, і розлітаються на
+ *  свої місця. Непрозорі з першого кадру; моя плита й смуга коду стоять. Тап посеред роздачі одразу відкриває плиту (endSwap). */
+function deal() {
+  const body = $('.gbody', gamesBox), tiles = $$('.gs:not([hidden])', body), ph = phone();
+  if (still() || document.hidden || tiles.length < 2) return;
+  const box = (ph ? tiles[0] : body).getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+  const rects = tiles.map((t) => t.getBoundingClientRect()), tilt = [-6, -2, 2, 5];
+  body.classList.add('is-deal');
+  const as = tiles.flatMap((t, i) => {
+    const r = rects[i], k = 4 * i, o = { delay: 60 + i * 45, duration: 380, easing: SOFT };
+    t.style.zIndex = String(tiles.length - i);
+    return [
+      A(t, [{ translate: `${cx - r.left - r.width / 2 + k}px ${cy - r.top - r.height / 2 + k}px`, rotate: ph ? '0deg' : `${tilt[i % 4]}deg` }, { translate: '0 0', rotate: '0deg' }], o),
+      // приземлення: лице на 2 px у грань
+      A($('.sl-f', t), [{ translate: '0 0' }, { translate: '0 2px', offset: 0.4 }, { translate: '0 0' }], { delay: o.delay + 150, duration: 180, easing: EO }),
+    ];
+  }).filter((a) => !!a);
+  const me = {
+    end() { for (const a of as) a.cancel(); for (const t of tiles) t.style.zIndex = ''; body.classList.remove('is-deal'); },
+    done: Promise.allSettled(as.map((a) => a.finished)),
+  };
+  swap = me;
+  void me.done.then(() => { if (swap === me) endSwap(); });
 }

@@ -177,7 +177,7 @@ test('Кодові імена: повна партія на 4, обрив, ре�
     await host.page.keyboard.press('Escape');
     await expect(host.page.locator('dialog.pf')).toHaveCount(0);
     // кімната це підготовка: сам у кімнаті кличе друзів, на значку скільки ще треба
-    await expect(host.page.locator('.lob-dock .btn--more')).toHaveText('Запросити+3');
+    await expect(host.page.locator('.lob-dock .btn--more')).toHaveText('Запросити+1');
     await shot(host, '01-room-alone');
 
     const guests: [string, boolean, string, string][] = [['Оля', true, 'Корал', 'Кільце'], ['Марко', false, 'Небо', 'Трикутник'], ['Денис', true, 'М’ята', 'Хрест']];

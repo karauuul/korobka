@@ -99,6 +99,15 @@ export function useCueHold(on: boolean) {
   }, [on]);
 }
 
+/** Для оболонки: value таким, яким його вже показав екран гри: доки той тримає ворота (useCueHold), попереднє. Ворота зачиняє
+ *  layout-ефект гри в тому самому коміті, тож новий знімок ще до першого кадру вертається до того, що було видно. */
+export function useShown<T>(value: T): T {
+  const shut = useSyncExternalStore(subscribe, () => held);
+  const [shown, setShown] = useState(value);
+  useLayoutEffect(() => { if (!held) setShown(value); }, [value, shut]);
+  return shut ? shown : value;
+}
+
 /** Для оболонки: стук, вібрація, мітка й світіння за знімком живої сесії, що б не було на екрані. */
 export function useTurnSignal(sid: string | null, t: Turn | null) {
   const e = epoch;
