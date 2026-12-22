@@ -111,8 +111,6 @@ export const codenames = {
   cnFail: 'Не вийшло',
 
   // підсумки (08)
-  cnWin: 'Перемога',
-  cnOver: 'Кінець',
   cnNoWinner: 'Без переможця',
   cnReason: { black: 'Чорна картка', gift: 'Останнє слово відкрили суперники' },
   cnClueAria: (name: string, word: string, n: string) => `Підказка ${name}: ${word} ${n}`,

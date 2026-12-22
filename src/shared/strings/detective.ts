@@ -26,7 +26,6 @@ export const detective = {
   /** Карток у теці замало: «64 картки». */
   dcDeckSmall: (n: number) => `${n} ${CARDS[pluralUk.select(n)]}`,
   dcFree: 'Вільне місце',
-  dcPlayerMenu: (name: string) => `${name}: дії`,
 
   // ролі (spec v2 2.10: другий рядок конверта це назва ролі)
   dcRole: { ap: 'Ведучий', detective: 'Детектив', conspirator: 'Змовник', player: 'Гравець', spectator: 'Дивишся' },

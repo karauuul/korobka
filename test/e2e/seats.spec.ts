@@ -1,6 +1,6 @@
 // Лобі (src/room/lobby.tsx): новачок падає на своє місце рівно раз у кожній грі (useArrivals), а в іграх з Seats ще й місця до
 // мінімуму, порядок, корона, «Дивитися» і «Сісти», і повний стіл на 360×640 без прокрутки.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { GAMES } from '../../src/games/meta.ts';
 import { bot, enter, makeRoom, person, world } from './journeys-kit.ts';
 import { closeContexts } from './support.ts';
@@ -36,7 +36,24 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       await expect(seats.first().locator('.host')).toHaveCount(1);
       await expect(page.locator('.seats .host')).toHaveCount(1);
       await expect(page.locator('.seat__i')).toHaveText(game === 'detective' ? ['1', '2', '3'] : []);
+      // меню гравця з плити: у вікні, Escape повертає фокус на плиту
+      const menu = async (from: Locator) => {
+        await from.click();
+        const pm = page.locator('dialog.pm[open]');
+        await expect(pm).toBeVisible();
+        await page.waitForTimeout(300);
+        const r = (await pm.boundingBox())!;
+        expect([r.x >= 0, r.y >= 0, r.x + r.width <= 1440, r.y + r.height <= 900], 'меню у вікні').toEqual([true, true, true, true]);
+        await page.keyboard.press('Escape');
+        await expect(pm).toHaveCount(0);
+        await expect(from).toBeFocused();
+      };
+      await menu(page.locator('button.seat.pp', { hasText: 'Марко' }));
       if (game !== 'whoami') {
+        await marko.must(game === 'masks' ? { type: 'seat', sit: false } : { type: 'seat', on: false });
+        await menu(page.locator('.seats__w button.who', { hasText: 'Марко' }));
+        await marko.must(game === 'masks' ? { type: 'seat', sit: true } : { type: 'seat', on: true });
+        await expect(page.locator('.seats__w')).toHaveCount(0);
         await page.getByRole('button', { name: 'Дивитися' }).click();
         await expect(page.locator('.seats__w .who')).toHaveText(['Іван']);
         await page.locator('button.seat--free').click();

@@ -17,6 +17,14 @@ const ACTOR = { codenames: cn, detective: dc, masks: mk, whoami: wh } as Record<
 /** Скільки видимих фішок-якорів у кожного з ids: в аркуші підсумків чи поза ним. */
 const anchors = (page: Page, ids: string[], res: boolean) => page.evaluate(([ids, res]) => ids.map((id) => [...document.querySelectorAll(`[data-who~="${id}"]`)]
   .filter((e) => !!e.closest('.res') === res && e.getBoundingClientRect().width > 0).length), [ids, res] as const);
+/** Імена переходу av-*, що стоять на екрані двічі: такий перехід обірвався б (room.css, лише під is-vt). */
+const twins = (page: Page) => page.evaluate(() => {
+  const root = document.documentElement.classList;
+  root.add('is-vt');
+  const all = [...document.querySelectorAll('[data-vt]')].filter((e) => e.getClientRects().length).map((e) => getComputedStyle(e).viewTransitionName);
+  root.remove('is-vt');
+  return { names: all.length, twins: all.filter((n, i) => n !== 'none' && all.indexOf(n) !== i) };
+});
 /** Чи лягло щось із sel на плитку дошки чи поле вводу. */
 const covers = (page: Page, sel: string) => page.evaluate((sel) => {
   const hit = (a: DOMRect, b: DOMRect) => a.width > 0 && b.width > 0 && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
@@ -45,6 +53,10 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       if (game === 'masks') for (const r of everyone) await r.must({ type: 'ready' });
       await synced(w, id, people);
       for (const p of people) await expect.poll(() => anchors(p.page, ids, false), `гра ${p.name}`).toEqual(one);
+      for (const p of people) {
+        const t = await twins(p.page);
+        expect([t.names > 0, t.twins], `імена переходу ${p.name}`).toEqual([true, []]);
+      }
 
       const to = ACTOR[game](host.remote!.view() as never)!;
       expect(ids).toContain(to);
@@ -93,6 +105,11 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
           const [sheet, table] = [await anchors(p.page, ids, true), await anchors(p.page, ids, false)];
           return ids.map((_, i) => sheet[i] <= 1 && table[i] <= 1 && sheet[i] + table[i] > 0);
         }, `підсумки ${p.name}`).toEqual(ids.map(() => true));
+        expect((await twins(p.page)).twins, `імена в підсумках ${p.name}`).toEqual([]);
+        await p.page.reload();   // перший знімок уже з підсумками: імена несе аркуш
+        await expect(p.page.locator('.res')).toBeVisible();
+        const t = await twins(p.page);
+        expect([t.names > 0, t.twins], `імена після перезавантаження ${p.name}`).toEqual([true, []]);
       }
       await clean(people);
     } finally {

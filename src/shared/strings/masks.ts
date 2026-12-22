@@ -13,7 +13,6 @@ export const masks = {
   mkPlayers: 'За столом',
   mkStand: 'Дивитися',
   mkToTable: 'За стіл',
-  mkJoin: 'Сісти за стіл',
   mkStart: 'Почати',
   mkNeed: (n: number) => `Ще ${n} ${form(n, 'гравець', 'гравці', 'гравців')}`,
   mkStarts: 'Запускає',
@@ -39,7 +38,6 @@ export const masks = {
   mkNobody: 'Нікого',
   mkImpostor: 'Самозванець',
   mkTrue: 'Справжня',
-  mkWin: 'Перемога',
   mkOver: 'Бал закінчився',
   mkNoWinner: 'Без переможця',
   mkReason: { goal: 'Поріг', broke: 'Банкрутство', midnight: 'Північ', ended: 'Завершено' } as Record<string, string>,
@@ -49,7 +47,6 @@ export const masks = {
   mkSeating: 'Розсадка',
   mkShow: 'Показ',
   mkResults: 'Підсумки',
-  mkPlayerMenu: (name: string) => `Меню гравця ${name}`,
   mkErr: {
     NOT_HOST: 'Це вирішує той, хто керує',
     NOT_YOUR_TURN: 'Зараз не твій хід',
