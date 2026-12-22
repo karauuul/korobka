@@ -169,6 +169,7 @@ function duo(found: number): Fixture {
   });
   return { me: 'ivan', room: room(FIVE.slice(0, 2)), view: duoNow() };
 }
+const longWord = (me: string) => { const view = play(me, SEATS5, GUESS); view.clues[view.clues.length - 1].word = 'відповідальність'; return { me, room: room(FIVE), view }; };
 const FIXTURES: Record<string, () => Fixture> = {
   ...V6_FIX,
   'duo-guess': () => duo(0),
@@ -241,6 +242,9 @@ const FIXTURES: Record<string, () => Fixture> = {
     view.clues[view.clues.length - 1].word = 'електростанція';
     return { me: 'ivan', room: room(FIVE), view };
   },
+  // довга підказка в того, хто відгадує, і в того, хто чекає (поруч наліпка)
+  'guess-word': () => longWord('ivan'),
+  'guess-word-wait': () => longWord('denys'),
   'guess-noguesser': () => ({ me: 'ivan', room: room([...FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m)), MORE[3]]), view: play('ivan', NO_B, { ...GUESS, marks: {} }) }),
   'clue-noguesser': () => ({ me: 'ivan', room: room([...FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m)), MORE[3]]), view: play('ivan', NO_B, { phase: 'clue', clues: 6, reveals: 9 }) }),
   // той, хто керує, сам підказує, а відгадувати в його команді нікому: пігулки під полем
@@ -270,7 +274,7 @@ const f = FIXTURES[name]?.();
 const w = q.get('w');
 if (f && w && f.view.clues.length) f.view.clues[f.view.clues.length - 1] = { ...f.view.clues[f.view.clues.length - 1], word: w };
 const root = createRoot(document.getElementById('root')!);
-init({ me: f && { id: f.me } } as unknown as State);   // рейка наліпок питає, хто я (room/Throw.tsx)
+init({ me: f && { id: f.me }, arrived: [] } as unknown as State);   // рейка наліпок питає, хто я (room/Throw.tsx)
 // window.seal(): оболонка запечатує гру (офлайн чи рестарт сервера), як Room.tsx через проп sealed
 let sealed = false;
 (window as unknown as { seal: () => void }).seal = () => { sealed = true; draw(); };

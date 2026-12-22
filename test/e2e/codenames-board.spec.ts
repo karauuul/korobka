@@ -88,6 +88,38 @@ for (const [width, height] of [[375, 553], [360, 640], [390, 664]] as const) {
   });
 }
 
+// Телефон з рядком браузера (iPhone 390×664): чекаю підказку чи відгадую, поле того самого розміру
+for (const [width, height] of [[360, 640], [390, 664], [390, 844]] as const) {
+  test(`поле ${width}x${height} не стрибає між ходами`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage(), sizes = new Set<number>();
+    for (const f of ['clue-wait', 'guess']) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.tile');
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(100);   // useRow міряє ще раз наступним кадром
+      sizes.add(await page.locator('.cn-board').evaluate((b) => (b as HTMLElement).offsetHeight));
+    }
+    expect([...sizes]).toHaveLength(1);
+    await ctx.close();
+  });
+}
+
+// Підказка це головне слово ходу: на телефоні вона завжди ціла, без трикрапки
+for (const [width, height] of [[360, 560], [360, 640], [390, 664], [390, 844]] as const) {
+  test(`довга підказка ${width}x${height} ціла`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    for (const f of ['guess-word', 'guess-word-wait']) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.clue__word');
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.locator('.clue__word').evaluate((w) => w.scrollWidth - w.clientWidth), f).toBeLessThanOrEqual(1);
+    }
+    await ctx.close();
+  });
+}
+
 // Повна кімната посеред партії (#29): на 768–1279 склад команд над полем переноситься, а не ховає тих, хто не влазить;
 // на 1280 рейки вужчі, і в доці «ще 2» не налазить на «Завершити хід»
 for (const [width, height] of [[768, 1024], [1024, 768], [1280, 800], [1440, 900]] as const) {
@@ -248,7 +280,7 @@ for (const f of ['lobby-full', 'lobby-one', 'lobby-host', 'lobby-guest', 'end'])
       const dock = document.querySelector('.dock__in');
       if (!dock) return 0;
       const r = dock.getBoundingClientRect();
-      const out = [...dock.children].map((b) => b.getBoundingClientRect()).some((b) => b.left < r.left - 0.5 || b.right > r.right + 0.5);
+      const out = [...dock.children].map((b) => b.getBoundingClientRect()).filter((b) => b.width).some((b) => b.left < r.left - 0.5 || b.right > r.right + 0.5);
       const cut = [...dock.querySelectorAll('.btn')].some((b) => b.scrollWidth > b.clientWidth + 1);
       return Number(out) + Number(cut);
     })).toBe(0);
