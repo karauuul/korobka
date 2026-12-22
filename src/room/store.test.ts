@@ -165,3 +165,17 @@ test('кінець Кодових імен відкриттям: без пере
     await tick();
   }
 });
+
+test('інші ігри: кінець партії наживо без переходу (останню мить доводить стіл), решта змін екрана переходом', async () => {
+  gate(() => null);
+  const at = (game: string, phase: string) => { const r = room(phase); return { ...r, session: { ...r.session!, game } } as unknown as RoomView; };
+  for (const game of ['whoami', 'detective', 'masks']) {
+    for (const [from, to, n] of [['play', 'over', 0], ['setup', 'play', 1], ['over', 'setup', 1]] as const) {
+      init({ ...base, room: at(game, from) });
+      set({ room: at(game, to) });
+      assert.equal(pending.length, n, `${game} ${from} → ${to}`);
+      pending.shift()?.();
+      await tick();
+    }
+  }
+});
