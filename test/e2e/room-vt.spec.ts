@@ -108,14 +108,14 @@ async function hop(page: Page, n: number) {
   await expect(page.locator('html')).not.toHaveClass(/\bis-vt\b/);
 }
 /** Імена кадру: кожне один раз, корінь без імені, дошка й аватари всіх чотирьох (на телефоні в грі склад команд до трьох);
- *  ще заголовок сцени чи лобі, що стоїть над дошкою. */
+ *  ще заголовок сцени чи лобі, що стоїть над дошкою, і герой гри за полем лобі. */
 function names(m: Record<string, number> | null, avs: number) {
   expect(m).not.toBeNull();
   const dup = Object.entries(m!).filter(([, k]) => k > 1);
   expect(dup, 'дубль імені переходу').toEqual([]);
   expect(Object.keys(m!)).toContain('art');
   expect(Object.keys(m!).filter((n) => n.startsWith('av-')).length).toBe(avs);
-  expect(Object.keys(m!).every((n) => n === 'art' || n === 'hero-t' || n === 'band-t' || n.startsWith('av-')), JSON.stringify(m)).toBe(true);
+  expect(Object.keys(m!).every((n) => n === 'art' || n === 'hero' || n === 'hero-t' || n === 'band-t' || n.startsWith('av-')), JSON.stringify(m)).toBe(true);
 }
 
 for (const [label, opts] of [['1440', DESK], ['390', PHONE]] as const) {

@@ -34,11 +34,8 @@ test('десктоп: каретка вже в «Нік», Enter саджає з
   await phone.goto(url);
   await expect(phone.locator('.door__party')).toContainText('Іван');
   await expect(phone.locator('#nick')).not.toBeFocused();
-  // гра ще не почалась, але обрана видно: рядок під кодом і обведена плитка (обхід 06.12: двері малювали лише дошку Кодових імен)
+  // гра ще не почалась, але обрана видно: рядок під кодом (обхід 06.12: двері малювали лише дошку Кодових імен)
   await expect(phone.locator('.door__live')).toHaveText('Кодові імена');
-  await expect(phone.locator('.door__games .switch.is-on')).toContainText('Кодові імена');
-  await expect(phone.locator('.door__games .switch.is-on')).toHaveCount(1);
-  for (const b of await phone.locator('.door__games .switch__l b').all()) expect(await b.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
 
   const guest = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await guest.addInitScript(AUDIO);
@@ -69,9 +66,9 @@ test('десктоп: каретка вже в «Нік», Enter саджає з
   land();
   await expect(guest.locator('main.launch')).toContainText('Іван');
   await expect(host.locator('main.launch')).toContainText('Оля');
-  // двері стають лобі одним переходом: летить стіл і обидві фішки, моя теж, а не різкий кадр
+  // двері стають лобі одним переходом: летить герой і обидві фішки, моя теж, а не різкий кадр
   await expect.poll(() => guest.evaluate(() => (window as unknown as { flew: string[] }).flew.length)).toBe(3);
-  expect(await guest.evaluate(() => (window as unknown as { flew: string[] }).flew)).toContain('art');
+  expect(await guest.evaluate(() => (window as unknown as { flew: string[] }).flew)).toContain('hero');
   // увійшла лише клавіатурою, без жодного pointer: стук «твій хід» однаково має чим звучати
   expect(await audio(guest)).toEqual(['running']);
 });

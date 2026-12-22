@@ -19,8 +19,11 @@ export type World = {
   /** Текст на небі й підкладка обраної гри на клапані. */
   fg: string; on: string;
   disc: [string, string, string];
+  /** Знак лого, якщо звичайний помаранчевий губиться на небі. */
+  sun?: string;
   layers: () => Layer[];
 };
+export const SUN = '#ff6b3d';
 export type Scene = { hero: Hero; world: World };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -54,3 +57,14 @@ export function sceneOf(id: GameId): Scene {
   }
   return s;
 }
+
+/** Шари світу; стилі у styles/scene.css. */
+export const drawWorld = (w: World) => w.layers().map((l) => {
+  const [side, svg] = typeof l === 'string' ? ['', l] : Object.entries(l)[0] as [string, string];
+  const body = svg === 'disc' ? `<g class="disc">${[320, 260, 200].map((r, i) => `<circle r="${r}" fill="${w.disc[i]}"/>`).join('')}</g>` : svg;
+  return `<div class="ly ${side}"><svg viewBox="-780 -600 3000 1600">${body}</svg></div>`;
+}).join('');
+/** Герой у світлому контурі: той самий малюнок під низом, обведений. */
+export const drawHero = (h: Hero) => `<svg viewBox="${h.vb.join(' ')}"><g class="tilt cut">${h.svg.replace(/<g class="look">[\s\S]*?<\/g>/g, '').replace(/<path class="glint"[^>]*>/g, '')}</g><g class="tilt">${h.svg}</g></svg>`;
+/** Кольори світу для кімнати: небо згори й знизу, текст на небі, підкладка (styles/box.css). */
+export const worldVars = (w: World) => ({ '--sky': w.sky[0], '--sky2': w.sky[1], '--wfg': w.fg, '--won': w.on, '--wsun': w.sun ?? SUN, '--d1': w.disc[0], '--d2': w.disc[1], '--d3': w.disc[2] });

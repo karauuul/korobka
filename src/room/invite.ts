@@ -6,6 +6,8 @@ import type { Profile, ProfileUpdate, RoomBoot } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { cleanText, clipNick, nickParts } from '../shared/text.ts';
 import type { GameId } from '../games/meta.ts';
+import { drawHero, drawWorld, sceneOf, worldVars } from '../games/scene.ts';
+import { boxUp } from './box.ts';
 
 declare const __DOOR__: string;
 
@@ -27,12 +29,12 @@ export function invite(root: HTMLElement, { code, present, pick, game }: Info, j
   inset();
   root.innerHTML = __DOOR__;
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
-  const door = $('.door'), party = $('.door__party'), player = $('.player');
+  const app = $('.app'), door = $('.door'), party = $('.door__party'), player = $('.player');
   const input = $<HTMLInputElement>('#nick'), go = $<HTMLButtonElement>('.door__cta button');
   const roll = () => randomAvatar(present.map(m => m.avatar.c));
   const p: ProfileUpdate = stored() ?? { name: '', avatar: roll() };
   const [first, last] = S.here(present.length, present[0]?.name ?? '');
-  $('#door-t').replaceChildren(first, document.createElement('br'), last);
+  $('#door-t').replaceChildren(first + ' ', document.createElement('br'), last);
   $('#door-t').classList.toggle('is-long', first.length > 9);
   $('.door__room').textContent = S.roomAria(code);
   const live = $('.door__live');
@@ -51,13 +53,15 @@ export function invite(root: HTMLElement, { code, present, pick, game }: Info, j
     b.textContent = S.title(pick);
     live.replaceChildren(b);
   } else live.remove();
-  if (pick) {
-    const tile = $(`.switch[data-game="${pick}"]`);
-    tile?.classList.add('is-on');
-    door.dataset.game = pick;   // стіл дверей це стіл обраної гри: синя плита Кодових імен чи карти решти
-    const art = pick !== 'codenames' && tile?.firstElementChild?.cloneNode(true);
-    if (art) $('.ring > .art-cn').replaceWith(art);
-  }
+  // за коробкою світ обраної гри, як на головній
+  const { hero, world } = sceneOf(pick ?? 'codenames'), theme = document.querySelector<HTMLMetaElement>('meta[name=theme-color]');
+  for (const [k, v] of Object.entries(worldVars(world))) app.style.setProperty(k, v);
+  if (theme) theme.content = world.sky[0];
+  $('.rw').innerHTML = drawWorld(world);
+  $('.door__hero').innerHTML = drawHero(hero);
+  $('.door__hero').style.aspectRatio = String(hero.vb[2] / hero.vb[3]);
+  door.style.setProperty('--n', String(present.length + 1));
+  door.classList.toggle('is-many', present.length > 5);
   party.setAttribute('aria-label', S.inRoom(present.length));
   player.remove();
   function add(name: string, a: Avatar, host = false) {
@@ -91,8 +95,8 @@ export function invite(root: HTMLElement, { code, present, pick, game }: Info, j
   }
   const rows = [options('c', COLORS), options('s', SHAPES), options('p', PATTERNS)];
   function paint() {
-    avatar($('.ring__av--me'), p.avatar);
-    door.dataset.c = $('.maker').dataset.c = String(p.avatar.c);
+    avatar($('.door__mine .av'), p.avatar);
+    $('.maker').dataset.c = String(p.avatar.c);
     for (const row of rows) row();
   }
   $('.namebar button').onclick = () => { p.avatar = roll(); paint(); };
@@ -102,7 +106,7 @@ export function invite(root: HTMLElement, { code, present, pick, game }: Info, j
     const clipped = clipNick(input.value);
     if (input.value !== clipped) input.value = clipped;
     const name = cleanText(clipped);
-    $('.ring__me span').textContent = name;
+    $('.door__mine .player__n').textContent = name || S.you;
     go.disabled = !name;
     go.textContent = name ? S.enter : S.needNick;
   }
@@ -133,10 +137,13 @@ export function invite(root: HTMLElement, { code, present, pick, game }: Info, j
   go.onclick = enter;
   input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) void enter(); };
 
-  const dock = $('.dock'), holder = $('.dock__in'), cta = $('.door__cta'), t = $('.door__t');
+  const dock = $('.dock'), holder = $('.dock__in'), cta = $('.door__cta');
+  let unbox: (() => void) | undefined;
   function layout() {
-    if (phone.matches) { cta.remove(); holder.append(go); $('.app').append(dock); }
-    else { dock.remove(); cta.append(go); t.insertBefore(cta, $('.door__msg')); }
+    if (phone.matches) { cta.remove(); holder.append(go); app.append(dock); }
+    else { dock.remove(); cta.append(go); $('.door__msg').before(cta); }
+    unbox?.();
+    unbox = boxUp($('.door__box'), $('.ct--back'), { phone: phone.matches, flap: phone.matches ? 30 : 42 });
   }
   phone.addEventListener('change', layout);
   vv?.addEventListener('resize', inset);
@@ -144,6 +151,7 @@ export function invite(root: HTMLElement, { code, present, pick, game }: Info, j
   layout();
   return () => {
     clearTimeout(tick);
+    unbox?.();
     phone.removeEventListener('change', layout);
     vv?.removeEventListener('resize', inset);
     vv?.removeEventListener('scroll', inset);

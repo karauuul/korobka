@@ -1,9 +1,8 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
-import { GAME_IDS, READY } from '../games/meta.ts';
 import { S } from '../shared/strings/index.ts';
 import { clipNick } from '../shared/text.ts';
-import { Cover, Ring, SoonTile, Who, cls, paint } from './ui.tsx';
+import { Av, Who, cls } from './ui.tsx';
 
 function Row({ field, label, value, grid, children }: { field: keyof Avatar; label: string; value: string; grid: string; children: ReactNode }) {
   const id = useId();
@@ -50,40 +49,33 @@ export function NameBar({ id, name, setName, dice, onEnter }: { id: string; name
 }
 
 const noop = () => {};
+/** Запрошення: у коробці вже стоять друзі й моя фішка, нік і знак на її картоні. Небо, героя й картон домальовує invite.ts. */
 export function Door() {
   const p = { name: '', avatar: { c: 1, s: 'leaf', p: 'solid' } satisfies Avatar };
-  const go = <button className="btn btn--primary btn--lg" type="button" disabled>{S.needNick}</button>;
   return (
     <div className="app app--invite">
+      <i className="rw" aria-hidden="true" />
       <header className="bar"><a className="logo" href="/" aria-label={S.homeAria} /></header>
-      <main className="entry entry--invite">
-        <section className="door door--room" aria-labelledby="door-t" data-c={p.avatar.c}>
-          <Ring me={p.avatar} others={[]} name="" />
-          <div className="door__t">
-            <h1 className="door__title" id="door-t"><span /><br /><span /></h1>
-            <p className="door__room num"></p>
-            <p className="door__live"><i className="dot dot--live" aria-hidden="true" /><span><b /></span></p>
-            <div className="me">
-              <NameBar id="nick" name="" setName={noop} onEnter={noop} dice={noop} />
-            </div>
-            <div className="door__cta">{go}</div>
+      <main className="door" aria-labelledby="door-t">
+        <div className="door__t">
+          <h1 className="door__title" id="door-t"><span /><br /><span /></h1>
+          <p className="door__room num"></p>
+          <p className="door__live"><i className="dot dot--live" aria-hidden="true" /><span><b /></span></p>
+        </div>
+        <span className="hero door__hero" aria-hidden="true" data-vt="" style={{ '--vt': 'hero' } as CSSProperties} />
+        <div className="door__row">
+          <div className="door__party" role="group"><div className="player"><Who a={p.avatar} host name="" /><span className="player__n" /></div></div>
+          <div className="player door__mine" aria-hidden="true"><span className="av-wrap"><Av a={p.avatar} me /></span><span className="player__n" /></div>
+        </div>
+        <i className="ct ct--back" aria-hidden="true" />
+        <section className="door__box">
+          <div className="door__me">
+            <NameBar id="nick" name="" setName={noop} onEnter={noop} dice={noop} />
+            <div className="door__cta"><button className="btn btn--primary btn--lg" type="button" disabled>{S.needNick}</button></div>
             <p className="door__msg" role="status"></p>
           </div>
-          <div className="door__party" role="group"><div className="player"><Who a={p.avatar} host name="" /><span className="player__n" /></div></div>
-        </section>
-        <section className="shelf">
-          <div className="door__games">
-            <h2 className="sr-only">{S.games}</h2>
-            <div className="switcher">
-              {READY.map((id) => (
-                <div className="switch" data-game={id} style={paint(id)} key={id}><Cover game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
-              ))}
-              {GAME_IDS.filter(id => !READY.includes(id)).map((id) => <SoonTile key={id} game={id} />)}
-            </div>
-          </div>
-          <div className="eside">
-            <Maker a={p.avatar} pick={noop} />
-          </div>
+          <Maker a={p.avatar} pick={noop} />
+          <i className="ct" aria-hidden="true" />
         </section>
       </main>
       <div className="dock dock--kb"><div className="dock__in" /></div>

@@ -1,162 +1,101 @@
-/* Вхід і крок профілю кімнати за посиланням (agent/design/v6, макет entry): заголовок і дія ліворуч, сцена праворуч
-   (поле лежить, друзі навколо нього, моє місце спереду). Спільне для entry.css і room.css */
+/* Запрошення /r/:code (room/Door.tsx, invite.ts): та сама коробка, що на головній. Друзі вже стоять у ній, їхні ніки на клапані,
+   моя фішка поруч; нік, «Увійти» й вибір знака на лиці. Світ і кольори: box.css. */
+.app--invite{height:100dvh;min-height:600px;padding-bottom:0;gap:0}
+.app--invite .rw{--fh:var(--bh,300px);--hx:330}
+.door{--flap:42px;flex:1;min-height:0;position:relative;display:flex;flex-direction:column;container-type:inline-size}
+.door__t{position:relative;z-index:4;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-bottom:96px;pointer-events:none}
+.door__title{font:700 clamp(44px,6.6cqw,112px)/1 var(--font-display);letter-spacing:-.055em;margin-left:-3px;overflow-wrap:anywhere}
+.door__title.is-long{font-size:clamp(36px,5cqw,84px)}   /* «Одинадцятеро» не лягає на героя */
+.door__room{margin-top:20px;font:600 20px/1 var(--font-body)}
+.door__live{margin-top:12px;color:var(--t1);font-size:17px}
+.door__hero{position:absolute;left:calc(50% + 330*var(--u));bottom:calc(var(--bh,300px) - 12px);height:calc(500*var(--u));translate:-50% 0;clip-path:inset(-20% -30% 0);pointer-events:none}
+.door__hero svg{width:100%;height:100%;overflow:visible;display:block}
 
-/* ---------- каркас ---------- */
-.entry{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;row-gap:32px}
-.door{position:relative;display:grid;grid-template-columns:minmax(0,544px) minmax(0,1fr);column-gap:32px;min-height:0;min-width:0}
-.door__t{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-bottom:8px;min-width:0}
-.door__title{font:600 var(--fs-hero)/1 var(--font-display);letter-spacing:var(--ls-hero);margin-left:-3px;overflow-wrap:anywhere}
-.door__title.is-long{font-size:min(var(--fs-hero),56px)}   /* «Одинадцятеро» не рветься посеред слова */
-@media (min-width:1600px) and (min-height:860px){.door{grid-template-columns:minmax(0,640px) minmax(0,1fr)}.door__title{font-size:88px}.door__title.is-long{font-size:64px}}
-@media (min-width:1024px) and (max-width:1199px){.door{grid-template-columns:minmax(0,400px) minmax(0,1fr)}.door__title.is-long{font-size:40px}}   /* ширше стіл: дванадцятеро з ніками не налазять */
-.door__v{display:contents}
-.door__cta{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:40px}
-.door__cta .btn--primary{padding:0 28px 0 36px;gap:12px}
-.door__cta .btn--primary:has(.i:first-child){padding:0 36px 0 28px}
-.door__cta .invite{height:48px;border-radius:12px;margin-top:4px}
-.door__cta .invite .btn{--h:46px;border-radius:11px 0 0 11px;padding:0 16px}
-.door__cta .invite .code-inline{padding:0 16px}
-.door__room{margin-top:16px;font:500 15px/1 var(--font-body);color:var(--t2)}
-.door__t .me{margin-top:32px;width:min(100%,360px)}
-.door__t .me+.door__cta{margin-top:16px}
-.door__msg{margin-top:16px;font:500 var(--fs-body)/1.4 var(--font-body);color:var(--t2)}
+/* у коробці: стовпчик на людину, фішка за клапаном, нік на ньому. Стосу шарів ніхто не розриває: фішка 1, картон 2, ніки 3 */
+.door__row{--col:min(136px,62cqw/var(--n));--z:min(92px,var(--col) - 10px);display:flex;width:100%;padding-inline:calc(14px + 2cqw);margin-bottom:calc(-1*var(--flap))}
+.door__party{display:contents}
+.door__row .player{flex:0 0 var(--col);width:var(--col)}
+.door__row .av-wrap{--bs:24px;position:relative;z-index:1;margin-bottom:-11px;padding:4px;border-radius:calc(var(--z)*.3 + 4px);background:var(--cream);rotate:-3deg}
+.door__row .player:nth-child(even) .av-wrap{rotate:2.5deg}
+.door__mine .av-wrap{rotate:3deg}
+.door__row .av{--size:calc(var(--z) - 8px);--eh:0px}
+.door__row .av.is-me{outline:0}
+.door__mine .av-wrap{background:var(--kink)}   /* моя фішка в темній рамці: єдина, що зараз міняється */
+.door__row .player__n{position:relative;z-index:3;width:100%;height:var(--flap);margin:0;padding:5px 4px 0;display:flex;align-items:center;justify-content:center;gap:0;overflow:hidden;color:var(--kink);font:600 clamp(12px,var(--col)*.14,17px)/1.25 var(--font-body);white-space:nowrap}
+.door__row .player__n:not(:has(.nk)){display:block;line-height:calc(var(--flap) - 8px);text-overflow:ellipsis;text-align:center}
+.door__row .player.is-new{animation-name:sit-in}
+
+/* лице коробки */
+.door__box{position:relative;padding:calc(var(--flap) + 30px) 40px 36px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,560px);justify-content:space-between;gap:16px 48px;align-items:start}
+.door__box>.ct{z-index:2}
+.door__box>:not(.ct){position:relative;z-index:3}
+.door__me{display:flex;flex-direction:column;gap:12px;min-width:0}
+.door__me .field{height:56px;border-radius:16px;font-size:20px;background:var(--board);border:2px solid #b98242;box-shadow:inset 0 3px 0 rgb(0 0 0/.14)}
+.door__me .field:focus{border-color:var(--kink);outline:2px solid var(--kink);outline-offset:-1px}
+.door__me .field::placeholder{color:#80603a}
+.door__me .btn--icon{--h:56px;border-radius:16px}
+.door__me .btn--icon .i{--s:24px}
+.door__cta .btn{width:100%}
+.door__box .btn--primary:disabled,.app--invite .dock .btn--primary:disabled{color:var(--t2)}
+.door__box .btn--primary:disabled::after,.app--invite .dock .btn--primary:disabled::after{background:#e9c892;box-shadow:none}
+.door__msg{font:600 var(--fs-body)/1.3 var(--font-body);color:#8c2508}
 .door__msg:empty{display:none}
+.door .maker{gap:6px}
+.door .mk-row__h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.door .opt{height:44px;background:var(--s3);border:2px solid transparent;box-shadow:none}
+.door .opt.is-on{border-color:var(--kink)}
+.door .glyph{background:var(--kink)}
+.door .swatch{height:44px}
 
-/* сцена: рамка з власною одиницею (--u), у ній поле й місця навколо. .door__table летить під переходом між сторінками */
-.door__art,.door__party{grid-column:2;grid-row:1;position:relative;min-width:0;min-height:0;font-size:var(--u)}
-.door__art{container-type:size;--u:min(calc(100cqw / 80),calc(100cqh / 47.5))}
-.door__table{position:absolute;left:50%;top:50%;width:80em;height:47.5em;margin:-23.75em 0 0 -40em;font-size:var(--u)}
-.ring{position:absolute;inset:0}
-.ring>.art-cn{position:absolute;inset:0;overflow:visible;--u:1em;--ty:calc(84% - 11.625em)}
-/* стіл обраної гри. Кодові імена: та сама синя плита, що в лобі (codenames.css .launch .art-cn), тож перехід лише переносить її */
-.door[data-game="codenames"] .ring .board{padding:1.25em;border-radius:2.25em}
-.door[data-game="codenames"] .ring .board::before{content:"";position:absolute;z-index:-2;inset:1.1em 0 -1.1em;border-radius:inherit;background:#15206b;box-shadow:var(--sh-vol)}
-.door[data-game="codenames"] .ring .board::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:#2a43c4;box-shadow:inset 0 1px 0 rgb(255 255 255/.18)}
-.door[data-game="codenames"] .ring .board i{--e:#0e1650;--f:#1d2d8f;--dash:rgb(255 255 255/.2)}
-.door[data-game="codenames"] .ring .board .a{--e:var(--ta-edge);--f:var(--team-a);--dash:rgb(28 11 4/.45)}
-.door[data-game="codenames"] .ring .board .b{--e:var(--tb-edge);--f:var(--team-b);--dash:rgb(7 10 28/.45)}
-.door[data-game="codenames"] .ring .board .k{--e:#000;--f:var(--cn-black);--dash:rgb(243 241 236/.85)}
-/* решта ігор: їхня обкладинка посеред компанії */
-.ring>.cov{z-index:auto;--u:.118em;--cx:50%;--ct:12.6em}
-/* місце k з 12 навколо поля: моє (7) спереду по центру, далі за годинниковою. Далекі фішки менші, ближні більші */
-.ring__av,.door__party .player,.ring__me{--a:calc((var(--k) - 7)*30deg + 180deg);--cy:calc(50% + 2.4em);position:absolute;
-  --cx:calc(50% + (sin(var(--a))*33.5 + sign(sin(var(--a)))*var(--dx,0))*var(--u));left:var(--cx);top:calc(var(--cy) - max(cos(var(--a)),0)*24em - min(cos(var(--a)),0)*13em + var(--dy,0em))}
-.ring .ring__av,.door__party .player{--size:calc(7.45em - cos(var(--a))*.92em - min(cos(var(--a)),0)*.6em)}
-.door__party .av{--size:inherit}
-.ring .ring__av{translate:-50% -50%}
-.ring__me{--k:7;translate:-50% 5.7em;display:flex;align-items:center;gap:6px;height:20px;white-space:nowrap}
-.ring__me>span{font:600 15px/1 var(--font-body)}
-.ring__me>span:first-child{max-width:12ch;overflow:hidden;text-overflow:ellipsis}
-.ring__me>.pill-me{font-size:13px}
-/* нижні бокові нижче за формулу, щоб не лежали на сусідах; нік біля краю сцени відсувається всередину, а не ріжеться */
-.door__party .player:is(:nth-child(6),:nth-child(7)){--dy:5.5em;--dx:4.5}
-.door__party .player:is(:nth-child(10),:nth-child(11)){--dy:3em}
-/* друзі з ніками на тих самих місцях (шар поверх сцени тієї самої геометрії) */
-.door__party{container-type:size;--u:min(calc(100cqw / 80),calc(100cqh / 47.5));pointer-events:none}
-.door__party:empty{display:none}
-.door__party .player{--cx:calc(50cqw + (sin(var(--a))*33.5 + sign(sin(var(--a)))*var(--dx,0))*var(--u));width:max-content;translate:-50% calc(-1*var(--size)/2);font-size:var(--u)}
-.door__party .player:nth-child(1){--k:0} .door__party .player:nth-child(2){--k:2} .door__party .player:nth-child(3){--k:10} .door__party .player:nth-child(4){--k:4}
-.door__party .player:nth-child(5){--k:1} .door__party .player:nth-child(6){--k:9} .door__party .player:nth-child(7){--k:5} .door__party .player:nth-child(8){--k:11}
-.door__party .player:nth-child(9){--k:3} .door__party .player:nth-child(10){--k:8} .door__party .player:nth-child(11){--k:6} .door__party .player:nth-child(n+12){display:none}
-.door__party .player__n{margin-top:min(8px,.8em);height:min(20px,3em);display:flex;align-items:center;gap:6px;font:600 clamp(11px,2.1em,15px)/1 var(--font-body);white-space:nowrap}
-.door__party .player__n{translate:calc(max(0px,50% - var(--cx)) + min(0px,100cqw - var(--cx) - 50%))}
-/* вузька сцена: четверо друзів з ніками, більша компанія лише фішками (ніки лягли б один на одного), скрінрідер читає всіх */
-@media (max-width:1023px){.door__party:has(>:nth-child(5)) .player__n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
-.door__party .player.is-off .player__n{color:var(--t3)}
-.door__party .player__n small{font:500 13px/1 var(--font-body);color:var(--t3)}
-.door__party .av-wrap{--bs:22px}
-
-/* ---------- ігри й права колонка ---------- */
-.shelf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,432px);column-gap:32px;min-height:0;min-width:0}
-.door__games .switcher{gap:16px;height:256px}
-.door__games .switch{flex:1 1 0;min-width:0;width:auto;height:auto;border-radius:var(--r-4);cursor:default}
-.door__games .switch.is-soon .switch__l span{position:static;width:auto;height:auto;clip-path:none}
-.door__games .switch__soon{left:auto;right:12px;top:12px;bottom:auto}
-
-.eside{display:flex;flex-direction:column;justify-content:flex-end;gap:16px;min-width:0}
-/* нік новачка: короткий крок перед входом; у того, хто вже має профіль, він живе в панелі профілю */
-.me{display:flex;flex-direction:column;gap:6px;min-width:0}
-.block__msg{font:500 13px/1 var(--font-body);color:var(--t2)}
-.block__msg:empty{display:none}
-/* інші кімнати: фішки друзів і хто там зараз */
-.door__more{display:flex;flex-direction:column;gap:16px}
-.rcard{height:88px;border-radius:var(--r-3);background:var(--s1);border:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 16px;min-width:0;
-  transition:background-color var(--d-fast) var(--ease-out)}
-@media (hover:hover){.rcard:hover{background:var(--s2)}}
-.rcard__av{display:flex;gap:4px;flex:none}
-.rcard__av .av{--size:32px}
-.rcard__t{display:flex;flex-direction:column;gap:8px;min-width:0;font:600 15px/1 var(--font-body)}
-.rcard__t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;margin:-2px 0}
-.rcard__t small{display:flex;align-items:center;gap:6px;font:500 13px/1 var(--font-body);color:var(--t2)}
-.side-b{display:flex;gap:8px;min-width:0}
-.side-b>.btn{flex:none}
-
-/* крок профілю: конструктор у правій колонці, без підписів над очевидним */
-.mk-row__h{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.entry--invite .eside{justify-content:center}
-
-/* ---------- код ---------- */
-/* одне справжнє поле лежить прозорим над 4 цифрами: тап відкриває цифрову клавіатуру, 16 px не дає iOS збільшити сторінку */
-.join{position:relative;flex:1;min-width:0;height:48px;border-radius:12px;background:var(--bg);border:1px solid var(--line-2);display:flex;align-items:center;padding:0 5px 0 16px}
-.join:focus-within{border-color:var(--line-3)}
-.join__code{position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:center}
-.join__code input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;font-size:16px;caret-color:transparent;cursor:text}
-.join__ph{font:500 15px/1 var(--font-body);color:var(--t3);white-space:nowrap}
-.join .code{display:none;grid-template-columns:repeat(4,20px);gap:6px}
-.join:has(.key:not(.is-empty)) .code{display:grid}
-.join:has(.key:not(.is-empty)) .join__ph{display:none}
-.join .key{height:28px;border:0;border-radius:0;background:none;border-bottom:2px solid var(--line-2);font:600 17px/1 var(--font-body)}
-.join .key.is-focus{border-color:var(--t1)}
-.join .key.is-focus::after{display:none}
-.join__go{width:36px;height:36px;border-radius:8px;background:var(--s2);display:grid;place-items:center;color:var(--t1);flex:none}
-.join__go:disabled{color:var(--t3);cursor:default}
-.join #join-msg{position:absolute;left:16px;top:calc(100% + 6px);white-space:nowrap}
-.code.is-bad .key{color:var(--t3);text-decoration:line-through .07em var(--t2)}
-.code.is-nudge{animation:nudge 90ms 2 var(--ease-in-out)}
-@keyframes nudge{25%{translate:-2px}75%{translate:2px}}
-
-/* планшет: колонка заголовка вужча, ігри й колонка одна під одною */
+@media (max-width:1023px){
+  /* семеро й більше: два ряди без ніків на клапані, скрінрідер читає всіх */
+  .door.is-many .door__row{--w:62cqw;--col:calc(var(--w)/round(up,var(--n)/2,1));--z:min(58px,var(--col) - 4px);flex-wrap:wrap;width:calc(var(--w) + 28px);padding-inline:14px;margin-bottom:0}
+  .door.is-many .player__n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .door.is-many .door__row .av-wrap{margin-bottom:-8px}
+}
+@media (max-width:767px){.door.is-many .door__row{--w:calc(100cqw - 28px)}}
 @media (min-width:768px) and (max-width:1023px){
-  .door{grid-template-columns:minmax(0,320px) minmax(0,1fr);min-height:380px}
-  .door__title{font-size:48px}
-  .door__title.is-long{font-size:32px}
-  .shelf{grid-template-columns:minmax(0,1fr);row-gap:24px}
+  .door__box{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px 24px;padding-inline:26px}
+  .door__hero{left:calc(50% + 200*var(--u))}
+  .app--invite .rw{--hx:200}
 }
-/* ---------- телефон: заголовок, сцена смугою, дія, ігри, далі нік, кімнати й код ---------- */
+/* низьке вікно: герой і знак поступаються ніку й «Увійти» */
+@media (min-width:768px) and (max-height:640px){
+  .app--invite{height:auto;min-height:100dvh;padding-top:10px}
+  .app--invite .rw{--fh:180px}
+  .door__t{flex:none;padding:0 0 14px}
+  .door__title,.door__title.is-long{font-size:32px}
+  .door__title br{display:none}
+  :is(.door__room,.door__live){margin-top:6px;font-size:15px}
+  .door__hero{height:220px}
+  .door__row{--col:min(96px,62cqw/var(--n));--z:min(56px,var(--col) - 10px)}
+  .door__box{padding-block:calc(var(--flap) + 24px) 20px}
+}
+/* телефон: усе те саме одним стовпцем, «Увійти» в доці під пальцем, док і коробка це один картон */
 @media (max-width:767px){
-  .entry{display:flex;flex-direction:column;gap:20px}
-  .door{display:flex;flex-direction:column;gap:0}
-  .door__t{display:contents}
-  .door__v{display:flex;flex-direction:column}
-  #door-new,#door-back{order:-1}
-  .door__art,.door__party{height:232px;flex:none}
-  .door__art{order:0;margin-top:12px}
-  .door__party{order:0;margin-top:-232px}
-  .door__art,.door__party{--u:min(calc(100cqw / 80),calc(100cqh / 51))}
-  .door__party .player__n{font-size:13px;margin-top:6px}
-  .door__title{margin:4px 0 0;order:-3}
-  .door__room,.door__live{order:-2;margin-top:8px}
-  .door__t .me{order:1;margin-top:12px;width:100%}
-  .door__party .player__n small{display:none}   /* на вузькому підпис різав би край; фішка, що лягла, каже те саме */
-  .door__cta{order:2;margin-top:16px;align-items:stretch}
-  .door__cta .btn--primary{flex:1 0 100%}
-  .door__cta .invite{margin:0;flex:1}
-  .door__cta .invite .btn{flex:1}
-  .door__msg{order:3}
-  .shelf{display:flex;flex-direction:column;gap:20px}
-  /* чотири плитки в ряд на 390 давали по 83 px: назва гри не влазила, хвилини лягали другим рядком. Два стовпці */
-  .door__games .switcher{height:auto;gap:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .door__games .switch{height:156px;border-radius:var(--r-3)}
-  .door__games .switch__soon{right:8px;top:8px}
-  .side-b{flex-direction:column}
-  .side-b>.btn{width:100%}
+  .app--invite{height:auto;min-height:max(100dvh,560px)}
+  .app--invite .rw{--hx:0}
+  .app--invite .rw .ly:has(.disc){--su:calc(var(--u)*.8);--fh:calc(var(--bh,340px) - 40*var(--u))}
+  @media (max-height:760px){
+    .app--invite .rw{--hx:150}
+    .app--invite .rw .ly:has(.disc){--su:calc(var(--u)*.55);--fh:calc(var(--bh,340px) - 20*var(--u))}
+  }
+  .door{--flap:30px;margin-inline:calc(-1*var(--page-pad))}
+  .door__t{flex:none;padding:10px var(--page-pad) 0}
+  .door__title,.door__title.is-long{font-size:clamp(28px,9cqw,40px)}
+  .door__room{margin-top:10px;font-size:15px}
+  .door__live{margin-top:8px;font-size:15px}
+  @media (max-height:600px){.door__t{padding-top:2px}:is(.door__room,.door__live){margin-top:4px}}
+  .door__hero{left:50%;height:min(330px,100% - var(--bh,340px) - 96px)}
+  @media (max-height:760px){.door__hero{left:72%;height:min(300px,100% - var(--bh,340px) - 14px)}}
+  .door__row{--col:min(84px,(100cqw - 28px)/var(--n));--z:min(64px,var(--col) - 5px);justify-content:center;margin-top:auto;padding:0 14px}
+  .door__row .player__n{padding-top:3px}
+  .door__box{grid-template-columns:minmax(0,1fr);gap:12px;padding:calc(var(--flap) + 22px) 20px calc(var(--btn-lg) + 40px + env(safe-area-inset-bottom))}
+  .door__me{gap:8px}
+  .door__me .field{height:52px}
+  .door__me .btn--icon{--h:52px}
+  .door .mk-grid{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+  .door .mk-grid--pat .opt{grid-column:span 2}
+  .app--invite .dock{left:9px;right:9px;padding:8px 10px calc(14px + env(safe-area-inset-bottom));background:#dca765;border:solid;border-width:0 5px 0 4px;border-color:#c18a49 #c18a49 #c18a49 #ecc48b}
 }
-/* телефон боком і інше низьке вікно: заголовок менший і відступи щільніші, щоб «Увійти» стояло в кадрі без прокрутки */
-@media (min-width:768px) and (max-height:520px){
-  .door{min-height:0}
-  .door__t{justify-content:flex-start}
-  .door__title{font-size:44px}
-  .door__room,.door__live{margin-top:8px}
-  .door__t .me{margin-top:16px}
-  .door__t .me+.door__cta{margin-top:12px}
-}
+@media (max-width:359px){.door .mk-grid:not(.mk-grid--sw,.mk-grid--pat){gap:2px}.door .glyph{width:18px;height:18px}}

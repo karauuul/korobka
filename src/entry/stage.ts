@@ -1,6 +1,6 @@
 // Сцена головної: світ гри за коробкою, герої, що з неї визирають, назва гри й сама коробка. Стану не тримає, крім того, яку гру
 // показано: що й коли показувати, каже main.ts. Рух миші сцена не слухає (рішення власника), рухається лише у відповідь на вибір.
-import { sceneOf } from '../games/scene.ts';
+import { drawHero, drawWorld, sceneOf, SUN } from '../games/scene.ts';
 import { GAMES, type GameId } from '../games/meta.ts';
 import { carton } from '../shared/carton.ts';
 import { A, still } from '../shared/motion.ts';
@@ -22,8 +22,7 @@ export function setupStage(games: GameId[]) {
   ids = games;
   cast.innerHTML = ids.map((g) => {
     const { hero } = sceneOf(g);
-    return `<div class="hero" data-act="open" data-g="${g}" style="--ar:${hero.vb[2] / hero.vb[3]};--x:0;--y:62;--s:.42"><svg viewBox="${hero.vb.join(' ')}">` +
-      `<g class="tilt cut">${hero.svg.replace(/<g class="look">[\s\S]*?<\/g>/g, '').replace(/<path class="glint"[^>]*>/g, '')}</g><g class="tilt">${hero.svg}</g></svg></div>`;
+    return `<div class="hero" data-act="open" data-g="${g}" style="--ar:${hero.vb[2] / hero.vb[3]};--x:0;--y:62;--s:.42">${drawHero(hero)}</div>`;
   }).join('');
 }
 
@@ -42,14 +41,11 @@ function openWorld(from: { x: number; y: number } | null, first: boolean) {
   const w = sceneOf(cur).world, old = $$('.world', world), el = document.createElement('div');
   el.className = 'world';
   el.style.background = `linear-gradient(${w.sky})`;
-  el.innerHTML = w.layers().map((l) => {
-    const [side, svg] = typeof l === 'string' ? ['', l] : Object.entries(l)[0] as [string, string];
-    const body = svg === 'disc' ? `<g class="disc">${[320, 260, 200].map((r, i) => `<circle r="${r}" fill="${w.disc[i]}"/>`).join('')}</g>` : svg;
-    return `<div class="ly ${side}"><svg viewBox="-780 -600 3000 1600">${body}</svg></div>`;
-  }).join('');
+  el.innerHTML = drawWorld(w);
   world.append(el);
   root.setProperty('--fg', w.fg);
   root.setProperty('--on', w.on);
+  root.setProperty('--sun', w.sun ?? SUN);
   $<HTMLMetaElement>('meta[name=theme-color]').content = w.sky[0];
   const wipe = first ? null : from ? A(el, [{ clipPath: `circle(0 at ${from.x}px ${from.y}px)` }, { clipPath: `circle(150% at ${from.x}px ${from.y}px)` }], { duration: 520, easing: 'cubic-bezier(.4,0,.2,1)' })
     : A(el, [{ opacity: 0 }, { opacity: 1 }], 300);

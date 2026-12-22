@@ -10,6 +10,7 @@ import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
 import { GamePick } from '../../room/pick.tsx';
 import { InviteMore, Live, Nick, SoonTile, anchorOf, cls, lightDismiss, menuable, roomShort, softCancel, vtAv, who as whoAt, type Anchor } from '../../room/ui.tsx';
+import { Hero } from '../../room/World.tsx';
 import { Rail } from '../../room/Throw.tsx';
 import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup, useArrivals } from '../../room/lobby.tsx';
 import { epochNow, useGlow } from '../../shared/attention.ts';
@@ -110,7 +111,7 @@ function Countdown({ deadline, skew }: { deadline: number; skew: number }) {
 const ART = [...'.b...a..b...k.a.ab...a..b'].map((c) => (c === '.' ? '' : c));
 const Art = () => (
   <div className="band__art" aria-hidden="true">
-    <div className="art-cn"><div className="art__vt"><div className="board">{ART.map((c, i) => <i key={i} className={c || undefined} />)}</div></div></div>
+    <div className="art-cn"><Hero game="codenames" /><div className="art__vt"><div className="board">{ART.map((c, i) => <i key={i} className={c || undefined} />)}</div></div></div>
   </div>
 );
 

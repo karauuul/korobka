@@ -55,9 +55,6 @@ export function Who({ a, host, me, name, ...at }: { a: Avatar; host: boolean; me
   );
 }
 
-// арт гри в тонах ключа (agent/design/v6 ART_KEY): це не справжній ключ, гру ще не роздано
-const TILES = [...'.b...a..b...k.a.ab...a..b'].map((c) => (c === '.' ? '' : c));
-const board = () => <div className="art__vt"><div className="board">{TILES.map((t, i) => <i key={i} className={t || undefined} />)}</div></div>;
 /** Обкладинка гри: той самий стос карток, що на плитках головної, картинкою (scripts/covers.py). */
 export const Cover = ({ game }: { game: GameId }) => <i className="cov" data-g={game} aria-hidden="true" />;
 /** Кольори плити гри: лице й грань. */
@@ -70,25 +67,6 @@ export function SoonTile({ game, button }: { game: GameId; button?: boolean }) {
   const inner = <><Cover game={game} /><span className="switch__l"><b>{S.title(game)}</b><span>{S.gameMeta(game)}</span></span>
     <span className="sr-only">, </span><span className="switch__soon">{S.soon}</span></>;
   return button ? <button type="button" className="switch is-soon" style={paint(game)} disabled>{inner}</button> : <div className="switch is-soon" style={paint(game)}>{inner}</div>;
-}
-
-const SEATS = [0, 2, 10, 4, 1, 9, 5, 11, 3, 8, 6];
-const seat = (n: number) => ({ '--k': n }) as CSSProperties;
-/** Сцена (door.css, макет entry): поле лежить, друзі навколо нього на 12 місцях, моє місце 7 спереду. Крок профілю і кімната.
- *  fresh: id тих, хто щойно прийшов, їхні аватари сідають на місце. */
-export function Ring({ me, others, fresh, name }: { me: Avatar; others: { id: string; a: Avatar }[]; fresh?: readonly string[]; name?: string }) {
-  return (
-    <div className="door__art" aria-hidden="true">
-      <div className="door__table"><div className="ring">
-        <div className="art-cn">{board()}</div>
-        {others.slice(0, SEATS.length).map((o, i) => <Fragment key={o.id}>
-          <Av a={o.a} className={cls('ring__av', fresh?.includes(o.id) && 'is-new')} style={seat(SEATS[i])} />
-        </Fragment>)}
-        <Av a={me} me className="ring__av ring__av--me" style={seat(7)} />
-        {name !== undefined && <span className="ring__me"><span>{name}</span><span className="pill-me">{S.you}</span></span>}
-      </div></div>
-    </div>
-  );
 }
 
 /** Модальний dialog закривається тим самим рухом, яким відкрився, назад (160 мс, лише transform і opacity), і тоді close():
