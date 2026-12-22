@@ -21,7 +21,7 @@
 .dc-plate--table{gap:8px}
 .dc-plate__h{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;min-height:26px;padding-top:12px}
 .dc-plate__say{display:none;flex:none;white-space:nowrap;font:600 14px/1.2 var(--font-body);color:var(--dc-amb)}
-.dc-plate__now{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.dc-plate__now{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;min-height:50px}
 .dc-plate__who{display:flex;align-items:center;gap:7px;min-width:0;font:500 13px/1.2 var(--font-body);color:rgb(236 229 214/.72);white-space:nowrap}
 .dc-plate__who b{color:#fff;font-weight:600}
 /* «Ведучий» і нік: не влазять в один рядок, тоді видно лише останній, нік */
