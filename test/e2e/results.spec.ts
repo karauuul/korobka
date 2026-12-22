@@ -141,7 +141,13 @@ test('гість: «Хочу ще» світла, втиснута після г
     const third = await bot(w, 'Оля', id);
     await host.remote!.until((x) => x.members.length === 3, 'троє');
     await host.remote!.must({ type: 'start' });
+    await synced(w, id, [host]);
+    await expect(host.page.locator('.rw'), 'у партії світу немає').toHaveCount(0);
     await host.remote!.must({ type: 'endGame' });
+    for (const p of [host, guest]) {
+      await expect(p.page.locator('.rw .ly').first(), 'світ гри за підсумками').toBeAttached();
+      await expect(p.page.locator('.res__foot > .ct path').first(), 'коробка').toBeAttached();
+    }
     const want = guest.page.getByRole('button', { name: S.resWant });
     await want.click();
     await expect(want).toHaveAttribute('aria-pressed', 'true');
@@ -168,14 +174,16 @@ test('наліпка в переможця на плакаті: лягає на 
     await host.page.reload();
     for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       await host.page.setViewportSize({ width, height });
-      const sign = () => host.page.locator('.res__win .sign').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left / 12), Math.round(r.top / 12)]; });
+      const sign = () => host.page.locator('.res__win .sign').evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top]; });
       const was = await sign();
       for (const e of [1, 2, 3]) await bots[1].send({ t: 'chat.react', e, to });
       const thr = host.page.locator(`.thr[data-to="${to}"]`);
       await expect(thr).toHaveCount(3);
       await host.page.waitForTimeout(560);   // удар і віддача
       const over = await thr.evaluateAll((l) => { const p = document.querySelector('.res__win li')!.getBoundingClientRect(); return l.filter((n) => { const r = n.firstElementChild!.getBoundingClientRect(); return r.left < p.left - 12 || r.right > p.right + 12 || r.top < p.top - 12 || r.bottom > p.bottom + 12; }).length; });
-      expect([over, await sign()], `${width}`).toEqual([0, was]);
+      expect(over, `${width}`).toBe(0);
+      const now = await sign();
+      expect(Math.max(Math.abs(now[0] - was[0]), Math.abs(now[1] - was[1])), `${width}: знак`).toBeLessThan(6);
       await expect(thr).toHaveCount(0, { timeout: 5000 });
       await host.page.waitForTimeout(1500);   // ліміт 5 за 3 с на людину
     }

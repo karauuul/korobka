@@ -1,8 +1,8 @@
 /* Лобі в стилі головної: світ гри за столом (room/World.tsx, scene.css), місця стоять у картонній коробці, док лежить на її лиці.
-   Розкладка й класи лобі ті самі (room.css, codenames.css), тут лише поверхні, кольори й коробка. У партії цього файлу не видно. */
+   Розкладка й класи лобі ті самі (room.css, codenames.css), тут лише поверхні, кольори й коробка. .is-lit це лобі й підсумки (results.css): світ увімкнено; у партії цього файлу не видно. */
 
 /* ---------- світ ---------- */
-:is(.app--launch,.app--invite){--u:max(.62px,min(100vw/1440,100svh/900))}
+:is(.is-lit,.app--invite){--u:max(.62px,min(100vw/1440,100svh/900))}
 .rw{--su:var(--u);--hx:0;position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:linear-gradient(var(--sky),var(--sky2));animation:rw-in .4s var(--ease-out) backwards;--fh:calc(150*var(--u))}
 @keyframes rw-in{from{opacity:0}}
 .rw .tw{display:none}
@@ -13,27 +13,28 @@
 .rhero svg{width:100%;height:100%;overflow:visible;display:block}
 
 /* ---------- палітра: текст на небі й світлий картон ---------- */
-:is(.app--launch,.app--invite){--t1:var(--wfg);--sun:var(--wsun);--danger:var(--wfg);--t2:color-mix(in srgb,var(--wfg) 88%,var(--sky2));--t3:color-mix(in srgb,var(--wfg) 76%,var(--sky2));--tb-t:#c6d2ff;--ta-t:#ffb394;color:var(--t1);isolation:isolate;padding-bottom:0}
-.app--launch :is(.bar,.mbar,.ldock:has(>.ct),.dock,.who),.door__box,.app--invite .dock,:root:has(.app--launch) :is(dialog.glass,.chat){
+:is(.is-lit,.app--invite){--t1:var(--wfg);--sun:var(--wsun);--danger:var(--wfg);--t2:color-mix(in srgb,var(--wfg) 88%,var(--sky2));--t3:color-mix(in srgb,var(--wfg) 76%,var(--sky2));--tb-t:#c6d2ff;--ta-t:#ffb394;color:var(--t1);isolation:isolate}
+:is(.app--launch,.app--invite){padding-bottom:0}
+.is-lit :is(.bar,.mbar,.ldock:has(>.ct),.who,.res__foot),.app--launch .dock,.res.is-flat,.door__box,.app--invite .dock,:root:has(.is-lit) :is(dialog.glass,.chat){
   color-scheme:light;--bg:#fbecce;--s1:#fbecce;--s2:#f1dbb0;--s3:#fff6e0;--t1:#231829;--t2:#5f4a3c;--t3:#6d5648;--line:rgb(0 0 0/.12);--line-2:rgb(0 0 0/.2);--line-3:rgb(0 0 0/.34);
-  --sock-bg:rgb(0 0 0/.1);--sock:inset 0 2px 0 rgb(0 0 0/.12);--danger:#a8330f;--ok:#17694a;--acc-t:#a8330f;color:var(--t1)}
+  --sock-bg:rgb(0 0 0/.1);--sock:inset 0 2px 0 rgb(0 0 0/.12);--danger:#a8330f;--ok:#17694a;--acc-t:#a8330f;--ta-t:#a8330f;--tb-t:#2438a0;color:var(--t1)}
 
-.app--launch .logo{--t1:var(--wfg)}   /* шапка на палітрі картону, а лого стоїть просто на небі */
-.app--launch .bar .capsule__home{margin-left:12px}
+.is-lit .logo{--t1:var(--wfg)}   /* шапка на палітрі картону, а лого стоїть просто на небі */
+.is-lit .bar .capsule__home{margin-left:12px}
 
 /* ---------- кнопки: кремове лице; на картоні з гранню, на небі пласке ---------- */
-:is(.app--launch,.door__box) :is(.btn--secondary,.btn--quiet,.me-chip,.me-btn,.invite){background:var(--cream);color:var(--kink);box-shadow:none}
-.app--launch :is(.btn--secondary,.btn--quiet) .i{color:inherit}
+:is(.is-lit,.door__box) :is(.btn--secondary,.btn--quiet,.me-chip,.me-btn,.invite){background:var(--cream);color:var(--kink);box-shadow:none}
+.is-lit :is(.btn--secondary,.btn--quiet) .i{color:inherit}
 .app--launch .invite .btn{background:none}
-.app--launch .me-chip .btn{background:none}
+.is-lit .me-chip .btn{background:none}
 @media (hover:hover){
-  .app--launch :is(.btn--secondary,.btn--quiet,.me-chip):not(:disabled,.is-off):hover{background-color:#fff}
+  .is-lit :is(.btn--secondary,.btn--quiet,.me-chip):not(:disabled,.is-off):hover{background-color:#fff}
   .app--launch .invite :is(.btn,.code-inline):hover{background:#fff}
 }
-.app--launch :is(.ldock:has(>.ct),.dock) .btn:not(.btn--primary){border-bottom:3px solid #a26e35}
-.app--launch :is(.ldock:has(>.ct),.dock) .btn:not(.btn--primary)[data-down]{border-bottom-width:1px;translate:0 2px}
-:root:has(.app--launch) dialog.glass .btn--secondary{background:var(--cream);box-shadow:none;border-bottom:3px solid #c9a56e}
-:root:has(.app--launch) dialog.glass .glyph{background:var(--kink)}   /* світлі кольори на світлому не читались */
+.is-lit :is(.ldock:has(>.ct),.dock,.res) .btn--lg:not(.btn--primary),.app--launch :is(.ldock:has(>.ct),.dock) .btn:not(.btn--primary){border-bottom:3px solid #a26e35}
+.is-lit :is(.ldock:has(>.ct),.dock,.res) .btn--lg:not(.btn--primary),.app--launch :is(.ldock:has(>.ct),.dock) .btn:not(.btn--primary)[data-down]{border-bottom-width:1px;translate:0 2px}
+:root:has(.is-lit) dialog.glass .btn--secondary{background:var(--cream);box-shadow:none;border-bottom:3px solid #c9a56e}
+:root:has(.is-lit) dialog.glass .glyph{background:var(--kink)}   /* світлі кольори на світлому не читались */
 /* верх лобі: дії й вибір на підкладці світу, обране кремове */
 .app--launch :is(.band,.lob__top){--sock-bg:var(--won);--sock:none}
 .app--launch :is(.band,.lob__top) .btn--quiet{background:var(--won);color:var(--cream)}
@@ -57,7 +58,7 @@
 .app--launch .who{background:var(--cream);border:0}
 
 .launch .band{position:relative;z-index:1}
-:is(.app--launch,.app--invite) .host{background:var(--cream);color:var(--kink)}
+:is(.is-lit,.app--invite) .host{background:var(--cream);color:var(--kink)}
 
 /* ---------- коробка ---------- */
 /* .ct ширший за док угорі й з боків (клапани), а знизу ріже рівно по доку, тож сторінка від малюнка не росте */
@@ -65,7 +66,7 @@
 .ct svg{position:absolute;inset:60px 120px 0;overflow:visible}
 .ct--back{inset:auto 0 0;overflow:visible}
 .ct--back svg{inset:0;width:100%;height:100%}
-.app:not(.app--launch,.app--invite) .ct{display:none}
+.app:not(.app--launch,.app--invite) :not(.res__in,.res__foot)>.ct{display:none}
 :is(.lob,.launch){position:relative}
 .app--launch .ldock:has(>.ct) .ldock__t b{color:var(--t1)}
 @media (min-width:768px){

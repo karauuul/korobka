@@ -1,6 +1,6 @@
-// Підсумки партії плакатом, один на всі ігри (agent/design/v7 res-*): від 1024 смуга під столом, нижче аркуш знизу. Не модальні, стіл
-// живий. Переможець це плита свого кольору на весь зріст смуги зі зрізаним знаком; двоє й троє колонками, більше меншими плитами.
-// Команда чи ніхто: низька смуга з назвою. Решта фішками, не обрізана. Дії лише в того, хто керує (spec 2.7); решта бачить, хто вирішує.
+// Підсумки партії картонною коробкою у світі гри, одні на всі ігри: від 1024 під столом, нижче аркуш знизу. Не модальні, стіл живий.
+// Переможець це плита свого кольору зі зрізаним знаком, що стоїть у коробці; двоє й троє колонками, більше меншими плитами. Поруч
+// герой гри. Команда чи ніхто: низька коробка з назвою. Решта фішками на лиці коробки, не обрізана. Дії лише в того, хто керує (spec 2.7); решта бачить, хто вирішує.
 // Ручка (лише в аркуша) згортає його до рядка.
 // live: кінець прийшов наживо (рух), rise: підсумки виїжджають самі, at: коли вони рушають (мс), fly: аватари з іменами переходу
 // між екранами (shared/vt.ts), лише коли їх не несе власний рух підсумків.
@@ -11,11 +11,12 @@ import { streaks } from '../shared/evening.ts';
 import { upperEm, wordEm } from '../shared/fit.ts';
 import { off } from '../shared/motion.ts';
 import { S } from '../shared/strings/index.ts';
-import { Av, Cover, Nick, cls, paint, who, vtAv } from './ui.tsx';
+import { Av, Cover, Nick, cls, paint, useMedia, who, vtAv } from './ui.tsx';
 import { AGAIN, sendWant, useWant, type Vote } from './chat.ts';
 import { PLAYABLE } from './games.ts';
 import { Evening } from './Evening.tsx';
 import { Rail } from './Throw.tsx';
+import { Carton, Hero } from './World.tsx';
 import { victory } from './victory.ts';
 import '../styles/results.css';
 
@@ -104,7 +105,7 @@ function Sheet(p: ResultsProps) {
   const box = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
   useLayoutEffect(() => { if (rise) return victory(box.current!, p.winners, me, at); }, [rise]);   // rise вмикається тим самим кадром (useEnding), а гасне, коли рух уже скінчився
-  const [folded, setFolded] = useState(false);
+  const [folded, setFolded] = useState(false), sheet = useMedia('(max-width: 1023px)'), low = useMedia('(max-height: 500px) and (max-width: 1023px)');
   // підсумки це знімок кінця партії: хто вийшов з кімнати після нього, лишається тут з тим, що було видно
   const seen = useRef(new Map<UserId, MemberView>());
   for (const m of room.members) seen.current.set(m.id, m);
@@ -129,12 +130,22 @@ function Sheet(p: ResultsProps) {
   // серія з історії вечора: партія, що щойно скінчилась, у ній уже є (сервер пише її в мить over)
   const streak = streaks(room.evening);
   const slim = !won || !!p.tone, n = p.winners.length;   // низька смуга: команда (поле з ключем видно) або ніхто
+  const flat = low || (slim && !sheet);   // усе на лиці коробки; інакше плити стоять у ній за краєм
   const plates = won ? p.winners : p.rest;   // ніхто не виграв: плитами стоять усі, без приросту
   // один кегль на всі плити й один на всю решту: за найдовшим ніком
   const max = Math.max(1, ...plates.map((id) => nickLines(whom(id)?.name ?? '')[1])), restEm = Math.max(1, ...p.rest.map((id) => wordEm(whom(id)?.name ?? '')));
   const sub = p.sub && <p className="res__s">{p.sub}</p>;
   const rail = <Rail actor={p.winners.find((id) => id !== me) ?? null} compact />;
   const said = (x: ReactNode) => typeof x === 'string' && typeof p.sub === 'string' && p.sub.includes(x);   // очки переможця вже в рядку фактів
+  const top = (
+    <div className={cls('res__top', n === 1 && !slim && !p.last && 'is-bare')}>
+      <h1 className={cls('res__t', tone, !slim && 'sr-only')} id={p.id} tabIndex={-1} ref={head}>{title}</h1>
+      {p.describe && <p className="sr-only" id={`${p.id}-fin`}>{p.describe}</p>}
+      {(n !== 1 || slim) && sub}
+      {p.last && <p className="res__fact"><b className="res__fact-w">{p.last.word}</b><span className="nw">{p.last.text}</span></p>}
+      {n !== 1 && rail}
+    </div>
+  );
   const plate = (id: UserId, i: number) => {
     const m = whom(id), x = p.of?.(id);
     if (!m) return null;
@@ -157,23 +168,22 @@ function Sheet(p: ResultsProps) {
   };
   return (
     // sealed: підсумки в дереві гри, тож inert предка їх уже запечатує; атрибут тут для певності
-    <dialog ref={box} open className={cls('res', slim && 'is-slim', !won && 'is-none', folded && 'is-folded', live && 'is-live', rise && 'is-rise')} style={{ '--res-at': `${at}ms` } as CSSProperties} inert={p.sealed}
+    <dialog ref={box} open className={cls('res', slim && 'is-slim', flat && 'is-flat', !won && 'is-none', folded && 'is-folded', live && 'is-live', rise && 'is-rise')} style={{ '--res-at': `${at}ms` } as CSSProperties} inert={p.sealed}
       aria-labelledby={p.id} aria-describedby={p.describe ? `${p.id}-fin` : undefined}>
       <button className="res__handle" type="button" aria-expanded={!folded} aria-controls={`${p.id}-in`} onClick={() => setFolded((f) => !f)}>
         <i className="res__grip" aria-hidden="true" /><span className="res__line">{line}</span>
       </button>
       <div className="res__in" id={`${p.id}-in`} inert={folded}>
         <div className="res__body">
-          <div className={cls('res__top', n === 1 && !slim && !p.last && 'is-bare')}>
-            <h1 className={cls('res__t', tone, !slim && 'sr-only')} id={p.id} tabIndex={-1} ref={head}>{title}</h1>
-            {p.describe && <p className="sr-only" id={`${p.id}-fin`}>{p.describe}</p>}
-            {(n !== 1 || slim) && sub}
-            {p.last && <p className="res__fact"><b className="res__fact-w">{p.last.word}</b><span className="nw">{p.last.text}</span></p>}
-            {n !== 1 && rail}
-          </div>
+          {slim && top}
           {p.move && <div className="res__move" aria-hidden="true">{p.move}</div>}
           {plates.length > 0 && <ul className={cls('res__win', tone)} aria-label={won ? label : undefined} data-n={plates.length} style={{ '--max': max, '--off': Math.min(0.42, 0.2 + Math.max(0, max - 4.5) * 0.055) } as CSSProperties}>{plates.map(plate)}</ul>}
           {n === 1 && rail}
+          {!slim && n < 4 && !sheet && room.session && <Hero game={room.session.game} cheer={rise ? at + 1300 : undefined} />}
+        </div>
+        <i className="ct ct--back" aria-hidden="true" />
+        <div className="res__foot">
+          {!slim && top}
           {won && p.rest.length > 0 && !p.tone && (   /* команди: суперники стоять у своїй рейці над полем */
             <div className="res__rest" data-n={p.rest.length} style={{ '--em': restEm, '--wm': Math.max(1, ...p.rest.map((id) => wordsEm(p.of?.(id).word ?? ''))) } as CSSProperties}><div className="res__rl">
               {p.rest.map((id) => {
@@ -185,8 +195,7 @@ function Sheet(p: ResultsProps) {
               })}
             </div></div>
           )}
-        </div>
-        <div className="res__foot">
+          <div className="res__acts">
           {/* відмова «Ще раз» чи «До кімнати» (без зв’язку, без відповіді): тут, біля кнопок, а не під аркушем */}
           <p className="res__msg" role="status">{p.msg}</p>
           {others.length > 0 && (
@@ -223,6 +232,8 @@ function Sheet(p: ResultsProps) {
                   {guests.includes(me) && <button className={cls('btn btn--primary btn--lg res__want', mine === AGAIN && 'is-on')} type="button" aria-pressed={mine === AGAIN} onClick={() => vote(AGAIN)}>{S.resWant}</button>}
                 </>}
           </div>
+          </div>
+          <Carton phone={sheet} fixed />
         </div>
       </div>
     </dialog>
