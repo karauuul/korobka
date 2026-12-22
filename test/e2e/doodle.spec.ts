@@ -1,0 +1,170 @@
+// «Каляки» (docs/spec-doodle.md): повна партія зі сторінок з перезавантаженням посеред фрази й посеред малюнка, показ, сердечка,
+// книжка, «Ще раз»; час скінчився: здається те, що є; хтось вийшов і хтось прийшов посеред партії. Чужих аркушів до показу немає в жодному кадрі.
+import { expect, test, type Page } from '@playwright/test';
+import type { State } from '../../src/games/doodle/types.ts';
+import { unpack } from '../../src/games/doodle/ink.ts';
+import { S } from '../../src/shared/strings/index.ts';
+import { closeContexts } from './support.ts';
+import { clean, enter, makeRoom, neverSaw, noLeaks, person, remote, synced, truth, world, type Person } from './journeys-kit.ts';
+
+if (process.env.NODE_TEST_CONTEXT) process.exit(0);
+test.afterEach(closeContexts);
+
+const done = (p: Page) => p.getByRole('button', { name: S.dlDone, exact: true });
+const pad = (p: Page) => p.getByRole('img', { name: S.dlSheet });
+/** Лінія через аркуш, частки його сторони. */
+async function line(p: Page, pts: [number, number][], up = true) {
+  await expect(p.locator('.dl-sheet')).toHaveCSS('transform', 'none');
+  await p.locator('.dl-sheet').evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));   // аркуш уже ліг
+  const r = (await pad(p).boundingBox())!, at = ([x, y]: [number, number]) => [r.x + x * r.width, r.y + y * r.height] as const;
+  await p.mouse.move(...at(pts[0]));
+  await p.mouse.down();
+  for (const q of pts.slice(1)) await p.mouse.move(...at(q), { steps: 6 });
+  if (up) await p.mouse.up();
+}
+async function table(browser: import('@playwright/test').Browser, names: [string, boolean][]) {
+  const w = await world();
+  const all = await Promise.all(names.map(([n, ph]) => person(browser, w, n, ph)));
+  const id = await makeRoom(w, all[0], 'doodle');
+  for (const p of all) await enter(w, p, id);
+  for (const p of all) await remote(w, p, id);
+  await synced(w, id, all);
+  return { w, id, all, st: () => truth<State>(w, id), by: (x: string) => all.find((p) => p.id === x)! };
+}
+
+test('Каляки: партія зі сторінок, перезавантаження, показ, сердечка, книжка, ще раз', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { w, id, all, st, by } = await table(browser, [['Іван', false], ['Оля', true], ['Марко', false]]);
+  const [ivan, olia, marko] = all;
+  try {
+    await ivan.page.getByRole('button', { name: S.dlStart, exact: true }).click();
+    await synced(w, id, all);
+
+    // ---------- фраза: чернетка переживає перезавантаження, здане можна змінити ----------
+    const field = (p: Person) => p.page.getByRole('textbox', { name: S.dlWrite });
+    await expect(done(ivan.page)).toBeDisabled();
+    await field(ivan).fill('Кіт миє посуд');
+    await ivan.page.reload();
+    await expect(field(ivan)).toHaveValue('Кіт миє посуд');
+    await done(ivan.page).click();
+    await ivan.page.getByRole('button', { name: S.dlEdit }).click();
+    await field(ivan).fill('Кіт миє вікно');
+    await field(ivan).press('Enter');
+    await expect(ivan.page.locator('.dl-play')).toHaveAttribute('data-done', 'true');
+    await olia.page.getByRole('button', { name: S.dlIdea }).click();
+    await expect(field(olia)).not.toHaveValue('');
+    await field(olia).fill('Дракон на самокаті');
+    await done(olia.page).click();
+    await field(marko).fill('Бабуся в космосі');
+    await done(marko.page).click();
+    await expect.poll(() => st().step).toBe(1);
+    const order = st().order, first = st().chains.map((c) => c[0].v);
+    expect([...first].sort()).toEqual(['Бабуся в космосі', 'Дракон на самокаті', 'Кіт миє вікно']);
+
+    // ---------- малюнок: лінії, крок назад, колір, перезавантаження ----------
+    for (const [i, pid] of order.entries()) {
+      const p = by(pid).page, brief = first[(i + 2) % 3];
+      await expect(p.locator('.dl-brief')).toHaveText(brief);
+      await expect(done(p)).toBeDisabled();
+      await line(p, [[0.2, 0.2], [0.8, 0.8]]);
+      await p.getByRole('radio', { name: S.dlColors[1] }).click();
+      await line(p, [[0.8, 0.2], [0.5, 0.5], [0.2, 0.8]]);
+      await line(p, [[0.1, 0.5], [0.9, 0.5]]);
+      await p.getByRole('button', { name: S.dlUndo }).click();
+      if (i === 0) { await p.reload(); await expect(pad(p)).toBeVisible(); }
+      await done(p).click();
+      if (i < 2) await expect(p.locator('.dl-play')).toHaveAttribute('data-done', 'true');
+    }
+    await expect.poll(() => st().step).toBe(2);
+    for (const c of st().chains) expect(unpack(c[1].v).map((s) => s.c)).toEqual([0, 1]);
+
+    // ---------- опис: бачать малюнок, а не фразу ----------
+    for (const [i, pid] of order.entries()) {
+      const p = by(pid).page;
+      await expect(p.getByRole('img', { name: S.dlGuess })).toBeVisible();
+      await p.getByRole('textbox', { name: S.dlGuess }).fill(`Хрестик ${i}`);
+      if (i === 2) order.forEach((x, k) => neverSaw(by(x), [first[(k + 1) % 3]]));   // фрази, яку описую, я ще не бачив
+      await done(p).click();
+    }
+    await synced(w, id, all);
+    expect(st().phase).toBe('show');
+
+    // ---------- показ: веде автор, решта ставить сердечка, своєму не можна ----------
+    for (let c = 0; c < 3; c++) {
+      const lead = by(order[c]), painter = by(order[(c + 1) % 3]), poet = by(order[(c + 2) % 3]);
+      const next = lead.page.locator('.dl-dock > .btn');
+      await expect(lead.page.locator('.dl-stage .dl-phrase')).toHaveText(first[c]);
+      await next.click();
+      const heart = (p: Person) => p.page.locator('.dl-heart');
+      await expect(poet.page.locator('.dl-stage canvas')).toBeVisible();
+      await expect(heart(painter)).toBeDisabled();
+      if (c === 0) await heart(poet).click();
+      if (c === 0) await expect(heart(lead)).toHaveText('1');
+      await next.click();
+      await expect(poet.page.locator('.dl-stage .dl-phrase')).toHaveText(st().chains[c][2].v);
+      await next.click();
+    }
+    await synced(w, id, all);
+    for (const p of all) {
+      await expect(p.page.locator('.dl-chains > li')).toHaveCount(3);
+      await expect(p.page.locator('dialog.res, .res').first()).toBeVisible();
+    }
+    expect(st().over!.winners).toEqual([order[1]]);
+    noLeaks(all);
+    await ivan.page.getByRole('button', { name: S.dlAgain }).click();
+    await synced(w, id, all);
+    expect(st().step).toBe(0);
+    await expect(field(ivan)).toHaveValue('');
+    await clean(all);
+  } finally {
+    await w.close();
+  }
+});
+
+test('Каляки: час скінчився посеред фрази й штриха, вхід і вихід посеред партії', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { w, id, all, st, by } = await table(browser, [['Іван', false], ['Оля', false], ['Марко', false], ['Ліна', true]]);
+  const [ivan, olia, marko, lina] = all;
+  /** Лишається ms: відлік зсунуто на сервері, а знімок з ним везе порожнє «Змінити». */
+  const rush = async (ms: number, p: Person) => { st().until = Date.now() + ms; await p.remote!.must({ type: 'edit', turn: st().turn }); };
+  try {
+    await ivan.remote!.must({ type: 'start' });
+    await synced(w, id, all);
+    await ivan.page.getByRole('textbox', { name: S.dlWrite }).fill('Недописана фра');
+    await rush(1500, ivan);
+    await expect.poll(() => st().step, { timeout: 15_000 }).toBe(1);
+    const order = [...st().order], texts = st().chains.map((c) => c[0].v), at = order.indexOf(ivan.id);
+    expect(texts[at]).toBe('Недописана фра');
+    expect(texts.every((t) => t.length > 0)).toBe(true);   // решті дала фразу гра
+
+    // той, хто прийшов, дивиться; той, хто малює, не відпустив мишу до самого кінця
+    const denys = await person(browser, w, 'Денис');
+    await enter(w, denys, id);
+    await remote(w, denys, id);
+    await expect(denys.page.locator('.dl-play')).toHaveAttribute('data-kind', 'none');
+    const slow = by(order[(at + 1) % 4]), gone = by(order[(at + 2) % 4]);
+    await rush(3500, slow);
+    await line(slow.page, [[0.3, 0.3], [0.7, 0.4], [0.6, 0.7]], false);
+    expect((await gone.remote!.send({ t: 'room.leave' })).ok).toBe(true);
+    await expect.poll(() => st().step, { timeout: 15_000 }).toBe(2);
+    await slow.page.mouse.up();
+    expect(st().chains[at].map((x) => x.kind)).toEqual(['text', 'ink']);
+    expect(st().chains.every((c, i) => i === at || c.length === 1)).toBe(true);   // порожні аркуші не лягли
+
+    // далі: у кого фраза без малюнка, той знову малює, а глядач сяде в наступній партії
+    const rest = [ivan, olia, marko, lina].filter((p) => p !== gone);
+    await synced(w, id, [...rest, denys]);
+    for (let k = 0; k < 2; k++) await ivan.remote!.must({ type: 'go', turn: st().turn });
+    expect(st().phase).toBe('show');
+    await synced(w, id, [...rest, denys]);
+    await expect(denys.page.locator('.dl-heart')).toBeDisabled();
+    noLeaks([...all, denys]);
+    await ivan.remote!.must({ type: 'endGame' });
+    await synced(w, id, [...rest, denys]);
+    await ivan.remote!.must({ type: 'rematch' });
+    expect(st().seats).toContain(denys.id);
+    await clean([...rest, denys]);
+  } finally {
+    await w.close();
+  }
+});

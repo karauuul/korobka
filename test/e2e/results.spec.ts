@@ -66,7 +66,7 @@ test('плакат: від нуля до шести переможців з де
         await expect(p.page.locator('.res__win li, .res__rest .who')).toHaveCount(ids.length);   // ніхто не виграв: плитами стоять усі
         for (const [width, height] of SIZES) {
           await p.page.setViewportSize({ width, height });
-          if (n === 1 && width === 1440) expect(await p.page.locator('.res__game .cov').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width > 60 && getComputedStyle(e).backgroundImage.includes('cover-')).length)).toBe(3);
+          if (n === 1 && width === 1440) expect(await p.page.locator('.res__game .cov').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width > 60 && getComputedStyle(e).backgroundImage.includes('cover-')).length)).toBe(4);
           expect.soft(await faults(p.page), `${n} з ${ids.length}, ${p.name}, ${width}x${height}`).toEqual([]);
         }
       }

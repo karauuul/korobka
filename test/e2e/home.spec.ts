@@ -12,7 +12,7 @@ const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 
 const open = async (browser: Browser, w: 1440 | 390, path = '/') => {
   const p = await (await browser.newContext({ viewport: VP[w], isMobile: w === 390, hasTouch: w === 390 })).newPage();
   await p.goto(path);
-  await expect(p.locator('.tab')).toHaveCount(4);
+  await expect(p.locator('.tab')).toHaveCount(5);
   return p;
 };
 const box = async (l: Locator) => (await l.boundingBox())!;

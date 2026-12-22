@@ -275,10 +275,10 @@
   .res__rest .res__word,.res__rest:nth-child(n) .res__pts{display:none}
   .res__rest:nth-child(n) .res__rl{gap:4px 8px}
   .res__foot{--gh:44px;flex:none;display:flex;align-items:flex-end;gap:12px;padding:20px var(--p) calc(12px + env(safe-area-inset-bottom)) 14px}
-  .res__acts{width:clamp(240px,38cqw,330px)}
+  .res__acts{width:clamp(240px,42cqw,330px)}
   .res__film{display:none}
-  .res__gt{top:0;bottom:0;display:flex;align-items:center;font-size:11px;left:8px;right:2px}
-  .res__next{gap:6px}
+  .res__gt{top:0;bottom:0;display:flex;align-items:center;font-size:min(11px,calc((100cqw + 18px)/4.7));left:6px;right:0}
+  .res__next{gap:5px}
   .res__cta{gap:8px}
   .res__cta .btn{--h:48px}
   .res__cta .btn--secondary{padding:0 10px;font-size:14px}
@@ -341,7 +341,6 @@
   @container res (max-width:1119px){
     .res__rest:not([data-n="1"],[data-n="2"],[data-n="3"],[data-n="4"]) .res__word{display:none}
     .res__socks{--w:140px}
-    .res__gt{font-size:13px}
     .res__next{gap:6px}
     .res__hold{gap:6px;padding:0;font-size:13px}
     .res__rest:not([data-n="1"],[data-n="2"],[data-n="3"],[data-n="4"]){--rr:3;--rc:2;--ex:40px;--cs:24px}

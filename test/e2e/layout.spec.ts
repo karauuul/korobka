@@ -9,7 +9,7 @@ test.afterEach(closeContexts);
 // на планшеті стоячи картки не дрібні, на телефоні «← Кімната» з підписом. Справжній сервер, гравці через UI.
 
 const NAMES = ['Іван', 'Оля', 'Марко', 'Наталія-Вікторія', 'Денис', 'Катя', 'Христофор', 'Святослав'];
-const TITLE = { codenames: /Кодові імена/, whoami: /Хто я\?/, masks: /Бал масок/, detective: /Змовник/ } as const;
+const TITLE = { codenames: /Кодові імена/, whoami: /Хто я\?/, masks: /Бал масок/, detective: /Змовник/, doodle: /Каляки/ } as const;
 // свій IP на кожну кімнату й гостя: ліміт 10 нових кімнат і 60 профілів з адреси за хвилину інакше ловить інші спеки того ж прогону
 let ip = 0;
 
@@ -124,7 +124,7 @@ test('низький ноут: «Почати» в кадрі в лобі кож
   const { host } = await table(browser, 8, 'codenames', { width: 1366, height: 625 });
   await expect(host.locator('.places .place').first()).toBeVisible();
   await inView(host, 'Почати');
-  for (const g of ['whoami', 'masks'] as const) {
+  for (const g of ['whoami', 'masks', 'doodle'] as const) {
     await host.locator('.gpick').first().click();
     await host.getByRole('dialog').getByRole('button', { name: TITLE[g] }).click();
     await expect(host.getByRole('button', { name: 'Почати' })).toBeVisible();
