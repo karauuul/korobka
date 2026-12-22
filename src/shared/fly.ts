@@ -4,7 +4,7 @@
 // переносить на неї стару плиту, і поки кімната чекає сервер, плита стоїть, де була. Щойно дошка вперше з’явилась (pickup), вона
 // вилітає з плити на своє місце, а плита розтає в неї (лише translate, scale й opacity, 300 мс). Назад, з кімнати на головну, летить
 // сам перехід між сторінками: у дошки кімнати під html.is-nav-vt ім’я table, як у плити головної (codenames.css, home.css).
-import { EO, still } from './motion.ts';
+import { A, EO, SPR, standUp, still } from './motion.ts';
 
 const KEY = 'kb-fly', FRESH = 5000, WAIT = 4000;
 type Rect = [number, number, number, number];
@@ -75,6 +75,23 @@ export function drop() {
   ghost = null;
 }
 
+/** Кодові імена: плита головної перекидається й стає столом лобі. Поле лобі стає сторч точно на її місце (той самий синій), плита-заступник
+ *  зникає в тому самому кадрі, поле лягає під свій нахил (room-kit.css .board), а плитки виростають з нього за перші 200 мс. */
+function tip(board: HTMLElement, r: DOMRect, g: HTMLElement | null) {
+  const tiles = [...board.children];
+  standUp(board, { r, deg: 0 }, { deg: 51.65 });
+  // над картками гравців, повз які поле летить на телефоні
+  board.closest('.band__art')?.animate([{ zIndex: 5 }, { zIndex: 5 }], 420);
+  // плита головної ширша за сцену гри (1360) на великому вікні: доки поле летить, край сцени його не ріже, ріже край вікна (body)
+  board.closest('.app')?.animate([{ overflowX: 'visible' }, { overflowX: 'visible' }], 420);
+  tiles.forEach((t, i) => A(t, [{ transform: 'scale(0)' }, { transform: 'none' }], { duration: 160, easing: SPR, delay: (i % 5) * 10 }));
+  // перехід між сторінками, що ще йде, тримає над полем знімок старої плити: гасне за 90 мс і лишається
+  // згаслим до кінця переходу (420 мс), без fill: інакше рух лишився б на <html> назавжди. Заступник до кінця невидимий на місці:
+  // без нього ім’я table дісталося б полю (codenames.css), і знімок поїхав би за ним
+  if (g) { g.style.background = 'none'; setTimeout(() => g.remove(), 420); }
+  if (document.documentElement.classList.contains('is-nav-vt')) document.documentElement.animate([{ opacity: 1, easing: EO }, { opacity: 0, offset: 0.18 }, { opacity: 0 }], { duration: 500, pseudoElement: '::view-transition-group(table)' });
+}
+
 /** Кімната: дошка з’явилась уперше. Летить з плити головної, коли туди щойно пішли з неї. */
 export function pickup(el: HTMLElement | null) {
   const s = read(true), g = placed();
@@ -82,12 +99,13 @@ export function pickup(el: HTMLElement | null) {
   const b = el?.getBoundingClientRect();
   if (!el || !s || !b?.width || !b.height || still() || typeof el.animate !== 'function') return void (g && melt(g));
   const r = g ? g.getBoundingClientRect() : { left: s.r[0], top: s.r[1], width: s.r[2], height: s.r[3] };
+  const board = el.classList.contains('art__vt') ? el.querySelector<HTMLElement>('.board') : null;
+  if (board) return tip(board, r as DOMRect, g);
   const k = Math.min(r.width / b.width, r.height / b.height);
   const dx = r.left + r.width / 2 - (b.left + b.width / 2), dy = r.top + r.height / 2 - (b.top + b.height / 2);
   el.animate([
-    { translate: `${Math.round(dx)}px ${Math.round(dy)}px`, scale: String(k), opacity: 0 },
-    { opacity: 1, offset: 0.4 },
-    { translate: '0 0', scale: '1', opacity: 1 },
+    { translate: `${Math.round(dx)}px ${Math.round(dy)}px`, scale: String(k) },
+    { translate: '0 0', scale: '1' },
   ], { duration: 300, easing: EO });
   if (g) melt(g, b);
 }

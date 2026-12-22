@@ -194,7 +194,7 @@ test('меню гравця й меню корони: поповер від мі
     // меню гравця росте з його місця: під місцем, по центру фішки, точка появи в центрі фішки
     const olya = page.locator('button.place', { hasText: 'Оля' });
     await expect(page.locator('main.launch .is-new')).toHaveCount(0);   // ті, хто щойно прийшов, ще сідають (масштаб), а меню міряє в мить тапу
-    await page.waitForFunction(() => !document.querySelector('.launch.is-flying'));
+    await page.waitForFunction(() => !document.querySelector('.launch.is-flying') && !document.querySelector('main.launch')!.getAnimations({ subtree: true }).some((x) => x.playState === 'running' && x.effect?.getComputedTiming().iterations !== Infinity));   // сусіди ще підскакують
     await olya.click();
     const pm = page.locator('dialog.pm[open]');
     await expect(pm).toHaveClass(/\bis-at\b/);
@@ -205,11 +205,11 @@ test('меню гравця й меню корони: поповер від мі
       const d = el.getBoundingClientRect(), o = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat);
       return { top: d.top, bottom: d.bottom, cx: d.left + d.width / 2, ox: d.left + o[0], oy: d.top + o[1], h: innerHeight };
     });
-    const av = (await olya.locator('.av').boundingBox())!, src = (await olya.boundingBox())!;
     let g = await geo();
-    expect(g.top).toBeCloseTo(src.y + src.height + 8, 0);
-    expect(g.ox).toBeCloseTo(av.x + av.width / 2, 0);
-    expect(g.oy).toBeCloseTo(av.y + av.height / 2, 0);
+    await expect.poll(async () => { const src = (await olya.boundingBox())!; return Math.abs(g.top - src.y - src.height - 8); }, 'меню під місцем').toBeLessThanOrEqual(1);   // меню стає на цілий піксель (ui.tsx), а місце буває між ними й ще відпружинює
+    const av = (await olya.locator('.av').boundingBox())!;
+    expect(Math.abs(g.ox - av.x - av.width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(g.oy - av.y - av.height / 2)).toBeLessThanOrEqual(1);
     // дії гри щодо гравця й дії кімнати в одному меню
     await expect(pm.locator('.pm__act')).toContainText([S.crown, S.kick]);
     await expect(pm.getByRole('button', { name: /^До (синіх|помаранчевих)$/ })).toHaveCount(1);
@@ -782,6 +782,8 @@ test.describe('смуга зв’язку', () => {
       await page.evaluate(() => document.fonts.ready);
 
       const qs = ['.mbar', '.mbar .back', '.cn-board', '.m-clue'];
+      // роздача (v7): стіл ще встає, коли плитки вже є; міряємо поле, що стоїть
+      await expect.poll(() => page.locator('.cn-board').evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
       const before = await boxes(page, qs);
       const conn = page.locator('.conn'), game = page.locator('.play > *').first();
       await expect(conn).not.toHaveClass(/\bis-on\b/);

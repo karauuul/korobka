@@ -160,3 +160,17 @@ test('файли семплів на місці: кожен сигнал має 
     assert.ok(size > 1000 && size < 16000, `${sig}: ${size} Б`);
   }
 });
+
+test('feel: звук і вібрація сигналу разом; kb_vibrate і схована вкладка вібрацію вимикають; rate без випадкового зсуву', async () => {
+  const a = await fresh(), felt: unknown[] = [];
+  Object.defineProperty(navigator, 'vibrate', { value: (p: unknown) => { felt.push(p); return true; }, configurable: true });
+  await a.unlock(); await settle();
+  a.feel('snap', 1, 1.12);
+  assert.equal(started[0].rate, 1.12);
+  clock += 200; a.feel('stamp');
+  clock += 200; a.feel('wood');
+  assert.equal(started.length, 3);
+  hidden = true; a.feel('end'); hidden = false;
+  a.setStill(true); a.feel('end');
+  assert.deepEqual(felt, [8, [18, 40, 30]]);
+});

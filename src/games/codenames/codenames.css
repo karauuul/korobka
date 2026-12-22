@@ -2,6 +2,9 @@
    Каркас один на лобі й гру: рейка Помаранчевих · поле · рейка Синіх; у лобі поле лежить, у грі стоїть.
    Файл вантажиться разом з грою й лишається після неї, тож спільні класи каркаса (.app, .dock) зачіпаємо лише через свої. */
 
+/* виміри телефона (table.ts useRow) читає лише сам елемент: не успадковуються, тож запис не перераховує стилі всього дерева */
+@property --cn-dock{syntax:'*';inherits:false}
+@property --row-fit{syntax:'*';inherits:false}
 /* стіл гри: синя плита Кодових імен (GAMES.codenames.paint, плита на головній), віконце й плитки мовою прев’ю (home.css .well, .w) */
 :root{--cn-pl:#2a43c4;--cn-pl-e:#15206b;--cn-well:#16247a;--cn-cl:#1d2d8f;--cn-cl-e:#0e1650;--cn-cl-mine:#2b3fb4;--cn-cream:#f3f1ec;--cn-cream-e:#9d968a;
   --cn-op-a:#ff6b3d;--cn-op-a-t:#1c0b04;--cn-op-b:#86a3ff;--cn-op-b-t:#0a1238;--cn-op-n:#e8e1d0;--cn-op-n-t:#1b1810}
@@ -17,7 +20,7 @@
 
 /* ================= лобі: кімната з підготовкою ================= */
 .app[data-game="codenames"].app--launch{height:100dvh;min-height:760px}
-.launch{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-rows:auto minmax(min-content,1fr) auto 72px;column-gap:32px;row-gap:32px;
+.launch{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-rows:auto minmax(min-content,1fr) auto 72px;column-gap:32px;row-gap:20px;
   grid-template-areas:"top top games" "a art b" "watch watch watch" "dock dock dock"}
 /* ряд команд не нижчий за склад: коли гравців більше, ніж влазить у вікно, док з’їжджає нижче (сторінка гортається), а не лягає на картки */
 .launch.no-watch{grid-template-rows:auto minmax(min-content,1fr) 72px;grid-template-areas:"top top games" "a art b" "dock dock dock"}
@@ -26,11 +29,12 @@
 .band__games{grid-area:games;display:flex;justify-content:flex-end;gap:16px;min-width:0;margin-left:calc(-1*(var(--rail) + 32px))}
 .band__games .switch{width:208px;height:104px}
 
-.band{grid-area:top;display:flex;flex-direction:column;gap:24px;min-width:0}
-.band__title{font:600 32px/40px var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
-.band .cn-err{margin-top:-12px}
+/* верх той самий, що в решти лобі (room.css .lob__top): назва на весь голос, факти й налаштування одним рядком */
+.band{grid-area:top;container-type:inline-size;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;min-width:0}
+.band>:is(.gtitle,.cn-err){flex:1 0 100%}
+.band__title{font:600 clamp(32px,5.3cqw,80px)/1.06 var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
 .band__art{grid-area:art;position:relative;min-width:0;min-height:0;container-type:size}
-.band__art>.art-cn{position:absolute;inset:0;overflow:visible;--u:min(calc(100cqw / 53),calc(100cqh / 25));--ty:calc(100% - 11.625em - 1.75em)}
+.band__art>.art-cn{position:absolute;inset:0;overflow:visible;--u:min(calc(100cqw / 53),calc(100cqh / 28.5));--ty:calc(100% - 11.625em - 1.75em)}
 /* поле лежить на синій плиті гри (та сама, що прилетіла з головної), плитки в кольорах плити: закриті темно-сині, ключ повним кольором */
 .launch .art-cn .board{padding:1.25em;border-radius:2.25em}
 .launch .art-cn .board::before{content:"";position:absolute;z-index:-2;inset:1.1em 0 -1.1em;border-radius:inherit;box-shadow:var(--sh-vol);
@@ -166,7 +170,8 @@ li.place--free{width:auto}
   .launch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 124px auto auto auto;column-gap:12px;row-gap:14px;
     grid-template-areas:"top top" "art art" "a b" "watch watch" "dock dock"}
   .launch.no-watch{grid-template-rows:auto 124px auto auto;grid-template-areas:"top top" "art art" "a b" "dock dock"}
-  .band{gap:10px;margin-top:4px}
+  .band{flex-flow:column;align-items:stretch;gap:10px}
+  .band>:is(.gtitle,.cn-err){flex:none}
   .band__title{font:600 28px/32px var(--font-display)}
   .team__name{height:20px;gap:8px;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .team__name::before{width:9px;height:9px}
@@ -206,15 +211,20 @@ li.place--free{width:auto}
 .m-hist .cn-sim{height:auto;padding:0;border:0;color:var(--t2)}
 
 /* ================= гра ================= */
-@media (min-width:768px){.app[data-game="codenames"].app--play{height:100dvh;min-height:540px}.tile{contain:layout style}}
+@media (min-width:768px){.app[data-game="codenames"].app--play{height:100dvh;min-height:540px}.tile{contain:size layout style}}
 /* рамка переходу поля (.cn-board__vt) ширша за плиту й на підсумках звисала нижче вікна: сторінка гортала на 60 px у порожнечу */
 @media (min-width:1280px){.app[data-game="codenames"].app--play{overflow-y:clip}}
-.cn{--rail:clamp(200px,15.5vw,224px);flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);column-gap:32px}   /* #29: на 1280 рейки 200, поле й док ширші; від 1445 як у макеті */
+:root{--cn-rail:clamp(200px,15.5vw,224px)}   /* і ширина панелі чату над рейкою (room/chat.css) */
+@media (min-width:1600px){:root{--cn-rail:clamp(224px,15vw,320px)}.launch{--rail:var(--cn-rail)}}
+.cn{--rail:var(--cn-rail);flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-rows:minmax(0,1fr);column-gap:32px}   /* #29: на 1280 рейки 200, поле й док ширші; від 1445 як у макеті */
 /* «Хід синіх» стоїть у шапці по центру (над грою), а не в доці: шапка в грі компактна, док віддано підказці */
 .turn{position:absolute;z-index:2;top:28px;left:50%;translate:-50% 0;height:40px;padding:0 16px;gap:10px;font:600 15px/1 var(--font-body);pointer-events:none}
 .turn b{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .turn__t{flex:none;color:var(--t2);font-weight:500}   /* у тісній шапці ріжеться назва ходу, відлік ніколи */
 .turn__t.is-out{color:var(--danger)}
+/* планшет: команда вже в рядку над полем, а в чіпі профілю вона доводила б шапку до пігулки ходу */
+@media (min-width:768px) and (max-width:1199px){.app:has(.turn) .bar :is(.t-a,.t-b,.t-a+.sep,.t-b+.sep){display:none}}
+@media (min-width:768px) and (max-width:899px){.app:has(.turn) .bar :is(.t-a,.t-b)~b{display:none}}
 
 /* рейка команди: рахунок плиткою кольору команди, склад картками гравців (як картки друзів у кімнаті) */
 .team--a{--tc-e:var(--ta-edge)}
@@ -315,10 +325,9 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .table::after,.cn-m .cn-board::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--pe);border-radius:inherit;background:var(--cn-pl);
   box-shadow:inset 0 1px 0 rgb(255 255 255/.18),inset 0 -1px 0 rgb(0 0 0/.22)}
 .cn .cn-board{--wp:12px;padding:var(--wp);border-radius:24px;background:var(--cn-well);box-shadow:inset 0 2px 0 rgb(0 0 0/.4),inset 0 -1px 0 rgb(255 255 255/.15)}
-[data-phase="over"] .table{grid-template-rows:minmax(0,1fr)}
-[data-phase="over"] .cn-bar{display:none}
 /* док на плиті: ліворуч кремова табличка підказки (home.css .clue-f), праворуч дії ходу */
-.cn-bar{position:relative;display:flex;align-items:stretch;gap:12px;min-width:0}
+.cn-bar{--g:12px;position:relative;display:flex;align-items:stretch;gap:var(--g);min-width:0}
+.cn-bar>.foot:not(:has(.btn)){margin-left:calc(-1 * var(--g))}   /* без кнопки смуга на всю ширину поля */
 .cn-bar .btn{align-self:center;--h:56px;border-radius:16px}
 .cn-bar .btn--secondary{background:var(--cn-well);color:#fff;border:0;box-shadow:inset 0 1px 0 rgb(255 255 255/.12),inset 0 -3px 0 rgb(0 0 0/.35)}
 @media (hover:hover){.cn-bar .btn--secondary:not(:disabled,.is-off):hover{background-color:var(--cn-cl)}}
@@ -332,6 +341,12 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .clue::before,.m-clue::before{content:"";position:absolute;z-index:-2;inset:var(--ce) 0 0;border-radius:inherit;background:var(--cn-cream-e);box-shadow:var(--sh-vol)}
 .clue::after,.m-clue::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--ce);border-radius:inherit;background:var(--cn-cream);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgb(0 0 0/.16)}
 .clue__side{display:contents}
+/* чекаю на хід (room/Throw.tsx): рейка на табличці, поруч зі словом вона одна кнопка, і слово віддає їй 48 px */
+:is(.clue,.m-clue):has(.rail){--rail-bg:var(--cn-cream)}
+:is(.clue,.m-clue):has(.rail--c){--rw:48px}
+:is(.clue,.m-clue) .rail{margin-left:auto}
+:is(.clue,.m-clue) .tries+.rail{margin-left:0}
+.m-clue:has(.rail) .clue__from .spark{display:none}
 .clue .cn-sim,.m-clue .cn-sim{border-color:rgb(16 17 20/.3);color:rgb(16 17 20/.66)}
 /* «твій хід»: табличка раз коротко бере кільце кольору команди (кільце замість світіння). Анімується лише колір кільця */
 .clue.is-call,.m-clue.is-call{animation:cn-call 1.5s var(--ease-out) both}
@@ -340,18 +355,13 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 @keyframes cn-call2{18%{outline-color:var(--tc-t)}}
 /* рух від подій (Game.tsx, useBeat: клас лише на час руху, перший знімок після входу чи перепідключення без нього).
    Передача ходу (is-pass): пігулка ходу в шапці підстрибує з новою командою. Нова підказка (is-drop) падає в док:
-   слово й число з 1.15, спроби проявляються. Пари ключових кадрів (…2): наступна подія посеред руху починає його знову */
+   слово й число приносить клич (Cry.tsx), спроби проявляються. Пари ключових кадрів (…2): наступна подія посеред руху починає його знову */
 .is-pass .turn{animation:cn-pass var(--d-slow) var(--ease-pop)}
 .is-pass2 .turn{animation-name:cn-pass2}
-.is-drop .clue__word{animation:cn-drop var(--d-base) var(--ease-out) backwards}
-.is-drop .clue__word+.clue__n{animation:cn-drop var(--d-base) var(--ease-out) 70ms backwards}
 .is-drop .tries,.is-drop .clue .cn-sim,.is-drop .m-clue .cn-sim{animation:cn-in var(--d-base) var(--ease-out) 140ms backwards}
-.is-drop2 .clue__word,.is-drop2 .clue__word+.clue__n{animation-name:cn-drop2}
 .is-drop2 .tries,.is-drop2 .clue .cn-sim,.is-drop2 .m-clue .cn-sim{animation-name:cn-in2}
 @keyframes cn-pass{from{scale:.9;opacity:0}}
 @keyframes cn-pass2{from{scale:.9;opacity:0}}
-@keyframes cn-drop{from{scale:1.15;opacity:0}}
-@keyframes cn-drop2{from{scale:1.15;opacity:0}}
 @keyframes cn-in{from{opacity:0}}
 @keyframes cn-in2{from{opacity:0}}
 /* хто підказує: фішка з оком перед словом; підпис лише коли слова ще немає чи той, хто підказує, не на зв’язку */
@@ -364,8 +374,8 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .clue.has-word .clue__from:not(.is-away)>span:not(.av-wrap){display:none}
 /* слово підказки: довге тоншає (--fit від ширини дока й довжини слова), але лишається цілим */
 .clue__word{white-space:nowrap;transform-origin:0 60%;letter-spacing:-.03em;text-transform:uppercase;
-  font:700 clamp(13px,calc((100cqi - 250px) / var(--len,4) / .9),32px)/1 var(--font-display)}
-.clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 360px) / var(--len,4) / .9),32px)}
+  font:700 clamp(13px,calc((100cqi - 250px - var(--rw,0px)) / var(--len,4) / .9),32px)/1 var(--font-display)}
+.clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 360px - var(--rw,0px)) / var(--len,4) / .9),32px)}
 /* число: чорний кубик під кремовим словом (прев’ю .clue-n) */
 .clue__n{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;font:600 20px/1 var(--font-display);font-variant-numeric:tabular-nums;
   background:var(--ink);color:var(--cn-cream);box-shadow:0 2px 0 #000}
@@ -374,8 +384,8 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 /* тісний док (1280 з повними рейками, 768–1023): «ще 2» без слова, звільнене віддано слову */
 @container (max-width:380px){
   .tries__w{display:none}
-  .clue__word{font-size:clamp(13px,calc((100cqi - 170px) / var(--len,4) / .9),32px)}
-  .clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 280px) / var(--len,4) / .9),32px)}
+  .clue__word{font-size:clamp(13px,calc((100cqi - 170px - var(--rw,0px)) / var(--len,4) / .9),32px)}
+  .clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 280px - var(--rw,0px)) / var(--len,4) / .9),32px)}
 }
 
 /* композер того, хто підказує: табличка сама поле, числа лунками в ній, обране число чорним кубиком; задумані плитки на полі */
@@ -397,7 +407,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .cn-board{--tile-cap:18px;position:relative;isolation:isolate;container-type:inline-size;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:var(--board-gap)}
 /* плитка: лице над гранню. Обидва шари псевдоелементами під вмістом (грань ::before, лице ::after), коробка кнопки містить і грань */
 .tile{--t-tile:clamp(9px,calc(((100cqi - 4 * var(--board-gap)) / 5 - 2 * (var(--tile-pad) + 1px)) / var(--max-em-d,var(--max-em))),var(--tile-cap));
-  --th:var(--tile-edge-h);--f:var(--cn-cl);--e:var(--cn-cl-e);--ms:12px;--mi:12px;--pi:8px;
+  --th:var(--tile-edge-h);--edge:calc(var(--th) - 1px);--face:::after,.tile__w,.k-mark,.tile__pin;--f:var(--cn-cl);--e:var(--cn-cl-e);--ms:12px;--mi:12px;--pi:8px;
   position:relative;isolation:isolate;display:grid;place-items:center;min-width:0;padding:0 var(--tile-pad) var(--th);border-radius:var(--r-tile);
   font:600 var(--t-tile)/1 var(--font-display);letter-spacing:.02em;text-transform:uppercase;color:#fff;cursor:pointer;
   transition:transform var(--d-fast) var(--ease-spring)}
@@ -408,9 +418,6 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .tile__w{white-space:nowrap;hyphens:none;overflow-wrap:normal;word-break:keep-all}
 .tile[aria-disabled=true]{cursor:default}
 @media (hover:hover){.tile:not([aria-disabled=true]):not(.is-mine):hover{transform:translateY(-2px)}}
-/* натиск: лице й слово тиснуться в грань на 2 px, грань і тінь лишаються на столі (не вся плитка провалюється) */
-.tile::after,.tile__w{transition:translate var(--d-press) var(--ease-out)}
-.tile:not([aria-disabled=true]):active::after,.tile:not([aria-disabled=true]):active>.tile__w{translate:0 2px}
 /* ключ того, хто підказує (і всім після кінця): своє й чуже повним кольором з гранню, нейтральне як закрита, чорна з рамкою */
 .tile.k-a{--f:var(--team-a);--e:var(--ta-edge);color:var(--on-team-a)}
 .tile.k-b{--f:var(--team-b);--e:var(--tb-edge);color:var(--on-team-b)}
@@ -432,7 +439,6 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 [data-phase="play"] .cn-board.has-key .tile.is-a{color:var(--cn-op-a)}
 [data-phase="play"] .cn-board.has-key .tile.is-b{color:var(--cn-op-b)}
 [data-phase="play"] .cn-board.has-key .tile.is-n{color:rgb(232 225 208/.6)}
-[data-phase="play"] .cn-board.has-key .tile.is-x{opacity:.6}
 /* моя пропозиція і задумане тим, хто підказує: світле кільце */
 .tile.is-mine,.tile.is-target{outline:2px solid var(--t1);outline-offset:3px}
 .tile.is-mine{--f:var(--cn-cl-mine);transform:translateY(-2px)}
@@ -456,7 +462,15 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
    змінюється ключем, плитка важко сідає з присіданням (82%, LAND у Game.tsx 476 мс) і відскакує. Кожна фаза зі своїм easing,
    а не один ease-in-out на всі відрізки (той гальмував плитку в повітрі й на ребрі). До ребра плитка виглядає закритою: колір
    лиця, слова й грань тримають ключові кадри cn-shut (step-end), мітка масті прихована */
-.tile{--cn-flip:580ms}
+.tile{--cn-flip:580ms;--wf:var(--cn-cl);--we:var(--cn-cl-e);--wt:#fff;--wo:2px solid transparent}
+/* у кого ключ був і до відкриття (той, хто підказує, і обоє вдвох), до ребра бачить ту саму плитку: свій колір, рамку й мітку (.tile__was) */
+.tile[data-was=a]{--wf:var(--team-a);--we:var(--ta-edge);--wt:var(--on-team-a)}
+.tile[data-was=b]{--wf:var(--team-b);--we:var(--tb-edge);--wt:var(--on-team-b)}
+.tile[data-was=x]{--wf:var(--cn-black);--we:#000;--wo:2px solid rgb(243 241 236/.9)}
+.tile__was{display:contents}
+.tile[data-was=n] .tile__was{color:rgb(255 255 255/.5)}
+.tile.is-flip .tile__was .k-mark{top:var(--mi);opacity:0;animation:cn-was calc(var(--cn-flip) * .48) step-end}
+@keyframes cn-was{from{opacity:1}}
 .tile.is-flip{animation:cn-flip var(--cn-flip) linear,cn-shut-w calc(var(--cn-flip) * .48) step-end}
 .tile.is-flip::after{animation:cn-shut calc(var(--cn-flip) * .48) step-end}
 .tile.is-flip::before{display:block;opacity:0;animation:cn-shut-e calc(var(--cn-flip) * .48) step-end}   /* до ребра плитка ще стоїть на грані, далі осідає */
@@ -468,9 +482,9 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   82%{transform:perspective(600px) translateY(1px) rotateX(0) scale(1.06,.94);animation-timing-function:cubic-bezier(.22,1,.36,1)}
   100%{transform:perspective(600px) translateY(0) rotateX(0) scale(1)}
 }
-@keyframes cn-shut{from{background:var(--cn-cl);outline-color:transparent;inset:0 0 var(--th);box-shadow:inset 0 1px 0 rgb(255 255 255/.14)}}
-@keyframes cn-shut-w{from{color:#fff;padding:0 var(--tile-pad) var(--th)}}
-@keyframes cn-shut-e{from{opacity:1}}
+@keyframes cn-shut{from{background:var(--wf);outline:var(--wo);inset:0 0 var(--th);box-shadow:inset 0 1px 0 rgb(255 255 255/.14)}}
+@keyframes cn-shut-w{from{color:var(--wt);padding:0 var(--tile-pad) var(--th)}}
+@keyframes cn-shut-e{from{opacity:1;background-color:var(--we)}}
 @keyframes cn-shut-m{from{opacity:0}}
 /* очко з плитки летить до рахунку команди (лише десктоп, Game.tsx): пласка мітка кольору команди */
 .cn-fly{position:fixed;z-index:50;pointer-events:none;border-radius:6px;background:var(--tc)}
@@ -556,6 +570,8 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .m-log{display:flex;justify-content:center;align-items:center;gap:8px;min-height:16px;margin-top:-8px;font:500 13px/1.2 var(--font-body);color:var(--t2)}
 .m-log.is-empty{display:none}
 /* док: підказка й дії ходу під пальцем */
+.dock.cn-dock.is-gone{visibility:hidden}   /* підсумки: док мовчки тримає місце, поле не міняє розміру */
+.dock.cn-dock.is-out{visibility:hidden;opacity:0;transition:opacity 160ms linear var(--out,300ms),visibility 0s calc(var(--out,300ms) + 160ms)}   /* і гасне перед аркушем (SHEET_AT), щоб той не йшов напівпрозорим поверх слова */
 .dock.cn-dock{padding:0 var(--page-pad) calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
 .cn-dock__in{display:flex;flex-direction:column;gap:12px;max-width:448px;margin:0 auto}
 .m-clue{flex:none;flex-direction:column;align-items:stretch;gap:8px;padding:8px 10px calc(8px + var(--ce))}
@@ -563,7 +579,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .m-clue .clue__from .av{--size:36px}
 .m-clue .clue__from{order:0;gap:10px}
 .m-clue__main.has-word .clue__from:not(.is-away)>span:not(.av-wrap){display:none}
-.m-clue .clue__word{font-size:clamp(12px,calc((100cqi - 190px) / var(--len,4) / .9),28px);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.m-clue .clue__word{font-size:clamp(12px,calc((100cqi - 190px - var(--rw,0px)) / var(--len,4) / .9),28px);min-width:0;overflow:hidden;text-overflow:ellipsis}
 .m-clue .clue__n{width:32px;height:32px;border-radius:8px;font-size:17px}
 .m-clue .tries{height:auto;font-size:13px}
 .m-clue .cn-lack{font-size:13px}
@@ -600,7 +616,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .app.has-crown .turn::before{display:none}   /* з короною «Хід помаранчевих» на 390 різався трикрапкою: крапку команди прибираємо, назва команди й так у тексті */
   @media (max-width:359px){.turn{font-size:13px;padding:0 6px}.turn::before{display:none}}   /* праворуч правила й чат на будь-якій ширині */
   /* дошка сама плита на всю ширину екрана: відступ плити до плиток і є жолоб дошки (--board-gutter, own.ts TILE), слова не меншають */
-  .cn-board{--tile-cap:18px;--pe:4px;flex:none;grid-template-rows:repeat(5,min(92px,var(--row-fit,64px)));margin:0 calc(-1 * var(--page-pad));
+  .cn-board{--tile-cap:18px;--pe:4px;flex:none;grid-template-rows:repeat(5,min(120px,var(--row-fit,64px)));margin:max(0px,2.5*(var(--row-fit,64px) - 120px)) calc(-1 * var(--page-pad)) 0;
     padding:10px var(--board-gutter) calc(10px + var(--pe));border-radius:22px}
   .tile{--t-tile:clamp(11px,calc(((100cqi - 4 * var(--board-gap)) / 5 - 2 * (var(--tile-pad) + 1px)) / var(--max-em)),var(--tile-cap));
     --mi:7px;--ms:9px;--pi:5px;font:600 var(--t-tile)/1.15 var(--font-body);text-transform:none}
@@ -614,10 +630,33 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 }
 /* рядок, якому вимір у Game.tsx лишив менше за 52 px (довга підказка на низькому телефоні): фішки менші й у самому куті */
 @media (max-width:767px){
-  .cn-board.is-tight .tile{--pi:2px;--mi:3px;--ms:6px}
-  .cn-board.is-tight .marks{gap:2px}
-  .cn-board.is-tight .marks__more{font-size:9px}
+  .cn-board[data-tight] .tile{--pi:2px;--mi:3px;--ms:6px}
+  .cn-board[data-tight] .marks{gap:2px}
+  .cn-board[data-tight] .marks__more{font-size:9px}
 }
+/* поле до самої смуги: док тримає одну висоту всю партію (найвищу для своєї ролі), під полем завжди є рядок історії,
+   тож між ходами поле не стрибає. Поки кнопок немає, смуга росте на їхнє місце: слово плакатом. 601–700 px (телефон з рядком
+   браузера) так само, лише нижче; ще нижче запасу немає, там як було */
+@media (max-width:767px) and (min-height:601px){
+  .cn-dock__in{min-height:132px}
+  .is-capt .cn-dock__in{min-height:192px}
+  .m-under{display:grid;align-items:center;height:28px;margin-top:-8px;flex:none}
+  .m-under>*{grid-area:1/1;min-width:0}
+  .m-under .m-log{height:28px;margin:0;background:var(--bg)}
+  .m-clue.is-tall{flex:1;justify-content:center}
+  .m-clue.is-tall .m-clue__main{flex-wrap:wrap;gap:10px}
+  .m-clue.is-tall .m-clue__main:not(:has(.cn-lack)) .clue__from>span:not(.av-wrap){display:block}
+  .m-clue.is-tall .clue__from{flex:1;min-width:0}
+  .m-clue.is-tall .clue__from .av{--size:40px}
+  .m-clue.is-tall .rail:not(.rail--c){flex:1 0 100%}
+  .m-clue.is-tall .m-clue__main>.cands{order:1;flex:1 0 calc(100% + 20px)}
+  .m-clue.is-tall .clue__word{order:1;flex:1 0 calc(100% - 62px);font-size:min(44px,calc((100cqi - 70px) / var(--len,4) / .9))}
+  .m-clue.is-tall .clue__n{order:1;width:48px;height:48px;border-radius:12px;font-size:26px}
+  .is-capt .m-clue.is-tall .m-clue__main{row-gap:20px}
+  .is-capt .m-clue.is-tall .clue__from{font-size:20px}
+  .is-capt .m-clue.is-tall .clue__from .av{--size:56px}
+}
+@media (max-width:767px) and (max-height:600px){.m-under{display:flow-root;flex:none;margin-top:-8px}.m-under .m-hist{margin-top:8px}.m-under .m-log{margin-top:0}}
 /* spec v2 3.2: на 375×553 без скролу: тісніші проміжки й нижчі рядки */
 @media (max-width:767px) and (max-height:700px){
   .app[data-game="codenames"].app--play{gap:8px}
@@ -632,6 +671,26 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .m-clue .cmp__word{height:44px}
   .cn-acts .btn{--h:44px}
 }
+@media (max-width:767px) and (min-height:601px) and (max-height:700px){
+  .cn-dock__in{min-height:112px}
+  .is-capt .cn-dock__in{min-height:164px}
+  .m-under{height:24px;margin-top:-6px}
+  .m-under .m-log{height:24px}
+  .m-clue.is-tall .m-clue__main{row-gap:4px}
+  .m-clue.is-tall .clue__from .av{--size:34px}
+  .m-clue.is-tall .clue__n{width:42px;height:42px;font-size:23px}
+  .is-capt .m-clue.is-tall .m-clue__main{row-gap:12px}
+  .is-capt .m-clue.is-tall .clue__from .av{--size:48px}
+}
+/* довга підказка в тісній смузі: слово ціле, а хто підказав, видно оком у складі над полем */
+@media (max-width:767px){
+  .m-clue.is-long:not(.is-tall) .m-clue__main.has-word .clue__from:not(.is-away){display:none}
+  .m-clue.is-long:not(.is-tall) .clue__word{font-size:clamp(11px,calc((100cqi - 132px - var(--rw,0px)) / var(--len,4) / .84),28px)}
+}
+@media (max-width:767px) and (max-height:600px){
+  .m-clue.is-long .m-clue__main.has-word .clue__from:not(.is-away){display:none}
+  .m-clue.is-long .clue__word{font-size:clamp(11px,calc((100cqi - 132px - var(--rw,0px)) / var(--len,4) / .84),28px)}
+}
 /* низьке вікно: рядок ~50 px, більше слово лягло б під фішки. Межа від вікна, а не від рядка: той міняється з доком щоходу */
 @media (max-width:767px) and (max-height:600px){.cn-board{--tile-cap:13px}}
 
@@ -640,99 +699,54 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
    лице, грань і слово переходять від закритої плитки до ключа */
 /* чорна картка лягла: дошка один раз осідає й вертається, далі тиша до хвилі (Game.tsx WAVE_BLACK_AT) */
 .cn-board.is-sink{animation:cn-sink var(--d-base) var(--ease-out) var(--land-at,560ms)}
-@keyframes cn-sink{50%{translate:0 4px}}
-.tile.is-wave::after{animation:cn-wave var(--d-base) var(--ease-out) calc(var(--wave-at,0ms) + var(--d,0) * 80ms) backwards}
-.tile.is-wave::before{animation:cn-wave-e var(--d-base) var(--ease-out) calc(var(--wave-at,0ms) + var(--d,0) * 80ms) backwards}
-.tile.is-wave .k-mark{animation:cn-in var(--d-base) var(--ease-out) calc(var(--wave-at,0ms) + var(--d,0) * 80ms) backwards}
+@keyframes cn-sink{50%{translate:0 6px}}
+.tile.is-wave::after{animation:cn-wave var(--d-base) var(--ease-out) calc(var(--d,0) * 80ms) backwards}
+.tile.is-wave::before{animation:cn-wave-e var(--d-base) var(--ease-out) calc(var(--d,0) * 80ms) backwards}
+.tile.is-wave .k-mark{animation:cn-in var(--d-base) var(--ease-out) calc(var(--d,0) * 80ms) backwards}
+/* слово теж: тушшю на кольорі ключа воно стає разом з лицем, а не наперед */
+.tile.is-wave{animation:cn-wave-w var(--d-base) var(--ease-out) calc(var(--d,0) * 80ms) backwards}
+@keyframes cn-wave-w{from{color:#fff}}
+/* у того, хто підказує, хвилі немає: відкриті плитки, що стихли в грі (has-key), світлішають разом з нею */
+[data-phase="over"] .has-key .tile:is(.is-a,.is-b,.is-n)::after{transition:background-color var(--d-slow) var(--ease-out)}
 @keyframes cn-wave{from{background-color:var(--cn-cl);outline-color:transparent}}
 @keyframes cn-wave-e{from{background-color:var(--cn-cl-e)}}
 
-.res__t.is-a,.res__t.is-b{color:var(--tc)}
 /* аркуш підсумків спільний (styles/results.css); тут лише вирішальний хід Кодових імен */
+/* змонтований до свого часу (Game.tsx Early): стоїть на місці, але не видний */
+.cn-res{display:contents}
+.cn-res.is-pre{visibility:hidden}
 /* вирішальний хід: підказка → плитка в кольорі ключа → хто відкрив; серія вогником на картці переможця */
-.res__move{container-type:inline-size;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 12px;margin-top:-4px}
-.res__clue{--on:var(--cn-cream);display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 6px;border-radius:12px;background:var(--cn-cream);color:var(--ink);
+.cn-fin{container-type:inline-size;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 12px;margin-top:-4px}
+.cn-fin__clue{--on:var(--cn-cream);display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 6px;border-radius:12px;background:var(--cn-cream);color:var(--ink);
   border-bottom:3px solid var(--cn-cream-e);box-shadow:inset 0 1px 0 #fff,var(--sh-vol);font:700 15px/1 var(--font-body);letter-spacing:.04em;white-space:nowrap}
-.res__clue{max-width:100%;min-width:0}
-.res__clue .av{--size:26px;flex:none}
+.cn-fin__clue{max-width:100%;min-width:0}
+.cn-fin__clue .av{--size:26px;flex:none}
 /* підказка до 24 літер (межа поля): кегль від ширини рядка й довжини слова (--len), не більше 15 px; еліпсис лише як запобіжник */
-.res__cw{min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em;font-size:clamp(10px,calc((100cqi - 82px) / (var(--len) * .76)),15px)}
-@container (max-width:280px){.res__clue{gap:5px;padding-inline:5px}}   /* запас на цілі пікселі гліфів (Linux) */
-.res__clue b{flex:none;min-width:26px;height:26px;padding:0 5px;border-radius:7px;display:inline-grid;place-items:center;background:var(--ink);color:var(--cn-cream);
+.cn-fin__w{min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em;font-size:clamp(10px,calc((100cqi - 82px) / (var(--len) * .76)),15px)}
+@container (max-width:280px){.cn-fin__clue{gap:5px;padding-inline:5px}}   /* запас на цілі пікселі гліфів (Linux) */
+.cn-fin__clue b{flex:none;min-width:26px;height:26px;padding:0 5px;border-radius:7px;display:inline-grid;place-items:center;background:var(--ink);color:var(--cn-cream);
   font:600 14px/1 var(--font-display);letter-spacing:0}
-.res__arr{--s:18px;color:var(--t3);transform:scaleX(-1)}
-.res__card{display:block;perspective:600px}
-.res__flip{display:grid;transform-style:preserve-3d;transform:rotateY(180deg)}
+.cn-fin__arr{--s:18px;color:var(--t3);transform:scaleX(-1)}
+.cn-fin__card{display:block;perspective:600px}
+.cn-fin__flip{display:grid;transform-style:preserve-3d;transform:rotateY(180deg)}
 /* плитка мовою дошки: закрита темно-синя з гранню, на звороті відкрита в кольорі масті */
-.res__face{grid-area:1/1;height:44px;padding:0 16px;border-radius:11px;display:grid;place-items:center;white-space:nowrap;backface-visibility:hidden;
+.cn-fin__face{grid-area:1/1;height:44px;padding:0 16px;border-radius:11px;display:grid;place-items:center;white-space:nowrap;backface-visibility:hidden;
   font:600 15px/1 var(--font-display);letter-spacing:.02em;color:#fff;background:var(--cn-cl);border-bottom:4px solid var(--cn-cl-e);box-shadow:inset 0 1px 0 rgb(255 255 255/.14),var(--sh-vol)}
-.res__key{transform:rotateY(180deg);border-bottom-width:0;box-shadow:var(--sh-vol)}
-.res__key.is-a{background:var(--cn-op-a);color:var(--cn-op-a-t)}
-.res__key.is-b{background:var(--cn-op-b);color:var(--cn-op-b-t)}
-.res__key.is-n{background:var(--cn-op-n);color:var(--cn-op-n-t)}
-.res__key.is-x{background:var(--cn-black);color:var(--t1);outline:2px solid rgb(243 241 236/.9);outline-offset:-2px}
-.res__by{display:inline-flex;align-items:center;gap:8px;min-width:0;font:600 15px/1 var(--font-body)}
-.res__by .av{--size:30px}
-.res__byn{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.res.is-live .res__flip{animation:res-flip .7s var(--ease-out) calc(var(--res-at,0ms) + 200ms) backwards}
-.res.is-live .res__by{animation:res-pop .45s var(--ease-out) calc(var(--res-at,0ms) + 600ms) backwards}
+.cn-fin__key{transform:rotateY(180deg);border-bottom-width:0;box-shadow:var(--sh-vol)}
+.cn-fin__key.is-a{background:var(--cn-op-a);color:var(--cn-op-a-t)}
+.cn-fin__key.is-b{background:var(--cn-op-b);color:var(--cn-op-b-t)}
+.cn-fin__key.is-n{background:var(--cn-op-n);color:var(--cn-op-n-t)}
+.cn-fin__key.is-x{background:var(--cn-black);color:var(--t1);outline:2px solid rgb(243 241 236/.9);outline-offset:-2px}
+.cn-fin__by{display:inline-flex;align-items:center;gap:8px;min-width:0;font:600 15px/1 var(--font-body)}
+.cn-fin__by .av{--size:30px}
+.cn-fin__n{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res.is-live .cn-fin__flip{animation:res-flip .7s var(--ease-out) calc(var(--res-at,0ms) + 200ms) backwards}
+.res.is-live .cn-fin__by{animation:res-pop .45s var(--ease-out) calc(var(--res-at,0ms) + 600ms) backwards}
 @keyframes res-flip{from{transform:rotateY(0)}}
 @keyframes res-pop{from{opacity:0;transform:scale(.6)}}
 @media (max-width:767px){
-  .res__move{gap:8px 10px;margin-top:0}
-  .res__face{height:40px;padding:0 12px}
-}
-/* десктоп: підсумки смугою під дошкою, ключ видно весь, підказки в рейках клацаються. Останній хід лишається в історії, решта гравців у рейках */
-@media (min-width:1024px){
-  .app[data-game="codenames"].is-over{padding-bottom:176px}
-  .app[data-game="codenames"] .res{bottom:20px;width:min(1360px,calc(100% - 2 * var(--page-pad)));max-height:none;border-radius:var(--r-4);border-bottom-width:1px}
-  .app[data-game="codenames"] .res:not(.is-folded) .res__handle{display:none}
-  .app[data-game="codenames"] .res__in{flex-direction:row;align-items:center;min-height:104px;padding:0 20px 0 24px}
-  .app[data-game="codenames"] .res__body{flex:1 1 0;min-width:0;flex-direction:row;align-items:center;gap:28px;padding:12px 0;overflow:visible}
-  .app[data-game="codenames"] .res__top{flex:none;align-items:flex-start;text-align:left;gap:6px}
-  .app[data-game="codenames"] .res__t{font-size:26px}
-  .app[data-game="codenames"] .res__s{font-size:13px}
-  .app[data-game="codenames"] :is(.res__move,.res__rest){display:none}
-  .app[data-game="codenames"] .res__win{flex:1 1 0;min-width:0;justify-content:flex-start;gap:10px}
-  .app[data-game="codenames"] .res__win li{width:auto;flex-direction:row;gap:10px;padding:8px 14px 8px 8px}
-  .app[data-game="codenames"] .res__win .av{--size:36px}
-  .app[data-game="codenames"] :is(.res__n,.res__w){margin:0}
-  .app[data-game="codenames"] .res__n{max-width:120px}
-  .app[data-game="codenames"] .res__foot{border:0;padding:12px 0 12px 20px}
-  .app[data-game="codenames"] .res__cta{padding:0}
-  .app[data-game="codenames"] .res__next{margin-bottom:8px}
-  .app[data-game="codenames"] .res__game{height:42px}
-  .app[data-game="codenames"] .res__game:is(:active,[aria-pressed="true"]){height:39px}
-  .app[data-game="codenames"] .res__cta .btn--primary{min-width:0}
-  .app[data-game="codenames"] .res__socks{--w:104px;gap:0}
-  .app[data-game="codenames"] .res__sock+.res__sock{margin-left:min(4px,(var(--w) - var(--n)*22px)/(var(--n) - 1))}
-  /* троє й більше переможців: нижчі картки у два ряди, смуга не росте */
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)){gap:8px}
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)) li{--pe:3px;gap:8px;padding:4px 10px 4px 6px;border-radius:12px}
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)) .av{--size:28px}
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)) .av-wrap{--bs:13px}
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)) .res__n{max-width:76px}
-  .app[data-game="codenames"] .res__win:has(li:nth-child(3)) .delta{display:none}
-}
-/* низьке вікно: смуга тонша, плитки дошки лишаються такими, щоб знак ключа не лягав на слово */
-@media (min-width:1024px) and (max-height:820px){
-  .app[data-game="codenames"].is-over{padding-bottom:136px}
-  .app[data-game="codenames"] .res{bottom:12px}
-  .app[data-game="codenames"] .res__foot{padding-block:10px 8px}
-  .app[data-game="codenames"] .res__next{margin-bottom:5px}
-  .app[data-game="codenames"] .res__game{height:36px}
-  .app[data-game="codenames"] .res__game:is(:active,[aria-pressed="true"]){height:33px}
-}
-/* вужче за 1280 смузі бракує місця: ніки переможців лишаються скрінрідеру, склад видно в рядку команд */
-@media (min-width:1024px) and (max-width:1279px){
-  .app[data-game="codenames"] .res__body{gap:20px}
-  .app[data-game="codenames"] .res__win .res__n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .app[data-game="codenames"] .res__win .delta{display:none}
-  .app[data-game="codenames"] .res__socks{--w:64px}
-  .app[data-game="codenames"] .res__win{gap:8px}
-  .app[data-game="codenames"] .res__win li:nth-child(n){--pe:3px;gap:4px;padding:4px 8px 4px 4px;border-radius:12px}
-  .app[data-game="codenames"] .res__win li .av{--size:28px}
-  .app[data-game="codenames"] .res__win li .av-wrap{--bs:13px}
+  .cn-fin{gap:8px 10px;margin-top:0}
+  .cn-fin__face{height:40px;padding:0 12px}
 }
 
 
@@ -773,14 +787,14 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .marks{gap:2px;top:2px;right:2px}
   .marks .av{--size:11px}
   .marks__more{font-size:9px}
-  .cn-bar{height:52px;gap:8px}
+  .cn-bar{--g:8px;height:52px}
   .cn-bar .btn{--h:44px;padding:0 12px}
   .clue{gap:8px}
   .clue__from .av{--size:32px}
   .clue.has-word .clue__from{display:none}   /* хто підказує, видно оком у рейці; доку лишається слово, число й спроби */
   .cn-bar .btn--primary,.cn-bar .btn--secondary{font-size:15px}
-  .clue__word{font-size:clamp(13px,calc((100cqi - 110px) / var(--len,4) / .9),28px)}
-  .clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 280px) / var(--len,4) / .9),28px)}
+  .clue__word{font-size:clamp(13px,calc((100cqi - 110px - var(--rw,0px)) / var(--len,4) / .9),28px)}
+  .clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 280px - var(--rw,0px)) / var(--len,4) / .9),28px)}
   /* капітан: цифри вужчі, «Надіслати» значком (назва кнопки лишається для читачів), полю підказки місце для слова */
   .cmp__num{gap:3px}
   .cmp__num button,.cmp__num button.is-on{width:30px;height:40px;border-radius:9px}
@@ -788,5 +802,37 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .cmp__word{height:44px;padding:0 10px;margin-left:0}
   .cn-bar.is-cmp .btn--primary.is-send{font-size:0;gap:0;width:48px;padding:0;justify-content:center}
   .clue__n{width:32px;height:32px;font-size:17px}
+}
+/* ---------- високе й широке вікно: рахунок плакатом, слова, підказка й склад ростуть разом зі столом ---------- */
+@media (min-width:1280px){.cn-board{--tile-cap:clamp(18px,2.45cqi,34px)}}   /* cqi рахує плитка: ширина дошки */
+@media (min-width:1280px) and (min-height:860px){.cn .score__n{font-size:var(--sn,92px)}}
+@media (min-width:1600px) and (min-height:900px){
+  .cn{--sn:clamp(120px,8vw,160px)}
+  .turn{height:48px;top:24px;padding:0 22px;font-size:19px}
+  .cn .team__name{font-size:20px}
+  .cn .score__n{border-radius:28px}
+  .cn .score__n small{font-size:20px}
+  .cn .roster{gap:12px}
+  .cn .roster li{height:calc(68px + var(--pe));border-radius:20px}
+  .cn .roster .av{--size:52px}
+  .cn .roster__n{font-size:20px}
+  .history__c{font-size:16px}
+  .w{font-size:15px}
+  .table{--tb:92px}
+  .tile{--ms:16px;--mi:15px;--pi:11px}
+  .marks .av{--size:34px}
+  .tile__pin{width:26px;height:26px}.tile__pin .i{--s:16px}
+  .clue{gap:16px;border-radius:22px}
+  .clue__from,.clue:not(.has-word,.is-cmp) .clue__from{font-size:22px}
+  .clue__from small{font-size:16px}
+  .clue__from .av{--size:56px}
+  .clue__word{font-size:clamp(13px,calc((100cqi - 300px - var(--rw,0px)) / var(--len,4) / .9),52px)}
+  .clue__n{width:56px;height:56px;border-radius:14px;font-size:29px}
+  .tries{font-size:19px}
+  .cmp__word{font-size:46px}
+  .cmp__word::placeholder{font-size:24px}
+  .cmp__num{gap:6px}
+  .cmp__num button{width:50px;height:54px;border-radius:13px;font-size:23px}
+  .cn-bar .btn{--h:72px;border-radius:20px;font-size:21px;padding-inline:28px}
 }
 @media (min-width:568px) and (max-width:1023px) and (max-height:500px){.turn{top:12px;height:36px}}   /* боком: пігулка ходу в рядку шапки, не на дошці */

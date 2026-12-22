@@ -136,15 +136,15 @@ async function room(browser: Browser, names: [string, number][], base: string): 
     await g.page.getByRole('button', { name: 'Увійти' }).click();
     await expect(g.page.locator('main.dc-lobby')).toBeVisible();
   }
-  for (const p of all) await expect(p.page.locator('.dc-places > li:not(.is-free)')).toHaveCount(all.length);
+  for (const p of all) await expect(p.page.locator('.seat.pp')).toHaveCount(all.length);
   return all;
 }
 
-/** Сторінка, на якій зараз хід (за статусом у смузі). */
+/** Сторінка, на якій зараз хід (за рядком стану). */
 async function turnOf(all: P[], text: RegExp): Promise<P> {
   let found: P | undefined;
   await expect.poll(async () => {
-    for (const p of all) if (await p.page.locator('.dc-strip__s').filter({ hasText: text }).count()) { found = p; return true; }
+    for (const p of all) if (await p.page.locator('.dc-say').filter({ hasText: text }).count()) { found = p; return true; }
     return false;
   }).toBe(true);
   return found!;
@@ -152,7 +152,7 @@ async function turnOf(all: P[], text: RegExp): Promise<P> {
 
 /** Утримати конверт і прочитати картку всередині: слово й роль. */
 async function peek(p: P, shotName?: string): Promise<[string, string]> {
-  const b = p.page.locator('.dc-env__btn');
+  const b = p.page.locator('main .dc-env__btn');
   await b.scrollIntoViewIfNeeded();
   const box = (await b.boundingBox())!;
   await p.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -170,9 +170,13 @@ const WORDS = ['Маяк', 'Туман', 'Відлуння', 'Пором', 'Ка
 /** Один раунд: слово, коло за колом, обговорення, таємне голосування, вердикт. Повертає ведучого й змовника. */
 async function round(all: P[], ri: number, shots: boolean) {
   const word = WORDS[ri % WORDS.length];
-  const ap = await turnOf(all, /^Твій хід: слово/);
-  // поки новий ведучий думає, на місці конверта лежить слово минулого раунду (вердикт), тож закритий конверт лише в першому
-  if (ri === 0) for (const p of all) if (p !== ap) await expect(p.page.locator('.dc-env__t')).toHaveText('Ведучий думає');
+  const ap = await turnOf(all, /Твій хід: слово/);
+  // поки ведучий думає, на його плиті лежить по конверту кожному, крім нього; однакові в усіх (хто змовник, ще ніхто не знає)
+  if (ri === 0) for (const p of all) {
+    await expect(p.page.locator('.dc-lets .dc-let')).toHaveCount(all.length - 1);
+    const looks = await p.page.locator('.dc-lets .dc-let').evaluateAll((els) => els.map((e) => [e.className, e.childElementCount, (e as HTMLElement).offsetWidth, (e as HTMLElement).offsetHeight, getComputedStyle(e).backgroundColor].join('|')));
+    expect(new Set(looks).size, `${p.name}: конверти однакові`).toBe(1);
+  }
   // ведучий: картка з руки, слово, «Роздати конверти»
   await ap.page.locator('.dc-hand button.dc-hand__pick').first().click();
   await ap.page.locator('.dc-compose__f').fill(word);
@@ -186,8 +190,13 @@ async function round(all: P[], ri: number, shots: boolean) {
   expect(roles.filter((r) => r === 'ap')).toHaveLength(1);
   expect(roles.filter((r) => r === 'conspirator')).toHaveLength(1);
   const sx = all[roles.indexOf('conspirator')];
-  const envs = await Promise.all(all.map(async (p) => [await p.page.locator('.dc-env__btn').innerText(), JSON.stringify(await p.page.locator('.dc-env__btn').boundingBox().then((b) => [b!.width, b!.height]))]));
-  expect(new Set(envs.map((e) => e.join('|'))).size, 'конверт однаковий у всіх ролей').toBe(1);
+  // розмір залежить лише від вікна: порівнюємо сторінки в однаковому
+  const envs = await Promise.all(all.map((p) => p.page.locator('main .dc-env').evaluate((e) => {
+    const b = e.querySelector<HTMLElement>('.dc-env__btn')!, st = getComputedStyle(b);
+    return [e.className, e.querySelectorAll('*').length, b.innerText, st.backgroundColor, st.color, innerWidth > 1023 ? 'пк' : `${b.offsetWidth}×${b.offsetHeight}`].join('|');
+  })));
+  expect(new Set(envs.filter((_, i) => all[i].page.viewportSize()!.width < 768)).size, 'телефони: конверт однаковий у всіх ролей').toBe(1);
+  expect(new Set(envs.filter((_, i) => all[i].page.viewportSize()!.width >= 768)).size, 'десктоп: конверт однаковий у всіх ролей').toBe(1);
   for (const [i, p] of all.entries()) {
     const has = (await html(p)).includes(word.toLocaleLowerCase('uk'));
     if (roles[i] === 'conspirator') expect(has, `${p.name}: змовник не має слова в DOM`).toBe(false);
@@ -211,8 +220,9 @@ async function round(all: P[], ri: number, shots: boolean) {
     if (shots && n === 2) await shot(p, 'play-pick');
     if (shots && p.page.viewportSize()!.width < 768) await view(p, `turn-${n}`);
     await p.page.getByRole('button', { name: 'Зіграти' }).click();
-    await expect(p.page.locator('.dc-strip__s')).not.toHaveText(/^Твій хід$/);
-    await expect(p.page.locator('.dc-hand .dc-card')).toHaveCount(before);
+    await expect(p.page.locator('.dc-say')).not.toHaveText(/^Твій хід$/);
+    // остання картка кола відкриває обговорення, а там руки немає
+    if ((await phase(p)) === 'play') await expect(p.page.locator('.dc-hand .dc-card')).toHaveCount(before);
     n++;
     if (n === 3) {
       for (const [i, q] of all.entries()) {
@@ -226,12 +236,12 @@ async function round(all: P[], ri: number, shots: boolean) {
   }
   expect(n).toBe(2 * (all.length - 1) + 1);
   for (const p of all) await expect.poll(() => phase(p)).toBe('discuss');
-  // телефон: з руки вже нічого не зіграти, тож в обговоренні її немає
-  for (const p of all) await expect(p.page.locator('.dc-hand')).toBeVisible({ visible: p.page.viewportSize()!.width >= 768 });
+  // виставка: з руки вже нічого не зіграти, тож в обговоренні її немає ніде, столу дістається вся висота
+  for (const p of all) await expect(p.page.locator('.dc-hand')).toHaveCount(0);
   await fits(all, 'обговорення', ri === 0 ? [[1280, 720], [1920, 1080], [1024, 768], [1440, 900]] : []);
   // обговорення: слово відкрите всім, усі картки лицем
   for (const p of all) {
-    await expect(p.page.locator('.dc-word__w')).toHaveText(word.toLocaleUpperCase('uk'));
+    await expect(p.page.locator('.dc-word')).toContainText(word.toLocaleUpperCase('uk'));
     await expect(p.page.locator('.dc-dossier .dc-card.is-back')).toHaveCount(0);
   }
   if (shots) await shotsOf(all, 'discuss');
@@ -247,7 +257,7 @@ async function round(all: P[], ri: number, shots: boolean) {
     if (k === 0) {
       // в обраному досьє тап по картці відкриває її на весь екран і не міняє, кого звинувачуєш
       const accuse = await v.page.getByRole('button', { name: /^Звинуватити: / }).innerText();
-      await v.page.locator('.dc-dos.is-chosen button.dc-card').first().click();
+      await v.page.locator('.dc-dos.is-chosen .dc-card__open').first().click();
       await expect(v.page.locator('dialog.dc-zoom')).toBeVisible();
       await v.page.keyboard.press('Escape');
       await expect(v.page.locator('dialog.dc-zoom')).toHaveCount(0);
@@ -257,18 +267,18 @@ async function round(all: P[], ri: number, shots: boolean) {
     await v.page.getByRole('button', { name: /^Звинуватити: / }).click();
     if (k === voters.length - 1) break;   // останній голос одразу дає вердикт
     await expect(v.page.getByRole('button', { name: /^Твій голос: / })).toBeVisible();
-    for (const q of all) expect(await q.page.locator('.dc-token').count(), `${q.name}: голоси приховані`).toBeLessThanOrEqual(1);
+    for (const q of all) expect(await q.page.locator('.dc-dos__tokens .av').count(), `${q.name}: голоси приховані`).toBeLessThanOrEqual(1);
   }
   // вердикт: штамп на змовнику в усіх, слово видно, нові очки
   for (const p of all) {
     await expect.poll(() => phase(p)).toMatch(/^(word|over)$/);
-    if ((await phase(p)) === 'word') await expect(p.page.locator('.dc-dos.is-x .dc-stamp')).toHaveText('У змові');
+    if ((await phase(p)) === 'word') await expect(p.page.locator('.dc-v .dc-stamp')).toHaveText('У змові');
   }
   // вхід штампа й дельт (зі scale) не розсуває телефон: анімацію знову з першого кадру й міряємо
   for (const p of all) {
     if (p.page.viewportSize()!.width >= 768 || (await phase(p)) !== 'word') continue;
     const w = await p.page.evaluate(() => {
-      const els = [...document.querySelectorAll<HTMLElement>('.is-verdict .dc-stamp, .is-verdict .dc-delta, .dc-token')];
+      const els = [...document.querySelectorAll<HTMLElement>('.dc-v .dc-stamp, .dc-v .dc-delta')];
       for (const e of els) e.style.animation = 'none';
       void document.body.offsetWidth;
       for (const e of els) e.style.animation = '';
@@ -301,8 +311,8 @@ test('Змовник: коротка партія на 5 до підсумків
     await lina.page.locator('.dc-dock').getByRole('button', { name: 'Дивитися' }).click();
     await expect(lina.page.getByRole('button', { name: /Сісти/ })).toHaveCount(1);
     await expect(lina.page.locator('.dc-dock').getByRole('button', { name: 'Дивитися' })).toHaveCount(0);
-    await lina.page.locator('button.dc-place--free').click();
-    for (const p of all) await expect(p.page.locator('.dc-places > li:not(.is-free)')).toHaveCount(5);
+    await lina.page.locator('button.seat--free').click();
+    for (const p of all) await expect(p.page.locator('.seat.pp')).toHaveCount(5);
     await host.page.getByRole('radio', { name: 'Коротка' }).click();
     for (const p of all) await expect(p.page.locator('.dc-len__n')).toHaveText('5 раундів');
     await shot(host, 'lobby-host');
@@ -318,7 +328,7 @@ test('Змовник: коротка партія на 5 до підсумків
       await round(all, ri, ri === 0);
       if (ri === 0) {
         // перегляд картки на весь екран тапом
-        const card = olia.page.locator('.dc-dossier button.dc-card, .dc-plate button.dc-card').first();
+        const card = olia.page.locator('.dc-v .dc-card__open, .dc-dossier .dc-card__open').first();
         await card.click();
         await expect(olia.page.locator('dialog.dc-zoom')).toBeVisible();
         await shot(olia, 'zoom', [[390, 844]]);
@@ -351,7 +361,7 @@ test('Змовник: 8 гравців, на 375 без горизонтальн
     expect(await noSideScroll(all[0])).toBe(true);
     await all[0].page.getByRole('button', { name: 'Почати' }).click();
     await watch(all);
-    const ap = await turnOf(all, /^Твій хід: слово/);
+    const ap = await turnOf(all, /Твій хід: слово/);
     await ap.page.locator('.dc-hand button.dc-hand__pick').first().click();
     await ap.page.locator('.dc-compose__f').fill('Маяк');
     await ap.page.getByRole('button', { name: 'Роздати конверти' }).click();
@@ -359,7 +369,7 @@ test('Змовник: 8 гравців, на 375 без горизонтальн
       const p = await turnOf(all, /^Твій хід$/);
       await p.page.locator('.dc-hand button.dc-hand__pick').first().click();
       await p.page.getByRole('button', { name: 'Зіграти' }).click();
-      await expect(p.page.locator('.dc-strip__s')).not.toHaveText(/^Твій хід$/);
+      await expect(p.page.locator('.dc-say')).not.toHaveText(/^Твій хід$/);
     }
     for (const p of all) expect(await noSideScroll(p), `${p.name}: без горизонтального скролу`).toBe(true);
     await fits(all, '8 гравців', [[1024, 768], [1280, 720]]);

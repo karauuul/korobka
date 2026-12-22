@@ -1,6 +1,6 @@
 // Дрібні спільні шматки кімнати: аватар, корона, арт ігор, медіазапит, «Запросити».
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type RefObject, type SyntheticEvent } from 'react';
-import type { GameId } from '../games/meta.ts';
+import { GAMES, type GameId } from '../games/meta.ts';
 import { isMuted, onMuted, setMuted } from '../shared/audio.ts';
 import { EIN, still } from '../shared/motion.ts';
 import type { Avatar } from '../shared/avatar.ts';
@@ -8,22 +8,35 @@ import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { nickParts } from '../shared/text.ts';
 import type { GameStatus } from './game-props.ts';
-import { MaskFan } from '../games/masks/svg.tsx';
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
 
 /** Меню гравця (в того, хто керує) не на собі; на власнику лише в самого власника: заступник його не прибирає (spec 2.8). */
 export const menuable = (room: RoomView, me: UserId, id: UserId) => id !== me && (room.ownerId === me || id !== room.ownerId);
 
-/** Ім’я переходу між екранами (shared/vt.ts) для єдиного на екрані аватара людини: діє лише під html.is-vt (room.css).
- *  data-who: той самий єдиний аватар як якір реакцій і бульбашок чату над столом (Chat.tsx). */
-export const vtAv = (id: UserId) => ({ 'data-vt': '', 'data-who': id, style: { '--vt': `av-${id}` } as CSSProperties });
+/** Якір людини: на її єдину видиму фішку екрана гри, звідси реакції, бульбашки, статуси й наліпки (Chat.tsx, Throw.tsx). Імені
+ *  переходу не дає: два однакові імені обірвали б перехід. Кілька id: фішка «+N», за якою вони сховані. */
+export const who = (...ids: UserId[]) => ({ 'data-who': ids.join(' ') });
+/** Де зараз фішка людини: на екрані й не під панеллю чи аркушем. Аркуш підсумків має власні фішки, і поки він розгорнутий, вони перші;
+ *  згорнутий стоїть за краєм вікна, тоді це фішка столу. under: байдуже, що її закрито. */
+export function whoEl(id: UserId, under = false): HTMLElement | null {
+  const all = [...document.querySelectorAll<HTMLElement>(`[data-who~="${CSS.escape(id)}"]`)];
+  if (all.length > 1) all.sort((a, b) => +!!b.closest('.res') - +!!a.closest('.res'));
+  return all.find((el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false;
+    const over = under ? null : document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.chat, dialog');
+    return !over || over.contains(el);
+  }) ?? null;
+}
+/** Ім’я переходу між екранами (shared/vt.ts) для єдиного на екрані аватара людини: діє лише під html.is-vt (room.css). Він же її якір. */
+export const vtAv = (id: UserId) => ({ 'data-vt': '', ...who(id), style: { '--vt': `av-${id}` } as CSSProperties });
 
 /** Аватар з system.md «Аватар»: суцільний візерунок = без data-pat. vt: id людини, чий це єдиний аватар на екрані. */
-export function Av({ a, me, className, style, vt }: { a: Avatar; me?: boolean; className?: string; style?: CSSProperties; vt?: UserId }) {
+export function Av({ a, me, className, style, vt, ...at }: { a: Avatar; me?: boolean; className?: string; style?: CSSProperties; vt?: UserId; 'data-who'?: UserId }) {
   const v = vt ? vtAv(vt) : undefined;
   return <span className={cls('av', me && 'is-me', className)} data-c={a.c} data-shape={a.s} data-pat={a.p === 'solid' ? undefined : a.p}
-    data-vt={v?.['data-vt']} data-who={v?.['data-who']} style={v ? { ...style, ...v.style } : style} />;
+    data-vt={v?.['data-vt']} data-who={v?.['data-who'] ?? at['data-who']} style={v ? { ...style, ...v.style } : style} />;
 }
 
 /** Аватар з короною того, хто керує. */
@@ -33,10 +46,10 @@ export function Nick({ name }: { name: string }) {
   return b ? <span className="nk"><span>{a}</span><span>{b}</span></span> : <>{name}</>;
 }
 
-export function Who({ a, host, me, name }: { a: Avatar; host: boolean; me?: boolean; name: string }) {
+export function Who({ a, host, me, name, ...at }: { a: Avatar; host: boolean; me?: boolean; name: string; vt?: UserId; 'data-who'?: UserId }) {
   return (
     <span className="av-wrap">
-      <Av a={a} me={me} />
+      <Av a={a} me={me} {...at} />
       {host && <span className="host" role="img" aria-label={S.hostTitle(name)} title={S.hostTitle(name)}><i className="i i-crown" /></span>}
     </span>
   );
@@ -44,27 +57,19 @@ export function Who({ a, host, me, name }: { a: Avatar; host: boolean; me?: bool
 
 // арт гри в тонах ключа (agent/design/v6 ART_KEY): це не справжній ключ, гру ще не роздано
 const TILES = [...'.b...a..b...k.a.ab...a..b'].map((c) => (c === '.' ? '' : c));
-const board = (hop?: { id: UserId; k: number; c: number }) => <div className="art__vt"><div className="board">{TILES.map((t, i) => (hop?.k === i
-  ? <i key={`${i}-${hop.id}`} className="hop" data-c={hop.c} />
-  : <i key={i} className={t || undefined} />))}</div></div>;
-/** Арт гри лише CSS (agent/design/v6): поле, що лежить, або віяло карт.
- *  hop: порожня плитка k підскакує кольором фішки того, хто щойно прийшов; новий id дає новий key, тож рух повторюється.
- *  Дошка в рамці `.art__vt` без 3D: під переходом між екранами летить рамка (ім’я на самій дошці сплющило б її). */
-export function Art({ game, className, hop }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
-  if (game === 'masks') return <MaskFan className={className} />;
-  if (game === 'whoami') return <div className={cls(className, 'art-wh')} aria-hidden="true"><div className="whfan"><i /><i /><i /></div></div>;
-  return game === 'codenames'
-    ? <div className={cls(className, 'art-cn')} aria-hidden="true">{board(hop)}</div>
-    : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;
-}
+const board = () => <div className="art__vt"><div className="board">{TILES.map((t, i) => <i key={i} className={t || undefined} />)}</div></div>;
+/** Обкладинка гри: той самий стос карток, що на плитках головної, картинкою (scripts/covers.py). */
+export const Cover = ({ game }: { game: GameId }) => <i className="cov" data-g={game} aria-hidden="true" />;
+/** Кольори плити гри: лице й грань. */
+export const paint = (game: GameId) => ({ '--f': GAMES[game].paint.face, '--g': GAMES[game].paint.edge }) as CSSProperties;
 
 /** Плитка гри з реєстру без екрана: приглушена, з чипом «скоро», без дії (system.md «Плитка гри в перемикачі»).
  *  button: у перемикачі того, хто керує, вимкнена кнопка (без фокуса, скрінрідер чує «недоступно»); деінде просто плитка.
  *  Кома для скрінрідера: інакше назва склеюється в «45 хвскоро». */
 export function SoonTile({ game, button }: { game: GameId; button?: boolean }) {
-  const inner = <><Art game={game} /><span className="switch__l"><b>{S.title(game)}</b><span>{S.gameMeta(game)}</span></span>
+  const inner = <><Cover game={game} /><span className="switch__l"><b>{S.title(game)}</b><span>{S.gameMeta(game)}</span></span>
     <span className="sr-only">, </span><span className="switch__soon">{S.soon}</span></>;
-  return button ? <button type="button" className="switch is-soon" disabled>{inner}</button> : <div className="switch is-soon">{inner}</div>;
+  return button ? <button type="button" className="switch is-soon" style={paint(game)} disabled>{inner}</button> : <div className="switch is-soon" style={paint(game)}>{inner}</div>;
 }
 
 const SEATS = [0, 2, 10, 4, 1, 9, 5, 11, 3, 8, 6];

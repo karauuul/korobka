@@ -78,7 +78,7 @@ export type ClientMsg =
   | { t: 'room.kick' | 'room.crown'; id: string; user: UserId }   // той, хто керує
   | { t: 'room.leave'; id: string }
   | { t: 'chat.say'; id: string; text: string }     // будь-який учасник, і глядач; ack без rev++ і без знімка
-  | { t: 'chat.react'; id: string; e: number }      // індекс у REACTIONS (shared/chat.ts)
+  | { t: 'chat.react'; id: string; e: number; to?: UserId }   // індекс у REACTIONS (shared/chat.ts); to: у кого кинуто
   | { t: 'chat.status'; id: string; s: Status | null }   // читаю правила, пишу; null: нічого
   | { t: 'room.want'; id: string; on: boolean; game?: GameId }   // гість у підсумках: «Ще раз» або інша гра (голос, вирішує той, хто керує)
   | { t: 'hb' };
@@ -101,7 +101,7 @@ export type ServerMsg =
   // чат і реакції поза RoomView: без rev і без знімка. history одразу після welcome кожного сокета замінює список
   | { t: 'chat.history'; lines: ChatLine[] }
   | { t: 'chat'; line: ChatLine }
-  | { t: 'react'; by: UserId; e: number }
+  | { t: 'react'; by: UserId; e: number; to?: UserId }
   // статуси біля фішок: all одразу після welcome (заміна), далі по одному; null знімає
   | { t: 'status.all'; all: [UserId, Status][] }
   | { t: 'status'; by: UserId; s: Status | null }

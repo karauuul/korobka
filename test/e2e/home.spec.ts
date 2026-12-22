@@ -25,6 +25,14 @@ const inside = async (a: Locator, b: Locator) => {
 const tab = (browserName: string) => (browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
 const noSideScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
+test('головна, сам: знак видно цілим на своїй плиті, а не чорною плямою, зрізаною краєм', async ({ browser }) => {
+  const p = await open(browser, 1440);
+  for (const [width, height] of [[1024, 768], [1440, 900], [2000, 990]]) {
+    await p.setViewportSize({ width, height });
+    await expect.poll(() => inside(p.locator('#people .ps-g svg').first(), p.locator('#people .ps').first()), `${width}`).toBe(true);
+  }
+});
+
 test('головна посеред гри: без дошки, чату й опитувань, повтор невдалого boot, за стіл лише з наступним стартом', async ({ browser }) => {
   const w = await world();
   try {
@@ -76,11 +84,11 @@ for (const w of [1440, 390] as const) {
     await expect(det.locator('.tag')).toHaveCount(0);
     expect(await noSideScroll(p)).toBe(true);
     if (w === 390) {
-      // телефон, сам: справжнє поле ніка (палець 44 px, кегль від 16, щоб iOS не наближав), третя гра вже ціла на екрані
+      // телефон, сам: справжнє поле ніка (палець 44 px, кегль від 16, щоб iOS не наближав), усі чотири гри цілі на екрані
       const nick = p.locator('#nick');
       expect((await nick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await nick.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
-      const g = (await p.locator('.gs').nth(2).boundingBox())!;
+      const g = (await p.locator('.gs').nth(3).boundingBox())!;
       expect(g.y + g.height).toBeLessThanOrEqual(844);
     }
     await det.locator('.gs-open').click();
@@ -94,11 +102,9 @@ for (const w of [1440, 390] as const) {
     }
     // Бал масок: три маски лягають і міняються під столом, коли віконце видно; тап відкриває всі, рівно одна шукана
     await det.locator('.gall').click();
-    // поки блок ще перемикається (120 мс), тап ігнорується: повторюємо, доки плита не відкрилась
-    await expect(async () => {
-      await p.locator('.gs[data-g="masks"] .gs-open').click();
-      await expect(vis).toHaveCount(1, { timeout: 600 });
-    }).toPass();
+    // плита ще складається, а тап по іншій уже відкриває її: рух нікого не тримає
+    await p.locator('.gs[data-g="masks"] .gs-open').click();
+    await expect(vis).toHaveCount(1);
     await expect(vis.locator('.gs-n')).toHaveText('Бал масок');
     const mk = p.locator('.gs[data-g="masks"]');
     await mk.locator('.well').scrollIntoViewIfNeeded();

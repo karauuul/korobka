@@ -133,7 +133,8 @@ export default defineConfig({
   },
   build: {
     // лого йде в CSS data-URI: шапка малюється з першим кадром, без окремого запиту й миготіння
-    assetsInlineLimit: (file) => (/src\/assets\/logo(-mark)?\.svg$/.test(file) ? true : undefined),
+    // обкладинки ні: вони окремими файлами, щоб не важчали стилі кімнати
+    assetsInlineLimit: (file) => (/src\/assets\/logo(-mark)?\.svg$/.test(file) ? true : /src\/assets\/cover-/.test(file) ? false : undefined),
     rolldownOptions: {
       input: ['index.html', 'room.html'],
       output: {
@@ -143,7 +144,7 @@ export default defineConfig({
           groups: [
             {
               name: 'shared',
-              test: /(\/src\/(shared\/(avatar|audio|glyph|hidden|keys|me|motion|fly|text|rules\.ts|strings\/)|games\/meta\.ts)|vite\/(preload-helper|modulepreload-polyfill))/,
+              test: /(\/src\/(shared\/(avatar|audio|glyph|hidden|keys|me|motion|press|fly|text|rules\.ts|strings\/)|games\/meta\.ts)|vite\/(preload-helper|modulepreload-polyfill))/,
               priority: 10,
             },
           ],

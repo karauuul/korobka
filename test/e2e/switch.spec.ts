@@ -36,6 +36,11 @@ function decode(png: Buffer) {
 
 /** Межі кульки на знімку доріжки в CSS px: відступи до країв доріжки, а band: наскільки верхній ряд доріжки темніший за середину. */
 async function measure(track: Locator, on: boolean): Promise<Box> {
+  // меню ще в’їжджає або кулька ще їде: знімок захоплює їх на пів дорозі, тож чекаємо, поки рух самої доріжки й усього над нею скінчиться
+  await expect.poll(() => track.evaluate((el) => document.getAnimations().filter((a) => {
+    const t = (a.effect as KeyframeEffect | null)?.target;
+    return a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity && !!t && (t.contains(el) || el.contains(t));
+  }).length)).toBe(0);
   const { w, h, px } = decode(await track.screenshot({ animations: 'disabled' }));
   const k = w / (await track.boundingBox())!.width;
   const midY = Math.floor(h / 2), freeX = Math.round(on ? w * 0.2 : w * 0.8), bg = px(freeX, midY);

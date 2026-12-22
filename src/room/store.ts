@@ -41,6 +41,19 @@ export function screen(s: State): 'room' | 'setup' | 'play' | 'over' | null {
   return phase === 'setup' ? 'setup' : phase === 'over' ? 'over' : 'play';
 }
 
+/** Кінець партії наживо показує сам стіл: остання картка ще летить, далі аркуш виїжджає своїм рухом. Перехід тут лише знімав би старий кадр
+ *  (стіл завмирав би саме перед останньою карткою, тобто видавав би кінець) і двічі рахував стиль усієї сторінки. Виняток: Кодові імена
+ *  завершено без відкриття. */
+const flying = (s: State) => {
+  const ses = s.room?.session, over = (ses?.view as { over?: { reason?: string } | null } | undefined)?.over;
+  return ses?.game !== 'codenames' || !!over && over.reason !== 'ended';
+};
+
+/** Партія починається з лобі сама: стіл встає й роздає, а фішки людей летять на свої місця (seats-fx.ts, games/codenames/deal.ts).
+ *  Перехід поверх цього лише знімав би старий екран і рахував стиль усієї сторінки двічі: на слабкому телефоні це пів сотні мс і більше
+ *  до першого кадру столу. «Ще раз» так само в Кодових іменах; решта ігор прибирає свій стіл переходом. */
+const deals = (s: State, was: string, now: string) => now === 'play' && (was === 'setup' || was === 'over' && s.room?.session?.game === 'codenames');
+
 /** Нова збірка сервера: тихо перезавантажитись можна лише там, де нічого не йде (v1 3.4): кімната, тобто підготовка гри (сесія
  *  в setup є завжди, тож «без сесії» майже не буває), або прихована вкладка. Посеред партії й у підсумках чекаємо. */
 export function reloadable(room: RoomView | null, hidden: boolean): boolean {
@@ -76,14 +89,16 @@ export const init = (s: State) => { state = shown = s; };
 /** Новий стан одразу (get() його бачить); екран, що змінився, React показує через перехід (shared/vt.ts).
  *  still: перший знімок після (пере)підключення, без руху. Зміни, що прийшли, поки браузер знімає старий кадр, ідуть тим самим рендером. */
 export function set(patch: Partial<State>, still = false) {
-  const was = screen(state);
+  const was = screen(state), game = state.room?.session?.game;
   state = { ...state, ...patch };
   for (const f of raw) f(state);
   // перший знімок після перепідключення не чекає чанка: показуємо одразу, без переходу
   if (held && still && wait) return notify();
   if (held) return;
   const now = screen(state);
-  if (!still && was && now && was !== now) {
+  // інша гра в тому самому лобі: екран той самий, але без її чанка на 300 мс лишилася б порожнеча (Suspense), тож теж чекаємо
+  const other = was === 'setup' && now === 'setup' && !!game && state.room?.session?.game !== game && !!pend(state);
+  if (!still && was && now && (other || (was !== now && !(was === 'play' && now === 'over' && flying(state)) && !deals(state, was, now)))) {
     held = true;
     // екран гри без завантаженого чанка в новому знімку мав би знак очікування, і дошка згасла б замість перельоту: чекаємо
     // чанк до CHUNK_WAIT, далі перехід (зміни за цей час ідуть тим самим рендером) або, якщо чанк ще не прийшов, без переходу
@@ -100,7 +115,7 @@ export function set(patch: Partial<State>, still = false) {
     });
   } else notify();
 }
-const subscribe = (f: () => void) => {
+export const subscribe = (f: () => void) => {
   subs.add(f);
   return () => { subs.delete(f); };
 };

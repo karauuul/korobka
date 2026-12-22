@@ -88,6 +88,68 @@ for (const [width, height] of [[375, 553], [360, 640], [390, 664]] as const) {
   });
 }
 
+// Телефон з рядком браузера (iPhone 390×664): чекаю підказку чи відгадую, поле того самого розміру
+for (const [width, height] of [[360, 640], [390, 664], [390, 844]] as const) {
+  test(`поле ${width}x${height} не стрибає між ходами`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage(), sizes = new Set<number>();
+    for (const f of ['clue-wait', 'guess']) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.tile');
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(100);   // useRow міряє ще раз наступним кадром
+      sizes.add(await page.locator('.cn-board').evaluate((b) => (b as HTMLElement).offsetHeight));
+    }
+    expect([...sizes]).toHaveLength(1);
+    await ctx.close();
+  });
+}
+
+// Підказка це головне слово ходу: на телефоні вона завжди ціла, без трикрапки
+for (const [width, height] of [[360, 560], [360, 640], [390, 664], [390, 844]] as const) {
+  test(`довга підказка ${width}x${height} ціла`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    for (const f of ['guess-word', 'guess-word-wait']) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.clue__word');
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.locator('.clue__word').evaluate((w) => w.scrollWidth - w.clientWidth), f).toBeLessThanOrEqual(1);
+    }
+    await ctx.close();
+  });
+}
+
+// Планшет: плашка ходу посередині шапки не лягає на профіль із роллю
+for (const [width, height] of [[768, 1024], [1024, 768]] as const) {
+  test(`плашка ходу й профіль ${width}x${height} не накладаються`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    const page = await ctx.newPage();
+    for (const f of ['guess-rival', 'clue-captain']) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.tile');
+      await page.evaluate(() => document.fonts.ready);
+      // найдовші написи разом: у профілі «Помаранчеві · підказуєш», у плашці (у стенді ходять сині) теж вони
+      await page.locator('.turn').evaluate((t) => { t.textContent = 'Хід помаранчевих'; });
+      // 56 px: кнопка звуку з відступом, якої в шапці стенда нема
+      const gap = await page.evaluate(() => Math.min(...[...document.querySelectorAll('.bar button')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.left > innerWidth / 2).map((r) => r.left)) - document.querySelector('.turn')!.getBoundingClientRect().right);
+      expect(gap, f).toBeGreaterThanOrEqual(56);
+    }
+    await ctx.close();
+  });
+}
+
+// «Хто я?»: найдовший нік на сцені цілий і на найвужчому телефоні
+test('«Хто я?» 360x640: нік на 12 літер на сцені цілий', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/whoami/fixture.html?f=play-nick`);
+  await page.waitForSelector('.wh-card.is-stage .wh-nick');
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.locator('.wh-card.is-stage .wh-nick').evaluate((n) => [n.textContent, n.scrollWidth - n.clientWidth])).toEqual(['Максиміліана', 0]);
+  await ctx.close();
+});
+
 // Повна кімната посеред партії (#29): на 768–1279 склад команд над полем переноситься, а не ховає тих, хто не влазить;
 // на 1280 рейки вужчі, і в доці «ще 2» не налазить на «Завершити хід»
 for (const [width, height] of [[768, 1024], [1024, 768], [1280, 800], [1440, 900]] as const) {
@@ -203,6 +265,37 @@ test('клавіатура: модифікатори й E за модальни�
   await ctx.close();
 });
 
+// v7: док тримає одну висоту всю партію, тож поле телефона між ходами не стрибає й доходить до самої смуги
+test('телефон 390x844: поле одного розміру в усіх фазах ролі й без порожнечі над доком', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  for (const role of [['clue-wait', 'clue-away', 'guess', 'guess-full', 'guess-long'], ['clue-captain', 'guess-captain', 'guess-rival']]) {
+    const rows = new Set<number>();
+    for (const f of role) {
+      await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
+      await page.waitForSelector('.tile');
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => page.evaluate(() => {
+        const r = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+        return Math.round(r('.cn-dock__in').top - r('.cn-board').bottom);
+      }), f).toBeLessThanOrEqual(52);   // рядок історії 28 px, його проміжки й решта від ділення на п’ять рядків
+      rows.add(await page.evaluate(() => document.querySelector('.cn-board')!.getBoundingClientRect().height));
+    }
+    expect(rows.size, role.join(', ')).toBe(1);
+  }
+  await ctx.close();
+});
+
+test('десктоп: без кнопки смуга така сама завширшки, як поле', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=clue-wait`);
+  await page.waitForSelector('.tile');
+  const w = await page.evaluate(() => ['.clue', '.cn-board'].map((q) => document.querySelector(q)!.getBoundingClientRect().width));
+  expect(Math.abs(w[0] - w[1])).toBeLessThanOrEqual(0.5);
+  await ctx.close();
+});
+
 // spec v2 3.2: горизонтального скролу немає ніде, зокрема в лобі з 12 гравцями й довгими ніками і в підсумках
 for (const f of ['lobby-full', 'lobby-one', 'lobby-host', 'lobby-guest', 'end']) {
   test(`${f} 320x640 без горизонтального скролу`, async ({ browser }) => {
@@ -217,7 +310,7 @@ for (const f of ['lobby-full', 'lobby-one', 'lobby-host', 'lobby-guest', 'end'])
       const dock = document.querySelector('.dock__in');
       if (!dock) return 0;
       const r = dock.getBoundingClientRect();
-      const out = [...dock.children].map((b) => b.getBoundingClientRect()).some((b) => b.left < r.left - 0.5 || b.right > r.right + 0.5);
+      const out = [...dock.children].flatMap((b) => (getComputedStyle(b).display === 'contents' ? [...b.children] : [b])).map((b) => b.getBoundingClientRect()).some((b) => b.left < r.left - 0.5 || b.right > r.right + 0.5);
       const cut = [...dock.querySelectorAll('.btn')].some((b) => b.scrollWidth > b.clientWidth + 1);
       return Number(out) + Number(cut);
     })).toBe(0);
@@ -350,8 +443,8 @@ for (const width of [320, 375]) {
     const r = await page.evaluate(() => {
       const res = document.querySelector<HTMLElement>('.res')!, box = res.getBoundingClientRect(), cs = getComputedStyle(res);
       const [l, rt] = [box.left + parseFloat(cs.paddingLeft), box.right - parseFloat(cs.paddingRight)];
-      const parts = [...document.querySelectorAll<HTMLElement>('.res__clue, .res__clue > *, .res__card, .res__by')].map((e) => e.getBoundingClientRect());
-      const cw = document.querySelector<HTMLElement>('.res__cw')!;
+      const parts = [...document.querySelectorAll<HTMLElement>('.cn-fin__clue, .cn-fin__clue > *, .cn-fin__card, .cn-fin__by')].map((e) => e.getBoundingClientRect());
+      const cw = document.querySelector<HTMLElement>('.cn-fin__w')!;
       return {
         page: document.documentElement.scrollWidth - innerWidth, res: res.scrollWidth - res.clientWidth,
         out: parts.filter((p) => p.left < l - 0.5 || p.right > rt + 0.5).length,
@@ -375,14 +468,16 @@ for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768]] as const) 
     await page.evaluate(() => document.fonts.ready);
     const r = await page.evaluate(() => {
       const box = (e: Element) => e.getBoundingClientRect(), bar = box(document.querySelector('.res')!), foot = box(document.querySelector('.res__cta')!);
-      const body = [...document.querySelectorAll('.res__top, .res__win li')].map(box);
+      const body = [...document.querySelectorAll('.res__top, .res__win li')].filter((e) => e.getClientRects().length).map(box);   // без переможця плит на десктопі немає: люди в рейках
       return {
         tiles: [...document.querySelectorAll('.cn-board .tile')].filter((t) => box(t).bottom > bar.top).length,
         out: body.filter((b) => b.top < bar.top || b.bottom > bar.bottom || b.right > foot.left).length,
         low: bar.bottom <= innerHeight && foot.right <= bar.right,
+        shrunk: bar.top - box(document.querySelector('.cn-board')!).bottom > 40,   // смуга стає на місце рядка підказки: поле не меншає
+        scroll: document.documentElement.scrollHeight - innerHeight,
       };
     });
-    expect(r).toEqual({ tiles: 0, out: 0, low: true });
+    expect(r).toEqual({ tiles: 0, out: 0, low: true, shrunk: false, scroll: 0 });
     await ctx.close();
   });
 }
@@ -394,11 +489,11 @@ const scores = (page: Page) => page.evaluate(() => (['a', 'b'] as const).map((t)
   const panel = document.querySelector(`main .team--${t}`)!;
   return panel.querySelector('.score__d')!.textContent;
 }));
-const fixture = async (browser: Browser, width: number, height: number) => {
+const fixture = async (browser: Browser, width: number, height: number, f = 'guess') => {
   const phone = width < 768;
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
   const page = await ctx.newPage();
-  await page.goto(`${base}/src/games/codenames/fixture.html?f=guess`);
+  await page.goto(`${base}/src/games/codenames/fixture.html?f=${f}`);
   await page.waitForSelector('.tile');
   return { ctx, page };
 };
@@ -441,6 +536,95 @@ for (const [width, height] of [[1440, 900], [375, 553]] as const) {
     await ctx.close();
   });
 }
+
+// Клич (agent/design/v7/clue-*): стрічка поверх поля лише для ока. Тап по плитці під нею ставить чип і веде слово на місце
+for (const [width, height] of [[1440, 900], [390, 844], [360, 640]] as const) {
+  test(`клич: стрічка на всю ширину, слово влазить, тап крізь неї доходить до плитки ${width}x${height}`, async ({ browser }) => {
+    const { ctx, page } = await fixture(browser, width, height);
+    const r = await page.evaluate(async () => {
+      (window as unknown as W).give('електрокардіостимулятор', 2);
+      await new Promise((r) => setTimeout(r, 450));
+      const c = document.querySelector('.cry')!.getBoundingClientRect(), w = document.querySelector('.cry__w')!.getBoundingClientRect();
+      const x = innerWidth / 2, y = c.top + c.height / 2, t = document.elementFromPoint(x, y)?.closest<HTMLElement>('.tile');
+      return { full: c.left <= 0 && c.right >= innerWidth, fits: w.left >= 0 && w.right <= innerWidth, x, y, i: t?.dataset.i, on: t?.ariaPressed, wait: getComputedStyle(document.querySelector('.clue__word')!).opacity };
+    });
+    expect(r).toMatchObject({ full: true, fits: true, wait: '0' });
+    expect(r.i, 'під стрічкою плитка').toBeDefined();
+    await page.mouse.click(r.x, r.y);
+    await expect(page.locator(`.tile[data-i="${r.i}"]`)).toHaveAttribute('aria-pressed', String(r.on !== 'true'), { timeout: 250 });
+    await expect(page.locator('.cry')).toHaveCount(0, { timeout: 700 });
+    expect(await shown(page, '.clue__word')).toBe('1');
+    await ctx.close();
+  });
+}
+// Роздача (deal.ts): з лобі стіл встає з порожніми плитками, «Ще раз» спершу вертає старі слова. Мітки для скрінрідера одразу справжні
+type D = Window & { show: (f: string, mix?: boolean) => void; look: (on: boolean) => void };
+const dealt = (page: Page) => page.evaluate(() => ({
+  deal: document.querySelector('.cn-board')?.hasAttribute('data-deal'), blank: document.querySelectorAll('.tile[data-blank]').length, old: document.querySelectorAll('.tile__o').length,
+  moved: getComputedStyle(document.querySelector('.cn .table') ?? document.querySelector('.cn-board')!).transform !== 'none',
+}));
+const REST = { deal: false, blank: 0, old: 0, moved: false };
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`роздача: з лобі й «Ще раз» хвилею, «← Кімната» і перепідключення без неї ${width}x${height}`, async ({ browser }) => {
+    const phone = width < 768;
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
+    const page = await ctx.newPage();
+    await page.goto(`${base}/src/games/codenames/fixture.html?f=lobby-host`);
+    await page.waitForSelector('main.launch .board');
+    // той, хто підказує: доки плитка порожня, кольору ключа на ній немає
+    const at = await page.evaluate(() => {
+      (window as unknown as D).show('clue-captain');
+      return new Promise<unknown>((ok) => requestAnimationFrame(function first() {
+        const ts = [...document.querySelectorAll('.tile:is(.k-a,.k-b,.k-n,.k-x)')];   // на фікстурі є й відкриті, у справжній роздачі їх нема
+        if (!ts.length) return requestAnimationFrame(first);   // React ще не поставив поле
+        ok({ faces: new Set(ts.map((t) => getComputedStyle(t, '::after').backgroundColor)).size, words: ts.filter((t) => t.querySelector('.tile__w')!.checkVisibility({ visibilityProperty: true })).length, label: ts[0].getAttribute('aria-label') });
+      }));
+    });
+    expect(at).toMatchObject({ faces: 1, words: 0 });
+    expect(await dealt(page)).toMatchObject({ deal: true, moved: true });
+    // дошка жива одразу: задумати плитку можна й під час роздачі
+    const free = page.locator('.tile:not([aria-disabled])').last();
+    await free.evaluate((t) => (t as HTMLElement).click());
+    await expect(free).toHaveClass(/\bis-target\b/, { timeout: 300 });
+    await expect.poll(() => dealt(page), { timeout: 3000 }).toEqual(REST);
+    const row = await page.locator('.tile').first().evaluate((t) => (t as HTMLElement).offsetHeight);
+    await page.evaluate(() => (window as unknown as D).look(true));
+    await expect(page.locator('main.launch')).toBeVisible();
+    await page.evaluate(() => (window as unknown as D).look(false));
+    expect(await dealt(page), 'з «← Кімната» партія просто стоїть').toEqual(REST);
+    expect(await page.locator('.tile').first().evaluate((t) => (t as HTMLElement).offsetHeight), 'рядок під час роздачі той самий').toBe(row);
+    await page.evaluate(() => (window as unknown as D).show('clue-captain', true));
+    expect(await dealt(page)).toMatchObject({ deal: true, old: 25, moved: false });
+    await expect.poll(() => dealt(page), { timeout: 3000 }).toEqual(REST);
+    await page.evaluate(() => { (window as unknown as W).rebase(); (window as unknown as D).show('clue-captain'); });
+    expect(await dealt(page), 'перший знімок нового сокета').toEqual(REST);
+    await ctx.close();
+  });
+}
+test('роздача: відкриття посеред неї одразу все ставить на місце, reduced motion без неї', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  await page.evaluate(() => (window as unknown as D).show('guess', true));
+  expect(await dealt(page)).toMatchObject({ deal: true, old: 25 });
+  await page.evaluate(() => (window as unknown as { reveal: (i: number) => void }).reveal(0));
+  await expect.poll(() => dealt(page), { timeout: 200 }).toEqual(REST);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => (window as unknown as D).show('guess'));
+  expect(await dealt(page)).toEqual(REST);
+  await ctx.close();
+});
+test('клич: перший знімок нового сокета й reduced motion без стрічки', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  await page.evaluate(() => (window as unknown as W).give('ліс', 1));
+  await expect(page.locator('.cry')).toHaveCount(1);
+  await page.evaluate(() => { (window as unknown as W).rebase(); (window as unknown as W).redraw(); });
+  await expect(page.locator('.cry')).toHaveCount(0, { timeout: 200 });
+  expect(await shown(page, '.clue__word')).toBe('1');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => (window as unknown as W).give('море', 2));
+  await expect(page.locator('.clue__word')).toHaveText('море');
+  await expect(page.locator('.cry')).toHaveCount(0);
+  await ctx.close();
+});
 
 test('перепідключення посеред падіння підказки: перший знімок нового сокета без руху', async ({ browser }) => {
   const { ctx, page } = await fixture(browser, 1440, 900);
@@ -662,6 +846,114 @@ test('свою плитку відкрили, хід завершили й да�
   await ctx.close();
 });
 
+// Стіл не видає раніше за картку (v7): доки плитка не лягла, усе, крім неї, таке саме, як до відкриття, хоч би що під нею було
+const tableau = (skip: number) => {
+  const box = (e: Element | null) => { const r = e?.getBoundingClientRect(); return r && [r.left, r.top, r.width, r.height].map(Math.round).join(); };
+  const strip = document.querySelector(':is(.clue,.m-clue)')!;
+  return {
+    phase: document.querySelector<HTMLElement>('main')!.dataset.phase, chip: document.querySelector('main .turn')?.textContent, res: !!document.querySelector('.res'),
+    strip: [strip.className, strip.textContent, box(strip)], buttons: [...document.querySelectorAll(':is(.foot,.cn-acts) button')].map((b) => [b.textContent, b.classList.contains('is-off'), box(b)]),
+    teams: [...document.querySelectorAll('main .team')].map((t) => [t.className, t.querySelector('.score__d')?.textContent ?? '']), board: box(document.querySelector('.cn-board')),
+    tiles: [...document.querySelectorAll<HTMLElement>('.cn-board .tile')].flatMap((t, i) => (i === skip ? [] : [[t.className.replace(' is-last', ''), t.getAttribute('aria-label'), box(t), getComputedStyle(t).color, getComputedStyle(t, '::after').backgroundColor]])),
+  };
+};
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`доки плитка не лягла, решта столу як до відкриття: своя, чужа, нейтральна, чорна, остання ${width}x${height}`, async ({ browser }) => {
+    for (const how of [2, 4, NEUTRAL, 'win', 'black'] as const) {
+      const { ctx, page } = await fixture(browser, width, height);
+      await page.evaluate(() => document.fonts.ready);
+      const card = typeof how === 'number' ? how : -1;
+      if (card >= 0) {
+        await page.locator(`.tile[data-i="${card}"]`).click();
+        await expect(page.locator(`.tile[data-i="${card}"]`)).toHaveClass(/\bis-mine\b/);
+        await page.waitForTimeout(450);   // чип долетів
+      }
+      const r = await page.evaluate(async ([card, how, code]) => {
+        const look = new Function(`return ${code}`)() as (i: number) => unknown, w = window as unknown as { win: (b?: boolean) => void };
+        const all = [...Array(25).keys()].map(look);
+        if (card >= 0) (document.querySelector('.cn-rev') as HTMLElement).click(); else w.win(how === 'black');
+        await new Promise((r) => setTimeout(r, 300));
+        const i = Number(document.querySelector<HTMLElement>('.tile.is-flip')?.dataset.i ?? -1);
+        return { i, before: all[i], mid: look(i) };
+      }, [card, String(how), tableau.toString()] as const);
+      expect(r.i, `${how}: плитка в повітрі`).toBeGreaterThanOrEqual(0);
+      expect(r.mid, String(how)).toEqual(r.before);
+      // чорна й остання: і коли лягла, до хвилі ключа поле тієї самої величини, підсумків ще немає
+      if (card < 0) {
+        const board = () => page.locator('.cn-board').evaluate((b) => [b.clientWidth, b.clientHeight].join());
+        const size = await board();
+        // у першому ж кадрі після посадки, на сторінці: опитування Playwright могло б прийти вже після хвилі
+        expect(await page.evaluate(() => new Promise((ok) => requestAnimationFrame(function down() {
+          if (document.querySelector('.tile.is-flip')) return requestAnimationFrame(down);
+          ok([document.querySelector<HTMLElement>('main')!.dataset.phase, !!document.querySelector('.res')]);
+        })))).toEqual(['play', false]);
+        await expect(page.locator('dialog.res[open]')).toBeVisible();
+        await expect(page.locator('.res')).not.toHaveClass(/\bis-live\b/, { timeout: 6000 });
+        expect(await board(), 'поле не міняє розміру').toBe(size);
+      }
+      await ctx.close();
+    }
+  });
+}
+
+
+// Удвох те саме, і ще суворіше: в обох свій ключ, тож з-під однакового лиця стіл відповідає агентом, нейтральною, чорною чи останнім
+// агентом. До ребра однакове геть усе, і сама плитка: класи тут уже різні, тож дивимось на те, що видно (piece). Рахунок, ходи,
+// мітки й кнопки чекають посадки, спільної для всіх
+const piece = (i: number) => {
+  const t = document.querySelectorAll<HTMLElement>('.cn-board .tile')[i], css = (e: Element, p: string | null, ks: string[]) => { const s = getComputedStyle(e, p) as unknown as Record<string, string>; return ks.map((k) => s[k]).join('|'); };
+  return [css(t, null, ['color', 'padding', 'opacity', 'outlineColor', 'outlineStyle']), css(t, '::after', ['backgroundColor', 'inset', 'boxShadow', 'outlineColor']), css(t, '::before', ['display', 'opacity', 'inset']), t.getAttribute('aria-label')!.replace(/^[^,]*/, ''),
+    [...t.querySelectorAll('.k-mark')].filter((m) => getComputedStyle(m).opacity !== '0').map((m) => [m.className, css(m, null, ['color', 'left', 'top'])]), t.querySelectorAll('.av,.tile__pin,.duo-by').length,
+    t.getAnimations({ subtree: true }).map((a) => [(a as CSSAnimation).animationName ?? '', a.effect!.getComputedTiming().duration]).sort()];
+};
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`удвох замах однаковий: агент, нейтральна, чорна, остання ${width}x${height}`, async ({ browser }) => {
+    // own: чим плитка є в моєму ключі. Лице до ребра міняється від нього, а від відповіді столу (k) ні
+    const airs: Record<string, unknown[]> = { n: [], b: [], x: [] };
+    for (const [own, k, f] of [['n', 'b', 'duo-guess'], ['n', 'n', 'duo-guess'], ['n', 'x', 'duo-guess'], ['n', 'b', 'duo-last'], ['b', 'b', 'duo-guess'], ['b', 'n', 'duo-guess'], ['b', 'x', 'duo-guess'], ['x', 'b', 'duo-guess'], ['x', 'n', 'duo-guess'], ['x', 'x', 'duo-guess']] as const) {
+      const { ctx, page } = await fixture(browser, width, height, f);
+      await page.evaluate(() => document.fonts.ready);
+      const card = await page.evaluate(([k, own]) => (window as unknown as { duoCard: (k: string, own: string) => number }).duoCard(k, own), [k, own]);
+      expect(card).toBeGreaterThanOrEqual(0);
+      await page.locator(`.tile[data-i="${card}"]`).click();
+      await expect(page.locator(`.tile[data-i="${card}"]`)).toHaveClass(/\bis-mine\b/);
+      await page.waitForTimeout(450);
+      const r = await page.evaluate(async ([card, look, piece]) => {
+        const all = new Function(`return ${look}`)() as (i: number) => Record<string, unknown>, one = new Function(`return ${piece}`)() as (i: number) => unknown;
+        const pips = () => [document.querySelectorAll('.duo-pips .is-on').length, document.querySelector('.score__d')!.textContent, document.querySelectorAll('.duo-no').length, !!document.querySelector('.res')];
+        const before = [all(card), pips()];
+        (document.querySelector('.cn-rev') as HTMLElement).click();
+        // годинник анімацій, а не стіна: завмерли на 200 мс замаху (ребро на 278)
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const held = document.querySelector('.cn-board')!.getAnimations({ subtree: true });
+        for (const a of held) { a.pause(); a.currentTime = 200; }
+        await new Promise((r) => setTimeout(r, 200));   // кнопка відтиснулась
+        const mid = [all(card), pips()], air = one(card);
+        for (const a of held) a.play();
+        return { before, mid, air };
+      }, [card, tableau.toString(), piece.toString()] as const);
+      expect(r.mid, `${f} ${own} ${k}`).toEqual(r.before);
+      airs[own].push(r.air);
+      if (own === 'n' && k === 'n') {
+        // нейтральна лежить відкритою, далі закривається з фішкою того, хто пробував; хід передано вже з посадкою
+        await expect(page.locator(`.tile[data-i="${card}"].is-n`)).toBeVisible();
+        await expect(page.locator(`.tile[data-i="${card}"] .duo-no .av`)).toHaveCount(1);
+        await expect(page.locator('.duo-pips .is-on')).toHaveCount(5);
+      }
+      if (f === 'duo-last') {
+        // перемога: п’ятнадцять плиток кольорами двох, кожна зі знаком того, хто її знайшов; рух нічого по собі не лишає
+        await expect(page.locator('dialog.res[open]')).toBeVisible();
+        await expect(page.locator('.cn-board .tile.is-by .duo-by')).toHaveCount(15);
+        await expect(page.locator('.cn-board .tile[data-plain]')).toHaveCount(0);
+        expect(new Set(await page.$$eval('.tile.is-by', (ts) => ts.map((t) => getComputedStyle(t, '::after').backgroundColor))).size).toBe(2);
+      }
+      await ctx.close();
+    }
+    for (const own in airs) for (const a of airs[own]) expect(a, own).toEqual(airs[own][0]);
+    expect(airs.b[0]).not.toEqual(airs.n[0]);   // порівнюємо справді видне: свій агент і до ребра синій
+  });
+}
+
 // Фінал над дошкою (UX PR 10): відкриття, що закінчило партію, перевертає плитку, ключ невідкритих плиток проявляється хвилею
 // по діагоналі (--d = рядок + стовпчик), аркуш підсумків виїжджає; reduced motion і перший знімок після перепідключення без руху
 for (const mode of ['live', 'reduce', 'rebase'] as const) {
@@ -674,17 +966,19 @@ for (const mode of ['live', 'reduce', 'rebase'] as const) {
       if (m === 'rebase') w.rebase();
       w.win();
     }, mode);
+    // доки вирішальна плитка летить, підсумків і ключа ще немає
+    const mid = await page.evaluate(() => ({ flip: document.querySelectorAll('.cn-board .tile.is-flip').length, res: !!document.querySelector('.res'), phase: document.querySelector<HTMLElement>('main')!.dataset.phase }));
+    expect(mid).toEqual(mode === 'live' ? { flip: 1, res: false, phase: 'play' } : { flip: 0, res: true, phase: 'over' });
     await expect(page.locator('dialog.res[open]')).toBeVisible();
     const r = await page.evaluate(() => ({
-      flip: [...document.querySelectorAll<HTMLElement>('.cn-board .tile.is-flip')].map((t) => Number(t.dataset.i)),
+      last: Number(document.querySelector<HTMLElement>('.cn-board .tile.is-last')!.dataset.i),
       wave: [...document.querySelectorAll<HTMLElement>('.cn-board .tile.is-wave')].map((t) => [Number(t.dataset.i), Number(t.style.getPropertyValue('--d'))]),
       res: document.querySelector('.res')!.className,
       keyed: document.querySelectorAll('.cn-board .tile[class*="k-"]').length,
     }));
     expect(r.keyed, 'ключ невідкритих у кожного').toBe(shut.length - 1);
     if (mode === 'live') {
-      expect(r.flip).toHaveLength(1);
-      expect(r.wave.map(([i]) => i)).toEqual(shut.filter((i) => i !== r.flip[0]));
+      expect(r.wave.map(([i]) => i)).toEqual(shut.filter((i) => i !== r.last));
       for (const [i, d] of r.wave) expect(d, `плитка ${i}`).toBe(Math.floor(i / 5) + (i % 5));
       expect(r.res).toMatch(/\bis-live\b.*\bis-rise\b/);
       // рух скінчився: класів руху немає, кінцевий стан той самий

@@ -1,10 +1,10 @@
 // Оболонка кімнати (spec v2 1.5, 2.6–2.9, 3.1): шапка з капсулою завжди, під нею кімната або гра поточної сесії.
 // Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії
 // (у кожного, і в того, хто керує), а нова сесія, нова партія чи вихід з підсумків повертають у гру (store.ts unpeek).
-import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { UserId } from '../shared/protocol.ts';
-import { useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
+import { useShown, useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
 import { rulesTurn } from '../shared/rules.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { keyAction } from '../shared/keys.ts';
@@ -13,9 +13,10 @@ import { Bar, HostMenu, MBar, PlayerMenu } from './Capsule.tsx';
 import { ChatPanel, StatusFx, TableFx } from './Chat.tsx';
 import type { HostAction } from './game-props.ts';
 import { endKey, latch } from './end-notice.ts';
-import { endScope, gameView, hostActionsOf, playerActionsOf, reload, sinceTap, statusOf, turnOf } from './games.ts';
+import { actorOf, endScope, gameView, hostActionsOf, playerActionsOf, reload, sinceTap, statusOf, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
+import { clearFlights } from '../shared/flip.ts';
 import { drop } from '../shared/fly.ts';
 import { get, set, useStore, watch, type State } from './store.ts';
 import { PHONE, cls, useMedia, type Anchor } from './ui.tsx';
@@ -92,6 +93,13 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   render() { return this.state.failed ? <Retry /> : this.props.children; }
 }
 
+/** Нова сесія чи партія, обрив і повернення зв’язку: недолетілі картки й наліпки прибрано. Стоїть перед грою, тож її власна роздача
+ *  (layout-ефект того самого знімка) стартує вже в чистому шарі. */
+function Sweep({ k }: { k: string }) {
+  useLayoutEffect(() => clearFlights(), [k]);
+  return null;
+}
+
 const Logo = () => <a className="logo" href="/" aria-label={S.homeAria} />;
 
 export function App() {
@@ -117,7 +125,7 @@ export function App() {
   useWakeLock(!!session && (session.view as { phase?: unknown }).phase !== 'setup');   // екран не гасне лише під час партії
   useTurnSignal(session?.id ?? null, session ? turnOf(session.game, session.view) : null);
   // хід настав, поки людина читає правила: «Твій хід» у шапці шторки (тап закриває)
-  const mineNow = !!session && !!turnOf(session.game, session.view)?.mine;
+  const mineNow = useShown(!!session && !!turnOf(session.game, session.view)?.mine);
   useEffect(() => rulesTurn(mineNow), [mineNow]);
   // Кімната ↔ гра: кнопка, що мала фокус, зникла разом з екраном, тож фокус іде на заголовок нового (spec 4.10), а не на body.
   // Підсумки, що відкрились модально, тримають свій фокус; перший лінивий чанк гри може не встигнути, тоді фокус лишається, як був
@@ -159,6 +167,7 @@ export function App() {
   const openProfile = useCallback(() => setProfile(true), []);
   const endGame = useCallback((game?: GameId) => endSession({ t: 'game.end', game }), [endSession]);
   const host = !!me && room?.hostId === me.id;
+  const over = useShown((session?.view as { phase?: unknown } | undefined)?.phase === 'over');   // шапка міняється, коли стіл уже показав кінець
   const pick = useMemo(() => (host ? (id: UserId, at: Anchor) => setMenu({ id, at }) : undefined), [host]);   // меню гравця лише в того, хто керує
 
   if (s.full) {
@@ -180,7 +189,6 @@ export function App() {
   const phase = (session.view as { phase?: unknown }).phase;
   const peeking = s.peek === session.id && phase !== 'setup';   // підготовка й так кімната: підглядати нічого
   const playing = phase !== 'setup' && !peeking;                // екран партії чи підсумків: шапка компактна
-  const over = phase === 'over';
   const picked = menu ? room.members.find((m) => m.id === menu.id) : undefined;
   // хвилини партії: від її старту (годинник сервера, зведений до клієнта); після кінця стоять на тривалості (matchEndedAt)
   // старт партії невідомий (сесія старої збірки до наступного старту) чи підсумки без кінця: без хвилин, а не число з лобі чи що росте
@@ -189,7 +197,7 @@ export function App() {
   const until = peeking && session.matchEndedAt != null ? session.matchEndedAt + s.skew : undefined;
   const live = peeking ? statusOf(session.game, session.view, room) : undefined;
   const acts = host ? hostActionsOf(session.game, session.view) : [];
-  const hasCrown = playing && acts.length > 0;
+  const hasCrown = playing && (acts.length > 0 || (host && phase === 'over' && !over));
   const connOn = s.offline || s.restarting || s.back;
   const bar = { room, me, online, inGame: playing, offline: s.offline, restarting: s.restarting, regained: s.back, back: backToRoom, openProfile,
     crown: hasCrown ? setCrown : undefined, fresh: s.arrived, live, ret: toGame };
@@ -197,14 +205,15 @@ export function App() {
 
   return (
     <>
+      <Sweep k={`${session.id}:${session.match}:${sealed}`} />
       <div className={cls('app', playing ? 'app--game app--play' : 'app--room app--launch', over && 'is-over', playing && !over && 'has-turn', hasCrown && 'has-crown', connOn && 'has-conn', s.offline && 'is-offline')} data-game={session.game}>
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session.id}><Suspense fallback={<Loading />}>
           <G view={session.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} endSession={endGame} sealed={s.offline || s.restarting} notice={ended} skew={s.skew}
-            peek={live && { status: live, since, until, ret: toGame }} pick={pick} />
+            peek={live && { status: live, since, until, ret: toGame }} pick={pick} arrived={s.arrived} />
         </Suspense></Guard> : <Wait />}</div>
       </div>
-      <ChatPanel room={room} me={me.id} session={session} />
+      <ChatPanel room={room} me={me.id} session={session} actor={playing ? actorOf(session.game, session.view) : null} />
       <TableFx />
       <StatusFx />
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}

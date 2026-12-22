@@ -6,6 +6,9 @@
 .door{position:relative;display:grid;grid-template-columns:minmax(0,544px) minmax(0,1fr);column-gap:32px;min-height:0;min-width:0}
 .door__t{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-bottom:8px;min-width:0}
 .door__title{font:600 var(--fs-hero)/1 var(--font-display);letter-spacing:var(--ls-hero);margin-left:-3px;overflow-wrap:anywhere}
+.door__title.is-long{font-size:min(var(--fs-hero),56px)}   /* «Одинадцятеро» не рветься посеред слова */
+@media (min-width:1600px) and (min-height:860px){.door{grid-template-columns:minmax(0,640px) minmax(0,1fr)}.door__title{font-size:88px}.door__title.is-long{font-size:64px}}
+@media (min-width:1024px) and (max-width:1199px){.door{grid-template-columns:minmax(0,400px) minmax(0,1fr)}.door__title.is-long{font-size:40px}}   /* ширше стіл: дванадцятеро з ніками не налазять */
 .door__v{display:contents}
 .door__cta{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:40px}
 .door__cta .btn--primary{padding:0 28px 0 36px;gap:12px}
@@ -25,9 +28,19 @@
 .door__table{position:absolute;left:50%;top:50%;width:80em;height:47.5em;margin:-23.75em 0 0 -40em;font-size:var(--u)}
 .ring{position:absolute;inset:0}
 .ring>.art-cn{position:absolute;inset:0;overflow:visible;--u:1em;--ty:calc(84% - 11.625em)}
+/* стіл обраної гри. Кодові імена: та сама синя плита, що в лобі (codenames.css .launch .art-cn), тож перехід лише переносить її */
+.door[data-game="codenames"] .ring .board{padding:1.25em;border-radius:2.25em}
+.door[data-game="codenames"] .ring .board::before{content:"";position:absolute;z-index:-2;inset:1.1em 0 -1.1em;border-radius:inherit;background:#15206b;box-shadow:var(--sh-vol)}
+.door[data-game="codenames"] .ring .board::after{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:#2a43c4;box-shadow:inset 0 1px 0 rgb(255 255 255/.18)}
+.door[data-game="codenames"] .ring .board i{--e:#0e1650;--f:#1d2d8f;--dash:rgb(255 255 255/.2)}
+.door[data-game="codenames"] .ring .board .a{--e:var(--ta-edge);--f:var(--team-a);--dash:rgb(28 11 4/.45)}
+.door[data-game="codenames"] .ring .board .b{--e:var(--tb-edge);--f:var(--team-b);--dash:rgb(7 10 28/.45)}
+.door[data-game="codenames"] .ring .board .k{--e:#000;--f:var(--cn-black);--dash:rgb(243 241 236/.85)}
+/* решта ігор: їхня обкладинка посеред компанії */
+.ring>.cov{z-index:auto;--u:.118em;--cx:50%;--ct:12.6em}
 /* місце k з 12 навколо поля: моє (7) спереду по центру, далі за годинниковою. Далекі фішки менші, ближні більші */
 .ring__av,.door__party .player,.ring__me{--a:calc((var(--k) - 7)*30deg + 180deg);--cy:calc(50% + 2.4em);position:absolute;
-  left:calc(50% + sin(var(--a))*33.5em);top:calc(var(--cy) - max(cos(var(--a)),0)*24em - min(cos(var(--a)),0)*13em)}
+  --cx:calc(50% + (sin(var(--a))*33.5 + sign(sin(var(--a)))*var(--dx,0))*var(--u));left:var(--cx);top:calc(var(--cy) - max(cos(var(--a)),0)*24em - min(cos(var(--a)),0)*13em + var(--dy,0em))}
 .ring .ring__av,.door__party .player{--size:calc(7.45em - cos(var(--a))*.92em - min(cos(var(--a)),0)*.6em)}
 .door__party .av{--size:inherit}
 .ring .ring__av{translate:-50% -50%}
@@ -35,30 +48,28 @@
 .ring__me>span{font:600 15px/1 var(--font-body)}
 .ring__me>span:first-child{max-width:12ch;overflow:hidden;text-overflow:ellipsis}
 .ring__me>.pill-me{font-size:13px}
+/* нижні бокові нижче за формулу, щоб не лежали на сусідах; нік біля краю сцени відсувається всередину, а не ріжеться */
+.door__party .player:is(:nth-child(6),:nth-child(7)){--dy:5.5em;--dx:4.5}
+.door__party .player:is(:nth-child(10),:nth-child(11)){--dy:3em}
 /* друзі з ніками на тих самих місцях (шар поверх сцени тієї самої геометрії) */
 .door__party{container-type:size;--u:min(calc(100cqw / 80),calc(100cqh / 47.5));pointer-events:none}
 .door__party:empty{display:none}
-.door__party .player{width:max-content;max-width:14em;translate:-50% calc(-1*var(--size)/2);font-size:var(--u)}
+.door__party .player{--cx:calc(50cqw + (sin(var(--a))*33.5 + sign(sin(var(--a)))*var(--dx,0))*var(--u));width:max-content;translate:-50% calc(-1*var(--size)/2);font-size:var(--u)}
 .door__party .player:nth-child(1){--k:0} .door__party .player:nth-child(2){--k:2} .door__party .player:nth-child(3){--k:10} .door__party .player:nth-child(4){--k:4}
 .door__party .player:nth-child(5){--k:1} .door__party .player:nth-child(6){--k:9} .door__party .player:nth-child(7){--k:5} .door__party .player:nth-child(8){--k:11}
 .door__party .player:nth-child(9){--k:3} .door__party .player:nth-child(10){--k:8} .door__party .player:nth-child(11){--k:6} .door__party .player:nth-child(n+12){display:none}
-.door__party .player--me{--k:7;display:none}   /* моя фішка вже стоїть на сцені; нік читає скрінрідер з кроку профілю */
-.door__party .player__n{margin-top:8px;height:20px;display:flex;align-items:center;gap:6px;font:600 15px/1 var(--font-body);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.door__party .player__n{margin-top:min(8px,.8em);height:min(20px,3em);display:flex;align-items:center;gap:6px;font:600 clamp(11px,2.1em,15px)/1 var(--font-body);white-space:nowrap}
+.door__party .player__n{translate:calc(max(0px,50% - var(--cx)) + min(0px,100cqw - var(--cx) - 50%))}
+/* вузька сцена: четверо друзів з ніками, більша компанія лише фішками (ніки лягли б один на одного), скрінрідер читає всіх */
+@media (max-width:1023px){.door__party:has(>:nth-child(5)) .player__n{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .door__party .player.is-off .player__n{color:var(--t3)}
 .door__party .player__n small{font:500 13px/1 var(--font-body);color:var(--t3)}
 .door__party .av-wrap{--bs:22px}
 
 /* ---------- ігри й права колонка ---------- */
 .shelf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,432px);column-gap:32px;min-height:0;min-width:0}
-/* картка гри: арт згори, назва й факти знизу */
 .door__games .switcher{gap:16px;height:256px}
-.door__games .switch{flex:1 1 0;max-width:440px;min-width:0;width:auto;height:auto;border-radius:var(--r-4);cursor:default;display:grid;grid-template-rows:minmax(0,1fr) 80px}
-.door__games .switch>[class^="art-"]{position:relative;inset:auto;grid-row:1;border-bottom:1px solid var(--line)}
-.door__games .switch .art-cn{--u:5.2px;--tx:50%;--ty:56%}
-.door__games .switch .art-dc{--u:5.4px;--fx:50%;--fy:64%}
-.door__games .switch .art-wh{--u:6px;--fx:50%;--fy:58%}
-.door__games .switch__l{position:static;grid-row:2;justify-content:center;gap:10px;padding:0 20px}
-.door__games .switch__l b{font:600 20px/1 var(--font-body);letter-spacing:-.01em}
+.door__games .switch{flex:1 1 0;min-width:0;width:auto;height:auto;border-radius:var(--r-4);cursor:default}
 .door__games .switch.is-soon .switch__l span{position:static;width:auto;height:auto;clip-path:none}
 .door__games .switch__soon{left:auto;right:12px;top:12px;bottom:auto}
 
@@ -108,8 +119,8 @@
 @media (min-width:768px) and (max-width:1023px){
   .door{grid-template-columns:minmax(0,320px) minmax(0,1fr);min-height:380px}
   .door__title{font-size:48px}
+  .door__title.is-long{font-size:32px}
   .shelf{grid-template-columns:minmax(0,1fr);row-gap:24px}
-  .door__games .switch{flex:1 1 0;width:auto}
 }
 /* ---------- телефон: заголовок, сцена смугою, дія, ігри, далі нік, кімнати й код ---------- */
 @media (max-width:767px){
@@ -135,12 +146,7 @@
   .shelf{display:flex;flex-direction:column;gap:20px}
   /* чотири плитки в ряд на 390 давали по 83 px: назва гри не влазила, хвилини лягали другим рядком. Два стовпці */
   .door__games .switcher{height:auto;gap:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .door__games .switch{max-width:none;height:156px;grid-template-rows:minmax(0,1fr) 64px;border-radius:var(--r-3)}
-  .door__games .switch .art-cn{--u:2.6px}
-  .door__games .switch .art-dc{--u:4.2px}
-  .door__games .switch .art-wh{--u:4.6px}
-  .door__games .switch__l{padding:0 12px;gap:8px}
-  .door__games .switch__l b{font-size:15px}
+  .door__games .switch{height:156px;border-radius:var(--r-3)}
   .door__games .switch__soon{right:8px;top:8px}
   .side-b{flex-direction:column}
   .side-b>.btn{width:100%}

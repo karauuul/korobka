@@ -118,14 +118,12 @@ export const codenames = {
   cnGuesses: 'Відгадує',
   /** Плитку вже пробували за ключем партнера: «Оля: нейтральна». */
   cnDuoTried: (name: string) => `${name}: нейтральна`,
-  cnDuoLoss: 'Поразка',
+  cnWin: 'Перемога', cnDuoLoss: 'Поразка',
   cnDuoOut: { black: 'Чорна картка', miss: 'Помилка' } as Record<string, string>,
   /** «7 ходів». */
   cnDuoUsed: (n: number) => `${n} ${TURN[pluralUk.select(n)]}`,
 
   // підсумки (08)
-  cnWin: 'Перемога',
-  cnOver: 'Кінець',
   cnNoWinner: 'Без переможця',
   cnReason: { black: 'Чорна картка', gift: 'Останнє слово відкрили суперники' },
   cnClueAria: (name: string, word: string, n: string) => `Підказка ${name}: ${word} ${n}`,

@@ -13,7 +13,8 @@ import { onFx, say, sendReact, setMine, setOpen, useChat, useChatOpen, useStatus
 import { watchingOf } from './games.ts';
 import { Sticker } from './Sticker.tsx';
 import { get } from './store.ts';
-import { Av, Nick, cls, useMedia } from './ui.tsx';
+import { PRESS, hurl } from './Throw.tsx';
+import { Av, Nick, cls, useMedia, whoEl } from './ui.tsx';
 import './chat.css';
 
 export const SIDE = '(min-width: 1024px)';
@@ -53,9 +54,9 @@ function useViewport(on: boolean) {
 
 type Session = { game: GameId; view: unknown } | null;
 
-/** Панель чату: реакції, лог, поле. Живе завжди (чернетка не губиться), закрита лише виїжджає й стає inert. Enter шле, Esc закриває. */
-const PRESS: Keyframe[] = [{ transform: 'none' }, { transform: 'scale(1.22,.8)', offset: 0.25 }, { transform: 'scale(.9,1.14) translateY(-12%)', offset: 0.55 }, { transform: 'none' }];
-export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; session: Session }) {
+/** Панель чату: реакції, лог, поле. Живе завжди (чернетка не губиться), закрита лише виїжджає й стає inert. Enter шле, Esc закриває.
+ *  actor: на кого чекає стіл (Room.tsx), клавіші 1–8 кидають наліпку в нього. */
+export function ChatPanel({ room, me, session, actor }: { room: RoomView; me: UserId; session: Session; actor: UserId | null }) {
   const { lines, open } = useChat();
   const side = useMedia(SIDE);
   const [text, setText] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
@@ -114,6 +115,8 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
   };
   useEffect(() => () => { clearTimeout(idle.current); setMine('typing', false); }, []);
   useEffect(() => { if (!open) typing(false); }, [open]);
+  const aim = useRef(actor);
+  aim.current = actor === me ? null : actor;
   // клавіші 1–8 кидають реакцію, не відкриваючи чату: поза полями вводу, без модифікаторів і поки не відкрита інша шторка
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -123,8 +126,8 @@ export function ChatPanel({ room, me, session }: { room: RoomView; me: UserId; s
       const t = e.target as HTMLElement | null;
       if (t?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), dialog') || document.querySelector('dialog:modal')) return;
       const b = chatState().open ? ref.current?.querySelectorAll<HTMLElement>('.chat__e')[i] : undefined;
-      if (!b) return void sendReact(i);
-      if (!sendReact(i)) return void shake(b);
+      if (!b) return void sendReact(i, aim.current);
+      if (!sendReact(i, aim.current, b.firstElementChild!.getBoundingClientRect())) return void shake(b);
       A(b.firstElementChild, PRESS, { duration: 320, easing: 'ease-out' });
     };
     addEventListener('keydown', key);
@@ -209,17 +212,6 @@ const REACT_MS = 1700, BUBBLE_MS = 3200;
 const SPREAD = [0, -18, 18, -9, 9];
 const COMBO_MS = 2500, BURST_GAP = 1200;   // та сама наліпка від будь-кого за 2.5 с: комбо ×N; іскри не частіше раз на 1.2 с
 
-/** Де зараз фішка людини: її єдиний аватар на екрані (vtAv, data-who), видимий і не під панеллю чату чи аркушем. */
-function anchorOf(id: UserId): DOMRect | null {
-  for (const el of document.querySelectorAll<HTMLElement>(`[data-who="${CSS.escape(id)}"]`)) {
-    const r = el.getBoundingClientRect();
-    if (!r.width || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
-    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (top && top.closest('.chat, dialog, .res')) continue;
-    return r;
-  }
-  return null;
-}
 const button = () => {
   const b = document.querySelector('.chat-btn')?.getBoundingClientRect();
   return b?.width ? b : null;
@@ -235,7 +227,8 @@ export const TableFx = memo(function TableFx() {
     if (document.hidden) return;   // згорнута вкладка: не копимо польоти, що вибухнуть усі разом при поверненні
     const by = x.t === 'react' ? x.by : x.line.by;
     if (x.t === 'line' && chatState().open) return;   // рядок і так видно в панелі
-    const r = anchorOf(by), b = r ?? (x.t === 'react' ? button() : null);
+    if (x.t === 'react' && x.to && hurl(x)) return;   // кинута в людину: політ до її фішки (Throw.tsx)
+    const r = whoEl(by)?.getBoundingClientRect() ?? null, b = r ?? (x.t === 'react' ? button() : null);
     if (!b) return;
     const av = x.t === 'line' ? x.line.avatar : get().room?.members.find((m) => m.id === by)?.avatar;
     let n = 1, burst = false;
@@ -356,15 +349,6 @@ function Bubble({ f, done }: { f: Fly; done: (k: number) => void }) {
 
 // ---------- статуси біля фішок ----------
 
-/** Перша видима фішка людини на екрані (data-who), будь-якого розміру; під панеллю чату не ховаємо: наліпка над нею й так видна. */
-function chipOf(id: UserId): DOMRect | null {
-  for (const el of document.querySelectorAll<HTMLElement>(`[data-who="${CSS.escape(id)}"]`)) {
-    const r = el.getBoundingClientRect();
-    if (r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth) return r;
-  }
-  return null;
-}
-
 /** Наліпки «читає правила» й «пише» над правим верхнім кутом фішки (decisions-log 2026-12-06). Фішки в іграх різні (Av кімнати,
  *  свої аватари ігор, місця Змовника), спільне в них лише data-who, тож шар над столом стежить за ними кадрами, поки є хоч один статус. */
 export const StatusFx = memo(function StatusFx() {
@@ -391,7 +375,7 @@ export const StatusFx = memo(function StatusFx() {
     if (!shown.length) return;   // новий бейдж стає на місце в тому ж кадрі, що й з’являється
     let raf = 0;
     const place = () => {
-      const at = [...els.current].map(([u, el]) => [el, chipOf(u)] as const);
+      const at = [...els.current].map(([u, el]) => [el, whoEl(u, true)?.getBoundingClientRect()] as const);
       for (const [el, r] of at) {
         const b = r && Math.round(Math.min(24, Math.max(18, r.width * 0.42)));
         const key = r && b ? `${b} ${Math.round(r.right - b * 0.6)} ${Math.round(r.top - b * 0.45)}` : 'h';

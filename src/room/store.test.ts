@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Profile, RoomView } from '../shared/protocol.ts';
-import { CHUNK_WAIT, gate, get, init, reloadable, screen, set, unpeek, type State } from './store.ts';
+import { CHUNK_WAIT, gate, get, init, reloadable, screen, set, subscribe, unpeek, type State } from './store.ts';
 
 // Документ з переходом: колбек браузер кличе пізніше, тут вручну
 const pending: (() => void)[] = [];
@@ -113,6 +113,21 @@ test('екран гри, чий чанк ще в дорозі: перехід ч
   ok();
   await tick();
   assert.equal(pending.length, 0, 'перший знімок сокета показано одразу');
+
+  // інша гра в тому самому лобі: старе лобі стоїть, доки не прийде чанк, далі міняється без переходу
+  chunk = null;
+  const lobby = (game: string) => ({ ...room('setup'), session: { ...room('setup').session!, game } } as unknown as RoomView);
+  set({ room: lobby('codenames') }, true);
+  let notified = 0;
+  const n = notified, off = subscribe(() => { notified++; });
+  fresh();
+  set({ room: lobby('masks') });
+  assert.equal(notified, n, 'лобі чекає чанк');
+  ok();
+  await tick();
+  assert.equal(notified, n + 1);
+  assert.equal(pending.length, 0, 'екран той самий: без переходу');
+  off();
   gate(() => null);
 });
 
@@ -137,4 +152,30 @@ test('нова збірка: перезавантаження в кімнаті 
   assert.equal(reloadable(room('over'), false), false);
   assert.equal(reloadable(room('clue'), true), true);
   assert.equal(reloadable(null, false), false);
+});
+
+test('кінець Кодових імен відкриттям: без переходу (плитка ще летить); завершили без відкриття: переходом', async () => {
+  gate(() => null);
+  const over = (reason: string) => { const r = room('over'); (r.session!.view as Record<string, unknown>).over = { reason }; return r; };
+  for (const [reason, n] of [['black', 0], ['all', 0], ['gift', 0], ['ended', 1]] as const) {
+    init({ ...base, room: room('guess') });
+    set({ room: over(reason) });
+    assert.equal(pending.length, n, reason);
+    pending.shift()?.();
+    await tick();
+  }
+});
+
+test('інші ігри: старт з лобі й кінець партії наживо без переходу (рух веде сам стіл), решта змін екрана переходом', async () => {
+  gate(() => null);
+  const at = (game: string, phase: string) => { const r = room(phase); return { ...r, session: { ...r.session!, game } } as unknown as RoomView; };
+  for (const game of ['whoami', 'detective', 'masks']) {
+    for (const [from, to, n] of [['play', 'over', 0], ['setup', 'play', 0], ['over', 'play', 1], ['over', 'setup', 1]] as const) {
+      init({ ...base, room: at(game, from) });
+      set({ room: at(game, to) });
+      assert.equal(pending.length, n, `${game} ${from} → ${to}`);
+      pending.shift()?.();
+      await tick();
+    }
+  }
 });

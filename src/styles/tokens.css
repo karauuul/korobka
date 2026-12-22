@@ -56,7 +56,7 @@
   --tilt:#262733;                                                                         /* плитка поля, що лежить */
 
   /* Детектив клуб (арт) */
-  --dc-deep:#1b0a11; --dc-card:#30121d; --dc-rim:#5a2236; --dc-amber:#ffb547; --dc-amber-edge:#a8661a;
+  --dc-amber:#ffb547; --dc-amber-edge:#a8661a;
 
   /* аватари: 8 кольорів, гліф завжди --ink */
   --av-1:#ffc24a;  /* сонце */
@@ -87,8 +87,8 @@
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
   --sp-7:32px; --sp-8:40px; --sp-9:48px; --sp-10:64px; --sp-11:96px;
 
-  /* розкладка: поля 40, шапка 24..72, перший блок на 104 */
-  --page-max:1360px; --page-pad:40px; --gap:16px; --cols:12;
+  /* розкладка: поля 40 (вужче 1360: 28, вужче 1180: 24), шапка 18..66, перший блок на 84, як на головній */
+  --page-max:1920px; --page-pad:40px; --gap:16px; --cols:12;
   --block-pad:20px; --bar-h:48px; --tap:44px;
   --rail:224px;
 
@@ -114,6 +114,8 @@
   --eye:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60'><path d='M5 30C19 11 34 5 50 5s31 6 45 25C81 49 66 55 50 55S19 49 5 30z' fill='none' stroke='black' stroke-width='8' stroke-linejoin='round'/><circle cx='50' cy='30' r='14'/></svg>");
 }
 
+@media (max-width:1359px){:root{--page-pad:28px}}
+@media (max-width:1179px){:root{--page-pad:24px}}
 /* телефон: 13, 15, 17, 28; поля 12 */
 @media (max-width:767px){
   :root{

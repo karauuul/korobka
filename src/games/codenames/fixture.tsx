@@ -1,20 +1,21 @@
 // Стенд фікстур Кодових імен (лише dev): Game.tsx з готовими View, шапка як у макетах 05/06.
 // ?f=lobby-host | lobby-guest | lobby-words | lobby-one | lobby-need | lobby-full | clue-captain | clue-wait | clue-away | clue-left | clue-promote | guess | guess-captain
 //    | guess-rival | guess-long | guess-similar | guess-similar-short | guess-tight | guess-all | guess-noguesser | clue-noguesser | captain-noguesser | wide | own-wide | end | end-guest | end-none | end-black
-//    | end-long
+//    | end-long | duo-guess | duo-last
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import { ownEm, wordEm } from '../../shared/fit.ts';
 import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol.ts';
 import { rebase, useTurnSignal } from '../../shared/attention.ts';
-import { S } from '../../shared/strings/index.ts';
+import { init, type State } from '../../room/store.ts';
 import dict from './words.uk.txt?raw';
 import { Bar, MBar } from '../../room/Capsule.tsx';
 import Game from './Game.tsx';
+import { PAIRS, duoView, guess } from './duo.ts';
 import { MAX_EM } from './own.ts';
 import { turn } from './signal.ts';
-import type { Action, Blocker, Key, LogEntry, Seat, Team, View } from './types.ts';
+import type { Action, Blocker, Key, LogEntry, Seat, State as Match, Team, View } from './types.ts';
 
 const M = (id: string, name: string, c: AvatarColor, s: AvatarShape, p: AvatarPattern, wins: number): MemberView =>
   ({ id, name, avatar: { c, s, p }, online: true, live: true, wins, plays: wins + 4 });
@@ -147,8 +148,32 @@ const V6_FIX: Record<string, () => Fixture> = {
 };
 
 type Fixture = { view: View; room: RoomView; me: UserId };
+// ---- партія двох: справжні правила (duo.ts) над готовим столом. Іван (b) відгадує, судить ключ Олі (a); duo-last: бракує одного агента ----
+let D: Match | null = null;
+const PAIR = PAIRS.map((_, i) => PAIRS[(i * 7) % 25]);
+/** Незаймана плитка: у моєму ключі own, а в ключі Олі k: різні відповіді столу з-під однакового лиця. */
+const duoCard = (k: Key, own: Key = 'n') => PAIR.findIndex(([a, b], i) => a === k && b === own && D!.board[i].by === null);
+const duoNow = () => structuredClone(duoView(D!, 'b', base('ivan', D!.seats, { ...D!, board: [], startBlockers: [], deadline: null, duo: null })));   // знімок, а не живий стан
+function duo(found: number): Fixture {
+  D = {
+    phase: 'guess', seats: { olia: seat('a', 'captain'), ivan: seat('b', 'captain') }, order: ['ivan', 'olia'], exCaptains: [], maxEm: maxEm(BOARD.map(([w]) => w)),
+    board: BOARD.map(([word]) => ({ word, key: 'n', by: null, clue: null })), first: 'a', team: 'a', turn: 1, guessesLeft: null, guessesMade: 1, marks: {}, over: null,
+    clues: [{ team: 'a', by: 'olia', word: 'птах', number: 2, similar: null, targets: [] }], log: [], logN: 0, words: [], timer: 0, turnAt: 0, touched: true,
+    duo: { keys: { a: PAIR.map((x) => x[0]), b: PAIR.map((x) => x[1]) }, tried: { a: [], b: [] }, turns: 6, sudden: false },
+  };
+  const last = duoCard('b');
+  PAIR.flatMap((x, i) => (x.includes('b') && i !== last ? [i] : [])).slice(0, found).forEach((i, n) => {
+    const by = n % 2 ? 'ivan' : 'olia';
+    Object.assign(D!.board[i], { by, key: 'b', clue: 0 });
+    D!.log.push({ n: ++D!.logN, kind: 'reveal', card: i, by });
+  });
+  return { me: 'ivan', room: room(FIVE.slice(0, 2)), view: duoNow() };
+}
+const longWord = (me: string) => { const view = play(me, SEATS5, GUESS); view.clues[view.clues.length - 1].word = 'відповідальність'; return { me, room: room(FIVE), view }; };
 const FIXTURES: Record<string, () => Fixture> = {
   ...V6_FIX,
+  'duo-guess': () => duo(0),
+  'duo-last': () => duo(14),
   'lobby-host': () => ({ me: 'ivan', room: room(FIVE), view: base('ivan', SEATS5) }),
   'lobby-guest': () => ({ me: 'olia', room: room(FIVE), view: base('olia', SEATS5, { words: OWN }) }),
   // слова компанії в того, хто керує (панель за кнопкою в смузі)
@@ -217,6 +242,9 @@ const FIXTURES: Record<string, () => Fixture> = {
     view.clues[view.clues.length - 1].word = 'електростанція';
     return { me: 'ivan', room: room(FIVE), view };
   },
+  // довга підказка в того, хто відгадує, і в того, хто чекає (поруч наліпка)
+  'guess-word': () => longWord('ivan'),
+  'guess-word-wait': () => longWord('denys'),
   'guess-noguesser': () => ({ me: 'ivan', room: room([...FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m)), MORE[3]]), view: play('ivan', NO_B, { ...GUESS, marks: {} }) }),
   'clue-noguesser': () => ({ me: 'ivan', room: room([...FIVE.map((m) => (m.id === 'katia' ? { ...m, online: false } : m)), MORE[3]]), view: play('ivan', NO_B, { phase: 'clue', clues: 6, reveals: 9 }) }),
   // той, хто керує, сам підказує, а відгадувати в його команді нікому: пігулки під полем
@@ -246,9 +274,20 @@ const f = FIXTURES[name]?.();
 const w = q.get('w');
 if (f && w && f.view.clues.length) f.view.clues[f.view.clues.length - 1] = { ...f.view.clues[f.view.clues.length - 1], word: w };
 const root = createRoot(document.getElementById('root')!);
+init({ me: f && { id: f.me }, arrived: [] } as unknown as State);   // рейка наліпок питає, хто я (room/Throw.tsx)
 // window.seal(): оболонка запечатує гру (офлайн чи рестарт сервера), як Room.tsx через проп sealed
 let sealed = false;
 (window as unknown as { seal: () => void }).seal = () => { sealed = true; draw(); };
+// window.look(true): «← Кімната» посеред партії (лобі для читання); window.show('clue-captain'): знімок іншої фікстури тій самій
+// людині (з лобі це «Почати», у партії з mix це «Ще раз»: слова на полі інші)
+let peek = false;
+function look(on: boolean) { peek = on; draw(); }
+function show(next: string, mix = false) {
+  if (!f) return;
+  const { view } = FIXTURES[next]();
+  f.view = mix ? { ...view, board: view.board.map((t, i, b) => ({ ...t, word: b[24 - i].word })) } : view;
+  draw();
+}
 /** Оболонка, як Room.tsx: стук, вібрація й світіння «твій хід» за знімком (сесія стенду одна). */
 function Shell({ view, children }: { view: View; children: ReactNode }) {
   useTurnSignal('fixture', turn(view));
@@ -260,7 +299,7 @@ function draw() {
   const over = f ? f.view.phase === 'over' : false;
   const hasCrown = f ? f.room.hostId === f.me && (f.view.phase === 'clue' || f.view.phase === 'guess') : false;
   root.render(f
-    ? <div className={`app ${playing ? 'app--game app--play' : 'app--room app--launch'}${over ? ' is-over' : ''}${playing && !over ? ' has-turn' : ''}${hasCrown ? ' has-crown' : ''}`} data-game="codenames"><Top room={{ ...f.room, session: { id: 's1', game: 'codenames', view: f.view } } as unknown as RoomView} me={f.me} /><Shell view={f.view}><Game {...f} pick={f.room.hostId === f.me ? (id) => console.log('pick', id) : undefined} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
+    ? <div className={`app ${playing ? 'app--game app--play' : 'app--room app--launch'}${over ? ' is-over' : ''}${playing && !over ? ' has-turn' : ''}${hasCrown ? ' has-crown' : ''}`} data-game="codenames"><Top room={{ ...f.room, session: { id: 's1', game: 'codenames', view: f.view } } as unknown as RoomView} me={f.me} /><Shell view={f.view}><Game {...f} peek={peek ? { status: { text: '' }, ret: () => {} } : undefined} pick={f.room.hostId === f.me ? (id) => console.log('pick', id) : undefined} sealed={sealed} send={async (a) => { console.log('send', a); apply(a); return { ok: true }; }} backToRoom={() => console.log('backToRoom')} endSession={() => console.log('endSession')} /></Shell></div>
     : <ul style={{ padding: 24 }}>{Object.keys(FIXTURES).map((k) => <li key={k}><a href={`?f=${k}`}>{k}</a></li>)}</ul>);
 }
 // хід і підказка на стенді, щоб було видно рух від подій: window.pass() передає хід (як endTurn), window.give('слово', 2) дає
@@ -293,21 +332,31 @@ function reveal(card: number, by?: UserId) {
   if ((key !== v.team && key !== 'x') || left === 0) return pass();
   draw();
 }
+// window.win(true): те саме чорною плиткою, виграють суперники.
 // window.win(): відкриття, що закінчує партію перемогою команди, чий хід, тим самим знімком, що й over, і ключ усім (як на сервері):
 // плитка перевертається, ключ проявляється хвилею, виїжджає аркуш підсумків
-function win() {
+function win(black = false) {
   if (!f) return;
-  const v = f.view, t = v.team, card = v.board.findIndex((x, i) => x.by === null && BOARD[i][1] === t);
+  const v = f.view, t = v.team, card = v.board.findIndex((x, i) => x.by === null && BOARD[i][1] === (black ? 'x' : t));
   const by = v.order.find((p) => v.seats[p]?.team === t && v.seats[p]?.role === 'guesser') ?? f.me;
   const players = v.order.filter((p) => v.seats[p]);
-  f.view = { ...v, phase: 'over', marks: {}, found: { ...v.found, [t]: v.found[t] + 1 },
+  f.view = { ...v, phase: 'over', marks: {}, found: black ? v.found : { ...v.found, [t]: v.found[t] + 1 },
     board: v.board.map((x, i) => ({ ...x, key: BOARD[i][1], ...(i === card && { by, clue: v.clues.length - 1 }) })),
     log: [...v.log, { n: v.log.length + 1, kind: 'reveal', card, by }],
-    over: { winner: t, reason: 'all', players, teams: Object.fromEntries(players.map((p) => [p, v.seats[p]!.team])) } };
+    over: { winner: black ? (t === 'a' ? 'b' : 'a') : t, reason: black ? 'black' : 'all', players, teams: Object.fromEntries(players.map((p) => [p, v.seats[p]!.team])) } };
   draw();
 }
-Object.assign(window, { pass, give, win, reveal: (card: number) => reveal(card), rebase, redraw: () => draw() });
+Object.assign(window, { duoCard, look, show, pass, give, win, reveal: (card: number) => reveal(card), rebase, redraw: () => draw() });
 function apply(a: Action) {
+  if (f && D) {
+    if (a.type === 'mark') D.marks = a.card === null ? {} : { ivan: a.card };
+    if (a.type === 'reveal') {
+      const end = guess(D, 'ivan', 'b', a.card);
+      if (end) Object.assign(D, { phase: 'over', over: { ...end, players: D.order, teams: { ivan: 'b', olia: 'b' } } });
+    }
+    f.view = duoNow();
+    return draw();
+  }
   if (a.type === 'endTurn') return pass();
   if (a.type === 'clue' && typeof a.number === 'number') return give(a.word, a.number);
   // «Перемішати» в лобі тут справді пересаджує (по колу на одне місце), щоб було видно переліт карток

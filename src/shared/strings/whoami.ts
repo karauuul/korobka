@@ -30,7 +30,6 @@ export const whoami = {
   whSetup: 'Підготовка',
   whWriting: 'Пишемо картки',
   whResults: 'Підсумки',
-  whWin: 'Перемога',
   whNobody: 'Ніхто не вгадав',
   whPlace: (n: number) => `${n} місце`,
   whMissed: 'не вгадано',

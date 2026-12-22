@@ -1,12 +1,13 @@
 // Стенд Балу масок (лише Vite dev): справжні правила локально, решта гравців боти. /src/games/masks/fixture.html?f=turn&n=5
 // ?f=lobby | show | turn | turn-other | under | under-other | claim | claim-mine | reveal | power | over
-// ?n=4..8 гравців, ?m=hare: маска для f=power, ?me=ivan, ?seed=1, ?still: боти не ходять самі (кадр для знімка). window.bot(): один хід бота.
+// ?n=4..8 гравців, ?m=hare: маска для f=power, ?me=ivan, ?seed=1, ?all: заперечують усі, ?still: боти не ходять самі (кадр для знімка). window.bot(): один хід бота.
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avatar.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useTurnSignal } from '../../shared/attention.ts';
 import { Bar, MBar } from '../../room/Capsule.tsx';
+import { init } from '../../room/store.ts';
 import { GameError } from '../types.ts';
 import Game from './Game.tsx';
 import { botMove, ctxOf, seeded, type Mind } from './bots.ts';
@@ -98,7 +99,7 @@ function build() {
     const by = s.seats[s.active], rival = s.seats.find((p) => p !== by && p !== me)!;
     give(me, 'lion');
     act(by, { type: 'claim', turn: s.turn, mask: 'lion' });
-    act(rival, { type: 'answer', turn: s.turn, contest: true });
+    for (const p of q.has('all') ? s.seats.filter((x) => x !== by && x !== me) : [rival]) act(p, { type: 'answer', turn: s.turn, contest: true });
     if (preset === 'claim') return;
     act(me, { type: 'answer', turn: s.turn, contest: true });
     until(() => s.phase !== 'claim', false);
@@ -129,6 +130,7 @@ function Shell({ view, children }: { view: View; children: ReactNode }) {
   useTurnSignal('fixture', turn(view));
   return children;
 }
+init({ me: { id: me, name: '', avatar: ALL[0].avatar }, arrived: [] } as unknown as Parameters<typeof init>[0]);   // рейка наліпок (Throw.tsx) бере мене зі стору
 const root = createRoot(document.getElementById('root')!);
 function draw() {
   if (!preset && !q.has('play')) {

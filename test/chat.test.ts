@@ -289,3 +289,16 @@ test('інша гра в підсумках: голос один на людин
   assert.equal((s.session!.view as unknown as { phase: string }).phase, 'setup');
   await seen({ all: [], games: [] }, 'голоси скинуто');
 });
+
+test('наліпка в людину: to доходить усім, чужий кімнаті й сам собі прибрано, старий клієнт без to, той самий ліміт', async (t) => {
+  const { bots: [A, B] } = await setup(t, ['Іван', 'Оля']);
+  assert.equal(code(await B.send({ t: 'chat.react', e: 1, to: A.me })), 'ok');
+  assert.equal(code(await B.send({ t: 'chat.react', e: 2, to: 'u-нема' })), 'ok');
+  assert.equal(code(await B.send({ t: 'chat.react', e: 3, to: B.me })), 'ok');
+  assert.equal(code(await B.send({ t: 'chat.react', e: 4 })), 'ok');
+  assert.equal(code(await B.send({ t: 'chat.react', e: 5, to: A.me })), 'ok');
+  assert.equal(code(await B.send({ t: 'chat.react', e: 6, to: A.me })), 'SLOW');
+  const got = await A.waitFor(() => (A.of('react').length === 5 ? A.of('react') : undefined), '5 реакцій');
+  const by = B.me;
+  assert.deepEqual(got, [{ t: 'react', by, e: 1, to: A.me }, { t: 'react', by, e: 2 }, { t: 'react', by, e: 3 }, { t: 'react', by, e: 4 }, { t: 'react', by, e: 5, to: A.me }]);
+});

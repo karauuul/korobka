@@ -388,9 +388,9 @@ test('Кодові імена: повна партія на 4, обрив, ре�
       }
       // вирішальний хід: підказка того, хто підказує, плитка останнього відкриття й той, хто її відкрив
       const move = p.page.locator('.res__move');
-      await expect(move.locator('.res__clue')).toContainText('ВЕЛОСИПЕДИСТ8');
-      await expect(move.locator('.res__key')).toHaveClass(new RegExp(`\\bis-${second}\\b`));
-      await expect(move.locator('.res__by')).toContainText(g2.name);
+      await expect(move.locator('.cn-fin__clue')).toContainText('ВЕЛОСИПЕДИСТ8');
+      await expect(move.locator('.cn-fin__key')).toHaveClass(new RegExp(`\\bis-${second}\\b`));
+      await expect(move.locator('.cn-fin__by')).toContainText(g2.name);
       // для скрінрідера вирішальний хід лише в описі діалогу (підказка, слово, ключ, хто відкрив), сам рядок прихований
       await expect(move).toHaveAttribute('aria-hidden', 'true');
       await expect(p.page.locator('dialog.res')).toHaveAccessibleDescription(new RegExp(`^Підказка ${cap2.name}: велосипедист 8\\. .+: ${second === 'a' ? 'помаранчеві' : 'сині'}\\. ${g2.name}$`));

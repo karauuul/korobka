@@ -1,11 +1,13 @@
 import { wakeOnGesture } from '../shared/audio.ts';
 import { drop, hold } from '../shared/fly.ts';
+import { touchFeedback } from '../shared/press.ts';
 import { isGame, type GameId } from '../games/meta.ts';
 import type { RoomBoot } from '../shared/protocol.ts';
 import { isCode } from '../shared/text.ts';
 import { S } from '../shared/strings/index.ts';
 
 declare const __BUILD__: string;
+touchFeedback();
 const root = document.getElementById('root')!;
 const wait = root.firstElementChild!;
 
@@ -54,10 +56,10 @@ else {
     const entry = await import('./invite.ts').catch(() => null);
     if (!entry) retry();
     else {
-      const release = entry.invite(root, info, async (me, until) => {
+      const release = entry.invite(root, info, async (me, since) => {
         (window as Window & { kbJoin?: (id: string) => void }).kbJoin?.(info.id);
         const mount = await app;
-        if (mount) await mount(me, until, release);
+        if (mount) await mount(me, since, release);
         else { release(); retry(); }
       });
       const hints = document.querySelector<HTMLTemplateElement>('#kb-game');

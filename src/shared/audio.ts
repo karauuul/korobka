@@ -12,7 +12,7 @@
 //   shuffle  роздача: партія почалась (віяло карт)
 //   tuk      чуже повідомлення в чаті, тихо (картку підсунули); своє мовчить
 //   wood     натиск на плиту гри на головній (один легкий тук)
-// Виклик: play('snap'); тихіше: play('snap', .5). Точки звуку ігор: src/games/*/sfx.ts, sound.ts.
+// Виклик: play('snap'); тихіше: play('snap', .5); з вібрацією: feel('snap'). Точки звуку ігор: src/games/*/sfx.ts, sound.ts.
 const KEY = 'kb_sound';
 let ctx: AudioContext | null = null;
 let out: GainNode;
@@ -43,7 +43,8 @@ export function setStill(v: boolean) {
   still = v;
   try { localStorage.setItem(VIB, v ? 'off' : 'on'); } catch { /* без сховища лише до перезавантаження */ }
 }
-export function buzz(ms: number) { if (!still) navigator.vibrate?.(ms); }
+/** Вібрація в мс або візерунком [удар, пауза, удар]; мовчить з вимкненим kb_vibrate і там, де її немає (iPhone). */
+export function buzz(ms: number | number[]) { if (!still) navigator.vibrate?.(ms); }
 
 /** AudioContext уже грає й усі семпли декодовано: жести більше не потрібні. */
 export const unlocked = () => ctx?.state === 'running' && bufs.size === SIGNALS.length;
@@ -131,12 +132,12 @@ async function fetchAll(c: AudioContext): Promise<boolean> {
   return got.every(Boolean);
 }
 
-function fire(sig: Signal, vol: number) {
+function fire(sig: Signal, vol: number, rate: number) {
   const c = ctx!, b = bufs.get(sig);
   if (!b) return;
   const src = c.createBufferSource();
   src.buffer = b.buf;
-  src.playbackRate.value = 1 + (Math.random() * 2 - 1) * 0.04;   // ±4%: той самий звук двічі не однаковий
+  src.playbackRate.value = rate === 1 ? 1 + (Math.random() * 2 - 1) * 0.04 : rate;   // ±4%: той самий звук двічі не однаковий; висоту серії не збиваємо
   const g = c.createGain();
   g.gain.value = Math.min(1, VOL[sig] * vol);
   g.connect(out);
@@ -145,13 +146,22 @@ function fire(sig: Signal, vol: number) {
 }
 
 /** Звук події. Мовчить без розблокованого контексту, з вимкненим звуком, у прихованій вкладці (крім knock) і частіше 120 мс.
+ *  rate: висота (серія влучань 1, 1.06, 1.12, 1.19).
  *  Сигнал з першого ж тапу (контекст прокидається, семпли ще в дорозі) грає, щойно обидва готові, якщо встигли за 300 мс. */
-export function play(sig: Signal, vol = 1) {
+export function play(sig: Signal, vol = 1, rate = 1) {
   (globalThis as { __sfx?: string[] }).__sfx?.push(sig);   // e2e-шпигун
   if (!ctx || muted || (sig !== 'knock' && typeof document !== 'undefined' && document.hidden)) return;
   const t = now();
   if (sig !== 'knock' && t - last < 120) return;
   last = t;
-  if (ctx.state === 'running' && bufs.has(sig)) return fire(sig, vol);
-  void Promise.all([waking, loading]).then(() => { if (ctx?.state === 'running' && now() - t < 300 && !muted) fire(sig, vol); });
+  if (ctx.state === 'running' && bufs.has(sig)) return fire(sig, vol, rate);
+  void Promise.all([waking, loading]).then(() => { if (ctx?.state === 'running' && now() - t < 300 && !muted) fire(sig, vol, rate); });
+}
+
+const HAPTIC: Partial<Record<Signal, number | number[]>> = { snap: 8, stamp: [18, 40, 30], end: [14, 40, 14] };
+/** Подія, яку чути й відчути: play і вібрація цього сигналу одним викликом (вимкнений звук її не глушить, схована вкладка так). */
+export function feel(sig: Signal, vol = 1, rate = 1) {
+  play(sig, vol, rate);
+  const h = HAPTIC[sig];
+  if (h && !document.hidden) buzz(h);
 }

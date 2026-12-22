@@ -20,7 +20,7 @@
    (decisions-log 2026-12-05). */
 :root{--chat-w:min(340px,calc(100vw - 768px))}
 @media (min-width:1280px){
-  :root:has(.app .cn){--chat-w:calc((100vw - min(100vw,var(--page-max) + 2 * var(--page-pad))) / 2 + var(--page-pad) + clamp(200px,15.5vw,224px) + 16px)}
+  :root:has(.app .cn){--chat-w:calc((100vw - min(100vw,var(--page-max) + 2 * var(--page-pad))) / 2 + var(--page-pad) + var(--cn-rail) + 16px)}
 }
 .chat{position:fixed;z-index:40;display:flex;flex-direction:column;min-height:0;color:var(--t1);container-type:inline-size;
   transition:transform var(--d-base) var(--ease-out),opacity var(--d-base) var(--ease-out),visibility 0s}
@@ -33,14 +33,14 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 @media (min-width:1280px){
   html.chat-side .app:has(.cn){margin-right:auto}
   html.chat-side:has(.app .cn) .dock,html.chat-side:has(.app .cn) .res{right:0}
-  :root:has(.app .cn) .chat--side{top:calc(24px + var(--bar-h) + 16px);border-top:1px solid var(--line-2);border-top-left-radius:var(--r-4);padding-top:16px}
+  :root:has(.app .cn) .chat--side{top:calc(18px + var(--bar-h) + 16px);border-top:1px solid var(--line-2);border-top-left-radius:var(--r-4);padding-top:16px}
 }
 /* лобі тримає розкладку від 1024 (смуга «Почати» на всю ширину): посувається лише від 1340, коли лишається понад 1000;
    до того панель карткою праворуч між шапкою й смугою лобі, поверх правої команди */
 @media (min-width:1024px) and (max-width:1339px){
   html.chat-side .app:has(.launch){margin-right:auto}
   :root:has(.app .launch){--chat-w:320px}
-  :root:has(.app .launch) .chat--side{top:calc(24px + var(--bar-h) + 16px);right:16px;bottom:136px;border:1px solid var(--line-2);border-radius:var(--r-4);
+  :root:has(.app .launch) .chat--side{top:calc(18px + var(--bar-h) + 16px);right:16px;bottom:136px;border:1px solid var(--line-2);border-radius:var(--r-4);
     background:var(--s2);box-shadow:var(--sh-pop);padding-top:16px}
 }
 /* телефон і планшет: шторка знизу над клавіатурою (--chat-kb, --chat-vh з visualViewport) */
@@ -53,9 +53,8 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 .chat__head{display:flex;align-items:center;gap:8px;flex:none}
 .chat__react{flex:1;min-width:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .chat__e{height:44px;border-radius:12px;display:grid;place-items:center;padding:0;
-  background:none;border:0;transition:transform var(--d-press) var(--ease-out),background-color var(--d-fast) var(--ease-out)}   /* реакції самі яскраві знаки: без плашки й рамки, тон лише під пальцем */
+  background:none;border:0;transition:background-color var(--d-fast) var(--ease-out);--edge:3px}   /* реакції самі яскраві знаки: без плашки й рамки, тон лише під пальцем */
 @media (hover:hover){.chat__e:hover{background:rgb(255 255 255/.06)}}
-.chat__e:active{transform:translateY(1px) scale(.94)}
 /* телефон: вісім наліпок двома рядами по чотири, кожна близько 72×44 замість 36 px завширшки */
 @media (max-width:767px){.chat--sheet .chat__react{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   .chat--sheet .chat__head{align-items:start}}
@@ -115,6 +114,23 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 .tfx__b::after{content:"";position:absolute;left:calc(var(--tail,24px) - 7px);top:calc(100% - 8px);width:14px;height:14px;background:var(--av,var(--t1));border-radius:0 0 4px 0;
   transform:rotate(45deg);box-shadow:inset -3px -3px 0 rgb(0 0 0/.16)}
 .tfx__b.is-below::after{top:-6px;border-radius:4px 0 0 0;box-shadow:none}
+
+/* ---------- наліпка в людину (Throw.tsx) ----------
+   рейка там, де чекають на чужий хід: наліпка 36, ціль 44. Згорнута (.rail--c): одна кнопка, п’ятеро виїжджають ліворуч поверх сусідів,
+   тло дає місце через --rail-bg */
+.rail{position:relative;flex:0 1 220px;min-width:180px;display:flex}
+.rail__e{flex:1;min-width:36px;height:44px;border-radius:12px;display:grid;place-items:center;padding:0}
+.rail__e .stk{width:36px;height:36px;display:block;transition:transform var(--d-fast) var(--ease-out)}
+@media (hover:hover){.rail__e:hover .stk{transform:translateY(-2px) rotate(-6deg)}}
+.rail--c{flex:none;min-width:0}
+.rail--c>.rail__e{flex:none;width:44px}
+.rail__w{position:absolute;right:0;top:0;z-index:2;overflow:hidden;visibility:hidden;transition:visibility 0s 160ms}
+.rail__in{display:flex;width:220px;border-radius:12px;background:var(--rail-bg,var(--bg));transform:translateX(100%);transition:transform 160ms var(--ease-out)}
+.rail--c.is-open .rail__w{visibility:visible;transition-delay:0s}
+.rail--c.is-open .rail__in{transform:none}
+/* кинута наліпка в шарі польотів: не більша за 36 px, тож лягає на фішку, а не на сусідні слова */
+.thr{width:var(--sz);height:var(--sz)}
+.thr svg{display:block;width:100%;height:100%}
 
 /* шапка телефону: кнопка чату забирає місце в «Запросити», той лишається значком посилання з кодом */
 @media (max-width:767px){

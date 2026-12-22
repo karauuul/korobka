@@ -193,7 +193,7 @@ function onMessage(m: ServerMsg) {
       chat.line(m.line);
       break;
     case 'react':
-      chat.react(m.by, m.e);
+      chat.react(m.by, m.e, m.to);
       break;
     case 'status.all':
       chat.statusAll(m.all);
