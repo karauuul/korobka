@@ -41,15 +41,16 @@ body[data-m="row"] .people>.sl{height:auto}
 .gbody.is-one{grid-template-columns:minmax(0,1fr)}
 .gbody>.sl{width:auto}
 .gs[hidden]{display:none}
-body[data-m="tab"] .gbody.is-all{grid-auto-rows:208px}
+body[data-m="tab"] .gbody.is-all{grid-auto-rows:clamp(208px,calc((100vh - 480px)/2),340px);grid-auto-rows:clamp(208px,calc((100svh - 480px)/2),340px)}
 body.is-side .gbody.is-all{grid-auto-rows:minmax(160px,1fr)}
 /* багато ігор поруч з картками: сцена лишається на екран заввишки, плитки гортаються в самому блоці ігор, а картки людей
    не тягнуться на висоту списку */
 body.is-side .gbody.is-all{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent;padding-bottom:var(--e);margin-bottom:calc(-1 * var(--e))}
 body[data-m="tab"] .gbody.is-one{grid-auto-rows:var(--GB,680px)}   /* телефон боком: гра на екран заввишки (layout.ts GB) */
-body[data-m="phone"] .gbody.is-all{grid-auto-rows:128px}
+/* телефон: сітка 2×2, чотири гри на одному екрані 390×844 (шапка 64, плита ніка 92, смуга коду 157, проміжки) */
+body[data-m="phone"] .gbody.is-all{grid-auto-rows:clamp(200px,calc((100vh - 358px)/2),280px);grid-auto-rows:clamp(200px,calc((100svh - 358px)/2),280px)}
 body[data-m="phone"] .gbody.is-one{grid-auto-rows:auto}
-body[data-m="phone"] .stage{padding-bottom:calc(40px + env(safe-area-inset-bottom));padding-inline:max(var(--pad),env(safe-area-inset-left))}
+body[data-m="phone"] .stage{padding-bottom:calc(20px + env(safe-area-inset-bottom));padding-inline:max(var(--pad),env(safe-area-inset-left))}
 
 /* плита: лице над гранню */
 .sl{position:relative;flex:none;height:100%;border-radius:var(--r)}
@@ -132,7 +133,6 @@ button.ps-g{cursor:pointer}
 .call::before{content:"";position:absolute;inset:var(--eb) 0 0;border-radius:var(--r3);background:var(--acc-edge);box-shadow:var(--sh-vol)}
 .call span{position:absolute;inset:0 0 var(--eb);border-radius:var(--r3);background:var(--acc);color:var(--on-acc);display:flex;align-items:center;justify-content:center;font:600 16px/1 var(--fd);letter-spacing:-.035em;word-spacing:.12em;white-space:nowrap;box-shadow:inset 0 1px 0 rgb(255 255 255/.36),inset 0 -1px 0 rgb(0 0 0/.18)}
 @media (hover:hover){.call:hover span{background-color:#ff7a50}}
-.call[aria-busy] span{opacity:.7}
 .slot:not(.is-room) .racts{display:none}
 .copy{position:relative;flex:none;min-width:0;height:var(--ctl);padding:0 18px var(--es);border-radius:var(--r4);background:var(--s3);box-shadow:var(--up);display:grid;grid-template-columns:minmax(0,1fr);font:600 15px/1 var(--fb);color:var(--t1);overflow:hidden}
 .copy>span{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;min-width:0;transition:transform .28s var(--ease-out),opacity .2s}
@@ -156,7 +156,7 @@ button.ps-g{cursor:pointer}
 .gs .sl-f{display:flex;flex-direction:column;padding:var(--in);container-type:inline-size;box-shadow:inset 0 1px 0 rgb(255 255 255/.18),inset 0 -1px 0 rgb(0 0 0/.22);color:var(--t1)}
 .gs-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex:none;min-height:59px}
 .gs-h>div{min-width:0}
-.gs-n{display:block;font:600 clamp(22px,calc((100cqi - 70px)/5.6),34px)/1.04 var(--fd);letter-spacing:-.04em;white-space:nowrap}
+.gs-n{display:block;font:600 clamp(26px,min(calc((100cqi - 130px)/5.6),max(34px,5cqi)),56px)/1.04 var(--fd);letter-spacing:-.04em;white-space:nowrap}
 .hmeta{display:flex;align-items:center;gap:14px;margin-top:14px;font:500 15px/1 var(--fb);color:color-mix(in oklab,var(--t1) 72%,var(--f));white-space:nowrap}
 .hmeta span{display:inline-flex;align-items:center;gap:6px}
 .hfan{position:relative;flex:1;min-height:0;pointer-events:none}   /* обкладинка лише картинка; збільшена scale, вона накривала «Правила» */
@@ -295,22 +295,46 @@ button.ps-g{cursor:pointer}
 body[data-m="phone"] .well-wh{padding-bottom:10px}
 body[data-m="phone"] .whp,body[data-m="phone"] .whp-a{gap:7px}
 
-/* місце під майбутню гру серед плиток: обрис плитки, усе вдавлене; знак у гнізді обкладинки */
-/* плитка гри серед усіх: назва й місця ліворуч, обкладинка праворуч; уся плитка це кнопка, що відкриває гру */
+/* плитка гри серед усіх: назва й цифри вгорі ліворуч, обкладинка на всю плиту, зрізана правим і нижнім краєм (місце й масштаб рахує
+   main.ts fitFans); уся плитка це кнопка, що відкриває гру */
 .gs-open{display:none}
 .gs.is-tile .gs-open{--edge:calc(var(--e) - 1px);--face:.sl-f;display:block;position:absolute;inset:0;z-index:3;border-radius:var(--r);cursor:pointer}
 .gs.is-tile .gs-open:focus-visible{outline:3px solid var(--t1);outline-offset:-6px}
-.gs.is-tile .sl-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%);grid-template-rows:minmax(0,1fr) auto;column-gap:12px;padding:20px}
-.gs.is-tile .gs-h{grid-area:1/1;min-height:0}
-.gs.is-tile .gs-n{font-size:clamp(20px,5.4cqi,28px)}
-/* від чотирьох ігор плитки низькі: назва в рядок, переноситься лише коли не влазить, інакше «Скоро» й місця налазили на хвилини */
-.gbody.is-many .gs.is-tile .gs-n{white-space:normal}
-.gbody.is-many .gs.is-tile .gs-n br{display:none}
-.gs.is-tile .hmeta{margin-top:10px}
-.gs.is-tile .hfan{grid-area:1/2/3/3;margin:0}
-.gs.is-tile .gs-b{grid-area:2/1;padding-top:0;justify-content:flex-start}
-.gs.is-tile .well,.gs.is-tile .wcta,.gs.is-tile .go,.gs.is-tile .by,.gs.is-tile .hrules,.gs.is-tile .wins,.gs.is-tile .gs-r,.gs.is-tile.is-soon .seats{display:none}
+.gs.is-tile .sl-f{container-type:size;padding:0}
+.gs-h{position:relative;z-index:1}
+.gs.is-tile .gs-h{display:block;min-height:0;padding:clamp(14px,6.4cqi,28px)}
+.gs.is-tile .gs-n{font-size:clamp(19px,min(9.8cqi,14cqb),56px)}
+.gs.is-tile .hmeta{margin-top:clamp(9px,3.6cqi,16px);gap:clamp(9px,3.4cqi,16px);font-size:clamp(13px,3.9cqi,19px)}
+.gs.is-tile .hfan{position:absolute;inset:0;margin:0;rotate:-4deg}
+.gs.is-tile .hfan svg:nth-child(2) text,.gs.is-big .hfan svg:nth-child(2) text{visibility:hidden}   /* правій бічній картці край плити різав би слово навпіл */
+.gs.is-tile .gs-b{position:absolute;z-index:1;left:clamp(14px,5cqi,24px);bottom:clamp(14px,5cqi,24px);margin:0;padding:0}
+.gs.is-tile .seats>i,.gs.is-tile .well,.gs.is-tile .wcta,.gs.is-tile .go,.gs.is-tile .by,.gs.is-tile .hrules,.gs.is-tile .wins,.gs.is-tile .gs-r,.gs.is-tile.is-soon .seats{display:none}
 .gs.is-tile .tag{height:40px;padding:1px 16px 0;border-radius:var(--r4);font-size:15px}
+/* дуже широка плита (вікно від ~1700): обкладинка плакатом праворуч, хід гри й «Грати» ліворуч */
+.gs.is-big .hfan{position:absolute;inset:0;margin:0;rotate:-4deg}
+.gs.is-big .well,.gs.is-big .gs-b,.gs.is-big .wcta{position:relative;z-index:1;width:50%}
+.gs.is-big .well{margin-top:auto}
+.gs.is-big .gs-b{margin-top:0}
+/* зміна одна ↔ усі (main.ts switchGames): сусіди лежать під плитою, що росте, плита, що складається, лежить над плитками */
+.gbody{position:relative}
+.gs.is-under,.gs.is-over{position:absolute}
+.gs.is-under{pointer-events:none}
+.gs.is-over{z-index:4}
+.gs.is-over,.gs.is-over *{pointer-events:none}
+.gbody.is-one>.gs:not(.is-under){z-index:4}
+/* роздача з колоди: нахилені плити не обрізає блок, що вміє гортатись */
+body .gbody.is-deal{overflow:visible!important}
+.gbody.is-deal .hfan{transition:none}
+.gs-hole{min-width:0;border-radius:var(--r)}
+/* миша над плиткою: обкладинка випрямляється й підіймається на 10 px, бічні картки розходяться */
+.hfan{transition:rotate 240ms var(--ease-out),transform 240ms var(--ease-out)}
+.hfan svg{transition:translate 240ms var(--ease-out)}
+.gbody.is-swap .hfan{transition:none}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .gs-open:hover~.hfan{rotate:0deg;transform:translateY(calc(-10px/var(--k,1)))}
+  .gs-open:hover~.hfan svg:nth-child(1){translate:calc(-14px/var(--k,1)) 0}
+  .gs-open:hover~.hfan svg:nth-child(2){translate:calc(14px/var(--k,1)) 0}
+}
 /* перетягування блоків (blocks.ts): значок модифікатора внизу, пігулка з назвою їде за курсором, ціль стає вдавленим місцем */
 .kbd-b{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:60;min-width:48px;height:48px;padding:0 14px 2px;border-radius:var(--r4);background:var(--s3);box-shadow:var(--up),var(--sh-pop);display:grid;place-items:center;font:600 20px/1 var(--fb);color:var(--t1);pointer-events:none}
 .drag-p{position:fixed;left:0;top:0;z-index:61;margin:16px 0 0 14px;height:34px;padding:0 13px 2px;border-radius:11px;background:var(--s3);box-shadow:var(--up),var(--sh-pop);font:600 14px/32px var(--fb);color:var(--t1);white-space:nowrap;pointer-events:none}
@@ -330,7 +354,7 @@ body.is-drag,body.is-drag *{cursor:grabbing!important;-webkit-user-select:none;u
 
 /* перехід між сторінками: плита першої гри перелітає в стіл кімнати (vt-hush.ts, base.css) */
 /* у стіл кімнати летить та гра, яку видно: вибрана на весь блок, а серед плиток усіх ігор перша */
-.is-nav-vt .gbody.is-one .gs:not([hidden]),.is-nav-vt .gbody.is-all .gs[data-g="codenames"]{view-transition-name:table}
+.is-nav-vt .gbody.is-one .gs:not([hidden],.is-under),.is-nav-vt .gbody.is-all .gs[data-g="codenames"]{view-transition-name:table}
 
 /* шар над сторінкою: профіль */
 .hscrim{position:fixed;inset:0;z-index:50;background:rgb(4 4 6/.62)}
@@ -376,8 +400,6 @@ body[data-m="phone"] .hkey{border-radius:12px}
 body[data-m="phone"] .hkey b{font-size:22px}
 body[data-m="phone"] .racts{gap:8px}
 body[data-m="phone"] .copy,body[data-m="phone"] .leave,body[data-m="phone"] .slot-url{height:48px;border-radius:14px}
-body[data-m="phone"] .gs.is-tile .sl-f{padding:14px 16px}
-body[data-m="phone"] .gs.is-tile .gs-n{font-size:20px}
 body[data-m="phone"] .gs.is-tile .seats{display:none}
 body[data-m="phone"] .gs.is-tile .tag{height:32px;font-size:13px;padding:1px 12px 0;border-radius:10px}
 body[data-m="phone"] .nick{margin:0 9px 9px;padding:2px 12px 0;font-size:16px}
@@ -393,9 +415,8 @@ body[data-m="phone"] .ps-n{font-size:clamp(18px,34cqi,30px)}
 body[data-m="phone"] .ps-w{gap:4px;padding:0 7px 8px}
 body[data-m="phone"] .gs:not(.is-tile){height:auto}
 body[data-m="phone"] .gs:not(.is-tile) .sl-f{position:relative;inset:auto;margin-bottom:var(--e)}
-body[data-m="phone"] .gs-n{font-size:26px;white-space:normal}
-body[data-m="phone"] .gs-n br{display:none}
-body[data-m="phone"] .hmeta{margin-top:10px;font-size:13px;gap:10px}
+body[data-m="phone"] .gs:not(.is-tile) .gs-n{font-size:26px}
+body[data-m="phone"] .gs:not(.is-tile) .hmeta{margin-top:10px;font-size:13px;gap:10px}
 body[data-m="phone"] .gs-h{min-height:51px}
 body[data-m="phone"] .well{flex:none;margin-top:16px;padding:10px 10px 0;gap:10px}
 body[data-m="phone"] .well-dc,body[data-m="phone"] .well-mk{padding-bottom:10px}
@@ -534,12 +555,12 @@ body[data-m="phone"] .champ .i-cup{--s:17px}
 /* телефон боком (layout.ts land): плита гри на екран заввишки; віконце дошки стискається, рядок місць і «Грати» лишаються */
 .gs .well{flex-shrink:1}
 body.is-land{--r:24px}
-body.is-land .gs .sl-f{padding:16px 18px}
+body.is-land .gs:not(.is-tile) .sl-f{padding:16px 18px}
 body.is-land .gs-h{min-height:53px}
 body.is-land .hmeta{margin-top:8px}
 body.is-land .well{margin-top:12px}
-body.is-land .gs-n{font-size:26px;white-space:normal}
-body.is-land .gs-n br{display:none}
+body.is-land .gs:not(.is-tile) .gs-n{font-size:26px;white-space:normal}
+body.is-land .gs:not(.is-tile) .gs-n br{display:none}
 
 /* фокус на світлих плитах людей (аудит 10.2): світле кільце на жовтій чи рожевій плиті давало 1.4:1, темне чорнилом дає 11:1 */
 .ps .shuf:focus-visible,.ps .ps-g:focus-visible{outline-color:var(--ink)}
@@ -610,13 +631,24 @@ body[data-m="phone"] .gall svg{width:20px;height:20px}
 #people .ps.is-flat .nick:focus~.nick-l{visibility:hidden}
 /* на низькій картці (два ряди) корона меншає разом з висотою, щоб між ніком і знаком лишався проміжок з обох боків */
 #people .ps.is-flat .ps-k{--s:clamp(12px,min(16cqi,var(--H)*.1),26px);top:calc(var(--ht,16px) + var(--nf,16px)*1.3*var(--nl,1) + clamp(2px,min(4cqi,var(--H)*.02),10px))}
-/* телефон, сам: низька плита в один рядок, знак ліворуч і справжнє поле ніка (17 px: iOS не наближає сторінку), перемоги праворуч */
-#people.is-solo .ps.is-flat .sl-f{padding:0}
-#people.is-solo .ps.is-flat .ps-g{position:absolute;left:14px;top:calc(50% - 25px);--gw:50px}
-#people.is-solo .ps.is-flat .nick{left:78px;right:14px;top:calc(50% - 26px);height:52px;padding:2px 16px 0;border-radius:var(--r3);background:var(--ink);color:var(--t1);caret-color:var(--t1);
-  text-align:left;font-size:17px;box-shadow:var(--lo)}
-#people.is-solo .ps.is-flat.has-w .nick{right:70px}
-#people.is-solo .ps.is-flat .nick::placeholder{color:#a9a8b4}
-#people.is-solo .ps.is-flat .nick-l{display:none}
-#people.is-solo .ps.is-flat .ps-w{position:absolute;right:0;top:0;bottom:0;width:70px;justify-content:center;padding:0}
-#people.is-solo .ps.is-flat .ps-k{--s:18px;left:57px;top:7px;translate:none}
+/* сам: мій знак це плакат, зрізаний краєм плити, і справжнє поле ніка на чорнилі (main.ts fitField рахує кегль --nf).
+   Рядами (телефон, вузький планшет) знак ліворуч, поле праворуч від нього; усе від висоти плити --H */
+#people.is-solo .ps.is-flat:not(.is-gone) .sl-f{padding:0;--fh:max(54px,calc(var(--H)*.42))}
+#people.is-solo .ps.is-flat:not(.is-gone) .ps-g{--gw:calc(var(--H)*1.2);position:absolute;left:calc(var(--H)*.09);top:calc(var(--H)*.07);display:block}
+#people.is-solo .ps:not(.is-gone) .ps-g svg{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+#people.is-solo .ps.is-flat:not(.is-gone) .nick{left:calc(var(--H)*1.4);right:clamp(14px,calc(var(--H)*.14),24px);top:calc((100% - var(--fh))/2);height:var(--fh);padding:2px clamp(16px,calc(var(--H)*.13),28px) 0;
+  border-radius:var(--r3);background:var(--ink);color:var(--t1);caret-color:var(--acc);text-align:left;text-overflow:clip;font:600 max(16px,var(--nf,17px))/1 var(--fd);letter-spacing:-.03em;box-shadow:var(--lo)}
+@media (max-width:340px){#people.is-solo .ps.is-flat:not(.is-gone) .ps-g{--gw:calc(var(--H)*1.08)}#people.is-solo .ps.is-flat:not(.is-gone) .nick{left:calc(var(--H)*1.26);right:10px;padding-inline:10px}}
+#people.is-solo .ps.is-flat:not(.is-gone).has-w .nick{right:calc(var(--H)*.42 + 34px)}
+#people.is-solo .ps.is-flat:not(.is-gone) .nick::placeholder{color:#a9a8b4;font-weight:600}
+#people.is-solo .ps.is-flat:not(.is-gone) .nick-l,#people.is-solo .ps:not(.is-gone) .bricks{display:none}
+#people.is-solo .ps.is-flat:not(.is-gone) .ps-w{position:absolute;right:0;top:0;bottom:0;width:calc(var(--H)*.42 + 34px);justify-content:center;padding:0}
+#people.is-solo .ps.is-flat:not(.is-gone) .ps-k{--s:18px;left:12px;top:6px;translate:none}
+/* з короною знак нижчий: чорна корона не лягає на чорний знак */
+#people.is-solo:not(.is-poster) .ps:not(.is-gone):has(.ps-k:not([hidden])) .ps-g{top:calc(6px + 18px + var(--H)*.02)}
+/* поруч з іграми: знак 520 px у плиті 560×647 заходить під поле внизу, праворуч його зрізає край */
+#people.is-poster .ps.is-flat:not(.is-gone) .ps-g{--gw:min(107cqw,calc(var(--H) - 127px));left:max(44px,calc((100% - var(--gw))/2));top:64px}
+#people.is-poster .ps.is-flat:not(.is-gone) .nick,#people.is-poster .ps.is-flat:not(.is-gone).has-w .nick{--fh:92px;left:20px;right:20px;top:auto;bottom:20px;height:92px;padding:2px 28px 0;border-radius:var(--r2)}
+#people.is-poster .ps.is-flat:not(.is-gone) .ps-w{left:auto;right:24px;top:18px;bottom:auto;width:auto}
+#people.is-poster .ps:not(.is-gone) .ps-n{font-size:52px}
+#people.is-poster .ps.is-flat:not(.is-gone) .ps-k{--s:34px;left:24px;top:18px}
