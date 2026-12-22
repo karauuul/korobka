@@ -82,7 +82,12 @@ export function travel(old: Rects, root: HTMLElement, o: Move) {
       if (f && turn) (o.was === 'play' && o.stage === 'talk' ? stretch : rise)(el, f, b, 440);
     } else if (t === 'd') {
       if (moved) stretch(el, a, b, turn ? 420 : 220);
-      else if (!a && turn) A(el, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: 30 * i });
+      else if (!a && turn) {
+        // проступає досьє, але не конверт, що в нього летить: папір не буває прозорим
+        const o = { duration: 280, delay: 30 * i };
+        A(el, [{ transform: 'translateY(14px)' }, { transform: 'none' }], o);
+        for (const c of el.children) if (!c.querySelector('[data-k^="e:"]')) A(c, [{ opacity: 0 }, { opacity: 1 }], o);
+      }
     } else if (t === 'n') {
       if (moved) void flyIn(el, a, { to: b, arc: 0, ms: turn ? 420 : 220 });
     } else if (t === 'e') {
