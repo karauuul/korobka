@@ -85,10 +85,11 @@ function tip(board: HTMLElement, r: DOMRect, g: HTMLElement | null) {
   // плита головної ширша за сцену гри (1360) на великому вікні: доки поле летить, край сцени його не ріже, ріже край вікна (body)
   board.closest('.app')?.animate([{ overflowX: 'visible' }, { overflowX: 'visible' }], 420);
   tiles.forEach((t, i) => A(t, [{ transform: 'scale(0)' }, { transform: 'none' }], { duration: 160, easing: SPR, delay: (i % 5) * 10 }));
-  // перехід між сторінками, що ще йде, тримає над полем знімок старої плити: гасне одразу. Заступник до кінця невидимий на місці:
+  // перехід між сторінками, що ще йде, тримає над полем знімок старої плити: гасне за 90 мс і лишається
+  // згаслим до кінця переходу (420 мс), без fill: інакше рух лишився б на <html> назавжди. Заступник до кінця невидимий на місці:
   // без нього ім’я table дісталося б полю (codenames.css), і знімок поїхав би за ним
   if (g) { g.style.background = 'none'; setTimeout(() => g.remove(), 420); }
-  if (document.documentElement.classList.contains('is-nav-vt')) document.documentElement.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: EO, fill: 'forwards', pseudoElement: '::view-transition-group(table)' });
+  if (document.documentElement.classList.contains('is-nav-vt')) document.documentElement.animate([{ opacity: 1, easing: EO }, { opacity: 0, offset: 0.18 }, { opacity: 0 }], { duration: 500, pseudoElement: '::view-transition-group(table)' });
 }
 
 /** Кімната: дошка з’явилась уперше. Летить з плити головної, коли туди щойно пішли з неї. */
