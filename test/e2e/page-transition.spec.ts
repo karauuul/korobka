@@ -249,6 +249,7 @@ test('з профілем з головної в кімнату: плита ст
   expect(tip).toContain('rotateX(0deg)');
   expect(tip).not.toContain('opacity');
   await expect.poll(() => host.locator('.launch .board').evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect.poll(() => flying(host), 'на <html> не лишилось руху знімка старої плити').toEqual([]);
   await settled(host);
   expect(await names(host)).toEqual([]);
   // назад: дошка лобі й плита головної під одним ім’ям, перехід парний
