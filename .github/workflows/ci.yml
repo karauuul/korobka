@@ -76,7 +76,9 @@ jobs:
           PART: ${{ matrix.part }}
           PARTS: ${{ strategy.job-total }}
         run: |
-          npx playwright test --list '^(?!.*iphone\.spec)' | grep ' › ' > all.txt
+          npx playwright test --list '^(?!.*iphone\.spec)' | grep ' › ' > list.txt
+          # цілі партії найдовші: першими, тож кожна на своїй машині
+          { grep -E '(повна|коротка) партія' list.txt || true; grep -vE '(повна|коротка) партія' list.txt; } > all.txt
           awk -v n="$PARTS" -v p="$PART" 'NR % n == p' all.txt > part.txt
           want=$(wc -l < part.txt)
           echo "$want з $(wc -l < all.txt)"
