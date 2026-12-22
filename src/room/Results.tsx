@@ -157,7 +157,7 @@ export function Results(p: ResultsProps) {
           {won && <ul className={cls('res__win', tone)} aria-label={label} data-n={n} style={{ '--max': max, '--off': Math.min(0.42, 0.2 + Math.max(0, max - 4.5) * 0.055) } as CSSProperties}>{p.winners.map(plate)}</ul>}
           {n === 1 && rail}
           {p.rest.length > 0 && !(won && p.tone) && (   /* команди: суперники стоять у своїй рейці над полем */
-            <div className="res__rest" data-n={p.rest.length} style={{ '--em': restEm } as CSSProperties}><div className="res__rl">
+            <div className="res__rest" data-n={p.rest.length} style={{ '--em': restEm, '--wm': Math.max(1, ...p.rest.map((id) => wordsEm(p.of?.(id).word ?? ''))) } as CSSProperties}><div className="res__rl">
               {p.rest.map((id) => {
                 const m = whom(id), x = p.of?.(id);
                 return m && <span key={id} className="who"><Av a={m.avatar} me={id === me} className={m.online ? undefined : 'is-away'} vt={fly ? id : undefined} {...who(id)} />

@@ -125,13 +125,13 @@
 .res__rl{display:grid;grid-template-columns:repeat(var(--rc),minmax(0,1fr));gap:10px 12px}
 .res__rest .who{display:flex;align-items:center;gap:10px;min-width:0;height:auto;padding:0;border:0;background:none;max-width:none;color:var(--t1);font:600 clamp(10px,calc(((100cqw - (var(--rc) - 1)*12px)/var(--rc) - var(--cs) - var(--ex,0px) - 10px)/(var(--em)*1.03)),17px)/1.2 var(--font-body)}
 .res__rest .av{--size:var(--cs)}
-.who__t{display:grid;gap:2px;min-width:0}
+.who__t{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-width:0}
 .who__n{min-width:0;line-height:1.1;overflow-wrap:anywhere}   /* дванадцять широких літер стають двома рядками, а не з крапками */
 .who__n .nk{white-space:normal}
 .res__pts,.res__word.is-rest{color:var(--t2);font:500 13px/1.1 var(--font-body);font-variant-numeric:tabular-nums}
 .res__pts{white-space:nowrap}
 .res__pts>*{height:auto;padding:0;border:0;background:none;box-shadow:none}
-.res__word.is-rest{display:block;margin:0;max-width:100%;font:600 11px/1.15 var(--font-display);letter-spacing:.01em;overflow-wrap:break-word}
+.res__word.is-rest{display:block;margin:0;max-width:100%;font:600 min(11px,calc(((100cqw - (var(--rc) - 1)*12px)/var(--rc) - var(--cs) - 10px)/var(--wm)))/1.15 var(--font-display);letter-spacing:.01em;overflow-wrap:break-word}
 
 /* семеро й більше: рядок на людину, слова лишаються на столі */
 .res__rest:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"],[data-n="11"]) .res__word{display:none}

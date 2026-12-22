@@ -100,3 +100,34 @@ test('гість: «Хочу ще» світла, втиснута після г
     await w.close();
   }
 });
+
+test('наліпка в переможця на плакаті: лягає на його плиту, знак плити лишається на місці', async ({ browser }) => {
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван');
+    const id = await makeRoom(w, host, 'whoami');
+    await enter(w, host, id); await remote(w, host, id);
+    const bots = [await bot(w, 'Оля', id), await bot(w, 'Марко', id)], to = bots[0].id;
+    await host.remote!.until((x) => x.members.length === 3, 'троє');
+    await host.remote!.must({ type: 'start' });
+    truth<{ cards: Record<string, { status: string }> }>(w, id).cards[to].status = 'got';
+    await host.remote!.must({ type: 'endGame' });
+    await host.page.reload();
+    for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+      await host.page.setViewportSize({ width, height });
+      const sign = () => host.page.locator('.res__win .sign').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left / 12), Math.round(r.top / 12)]; });
+      const was = await sign();
+      for (const e of [1, 2, 3]) await bots[1].send({ t: 'chat.react', e, to });
+      const thr = host.page.locator(`.thr[data-to="${to}"]`);
+      await expect(thr).toHaveCount(3);
+      await host.page.waitForTimeout(560);   // удар і віддача
+      const over = await thr.evaluateAll((l) => { const p = document.querySelector('.res__win li')!.getBoundingClientRect(); return l.filter((n) => { const r = n.firstElementChild!.getBoundingClientRect(); return r.left < p.left - 12 || r.right > p.right + 12 || r.top < p.top - 12 || r.bottom > p.bottom + 12; }).length; });
+      expect([over, await sign()], `${width}`).toEqual([0, was]);
+      await expect(thr).toHaveCount(0, { timeout: 5000 });
+      await host.page.waitForTimeout(1500);   // ліміт 5 за 3 с на людину
+    }
+    await clean([host]);
+  } finally {
+    await w.close();
+  }
+});
