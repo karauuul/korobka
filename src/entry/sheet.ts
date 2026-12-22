@@ -182,7 +182,7 @@ function onClick(e: MouseEvent) {
   if (b.hasAttribute('data-out')) { b.setAttribute('aria-busy', 'true'); return void api.signOut(); }
   if (b.dataset.fa) return void loadFriends('/api/friends/accept', { id: b.dataset.fa });
   if (b.dataset.fi) return void invite(b);
-  if (b.dataset.fq) { b.setAttribute('aria-busy', 'true'); return void loadFriends('/api/friends/ask', { id: b.dataset.fq }); }
+  if (b.dataset.fq) { b.setAttribute('aria-busy', 'true'); return void loadFriends('/api/friends/ask', { id: b.dataset.fq }).then(() => b.removeAttribute('aria-busy')); }
   if (b.dataset.t) {
     const box = root.querySelector<HTMLElement>('#acBody')!;
     if (api.phone()) box.style.minHeight = `${box.offsetHeight}px`;   // коротша вкладка не стискає аркуш: вкладки лишаються під пальцем
