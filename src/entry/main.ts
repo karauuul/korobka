@@ -1540,7 +1540,7 @@ if (!seen && !directRules && !inRoom()) deal();
 for (const t of ['pointerover', 'pointerdown', 'focusin']) document.addEventListener(t, warmFor, { passive: true });
 const idle = (self as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
 setTimeout(() => (idle ? idle(warmAudio, { timeout: 1500 }) : warmAudio()), 900);   // після роздачі, як у кімнаті: перший тап не чекає запуску аудіосистеми
-if (cleanText(me.name)) setTimeout(() => warm(st.room?.pick), 2000);   // свій: кімната вже під рукою, хоч би звідки він у неї пішов
+if (cleanText(me.name)) setTimeout(() => warm(st.room?.pick), 1000);   // свій: кімната вже під рукою, хоч би звідки він у неї пішов
 /** Коробку відкрито: чотири плити лежать колодою посеред блоку (на телефоні на місці першої), «Кодові імена» зверху, і розлітаються на
  *  свої місця. Непрозорі з першого кадру; моя плита й смуга коду стоять. Тап посеред роздачі одразу відкриває плиту (endSwap). */
 function deal() {

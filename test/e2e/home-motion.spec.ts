@@ -58,8 +58,8 @@ test('на старті сторінка нічого не дотягує сам
   p.on('request', (r) => { if (r.resourceType() === 'fetch' && r.url().includes('/assets/')) got.push(Date.now() - t0); });
   await p.goto('/');
   await expect(p.locator('#code')).toBeFocused();
-  await expect.poll(() => got.length).toBeGreaterThan(0);   // за 2 с простою
-  expect(Math.min(...got)).toBeGreaterThan(1500);
+  await expect.poll(() => got.length).toBeGreaterThan(0);   // за 1 с
+  expect(Math.min(...got)).toBeGreaterThan(900);
 });
 
 test('зменшений рух: без роздачі й росту, одразу готовий стан', async ({ browser }) => {
