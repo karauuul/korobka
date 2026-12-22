@@ -315,8 +315,6 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .table::after,.cn-m .cn-board::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--pe);border-radius:inherit;background:var(--cn-pl);
   box-shadow:inset 0 1px 0 rgb(255 255 255/.18),inset 0 -1px 0 rgb(0 0 0/.22)}
 .cn .cn-board{--wp:12px;padding:var(--wp);border-radius:24px;background:var(--cn-well);box-shadow:inset 0 2px 0 rgb(0 0 0/.4),inset 0 -1px 0 rgb(255 255 255/.15)}
-[data-phase="over"] .table{grid-template-rows:minmax(0,1fr)}
-[data-phase="over"] .cn-bar{display:none}
 /* док на плиті: ліворуч кремова табличка підказки (home.css .clue-f), праворуч дії ходу */
 .cn-bar{position:relative;display:flex;align-items:stretch;gap:12px;min-width:0}
 .cn-bar .btn{align-self:center;--h:56px;border-radius:16px}
@@ -554,6 +552,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .m-log{display:flex;justify-content:center;align-items:center;gap:8px;min-height:16px;margin-top:-8px;font:500 13px/1.2 var(--font-body);color:var(--t2)}
 .m-log.is-empty{display:none}
 /* док: підказка й дії ходу під пальцем */
+.dock.cn-dock.is-gone{visibility:hidden}   /* підсумки: док мовчки тримає місце, поле не міняє розміру */
 .dock.cn-dock{padding:0 var(--page-pad) calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
 .cn-dock__in{display:flex;flex-direction:column;gap:12px;max-width:448px;margin:0 auto}
 .m-clue{flex:none;flex-direction:column;align-items:stretch;gap:8px;padding:8px 10px calc(8px + var(--ce))}
@@ -638,10 +637,15 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
    лице, грань і слово переходять від закритої плитки до ключа */
 /* чорна картка лягла: дошка один раз осідає й вертається, далі тиша до хвилі (Game.tsx WAVE_BLACK_AT) */
 .cn-board.is-sink{animation:cn-sink var(--d-base) var(--ease-out) var(--land-at,560ms)}
-@keyframes cn-sink{50%{translate:0 4px}}
-.tile.is-wave::after{animation:cn-wave var(--d-base) var(--ease-out) calc(var(--wave-at,0ms) + var(--d,0) * 80ms) backwards}
-.tile.is-wave::before{animation:cn-wave-e var(--d-base) var(--ease-out) calc(var(--wave-at,0ms) + var(--d,0) * 80ms) backwards}
-.tile.is-wave .k-mark{animation:cn-in var(--d-base) var(--ease-out) calc(var(--wave-at,0ms) + var(--d,0) * 80ms) backwards}
+@keyframes cn-sink{50%{translate:0 6px}}
+.tile.is-wave::after{animation:cn-wave var(--d-base) var(--ease-out) calc(var(--d,0) * 80ms) backwards}
+.tile.is-wave::before{animation:cn-wave-e var(--d-base) var(--ease-out) calc(var(--d,0) * 80ms) backwards}
+.tile.is-wave .k-mark{animation:cn-in var(--d-base) var(--ease-out) calc(var(--d,0) * 80ms) backwards}
+/* слово теж: тушшю на кольорі ключа воно стає разом з лицем, а не наперед */
+.tile.is-wave{animation:cn-wave-w var(--d-base) var(--ease-out) calc(var(--d,0) * 80ms) backwards}
+@keyframes cn-wave-w{from{color:#fff}}
+/* у того, хто підказує, хвилі немає: відкриті плитки, що стихли в грі (has-key), світлішають разом з нею */
+[data-phase="over"] .has-key .tile:is(.is-a,.is-b,.is-n)::after{transition:background-color var(--d-slow) var(--ease-out)}
 @keyframes cn-wave{from{background-color:var(--cn-cl);outline-color:transparent}}
 @keyframes cn-wave-e{from{background-color:var(--cn-cl-e)}}
 

@@ -187,7 +187,6 @@
 /* ---------- Кодові імена ---------- */
 /* десктоп: підсумки смугою під дошкою, ключ видно весь, підказки в рейках клацаються. Останній хід лишається в історії, решта гравців у рейках */
 @media (min-width:1024px){
-  .app[data-game="codenames"].is-over{padding-bottom:176px}
   .app[data-game="codenames"] .res{bottom:20px;width:min(1360px,calc(100% - 2 * var(--page-pad)));max-height:none;border-radius:var(--r-4);border-bottom-width:1px}
   .app[data-game="codenames"] .res:not(.is-folded) .res__handle{display:none}
   .app[data-game="codenames"] .res__in{flex-direction:row;align-items:center;min-height:104px;padding:0 20px 0 24px}
@@ -219,7 +218,6 @@
 }
 /* низьке вікно: смуга тонша, плитки дошки лишаються такими, щоб знак ключа не лягав на слово */
 @media (min-width:1024px) and (max-height:820px){
-  .app[data-game="codenames"].is-over{padding-bottom:136px}
   .app[data-game="codenames"] .res{bottom:12px}
   .app[data-game="codenames"] .res__foot{padding-block:10px 8px}
   .app[data-game="codenames"] .res__next{margin-bottom:5px}

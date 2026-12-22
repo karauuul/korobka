@@ -8,6 +8,7 @@ import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avata
 import { ownEm, wordEm } from '../../shared/fit.ts';
 import type { MemberView, Played, RoomView, UserId } from '../../shared/protocol.ts';
 import { rebase, useTurnSignal } from '../../shared/attention.ts';
+import { init, type State } from '../../room/store.ts';
 import { S } from '../../shared/strings/index.ts';
 import dict from './words.uk.txt?raw';
 import { Bar, MBar } from '../../room/Capsule.tsx';
@@ -246,6 +247,7 @@ const f = FIXTURES[name]?.();
 const w = q.get('w');
 if (f && w && f.view.clues.length) f.view.clues[f.view.clues.length - 1] = { ...f.view.clues[f.view.clues.length - 1], word: w };
 const root = createRoot(document.getElementById('root')!);
+init({ me: f && { id: f.me } } as unknown as State);   // рейка наліпок питає, хто я (room/Throw.tsx)
 // window.seal(): оболонка запечатує гру (офлайн чи рестарт сервера), як Room.tsx через проп sealed
 let sealed = false;
 (window as unknown as { seal: () => void }).seal = () => { sealed = true; draw(); };
@@ -303,17 +305,18 @@ function reveal(card: number, by?: UserId) {
   if ((key !== v.team && key !== 'x') || left === 0) return pass();
   draw();
 }
+// window.win(true): те саме чорною плиткою, виграють суперники.
 // window.win(): відкриття, що закінчує партію перемогою команди, чий хід, тим самим знімком, що й over, і ключ усім (як на сервері):
 // плитка перевертається, ключ проявляється хвилею, виїжджає аркуш підсумків
-function win() {
+function win(black = false) {
   if (!f) return;
-  const v = f.view, t = v.team, card = v.board.findIndex((x, i) => x.by === null && BOARD[i][1] === t);
+  const v = f.view, t = v.team, card = v.board.findIndex((x, i) => x.by === null && BOARD[i][1] === (black ? 'x' : t));
   const by = v.order.find((p) => v.seats[p]?.team === t && v.seats[p]?.role === 'guesser') ?? f.me;
   const players = v.order.filter((p) => v.seats[p]);
-  f.view = { ...v, phase: 'over', marks: {}, found: { ...v.found, [t]: v.found[t] + 1 },
+  f.view = { ...v, phase: 'over', marks: {}, found: black ? v.found : { ...v.found, [t]: v.found[t] + 1 },
     board: v.board.map((x, i) => ({ ...x, key: BOARD[i][1], ...(i === card && { by, clue: v.clues.length - 1 }) })),
     log: [...v.log, { n: v.log.length + 1, kind: 'reveal', card, by }],
-    over: { winner: t, reason: 'all', players, teams: Object.fromEntries(players.map((p) => [p, v.seats[p]!.team])) } };
+    over: { winner: black ? (t === 'a' ? 'b' : 'a') : t, reason: black ? 'black' : 'all', players, teams: Object.fromEntries(players.map((p) => [p, v.seats[p]!.team])) } };
   draw();
 }
 Object.assign(window, { look, show, pass, give, win, reveal: (card: number) => reveal(card), rebase, redraw: () => draw() });
