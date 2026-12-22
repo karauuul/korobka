@@ -27,8 +27,8 @@ test('хто на головній, той у кімнаті: ніхто не с
   const host = await (await browser.newContext(at())).newPage();
   await host.goto('/');
   await entered(host);
-  // поза кімнатою спершу всі ігри плитками, і ясна дія: створити кімнату
-  await expect(host.locator('.gbody')).toHaveClass(/is-all/);
+  // поза кімнатою всі ігри на клапані, і ясна дія: створити кімнату
+  await expect(host.locator('.tab:visible')).toHaveCount(4);
   await host.fill('#nick', 'Хост');
   await host.getByRole('button', { name: 'Створити кімнату' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
@@ -47,30 +47,28 @@ test('хто на головній, той у кімнаті: ніхто не с
   await expect(phone.getByText('офлайн')).toHaveCount(0);
 
   // у решти «Усі ігри» немає: гру обирає той, хто керує
-  await expect(mate.locator('.gbody')).toHaveClass(/is-one/);
-  await expect(mate.locator('.gs:not([hidden]) .gall')).toBeHidden();
+  await expect(mate.locator('.gall, .tab:visible')).toHaveCount(0);
 
   // хост з головної обирає «Хто я?»: у друга на головній і в кімнаті на телефоні та сама гра
   await host.getByRole('button', { name: 'Усі ігри' }).click();
-  await expect(host.locator('.gbody')).toHaveClass(/is-all/);
-  await host.locator('.gs[data-g="whoami"] .gs-open').click();
-  await expect(mate.locator('.gs[data-g="whoami"]')).toBeVisible();
-  await expect(mate.locator('.gs[data-g="codenames"]')).toBeHidden();
+  await host.locator('.tab[data-g="whoami"]').click();
+  await expect(host.locator('.tab:visible')).toHaveCount(0);   // клапан знову з людьми
+  await expect(mate.locator('.hero.is-on')).toHaveAttribute('data-g', 'whoami');
+  await expect(mate.locator('#game-t')).toHaveText('Хто я?');
   await expect(phone.locator('.app')).toHaveAttribute('data-game', 'whoami');
 
   // «Грати» з головної: хост у кімнаті, друг з головної йде слідом сам
-  await host.locator('.gs[data-g="whoami"] .go').click();
+  await host.locator('#slot .call').click();
   await host.waitForURL(url);
   await mate.waitForURL(url);
   await expect(mate.locator('.app')).toHaveAttribute('data-game', 'whoami');
 
-  // партія йде, друг виходить на головну: на плиті «Повернутися» (а не «Запускає Хост»), і вона веде назад у гру
+  // партія йде, друг виходить на головну: на кнопці «Повернутися», і вона веде назад у гру
   await host.getByRole('button', { name: 'Почати' }).click();
   await expect(mate.locator('main.wh-play')).toBeVisible();
   await mate.goto('/');
-  const back = mate.locator('.gs[data-g="whoami"] .go');
+  const back = mate.locator('#slot .call');
   await expect(back).toHaveText('Повернутися');
-  await expect(mate.locator('.gs[data-g="whoami"] .by')).toBeHidden();
   await back.click();
   await mate.waitForURL(url);
   await expect(mate.locator('main.wh-play')).toBeVisible();

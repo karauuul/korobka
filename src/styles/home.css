@@ -95,7 +95,7 @@ body.is-lock{overflow:hidden}
 .is-short .row{bottom:calc(33*var(--u));inset-inline:calc(26*var(--u))}
 #invite,#slot,.sacts{display:contents}
 /* поле на картоні: вирізане вікно зі світлим дном */
-.fld,.hcode{--fh1:max(44px,66*var(--u));height:var(--fh1);border-radius:calc(var(--fh1)*.26);background:var(--board);border:max(2px,2.5*var(--u)) solid #b98242;box-shadow:inset 0 3px 0 rgb(0 0 0/.14);display:flex;align-items:center;min-width:0}
+.fld,.hcode{--fh1:max(48px,66*var(--u));height:var(--fh1);border-radius:calc(var(--fh1)*.26);background:var(--board);border:max(2px,2.5*var(--u)) solid #b98242;box-shadow:inset 0 3px 0 rgb(0 0 0/.14);display:flex;align-items:center;min-width:0}
 .fld:focus-within,.hcode:focus-within{outline:3px solid var(--kink)}
 .me{gap:calc(12*var(--u));padding:0 calc(9*var(--u))}
 .me.is-ask{border-color:#a8330f;background:#fff6e0}
@@ -198,7 +198,7 @@ body[data-m="phone"]{
   .top .bt,.meb{--h:max(44px,42*var(--u))}
   .top .bt{padding:0 13px;font-size:max(14px,14*var(--u))}
   .head{z-index:4;pointer-events:none;left:0;right:0;bottom:auto;top:calc(66*var(--u));padding:0 calc(18*var(--u))}
-  .gm{margin-top:calc(8*var(--u));gap:calc(6*var(--u)) calc(12*var(--u));height:auto;min-height:max(38px,38*var(--u));flex-wrap:wrap;font-size:calc(17*var(--u))}
+  .gm{margin-top:calc(12*var(--u));gap:calc(6*var(--u)) calc(12*var(--u));height:auto;min-height:max(38px,38*var(--u));flex-wrap:wrap;font-size:calc(17*var(--u))}
   .tagb{pointer-events:auto;height:max(34px,34*var(--u));font-size:max(13.5px,15*var(--u))}
   .tw,.ly:is(.top,.left,.right),.cl{display:none}
   .hero{bottom:calc(-6*var(--u))}
@@ -208,15 +208,19 @@ body[data-m="phone"]{
   .tabs.is-lite b{font-size:max(11px,12.5*var(--u))}
   .tab span{font-size:max(12px,13*var(--u))}
   .row{inset:auto calc(16*var(--u)) calc(30*var(--u));grid-template-columns:1fr auto;gap:calc(9*var(--u))}
-  .fld,.hcode{--fh1:max(44px,50*var(--u))}
+  .fld,.hcode{--fh1:max(48px,50*var(--u))}
+  .me{gap:calc(9*var(--u));padding:0 calc(8*var(--u))}
   .hcode{padding:0 calc(6*var(--u))}
   .hkeys{gap:calc(4*var(--u))}
+  .slot:not(.is-room) .hkey{width:calc(var(--fh1)*.6)}
   .slot:not(.is-err) .code-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .slot.is-err .code-l{left:auto;right:0;translate:none;margin:0;bottom:calc(100% - 7px)}
   .k,.slot-url{height:max(44px,54*var(--u));border-radius:calc(15*var(--u));font-size:max(14px,16*var(--u));padding:0 calc(14*var(--u))}
   .call{grid-column:1/-1;font-size:max(15px,18*var(--u))}
   .is-room .call{width:auto}
 }
+/* вузький телефон: клавіші коду вужчі, нік з 12 літер стає цілий */
+@media (max-width:350px){body[data-m="phone"] .gm{column-gap:7px}body[data-m="phone"] .tagb{padding:0 .5em}body:not(.is-in)[data-m="phone"]{.slot:not(.is-room) .hkey{width:19px}.hcode{padding:0 4px}.hkeys{gap:3px}.me{gap:7px;padding:0 5px}.shuf .av{--size:28px!important}}}
 body.is-in[data-m="phone"]{
   .row{display:grid;grid-template-columns:1fr auto;row-gap:calc(18*var(--u))}
   .hkey b{font-size:calc(34*var(--u))}

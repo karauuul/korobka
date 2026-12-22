@@ -84,11 +84,11 @@ test('друзі після спільної партії: «+» у профіл
   await expect(sb.locator('.rr')).toHaveCount(2);
   await expect(sb.locator('.rr').first()).toContainText('Богдан');
 
-  // плитка Кодових імен: чемпіон серед друзів замість значка гри, поповер з рейтингом і спільними партіями
+  // під назвою Кодових імен: чемпіон серед друзів, поповер з рейтингом і спільними партіями
   await a.keyboard.press('Escape');
   await a.reload();
   await openGame(a);
-  const champ = a.locator('.gs[data-g="codenames"] .champ');
+  const champ = a.locator('.gm .champ');
   await expect(champ).toBeVisible();
   await expect(champ.locator('b')).toHaveText('2');
   await champ.click();
@@ -105,7 +105,7 @@ test('без налаштованого Google кнопки входу нема�
   try {
     const p = await (await browser.newContext()).newPage();
     await p.goto(`http://127.0.0.1:${off.port}/`);
-    await expect(p.locator('.gs')).toHaveCount(4);
+    await expect(p.locator('.tab')).toHaveCount(4);
     await expect(p.locator('a[href^="/auth/google"]')).toHaveCount(0);
     await p.locator('.meb').click();
     await expect(p.getByRole('dialog').locator('a.gbtn')).toHaveCount(0);
@@ -137,7 +137,7 @@ test('профіль акаунта: історія партій, друг «н�
 
   // кубок стоїть між фішками чемпіонів і числом
   await openGame(a);
-  await expect(a.locator('.gs[data-g="codenames"] .champ .i-cup')).toBeVisible();
+  await expect(a.locator('.gm .champ .i-cup')).toBeVisible();
   await a.locator('.meb').click();
   const sheet = a.getByRole('dialog');
   const row = sheet.locator('.fr-r', { hasText: 'Богдан' });

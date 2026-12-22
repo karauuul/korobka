@@ -2,7 +2,7 @@
 // а коли шрифт приходить, нічого не стрибає: кегль плиток з таблиць метрик той самий, дошка й плити на місці, слова в плитках.
 import { expect, test, type Page } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
-import { closeContexts, openGame } from './support.ts';
+import { closeContexts, entered } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -92,17 +92,14 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     const page = await ctx.newPage();
     const release = await holdFonts(page);
     await page.goto('/', { waitUntil: 'domcontentloaded' });   // preload шрифтів тримає load, поки тест їх не відпустить
-    await page.locator('.gs[data-g="codenames"] .gs-open').click();   // поза кімнатою спершу всі ігри плитками
-    await page.waitForSelector('.gs[data-g="codenames"] .go');
-    await page.evaluate(() => Promise.all(document.querySelector('.gbody')!.getAnimations({ subtree: true }).map((x) => x.finished)));
-    // на телефоні сторінка плавно докручує плитку, щоб «Грати» стало в кадр: знімок області лише після того, як прокрутка стала
-    await page.evaluate(() => new Promise<void>((done) => { let y = -1, n = 0; const f = () => { n = scrollY === y ? n + 1 : 0; y = scrollY; if (n > 8) done(); else requestAnimationFrame(f); }; f(); }));
+    await page.waitForSelector('#game-t i');
+    await entered(page);
     expect(await loaded(page)).toBe(false);
-    expect(await inked(page, '.gs[data-g="codenames"] .gs-n'), 'назву гри видно запасним шрифтом').toBeGreaterThan(20);
-    const boxes = () => page.evaluate(() => ['.top', '.people', '.gs[data-g="codenames"]', '.gs[data-g="codenames"] .gs-n', '.gs[data-g="codenames"] .hmeta', '.gs[data-g="codenames"] .go']
+    expect(await inked(page, '#game-t'), 'назву гри видно запасним шрифтом').toBeGreaterThan(20);
+    const boxes = () => page.evaluate(() => ['.top', '#head', '#game-t', '.gm', '.tab', '.tab b', '#me', '#slot .call']
       .map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [s, Math.round(r.y), Math.round(r.height)]; }));
     // ширина самого тексту: запасний з size-adjust тримає її в межах кількох відсотків (голий системний шрифт відхилявся до 12 %)
-    const texts = () => page.evaluate(() => ['.code-l', '.gs[data-g="codenames"] .gs-n', '.gs[data-g="codenames"] .hmeta', '.gs[data-g="codenames"] .go span', '.gs[data-g="codenames"] .w-f']
+    const texts = () => page.evaluate(() => ['.code-l', '#game-t', '.tab b', '.tab span', '.go-t']
       .map((s) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(s)!); return [s, r.getBoundingClientRect().width] as const; }));
     const w0 = await texts();
     const before = await boxes();

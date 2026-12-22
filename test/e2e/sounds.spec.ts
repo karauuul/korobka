@@ -60,13 +60,13 @@ test('головна й кімната звучать лише на значущ
   await expect.poll(() => a.src).toEqual(['wood']);   // тап по плиті гри звучить (wood); джерело стартує не одразу
   a.sfx.length = a.src.length = 0;
   // шторка правил мовчить
-  await a.page.locator('.gs[data-g="codenames"] .hrules').click();
+  await a.page.locator('.hrules').click();
   await expect(a.page.locator('dialog.rs')).toBeVisible();
   await a.page.keyboard.press('Escape');
   await expect(a.page.locator('dialog.rs')).toHaveCount(0);
   expect(a.sfx).toEqual([]);
   await a.page.fill('#nick', 'Іван');
-  await a.page.locator('.gs[data-g="codenames"] button.go').click();   // натиск на плиту гри
+  await a.page.locator('#slot .call').click();   // головна кнопка
   await a.page.waitForURL(/\/r\/\w+$/);
   expect(a.sfx).toEqual(['wood']);
   await expect.poll(() => a.src).toEqual(['wood']);   // семпл справді декодовано й він заграв
@@ -98,7 +98,7 @@ test('вимкнений звук: сигнали є, джерел немає, �
   await a.page.goto('/');
   await a.page.fill('#nick', 'Іван');
   await openGame(a.page);
-  await a.page.locator('.gs[data-g="codenames"] button.go').click();
+  await a.page.locator('#slot .call').click();
   await a.page.waitForURL(/\/r\/\w+$/);
   await expect(a.page.locator('main.launch')).toBeVisible();
   await a.page.getByRole('button', { name: 'Профіль', exact: true }).click();

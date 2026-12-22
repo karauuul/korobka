@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
-import { entered } from './support.ts';
+import { entered, openGame } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -98,27 +98,14 @@ for (const w of [1440, 390] as const) {
     await slow(host);
     await host.evaluate(() => location.assign('/'));
     await host.waitForURL(/\/$/);
-    // стіл головної (плита гри) будує її модуль, у HTML його немає, а перехід знімає новий стан з першого кадру. Під навантаженням
-    // перший кадр бував раніше за модуль (6 з 12 на VPS): тоді на знімку лише старе коло без пари, воно зникає одразу (0 с, base.css),
-    // а перехід однаково доходить до кінця, як і в гостя нижче. Тож чекаємо або стола, що летить, або кінця переходу; натиск посеред
-    // перельоту, коли він є
-    await expect.poll(async () => (await flying(host)).includes('::view-transition-new(table)') || await revealed(host) === 'done',
-      { intervals: [20], timeout: 15_000 }).toBe(true);
-    const flew = (await flying(host)).includes('::view-transition-new(table)');
-    await tapNick(host, flew);
+    // спільного стола на головній немає: старе коло без пари зникає одразу (0 с, base.css), а сторінка під переходом жива
+    await expect(host.locator('.gall')).toBeVisible();
+    const b = (await host.locator('.gall').boundingBox())!;
+    await host.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await expect(host.locator('.tab:visible')).toHaveCount(4);
     await happened(host);
     await settled(host);
     expect(await names(host)).toEqual([]);
-    // без перельоту стіл однаково на місці: під html.is-nav-vt ім’я table несе саме плита гри
-    if (!flew) {
-      const named = await host.evaluate(() => {
-        document.documentElement.classList.add('is-nav-vt');
-        const n = [...document.querySelectorAll('*')].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).viewTransitionName === 'table');
-        document.documentElement.classList.remove('is-nav-vt');
-        return n.map((e) => e.className);
-      });
-      expect(named).toEqual([expect.stringMatching(/\bgs\b/)]);
-    }
   });
 
   // Рев’ю PR #16: з профілем кімната до першого room.state без стола, тож на знімку лише старе коло; воно мало б 420 мс
@@ -199,15 +186,14 @@ test('reduced-motion: переходу немає, вхід у кімнату т
   await expect(host.locator('.mbar .me-btn')).toBeVisible();
 });
 
-test('правила з головної відкриваються шторкою поверх сторінки без переходу, обкладинка не накриває «Правила»', async ({ browser }) => {
+test('правила з головної відкриваються шторкою поверх сторінки без переходу, герой не накриває «Правила»', async ({ browser }) => {
   const p = await page(browser, { viewport: { width: 1440, height: 900 } });
   await p.goto('/');
   await entered(p);
   await p.fill('#nick', 'Іван');
   await painted(p);
-  await p.locator('.gs[data-g="codenames"] .gs-open').click();
-  await expect(p.locator('.gbody')).toHaveClass(/is-one/);
-  // обкладинка гри (збільшена scale) не накриває «Правила»
+  await openGame(p, 'whoami');
+  // герой гри не накриває «Правила»
   await p.locator('a.hrules').first().click({ trial: true, timeout: 2000 });
   await p.locator('a.hrules').first().click();
   await expect(p.locator('dialog.rs[open]')).toBeVisible();
@@ -218,44 +204,3 @@ test('правила з головної відкриваються шторко
   expect(await names(p)).toEqual([]);
 });
 
-test('з профілем з головної в кімнату: плита стоїть на місці, поки кімната вантажиться, дошка вилітає з неї; назад дошка летить у плиту', async ({ browser }) => {
-  const host = await enter(browser, { viewport: VP[1440] });
-  const url = host.url();
-  await host.goto('/');
-  await expect(host.getByRole('button', { name: 'У кімнату' })).toBeVisible();
-  await painted(host);
-  // плиту-заступника ставить вбудований скрипт ще до першого кадру кімнати: стежимо від самого початку документа
-  await host.addInitScript(() => {
-    new MutationObserver(() => {
-      const g = document.querySelector<HTMLElement>('.fly-ghost');
-      if (g) (self as unknown as { kbGhost?: string }).kbGhost ??= g.style.background;
-    }).observe(document, { childList: true, subtree: true });
-    // поле лобі: рух, яким воно лягає з плити, записуємо в мить запуску (потім від нього нічого не лишається)
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (kf, o) {
-      if (this.classList.contains('board')) (self as unknown as { kbTip?: string }).kbTip ??= JSON.stringify(kf);
-      return animate.call(this, kf, o);
-    };
-  });
-  await host.getByRole('button', { name: 'У кімнату' }).click();
-  await host.waitForURL(url);
-  await expect(host.locator('.launch .band__art .art__vt')).toBeVisible();
-  // плита була, кольору плити гри; дошка вилітає з неї (рух translate/scale), запис польоту прибрано
-  expect(await host.evaluate(() => (self as unknown as { kbGhost?: string }).kbGhost)).toMatch(/^rgb/);
-  expect(await host.evaluate(() => sessionStorage.getItem('kb-fly'))).toBeNull();
-  await expect(host.locator('.fly-ghost')).toHaveCount(0, { timeout: 5000 });
-  // Кодові імена: плита перекидається в стіл лобі. Поле стартує сторч (0°) непрозорим і лягає; після руху нічого не лишилось
-  const tip = await host.evaluate(() => (self as unknown as { kbTip?: string }).kbTip) ?? '';
-  expect(tip).toContain('rotateX(0deg)');
-  expect(tip).not.toContain('opacity');
-  await expect.poll(() => host.locator('.launch .board').evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
-  await expect.poll(() => flying(host), 'на <html> не лишилось руху знімка старої плити').toEqual([]);
-  await settled(host);
-  expect(await names(host)).toEqual([]);
-  // назад: дошка лобі й плита головної під одним ім’ям, перехід парний
-  await painted(host);
-  await host.evaluate(() => location.assign('/'));
-  await host.waitForURL(/\/$/);
-  await settled(host);
-  expect(await names(host)).toEqual([]);
-});

@@ -6,7 +6,6 @@ import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
 import { canVibrate, isMuted, isStill, play as sfx, setMuted, setStill, wakeOnGesture, warmAudio } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import { A, bump, EIN, EO, pop, shake, SPR, still, T } from '../shared/motion.ts';
-import { stash } from '../shared/fly.ts';
 import { holdDown, touchFeedback } from '../shared/press.ts';
 import type { Friends, HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
@@ -126,7 +125,6 @@ function changed(spin = false) {
 /** Перехід у кімнату: спершу профіль на сервер, щоб кімната не питала його вдруге (не довше 2 с). */
 async function go(url: string) {
   await Promise.race([push(), wait(2000)]);
-  stash(null, url);
   location.assign(url);
   await wait(8000);   // сторінка вже йде; якщо перехід обірвався, кнопка відпускається
 }
@@ -327,6 +325,12 @@ function tight() {
     e.style.fontSize = `${(two ? f * 0.8 : Math.max(f * k * 0.98, Math.min(f, Math.max(11, f * 0.75)))).toFixed(1)}px`;
   }
 }
+/** Довгий нік у полі меншає, але не нижче 16 px: з меншим кеглем iOS наближає сторінку. */
+function fitNick() {
+  const e = $<HTMLInputElement>('#nick');
+  e.style.fontSize = '';
+  if (e.scrollWidth > e.clientWidth) e.style.fontSize = `${Math.max(16, parseFloat(getComputedStyle(e).fontSize) * e.clientWidth / e.scrollWidth * 0.98)}px`;
+}
 /** Під назвою: гравці, хвилини, правила, чемпіон, скільки дивиться, а в того, хто керує кімнатою, ще й «Усі ігри». */
 function paintHead() {
   const id = st.game, c = st.champs[id] ?? [], box = $('.gm', headBox);
@@ -397,6 +401,7 @@ function paintAll(anim = false, from: { x: number; y: number } | null = null) {
   paintHead();
   paintTop();
   tight();
+  fitNick();
   if (listOpen()) paintList();
   if (!first && was !== room) A($('.row'), [{ opacity: 0 }, { opacity: 1 }], 220);
 }
@@ -722,7 +727,7 @@ document.addEventListener('click', (e) => {
   if (st.pop && !(e.target as Element).closest('#pop') && a?.dataset.act !== 'rate') closePop();
   if (!a || a.closest('.panel')) return;
   const act = a.dataset.act;
-  if (act === 'go' || act === 'open') sfx('wood');   // натиск на гру
+  if (act === 'go' || act === 'open' || (act === 'call' && !typing())) sfx('wood');   // натиск на гру й на головну кнопку
   if (act !== 'leave' && st.leaveAsk) { st.leaveAsk = false; paintSlot(); }
   if (act === 'call') {
     if (inRoom()) holdDown(a, go(`/r/${st.room!.id}`));
@@ -783,6 +788,7 @@ document.addEventListener('input', (e) => {
     if (v !== t.value) t.value = v;
     me.name = v;
     changed();
+    fitNick();
   }
   if (t.id === 'code') onCode(t);
 });
@@ -965,7 +971,7 @@ sized = sizeKey();
 syncLink();
 const directRulesMatch = location.pathname.match(/^\/rules\/(\w+)$/);
 const directRules: GameId | null = directRulesMatch && isGame(directRulesMatch[1]) ? directRulesMatch[1] : null;
-void document.fonts?.ready.then(() => { refit(); tight(); });
+void document.fonts?.ready.then(() => { refit(); tight(); fitNick(); });
 if (st.err) shake($('#slot .hkeys'), 1.1);
 else if (!directRules && !inRoom() && matchMedia('(hover: hover) and (pointer: fine)').matches && cleanText(me.name)) {
   $<HTMLInputElement>('#code').focus({ preventScroll: true });   // десктоп з ніком: каретка вже в першій вільній клавіші
