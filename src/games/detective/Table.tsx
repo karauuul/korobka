@@ -276,6 +276,7 @@ function Dossier({ v, me, who, p, sh, cur, zoomOf, pick: choose, chosen, faced, 
       {/* голосування: вибір це окрема кнопка поверх досьє (не обгортка: картки самі кнопки перегляду). Перший тап обирає,
           в обраному досьє кнопка йде під картки, і тап по картці відкриває її на весь екран */}
       <div className="dc-dos__in" data-k={`d:${p}`}>
+        <i className="dc-dos__bg" aria-hidden="true" />
         {choose && <button type="button" className="dc-dos__pick" aria-pressed={chosen} aria-label={m?.name} onClick={choose} />}
         <span className="dc-dos__h" data-k={`n:${p}`}>
           {m ? <Av m={m} me={p === me} sm at /> : <span className="av av--sm is-away" />}

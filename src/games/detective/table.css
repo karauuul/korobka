@@ -103,7 +103,7 @@
 .dc-dos{position:relative;display:flex;min-width:0}
 .dc-dos__in{--pe:4px;position:relative;isolation:isolate;flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding:8px 8px calc(6px + var(--pe));border-radius:18px;text-align:left;color:var(--t1);
   outline:2px solid transparent;outline-offset:2px;transition:transform var(--d-fast) var(--ease-out),outline-color var(--d-fast) var(--ease-out)}
-.dc-dos__in::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--dc-dos);border-bottom:var(--pe) solid var(--dc-dos-e);box-shadow:inset 0 1px 0 rgb(255 255 255/.12),var(--sh-vol)}
+.dc-dos__bg{position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--dc-dos);border-bottom:var(--pe) solid var(--dc-dos-e);box-shadow:inset 0 1px 0 rgb(255 255 255/.12),var(--sh-vol)}
 .dc-dos__h{display:flex;align-items:center;gap:7px;min-width:0;height:26px}
 .dc-dos__h .av{--size:24px}
 .dc-dos__h .av.is-me{outline-width:1.5px;outline-offset:1.5px}

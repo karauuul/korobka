@@ -40,10 +40,12 @@ export class Stage extends Component<{ sig: string; epoch: number; match: number
   render() { return null; }
 }
 
-/** Плита чи досьє міняє розмір: тягнеться лише тло (::before), вміст стоїть уже на місці. */
+/** Плита чи досьє міняє розмір: тягнеться лише тло, вміст стоїть уже на місці. У досьє тло справжнім вузлом: animate() на ::before
+ *  щоразу перераховує стилі, а досьє до семи. */
 function stretch(el: HTMLElement, a: DOMRect, b: DOMRect, ms: number) {
-  el.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})` }, { transformOrigin: '0 0', transform: 'none' }],
-    { duration: ms, easing: EO, pseudoElement: '::before' });
+  const bg = el.querySelector(':scope>.dc-dos__bg');
+  (bg ?? el).animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})` }, { transformOrigin: '0 0', transform: 'none' }],
+    { duration: ms, easing: EO, pseudoElement: bg ? undefined : '::before' });
 }
 /** Плита росте з a (плакат вироку з досьє, стіл з плити слова): тло тягнеться, вміст проступає слідом. */
 function rise(el: HTMLElement, a: DOMRect, b: DOMRect, ms: number) {
