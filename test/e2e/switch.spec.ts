@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Locator } from '@playwright/test';
 import { inflateSync } from 'node:zlib';
 import { S } from '../../src/shared/strings/index.ts';
-import { closeContexts, entered } from './support.ts';
+import { closeContexts, entered, net } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
@@ -82,7 +82,7 @@ const ctxs: [string, BrowserContextOptions][] = [
 // свій IP на контекст: ліміт 10 нових кімнат з адреси інакше ловить інші спеки того ж прогону
 let ip = 0;
 async function page(browser: Browser, o: BrowserContextOptions) {
-  const ctx = await browser.newContext({ ...o, extraHTTPHeaders: { 'x-real-ip': `10.90.0.${++ip}` }, isMobile: browser.browserType().name() === 'webkit' ? undefined : o.isMobile });
+  const ctx = await browser.newContext({ ...o, extraHTTPHeaders: { 'x-real-ip': `10.90.${net}.${++ip}` }, isMobile: browser.browserType().name() === 'webkit' ? undefined : o.isMobile });
   return ctx.newPage();
 }
 

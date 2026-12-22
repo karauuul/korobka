@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { S } from '../../src/shared/strings/index.ts';
-import { closeContexts } from './support.ts';
+import { closeContexts, net } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
@@ -10,7 +10,7 @@ test.afterEach(closeContexts);
 test('меню корони: тап озброює лише свій пункт, інший пункт не підтверджується чужим озброєнням', async ({ browser }) => {
   test.setTimeout(90_000);
   let ip = 0;
-  const open = async () => (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, extraHTTPHeaders: { 'x-real-ip': `10.92.0.${++ip}` } })).newPage();
+  const open = async () => (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, extraHTTPHeaders: { 'x-real-ip': `10.92.${net}.${++ip}` } })).newPage();
   const host = await open();
   await host.goto('/');
   await host.fill('#nick', 'Іван');

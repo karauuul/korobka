@@ -1,7 +1,7 @@
 // Звуки столу (spec v1 1.7, src/shared/audio.ts): шпигун на play() бачить сигнали подій головної й кімнати, шторки мовчать,
 // лічильник AudioBufferSourceNode.start бачить, що семпл справді декодовано й він грає, а з вимкненим звуком не грає нічого.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { closeContexts, openGame } from './support.ts';
+import { closeContexts, openGame, net } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
@@ -12,7 +12,7 @@ type Ear = { page: Page; sfx: string[]; src: string[] };
 // свій IP: спільний сервер пускає 10 нових кімнат на хвилину з IP, а повний прогін їх створює більше (тоді «Грати» отримує 429)
 let ip = 0;
 async function ear(browser: Browser, muted = false): Promise<Ear> {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'x-real-ip': `10.78.0.${++ip}` } });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'x-real-ip': `10.78.${net}.${++ip}` } });
   const sfx: string[] = [];
   const src: string[] = [];
   await ctx.exposeBinding('sfxLog', (_s, sig: string) => void sfx.push(sig));

@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { world } from './journeys-kit.ts';
 import { closeContexts, entered } from './support.ts';
 
 // Голий `node --test` за замовчуванням бере все з test/**; файл для Playwright, тож раннер Node його пропускає.
@@ -76,17 +77,24 @@ test('хто на головній, той у кімнаті: ніхто не с
 
 test('корона не тікає від хоста, що сидить на головній', async ({ browser }) => {
   test.setTimeout(60_000);
+  // запас власника 4 с замість 30 (HOST_GRACE), щоб не чекати пів хвилини
+  const w = await world({ hostGrace: 4000 });
   const host = await (await browser.newContext(at())).newPage();
-  await host.goto('/');
+  await host.goto(w.base);
   await entered(host);
   await host.fill('#nick', 'Хост');
   await host.getByRole('button', { name: 'Створити кімнату' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);
   const url = host.url();
   const mate = await guest(browser, url, 'Друг');
-  await host.goto('/');
-  // запас власника 30 с (HOST_GRACE): головна тримає сокет, тож корона й далі в хоста
-  await mate.waitForTimeout(31_000);
-  await expect(mate.locator('.has-crown')).toHaveCount(0);
+  await host.goto(w.base);
+  // головна тримає сокет, тож корона й далі в хоста, хоч запас минув
+  await mate.waitForTimeout(5000);
+  await expect(mate.locator('main.launch')).toBeVisible();
+  await expect(mate.getByRole('button', { name: 'Почати' })).toHaveCount(0);
   await expect(host.getByRole('button', { name: 'Усі ігри' })).toBeVisible();
+  // а пішов із сайту: корона переходить, тобто запас справді минув би
+  await host.goto('about:blank');
+  await expect(mate.getByRole('button', { name: 'Почати' })).toBeVisible({ timeout: 15_000 });
+  await w.close();
 });

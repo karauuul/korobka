@@ -10,19 +10,22 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  test:
+  # Мердж PR, що стояв на рівні з main: дерево коміту те саме, що в голови PR, а її test уже зелений. Повтор нічого б не
+  # перевірив; autodeploy бачить зелений test і тут. Мердж відсталого PR дає інше дерево й проганяється весь
+  same:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       checks: read
+    outputs:
+      skip: ${{ steps.same.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      # Мердж PR, що стояв на рівні з main: дерево коміту те саме, що в голови PR, а її test уже зелений. Повтор нічого б не
-      # перевірив, лише з’їв би ~16 хв; autodeploy бачить зелений test і тут. Мердж відсталого PR дає інше дерево й проганяється весь
       - id: same
-        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -30,31 +33,82 @@ jobs:
           [ -n "$p2" ] && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse "$p2^{tree}")" ] || exit 0
           ok=$(gh api "repos/${{ github.repository }}/commits/$p2/check-runs" --jq '[.check_runs[] | select(.name == "test" and .conclusion == "success")] | length')
           if [ "$ok" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "дерево $p2 уже зелене в PR"; fi
-      - if: steps.same.outputs.skip != '1'
-        uses: actions/setup-node@v4
+  # Типи, юніт-тести, лінти, і тут же тести у WebKit: лише вони потребують його важких системних пакетів
+  check:
+    needs: same
+    if: ${{ !cancelled() && needs.same.outputs.skip != '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - if: steps.same.outputs.skip != '1'
-        run: npm ci
-      - if: steps.same.outputs.skip != '1'
-        run: npx playwright install --with-deps chromium webkit
-      - if: steps.same.outputs.skip != '1'
-        run: npm run check
-      - if: steps.same.outputs.skip != '1'
-        run: npm run e2e
+      - run: npm ci
+      - run: npm run check
+      - run: npx playwright install --with-deps webkit
+      - run: npx playwright test iphone.spec
+  # Решта e2e на десяти машинах. Тести роздаються через один (--list), а не підряд (--shard): довгі партії стоять у файлах поруч
+  # і зібралися б на одній машині. Новий файл потрапляє сюди сам
+  e2e:
+    needs: same
+    if: ${{ !cancelled() && needs.same.outputs.skip != '1' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # системні бібліотеки Chromium в образі ubuntu-latest уже є
+      - run: npx playwright install --only-shell chromium
+      - run: npx vite build
+      - name: e2e
+        shell: bash   # pipefail
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          npx playwright test --list '^(?!.*iphone\.spec)' | grep ' › ' > all.txt
+          awk -v n="$PARTS" -v p="$PART" 'NR % n == p' all.txt > part.txt
+          want=$(wc -l < part.txt)
+          echo "$want з $(wc -l < all.txt)"
+          npx playwright test --test-list part.txt --reporter=list | tee out.txt
+          grep -q "Running $want tests" out.txt   # усі свої тести справді знайдено
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: test-results-${{ matrix.part }}
           path: test-results/
           retention-days: 7
+  # Один підсумок усіх частин: на джоб з назвою test дивляться autodeploy.sh, ci-local.sh і same
+  test:
+    needs: [same, check, e2e]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          SKIP: ${{ needs.same.outputs.skip }}
+          CHECK: ${{ needs.check.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "same=$SKIP check=$CHECK e2e=$E2E"
+          [ "$SKIP" = 1 ] || { [ "$CHECK" = success ] && [ "$E2E" = success ]; }
   # Образ, як його збирає deploy.sh на VPS: збирається і стартує так, як у compose.yml (read-only, tmpfs, без root), healthz і головна живі.
   # Деплой не міняє: прод і далі збирається на VPS з main після мерджу.
   # на main образ уже перевірено в PR, а деплой однаково збирає його на VPS
   image:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: docker build --build-arg BUILD_ID=ci-${GITHUB_SHA::7} -t korobka:ci .
