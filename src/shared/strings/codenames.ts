@@ -115,9 +115,9 @@ export const codenames = {
   cnDuo: 'Удвох',
   cnSudden: 'Без помилок',
   cnDuoTurns: (n: number) => `Ходів лишилось: ${n}`,
-  cnAgent: 'агент',
-  cnDuoKey: (name: string) => `Ключ: ${name}`,
-  cnDuoTried: (name: string) => `нейтральна для ${name}`,
+  cnGuesses: 'Відгадує',
+  /** Плитку вже пробували за ключем партнера: «Оля: нейтральна». */
+  cnDuoTried: (name: string) => `${name}: нейтральна`,
   cnDuoLoss: 'Поразка',
   cnDuoOut: { black: 'Чорна картка', miss: 'Помилка' } as Record<string, string>,
   /** «7 ходів». */
