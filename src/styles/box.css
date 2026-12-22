@@ -10,7 +10,7 @@
    доки, липкі смуги й тло сторінки під панеллю Safari того самого --night, тож швів немає */
 .rw::before,.rw::after{content:"";position:absolute;inset:0;transition:opacity .7s var(--ease-out)}
 .rw::before{background:linear-gradient(var(--sky),var(--sky2))}
-.rw::after{--v:color-mix(in srgb,var(--night) 78%,transparent);background:linear-gradient(var(--v) 62%,var(--night) 86%);opacity:0}
+.rw::after{--v:color-mix(in srgb,var(--night) 74%,transparent);background:linear-gradient(var(--v) 62%,var(--night) 86%);opacity:0}
 @media (max-width:767px),(max-height:520px){.rw::after{background:linear-gradient(var(--v) 30%,var(--night) 74%)}}
 .is-night .rw::before{opacity:.25}
 .is-night .rw::after{opacity:1}
