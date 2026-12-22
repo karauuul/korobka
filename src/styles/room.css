@@ -86,7 +86,7 @@
 .seat.pp{--rr:min(36px,22cqw)}
 .seat__n{display:inline-flex;align-items:baseline;gap:.4em;max-width:100%;letter-spacing:-.01em;white-space:nowrap}
 .seat__t{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.seat__i{font-size:.72em;color:rgb(16 17 20/.62)}
+.seat__i{font-size:.72em;color:rgb(16 17 20/.72)}
 .seat__s{--bs:clamp(18px,calc(var(--sz)*.18),36px);--on:var(--av)}
 .seat__w{display:inline-flex;align-items:center;gap:6px;font:600 clamp(17px,16cqw,28px)/1 var(--font-body);color:rgb(16 17 20/.72)}
 .seat__w .i{--s:.8em}
