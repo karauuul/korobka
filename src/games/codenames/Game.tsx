@@ -19,6 +19,7 @@ import { S } from '../../shared/strings/index.ts';
 import { GAMES, type GameId } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
 import { actor, waitingOnMe } from './signal.ts';
+import { Cry, sentFrom, type Sent } from './Cry.tsx';
 import { ADD_CHARS, ownCheck } from './own.ts';
 import { blockers } from './ready.ts';
 import { TIMERS, type Action, type Blocker, type Team, type View } from './types.ts';
@@ -620,8 +621,10 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
   const similar = word.trim() && !local ? similarOnBoard(word, unrevealed) : null;
   const n = clueNumber(manual, targets);
   const ready = !!word.trim() && !local && n !== null && !busy;
+  const sent = useRef<Sent | null>(null);
   const send = async () => {
     if (!ready || n === null) return;
+    sent.current = sentFrom(mainRef.current);   // звідки моя підказка полетить у табличку (Cry.tsx)
     setBusy(true);
     const code = await act({ type: 'clue', word, number: n, targets }, true);
     setBusy(false);
@@ -1015,6 +1018,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
   // чекаю на хід: наліпки в того, на кого чекають (room/Throw.tsx); слово підказки чи чужа кнопка на табличці лишає одну кнопку
   const rail = !over && !waitingOnMe(d) && <Rail actor={actor(d)} compact={!!clue || !capM || capAway || !!promote || !!fill} />;
   const sim = clue && <Sim w={clue.similar} />;
+  const cry = <Cry key={`${sock}:${match}`} n={dropBeat.n} cut={flipLive} main={mainRef} clue={clue} num={clue ? num(clue.number) : ''} by={clue ? who(clue.by) : undefined} mine={clue?.by === me ? sent : null} />;
   const past = useMemo(() => history(d), [d]);
   const pastA = useMemo(() => past.filter((p) => p.team === 'a'), [past]);
   const pastB = useMemo(() => past.filter((p) => p.team === 'b'), [past]);
@@ -1072,6 +1076,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
             {acts && <div className="cn-acts">{acts}</div>}
           </div></div>}
         </main>
+        {cry}
         {over && <CnResults {...c} {...sheet} />}
       </>
     );
@@ -1101,6 +1106,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
         </section>
         <Panel t="b" v={d} me={me} room={room} left={v.total.b - found.b} total={v.total.b} pick={c.pick} spot={spot} onSpot={over ? toggleSpot : undefined} past={pastB} />
       </main>
+      {cry}
       {over && <CnResults {...c} {...sheet} />}
     </>
   );

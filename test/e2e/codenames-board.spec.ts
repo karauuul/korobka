@@ -442,6 +442,40 @@ for (const [width, height] of [[1440, 900], [375, 553]] as const) {
   });
 }
 
+// Клич (agent/design/v7/clue-*): стрічка поверх поля лише для ока. Тап по плитці під нею ставить чип і веде слово на місце
+for (const [width, height] of [[1440, 900], [390, 844], [360, 640]] as const) {
+  test(`клич: стрічка на всю ширину, слово влазить, тап крізь неї доходить до плитки ${width}x${height}`, async ({ browser }) => {
+    const { ctx, page } = await fixture(browser, width, height);
+    const r = await page.evaluate(async () => {
+      (window as unknown as W).give('електрокардіостимулятор', 2);
+      await new Promise((r) => setTimeout(r, 450));
+      const c = document.querySelector('.cry')!.getBoundingClientRect(), w = document.querySelector('.cry__w')!.getBoundingClientRect();
+      const x = innerWidth / 2, y = c.top + c.height / 2, t = document.elementFromPoint(x, y)?.closest<HTMLElement>('.tile');
+      return { full: c.left <= 0 && c.right >= innerWidth, fits: w.left >= 0 && w.right <= innerWidth, x, y, i: t?.dataset.i, on: t?.ariaPressed, wait: getComputedStyle(document.querySelector('.clue__word')!).opacity };
+    });
+    expect(r).toMatchObject({ full: true, fits: true, wait: '0' });
+    expect(r.i, 'під стрічкою плитка').toBeDefined();
+    await page.mouse.click(r.x, r.y);
+    await expect(page.locator(`.tile[data-i="${r.i}"]`)).toHaveAttribute('aria-pressed', String(r.on !== 'true'), { timeout: 250 });
+    await expect(page.locator('.cry')).toHaveCount(0, { timeout: 700 });
+    expect(await shown(page, '.clue__word')).toBe('1');
+    await ctx.close();
+  });
+}
+test('клич: перший знімок нового сокета й reduced motion без стрічки', async ({ browser }) => {
+  const { ctx, page } = await fixture(browser, 1440, 900);
+  await page.evaluate(() => (window as unknown as W).give('ліс', 1));
+  await expect(page.locator('.cry')).toHaveCount(1);
+  await page.evaluate(() => { (window as unknown as W).rebase(); (window as unknown as W).redraw(); });
+  await expect(page.locator('.cry')).toHaveCount(0, { timeout: 200 });
+  expect(await shown(page, '.clue__word')).toBe('1');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => (window as unknown as W).give('море', 2));
+  await expect(page.locator('.clue__word')).toHaveText('море');
+  await expect(page.locator('.cry')).toHaveCount(0);
+  await ctx.close();
+});
+
 test('перепідключення посеред падіння підказки: перший знімок нового сокета без руху', async ({ browser }) => {
   const { ctx, page } = await fixture(browser, 1440, 900);
   await page.evaluate(() => (window as unknown as W).give('ліс', 1));

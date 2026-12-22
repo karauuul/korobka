@@ -346,18 +346,13 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 @keyframes cn-call2{18%{outline-color:var(--tc-t)}}
 /* рух від подій (Game.tsx, useBeat: клас лише на час руху, перший знімок після входу чи перепідключення без нього).
    Передача ходу (is-pass): пігулка ходу в шапці підстрибує з новою командою. Нова підказка (is-drop) падає в док:
-   слово й число з 1.15, спроби проявляються. Пари ключових кадрів (…2): наступна подія посеред руху починає його знову */
+   слово й число приносить клич (Cry.tsx), спроби проявляються. Пари ключових кадрів (…2): наступна подія посеред руху починає його знову */
 .is-pass .turn{animation:cn-pass var(--d-slow) var(--ease-pop)}
 .is-pass2 .turn{animation-name:cn-pass2}
-.is-drop .clue__word{animation:cn-drop var(--d-base) var(--ease-out) backwards}
-.is-drop .clue__word+.clue__n{animation:cn-drop var(--d-base) var(--ease-out) 70ms backwards}
 .is-drop .tries,.is-drop .clue .cn-sim,.is-drop .m-clue .cn-sim{animation:cn-in var(--d-base) var(--ease-out) 140ms backwards}
-.is-drop2 .clue__word,.is-drop2 .clue__word+.clue__n{animation-name:cn-drop2}
 .is-drop2 .tries,.is-drop2 .clue .cn-sim,.is-drop2 .m-clue .cn-sim{animation-name:cn-in2}
 @keyframes cn-pass{from{scale:.9;opacity:0}}
 @keyframes cn-pass2{from{scale:.9;opacity:0}}
-@keyframes cn-drop{from{scale:1.15;opacity:0}}
-@keyframes cn-drop2{from{scale:1.15;opacity:0}}
 @keyframes cn-in{from{opacity:0}}
 @keyframes cn-in2{from{opacity:0}}
 /* хто підказує: фішка з оком перед словом; підпис лише коли слова ще немає чи той, хто підказує, не на зв’язку */
