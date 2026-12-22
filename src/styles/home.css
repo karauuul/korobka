@@ -307,6 +307,7 @@ body[data-m="phone"] .whp,body[data-m="phone"] .whp-a{gap:7px}
 .gs.is-tile .gs-n{font-size:clamp(19px,min(9.8cqi,14cqb),56px)}
 .gs.is-tile .hmeta{margin-top:clamp(9px,3.6cqi,16px);gap:clamp(9px,3.4cqi,16px);font-size:clamp(13px,3.9cqi,19px)}
 .gs.is-tile .hfan{position:absolute;inset:0;margin:0;rotate:-4deg}
+.gs.is-tile .hfan svg:nth-child(2) text{visibility:hidden}   /* правій бічній картці край плити різав би слово навпіл */
 .gs.is-tile .gs-b{position:absolute;z-index:1;left:clamp(14px,5cqi,24px);bottom:clamp(14px,5cqi,24px);margin:0;padding:0}
 .gs.is-tile .seats>i,.gs.is-tile .well,.gs.is-tile .wcta,.gs.is-tile .go,.gs.is-tile .by,.gs.is-tile .hrules,.gs.is-tile .wins,.gs.is-tile .gs-r,.gs.is-tile.is-soon .seats{display:none}
 .gs.is-tile .tag{height:40px;padding:1px 16px 0;border-radius:var(--r4);font-size:15px}
@@ -614,13 +615,21 @@ body[data-m="phone"] .gall svg{width:20px;height:20px}
 #people .ps.is-flat .nick:focus~.nick-l{visibility:hidden}
 /* на низькій картці (два ряди) корона меншає разом з висотою, щоб між ніком і знаком лишався проміжок з обох боків */
 #people .ps.is-flat .ps-k{--s:clamp(12px,min(16cqi,var(--H)*.1),26px);top:calc(var(--ht,16px) + var(--nf,16px)*1.3*var(--nl,1) + clamp(2px,min(4cqi,var(--H)*.02),10px))}
-/* телефон, сам: низька плита в один рядок, знак ліворуч і справжнє поле ніка (17 px: iOS не наближає сторінку), перемоги праворуч */
-#people.is-solo .ps.is-flat .sl-f{padding:0}
-#people.is-solo .ps.is-flat .ps-g{position:absolute;left:14px;top:calc(50% - 25px);--gw:50px}
-#people.is-solo .ps.is-flat .nick{left:78px;right:14px;top:calc(50% - 26px);height:52px;padding:2px 16px 0;border-radius:var(--r3);background:var(--ink);color:var(--t1);caret-color:var(--t1);
-  text-align:left;font-size:17px;box-shadow:var(--lo)}
-#people.is-solo .ps.is-flat.has-w .nick{right:70px}
-#people.is-solo .ps.is-flat .nick::placeholder{color:#a9a8b4}
-#people.is-solo .ps.is-flat .nick-l{display:none}
-#people.is-solo .ps.is-flat .ps-w{position:absolute;right:0;top:0;bottom:0;width:70px;justify-content:center;padding:0}
-#people.is-solo .ps.is-flat .ps-k{--s:18px;left:57px;top:7px;translate:none}
+/* сам: мій знак це плакат, зрізаний краєм плити, і справжнє поле ніка на чорнилі (main.ts fitField рахує кегль --nf).
+   Рядами (телефон, вузький планшет) знак ліворуч, поле праворуч від нього; усе від висоти плити --H */
+#people.is-solo .ps.is-flat .sl-f{padding:0;--fh:max(54px,calc(var(--H)*.42))}
+#people.is-solo .ps.is-flat .ps-g{--gw:calc(var(--H)*1.2);position:absolute;left:calc(var(--H)*.09);top:calc(var(--H)*.07);display:block}
+#people.is-solo .ps-g svg{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+#people.is-solo .ps.is-flat .nick{left:calc(var(--H)*1.4);right:clamp(14px,calc(var(--H)*.14),24px);top:calc((100% - var(--fh))/2);height:var(--fh);padding:2px clamp(16px,calc(var(--H)*.13),28px) 0;
+  border-radius:var(--r3);background:var(--ink);color:var(--t1);caret-color:var(--acc);text-align:left;text-overflow:clip;font:600 max(16px,var(--nf,17px))/1 var(--fd);letter-spacing:-.03em;box-shadow:var(--lo)}
+#people.is-solo .ps.is-flat.has-w .nick{right:calc(var(--H)*.42 + 34px)}
+#people.is-solo .ps.is-flat .nick::placeholder{color:#a9a8b4;font-weight:600}
+#people.is-solo .ps.is-flat .nick-l,#people.is-solo .bricks{display:none}
+#people.is-solo .ps.is-flat .ps-w{position:absolute;right:0;top:0;bottom:0;width:calc(var(--H)*.42 + 34px);justify-content:center;padding:0}
+#people.is-solo .ps.is-flat .ps-k{--s:18px;left:10px;top:7px;translate:none}
+/* поруч з іграми: знак 520 px у плиті 560×647 заходить під поле внизу, праворуч його зрізає край */
+#people.is-poster .ps.is-flat .ps-g{--gw:min(107cqw,calc(var(--H) - 127px));left:max(44px,calc((100% - var(--gw))/2));top:64px}
+#people.is-poster .ps.is-flat .nick,#people.is-poster .ps.is-flat.has-w .nick{--fh:92px;left:20px;right:20px;top:auto;bottom:20px;height:92px;padding:2px 28px 0;border-radius:var(--r2)}
+#people.is-poster .ps.is-flat .ps-w{left:auto;right:24px;top:18px;bottom:auto;width:auto}
+#people.is-poster .ps-n{font-size:52px}
+#people.is-poster .ps.is-flat .ps-k{--s:34px;left:24px;top:18px}

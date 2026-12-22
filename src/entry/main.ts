@@ -6,7 +6,7 @@
 import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
 import { canVibrate, isMuted, isStill, play as sfx, setMuted, setStill, wakeOnGesture } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
-import { A, bump, EIN, EO, pop, shake, still, T } from '../shared/motion.ts';
+import { A, bump, EIN, EO, pop, shake, SOFT, still, T } from '../shared/motion.ts';
 import { stash } from '../shared/fly.ts';
 import { touchFeedback } from '../shared/press.ts';
 import type { Friends, HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
@@ -185,15 +185,26 @@ function nameInto(el: HTMLElement, name: string) {
 const nameHtml = (name: string) => { const [a, b] = nickParts(name); return `<span class="nm"><span>${esc(a)}</span>${b ? `<span>${esc(b)}</span>` : ''}</span>`; };
 
 /** Ширина напису кеглем px шрифтом ніків (полотно міряє без розкладки). */
-let meter: CanvasRenderingContext2D | null = null, nickFont = '';
-function textW(t: string, px: number, weight = 600) {
+let meter: CanvasRenderingContext2D | null = null, nickFont = '', nickHead = '';
+function textW(t: string, px: number, weight = 600, font = '') {
   meter ??= document.createElement('canvas').getContext('2d');
   if (!meter) return t.length * px * 0.6;
   nickFont ||= getComputedStyle(document.body).getPropertyValue('--font-body').trim() || 'sans-serif';
-  meter.font = `${weight} ${px}px ${nickFont}`;
-  return meter.measureText(t).width;
+  meter.font = `${weight} 100px ${font || nickFont}`;
+  return (meter.measureText(t).width * px) / 100;
 }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** Сам на головній: нік у великому полі на плиті, Unbounded до 36 px, довгий нік меншає, доки влазить (не менше 16: iOS не наближає). */
+function fitField(el: HTMLElement) {
+  const inp = $<HTMLInputElement>('.nick', el), t = cleanText(me.name) || S.yourNick, max = Math.min(36, inp.offsetHeight * (phone() ? 0.34 : 0.4));
+  nickHead ||= getComputedStyle(document.body).getPropertyValue('--font-display').trim() || 'sans-serif';
+  el.style.setProperty('--nf', `${clamp((inp.clientWidth - 2 * parseFloat(getComputedStyle(inp).paddingLeft)) / (textW(t, 1, 600, nickHead) * 1.02), 16, max).toFixed(1)}px`);
+}
+const isSolo = () => people().length === 1;
+function fitMe(el: HTMLElement) {
+  if (peopleBox.classList.contains('is-solo') && el.isConnected) fitField(el);
+  else fitName(el, cleanText(me.name) || S.yourNick);
+}
 /** Нік на картці завжди цілий, без трьох крапок: спершу кегль меншає (не більш як на п’яту частину), далі нік стає у два рядки.
  *  Нік стоїть поза потоком картки, тож другий рядок не зсуває знак: знаки всіх карток лишаються на одній лінії. */
 function fitName(el: HTMLElement, name: string) {
@@ -217,16 +228,31 @@ function fitName(el: HTMLElement, name: string) {
   el.dataset.nl = String(lines);
 }
 
+/** Знак на весь плакат міняється як річ: старий падає за нижній край плити, новий приходить згори. */
+function dropSign(svg: SVGElement) {
+  for (const o of $$('.is-old', svg.parentElement!)) o.remove();
+  for (const a of svg.getAnimations()) a.cancel();
+  if (still()) return;
+  const old = svg.cloneNode(true) as SVGElement;
+  old.classList.add('is-old');
+  svg.after(old);
+  A(old, [{ translate: '0 0' }, { translate: '0 130%' }], { duration: T.tap, easing: EIN, fill: 'forwards' })?.finished.then(() => old.remove(), () => old.remove());
+  A(svg, [{ translate: '0 -130%' }, { translate: '0 0' }], { duration: 380, easing: SOFT, delay: 40 });
+}
 function paintPlate(el: HTMLElement, p: Person) {
   el.dataset.c = String(p.avatar.c);
   el.dataset.pat = p.avatar.p === 'solid' ? '' : p.avatar.p;
   const svg = $('.ps-g svg', el);
-  if (svg.dataset.g !== p.avatar.s) { svg.innerHTML = plateGlyph(p.avatar.s); svg.dataset.g = p.avatar.s; }
+  if (svg.dataset.g !== p.avatar.s) {
+    if (svg.dataset.g && p.me && isSolo()) dropSign(svg as Element as SVGElement);
+    svg.innerHTML = plateGlyph(p.avatar.s);
+    svg.dataset.g = p.avatar.s;
+  }
   if (p.me) {
     const inp = $<HTMLInputElement>('.nick', el);
     if (document.activeElement !== inp && inp.value !== me.name) inp.value = me.name;
     text($('.nick-l', el), cleanText(me.name));
-    fitName(el, cleanText(me.name) || S.yourNick);
+    fitMe(el);
     el.classList.toggle('is-ask', st.ask);
   } else {
     nameInto($('.ps-name', el), p.name);
@@ -367,7 +393,7 @@ function slabEl(id: GameId) {
   el.dataset.g = id;
   el.setAttribute('aria-labelledby', `g-${id}`);
   el.style.cssText = `--f:${g.paint.face};--g:${g.paint.edge};--ga:${g.paint.accent}`;
-  const words = g.title.split(' '), title = words.length > 1 ? `${words.slice(0, -1).join(' ')}<br> ${words.at(-1)}` : g.title;
+  const words = g.title.split(' '), title = g.title.length > 7 && words.length > 1 ? `${words.slice(0, -1).join(' ')}<br> ${words.at(-1)}` : g.title;
   // плівка до лиця: вона в формі плити й лягає під нього, як грань
   el.innerHTML = `<span class="wins" aria-hidden="true"></span><div class="sl-f"><button class="gs-open" type="button" data-act="open" data-g="${id}" aria-label="${g.title}"></button><div class="gs-h"><div><h3 class="gs-n" id="g-${id}">${title}</h3>${meta(id, !soon)}</div>` +
     `<div class="gs-r">${ORDER.length > 1 ? `<button class="gall" type="button" data-act="games">${ic('back', 20, 2.4)}<span>${S.allGames}</span></button>` : ''}` +
@@ -506,7 +532,7 @@ function paintTop() {
 function repaintMe(spin = false) {
   const el = $$('.ps', peopleBox).find((x) => x.dataset.k === 'me');
   if (el) paintPlate(el, people()[0]);
-  if (el && spin) A($('.ps-g svg', el), [{ transform: 'scale(.7) rotate(-20deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO });
+  if (el && spin && !isSolo()) A($('.ps-g svg', el), [{ transform: 'scale(.7) rotate(-20deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO });
   paintTop();
   paintSeats();
   for (const pv of previews.values()) pv.repaintMe();
@@ -557,9 +583,11 @@ function applyLayout() {
     peopleBox.style.setProperty('--pw', `${L.tw}px`);
   }
   peopleBox.classList.toggle('is-row1', L.rows === 1);
-  peopleBox.classList.toggle('is-solo', L.M === 'phone' && people().length === 1);
+  // сам: мій знак плакатом і справжнє поле ніка; поруч з іграми (is-poster) поле під знаком, рядами воно праворуч від нього
+  peopleBox.classList.toggle('is-solo', isSolo());
+  peopleBox.classList.toggle('is-poster', isSolo() && L.side);
   for (const el of $$('.ps, .pm', peopleBox)) el.classList.add('is-flat');
-  for (const el of $$('.ps:not(.is-gone)', peopleBox)) fitName(el, el.dataset.k === 'me' ? cleanText(me.name) || S.yourNick : $('.ps-name', el).dataset.n ?? '');
+  for (const el of $$('.ps:not(.is-gone)', peopleBox)) if (el.dataset.k === 'me') fitMe(el); else fitName(el, $('.ps-name', el).dataset.n ?? '');
   // смуга коду: напис на кнопці посилання лише коли смуга досить широка (або стовпчиком на телефоні)
   document.getElementById('slot')?.classList.toggle('is-lbl', L.M === 'phone' || (wide ? L.Lw : L.Aw) >= 700);
   // ігри: одна вибрана на весь блок або всі плитками в тому самому блоці (рядками, від чотирьох у дві колонки)
@@ -608,12 +636,13 @@ function paintFilm(many: boolean) {
  *  на всю, зрізана правим і нижнім краєм. Верх під назвою, а коли картка заходить під цифри, то під ними. fs: кегль назви, top: її
  *  верх, meta і metaR: низ і правий край цифр під назвою у два рядки (назва в один рядок обкладинку не зсуває: вони на одній лінії). */
 function tileFan(w: number, h: number, fs: number, top: number, meta: number, metaR: number): [number, number, number] {
-  const at = (y: number): [number, number, number] => {
-    const k = Math.max(0.6, Math.min((h - y) / 144, Math.max(w * 0.667, Math.min(w * 0.9, 260)) / 150));
-    return [k, Math.max(w / 2, Math.min(w * 0.71, w - 68 * k)), y + 108 * k];
+  // вузька плитка: картка майже на всю ширину, але зсунута праворуч настільки, щоб слово на лівій бічній не різав край (122k)
+  const at = (y: number, dy: number): [number, number, number] => {
+    const k = Math.max(0.6, Math.min((h - y) / 144, Math.max(w * 0.667 / 150, Math.min((w + 14) / 197, 1.3))));
+    return [k, Math.max(122 * k + 4, Math.min(w * 0.71, w - 68 * k)), y + dy * k];
   };
-  const t = at(top + 2.08 * fs);
-  return t[1] - 86 * t[0] > metaR + 6 ? t : at(meta);
+  const t = at(top + 2.08 * fs, 108);
+  return t[1] - 86 * t[0] > metaR + 6 ? t : at(meta, 116);
 }
 function fitFans() {
   // clientWidth/clientHeight не залежать від CSS scale: читаємо всі видимі обкладинки одним пакетом, потім пишемо стилі
@@ -647,8 +676,27 @@ function settle(ms: number) {
   settling = requestAnimationFrame(step);
 }
 const MOVE = 280;
-type Snap = { M: Layout['M']; side: boolean; rows: number; cols: string; blocks: Map<HTMLElement, DOMRect>; cards: Map<HTMLElement, DOMRect> };
+/** Мій знак до зміни складу: плакат і картка це та сама річ. */
+type Mine = { solo: boolean; card: DOMRect; sign: DOMRect };
+type Snap = { mine: Mine | null; M: Layout['M']; side: boolean; rows: number; cols: string; blocks: Map<HTMLElement, DOMRect>; cards: Map<HTMLElement, DOMRect> };
+const myPlate = () => $$('.ps:not(.is-gone)', peopleBox).find((x) => x.dataset.k === 'me');
+function mineNow(): Mine | null {
+  const el = myPlate();
+  return el ? { solo: peopleBox.classList.contains('is-solo'), card: el.getBoundingClientRect(), sign: $('.ps-g svg:not(.is-old)', el).getBoundingClientRect() } : null;
+}
+/** Прийшов друг: мій знак одним рухом стискається з плаката на картку, нік стає підписом угорі. Лишився сам: знак виростає назад,
+ *  поле заходить знизу. */
+function moveSign(was: Mine | null) {
+  const el = myPlate(), now = mineNow();
+  if (!el || !was || !now || was.solo === now.solo) return;
+  const c = (a: DOMRect, b: DOMRect) => [a.left + a.width / 2 - b.left - b.width / 2, a.top + a.height / 2 - b.top - b.height / 2];
+  const [ax, ay] = c(was.sign, was.card), [bx, by] = c(now.sign, now.card), o = { duration: MOVE + 80, easing: EO };
+  A($('.ps-g svg:not(.is-old)', el), [{ translate: `${ax - bx}px ${ay - by}px`, scale: String(was.sign.width / now.sign.width) }, { translate: '0 0', scale: '1' }], o);
+  if (now.solo) A($('.nick', el), [{ translate: '0 160%' }, { translate: '0 0' }], o);
+  else A($('.nick-l', el), [{ translate: '0 -200%' }, { translate: '0 0' }], o);
+}
 const snap = (): Snap => ({
+  mine: mineNow(),
   M: L.M, side: L.side, rows: L.rows, cols: getComputedStyle(stage).gridTemplateColumns,
   blocks: new Map($$(':scope > [data-b]', stage).map((el) => [el, el.getBoundingClientRect()])),
   cards: new Map($$(':scope > .sl:not(.is-gone)', peopleBox).map((el) => [el, el.getBoundingClientRect()])),
@@ -703,7 +751,7 @@ function paintAll(anim = false) {
   paintSeats();
   paintChamps();
   paintTop();
-  if (was && (fresh.length || gone.length)) movePeople(was, fresh, gone);
+  if (was && (fresh.length || gone.length)) { movePeople(was, fresh, gone); moveSign(was.mine); }
 }
 
 // ---------- чемпіони на плитках і рейтинг (home-final PR 2) ----------
@@ -1319,7 +1367,7 @@ let seen = false;
 try { seen = sessionStorage.getItem('kb-in') === '1'; sessionStorage.setItem('kb-in', '1'); } catch { /* приватний режим */ }
 const afterIntro = seen || directRules || still() ? 0 : 420;
 const refitNames = () => {
-  for (const el of $$('.ps:not(.is-gone)', peopleBox)) fitName(el, el.dataset.k === 'me' ? cleanText(me.name) || S.yourNick : $('.ps-name', el).dataset.n ?? '');
+  for (const el of $$('.ps:not(.is-gone)', peopleBox)) if (el.dataset.k === 'me') fitMe(el); else fitName(el, $('.ps-name', el).dataset.n ?? '');
   if (inRoom() && !iHost()) paintSeats();
 };
 void document.fonts?.ready.then(() => { if (afterIntro) setTimeout(refitNames, afterIntro); else refitNames(); });
