@@ -448,7 +448,7 @@
 .res:not(.is-flat) .res__foot{position:relative;z-index:2;isolation:isolate;padding-top:28px;--t2:#4a3424;--t3:#5f4a3c}
 .res:not(.is-flat) .res__body{padding-bottom:0;margin-bottom:calc(-1*var(--sink))}
 .res:not(.is-flat) .res__win li{--e:0px;padding-bottom:var(--sink)}
-.res:not(.is-flat) .res__win .pp__cut{bottom:var(--sink)}   /* знак зрізає край коробки, а не схований низ плити */
+.res:not(.is-flat) .res__win .pp__cut{bottom:var(--sink);border-radius:var(--rr) var(--rr) 0 0}   /* знак зрізає край коробки, а не схований низ плити */
 .res:not(.is-flat) .res__win li[data-slot]{background:none;box-shadow:none}   /* гніздо в коробці порожнє: плита виростає з-за краю */
 .res:not(.is-flat) .res__win:has([data-slot])~.rail{visibility:hidden}
 .res:not(.is-flat) .res__end{bottom:calc(var(--sink) + 6cqh)}
