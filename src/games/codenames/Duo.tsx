@@ -147,9 +147,9 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
   const spotted = over && spot !== null ? v.clues[spot]?.targets ?? [] : [];
 
   const onTile = (i: number) => {
-    if (run.on || v.board[i].by !== null) return;
+    if (v.board[i].by !== null) return;
     if (composing) setTargets((ts) => (ts.includes(i) ? ts.filter((x) => x !== i) : ts.length < MAX_TARGETS ? [...ts, i] : ts));
-    else if (guessing && open(i)) {
+    else if (guessing && v.turn === d.turn && open(i)) {   // поки плитка лягає, наступну вже можна обрати
       const next = mine === i ? null : i;
       setPend(next);
       act({ type: 'mark', card: next }).then((code) => code && setPend(undefined), () => setPend(undefined));
@@ -237,8 +237,9 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
 
   // ---------- табличка підказки ----------
   const away = (m: MemberView | undefined) => !over && !!m && !m.online;
+  // підказку вже дано: слово важливіше за «не на зв’язку», його каже згасла фішка
   const from = (wait: boolean) => giver && (
-    <span className={`clue__from${away(giver) ? ' is-away' : ''}`}>
+    <span className={`clue__from${wait && away(giver) ? ' is-away' : ''}`}>
       <Badged m={giver} capt />
       <span><small>{away(giver) ? `${S.cnGives} · ${S.cnAway}` : S.cnGives}</small>{giver.name}</span>
       {wait && !away(giver) && <i className="spark spark--load" aria-hidden="true" />}

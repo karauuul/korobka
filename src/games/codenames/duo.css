@@ -15,7 +15,7 @@
 /* дев’ять ходів: кремові плашки над гранню; витрачена лягла в лунку */
 .duo-pips{--pw:14px;--ph:22px;display:flex;align-items:center;gap:4px}
 .duo-pips i{width:var(--pw);height:var(--ph);border-radius:5px;background:var(--s3);box-shadow:inset 0 2px 0 rgb(0 0 0/.3)}
-.duo-pips i.is-on{background:var(--cn-cream);box-shadow:inset 0 -3px 0 #9d968a}
+.duo-pips i.is-on{background:var(--cn-cream);border-bottom:3px solid var(--cn-cream-e);box-shadow:none}
 /* плитку вже пробували, для того, хто пробував, вона нейтральна: його фішка в кремовій рамці */
 .duo-no{position:absolute;right:var(--pi);top:var(--pi);display:grid;padding:2px;border-radius:8px;background:var(--cn-op-n);pointer-events:none}
 .duo-no .av{--size:20px;--eh:0px}
