@@ -9,7 +9,7 @@ import { buzz } from '../../shared/audio.ts';
 import { wordEm } from '../../shared/fit.ts';
 import { clearFlights, flyIn } from '../../shared/flip.ts';
 import { pickup } from '../../shared/fly.ts';
-import { A, burst, EIN, EO, flights, hop, off, shake, SOFT } from '../../shared/motion.ts';
+import { A, burst, EIN, EIO, EO, flights, hop, off, shake, SOFT } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useSure } from '../../shared/sure.ts';
 import { useTurn } from '../../shared/turn.ts';
@@ -46,11 +46,43 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   };
   const who = (id: UserId | null | undefined) => (id ? room.members.find((m) => m.id === id) : undefined);
   const c: Ctx = { v, room, me, act, err: err ?? notice, sealed, who };
+  // Роздача (useDeal): нова партія на цьому ж екрані. Звідки: віяло лобі, картка, яку щойно писали, або середина столу («Ще раз»);
+  // прямокутник знято до коміту, що прибирає старий екран. Повернення з підгляду й перший знімок картки не роздають
   const match = room.session ? `${room.session.id}:${room.session.match}` : '', screen = v.phase === 'setup' || peek ? 'lobby' : v.phase === 'write' ? 'write' : 'table';
+  const was = useRef({ match, screen, phase: v.phase }), deck = useRef<Deck3 | null>(null);
+  if (was.current.match !== match || was.current.screen !== screen) {
+    const b = was.current;
+    deck.current = screen === 'table' && v.phase === 'play' && (b.phase !== 'play') ? deckAt() : null;
+    was.current = { match, screen, phase: v.phase };
+  } else was.current.phase = v.phase;
   if (screen === 'lobby') return <Lobby {...c} peek={peek} pick={pick} arrived={arrived} />;
   if (screen === 'write') return <Write {...c} />;
-  return <Table key={match} {...c} endSession={endSession} />;
+  return <Table key={match} {...c} deck={deck.current} endSession={endSession} />;
 }
+type Deck3 = { r: DOMRect; cards: HTMLElement[] };
+/** Колода роздачі: копії карток віяла лобі там, де вони лежали, або одна сорочка на місці написаної картки чи посеред столу. */
+function deckAt(): Deck3 {
+  const fans = [...document.querySelectorAll<HTMLElement>('.seats__deck .wh-fan')], mid = fans.find((f) => f.classList.contains('is-back'));
+  const place = (el: HTMLElement, x: number, y: number, w: number, h: number) => { el.style.cssText = `--dw:${w}px;position:absolute;left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px;animation:none;z-index:1`; return el; };
+  if (mid?.offsetWidth) {
+    const w = mid.offsetWidth, h = mid.offsetHeight, at = (f: Element) => { const r = f.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const cards = [...fans.filter((f) => f !== mid), mid].map((f) => {
+      const c = place(f.cloneNode(true) as HTMLElement, at(f)[0], at(f)[1], w, h), m = new DOMMatrix(getComputedStyle(f.parentElement!).transform);
+      m.e = m.f = 0;
+      c.style.transform = String(m);
+      return c;
+    });
+    const [x, y] = at(mid);
+    return { r: new DOMRect(x - w / 2, y - h / 2, w, h), cards };
+  }
+  const pen = document.querySelector('.wh-pen .wh-card')?.getBoundingClientRect(), w = innerWidth < 768 ? 88 : 140, h = w * 1.36;
+  const x = pen ? pen.left + pen.width / 2 : innerWidth / 2, y = pen ? pen.top + pen.height / 2 : innerHeight * 0.42;
+  const c = document.createElement('span');
+  c.className = 'wh-fan is-back';
+  c.innerHTML = '<b>?</b>';
+  return { r: new DOMRect(x - w / 2, y - h / 2, w, h), cards: [place(c, x, y, w, h)] };
+}
+
 /* ---------- дрібне ---------- */
 
 const up = (w: string) => w.toLocaleUpperCase('uk');
@@ -377,8 +409,8 @@ function WhResults({ v, room, me, act, err, sealed, endSession, winners, live, a
   );
 }
 
-function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
-  const { v, room, me, act, err, who, sealed } = c;
+function Table(c: Ctx & { deck: Deck3 | null; endSession: (next?: GameId) => void }) {
+  const { v, room, me, act, err, who, sealed, deck } = c;
   const root = useRef<HTMLElement>(null);
   const match = room.session ? `${room.session.id}:${room.session.match}` : '';
   const { s, beat, held } = useStage(v, `${match}:${sealed}`);
@@ -403,6 +435,7 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
 
   useShift(root, `${asker}|${done}|${row.join()}`);
   useNews(v, beat, root);
+  const up_ = useDeal(root, order, deck);
 
   // мій голос видно в кадрі тапу; чужий і підсумок лише з сервера
   const [soon, setSoon] = useState<{ q: number; a: Answer } | null>(null);
@@ -435,10 +468,10 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
       <ul className={cls('wh-table', asker && 'has-stage')} style={{ '--cols': cols, '--lean': lean } as CSSProperties} data-n={n}>
         {order.map((p) => {
           const m = who(p)!, k = s.cards[p];
-          return <Seat key={p} p={p} c={k} m={m} me={p === me} vt={!over} asker={p === asker} wide={p === me && wide} span={p === asker ? cols : span[row.indexOf(p)]} beat={beat}
-            back={k.word === null} place={place.get(p)} limit={s.limit}
+          return <Seat key={p} p={p} c={k} m={m} me={p === me} vt={!deck && !over} asker={p === asker} wide={p === me && wide} span={p === asker ? cols : span[row.indexOf(p)]} beat={beat}
+            back={k.word === null || !up_.has(p)} place={place.get(p)} limit={s.limit}
             notes={p === me && <MyNotes key={match} id={match} v={s} me={me} />}
-            rail={p === asker && p !== me && <Rail actor={p} compact />}
+            rail={p === asker && p !== me && up_.has(p) && <Rail actor={p} compact />}
             chips={p === asker && <Chips votes={votes} who={who} out={held} />} />;
         })}
       </ul>
@@ -474,4 +507,30 @@ function useChips(root: RefObject<HTMLElement | null>, votes: Record<UserId, Ans
       void flyIn(chip, from.getBoundingClientRect(), { ms: 340, arc: 30, spin: -12 }).then(() => { hop(from, 3); });
     }
   }, [key, q]);
+}
+
+/** Роздача: колода на місці віяла лобі, картки летять по одній за чергою місць від мого сусіда, моя остання; лягла чужа, і відкривається.
+ *  Повертає, чиї картки вже на столі. Порядок і час однакові для всіх. */
+function useDeal(root: RefObject<HTMLElement | null>, order: UserId[], deck: Deck3 | null): { has(p: UserId): boolean } {
+  const [left, setLeft] = useState<ReadonlySet<UserId>>(() => new Set(deck && !off() ? order : []));
+  useLayoutEffect(() => {
+    if (!deck || !left.size || !root.current) return;
+    let live = true;
+    // віяло складається в колоду, картки виходять з-під неї; остання моя, і колоди більше немає
+    const wait = deck.cards.length > 1 ? 140 : 40, top = deck.cards.at(-1)!;
+    const n = order.length;
+    for (const c of deck.cards) {
+      flights().append(c);
+      const a = c.animate([{ translate: '0 0', transform: c.style.transform || 'none' }, { translate: `${deck.r.left + deck.r.width / 2 - parseFloat(c.style.left) - deck.r.width / 2}px ${deck.r.top - parseFloat(c.style.top)}px`, transform: top.style.transform || 'none' }], { duration: 140, easing: EIO, fill: 'forwards' });
+      a.oncancel = () => c.remove();
+    }
+    const gone = setTimeout(() => deck.cards.forEach((c) => c.remove()), wait + (n - 1) * 80);
+    const cards = [...order.slice(1), order[0]].map((p) => [p, root.current!.querySelector<HTMLElement>(`.wh-seat[data-id="${CSS.escape(p)}"] .wh-card`)] as const);
+    cards.forEach(([p, el], i) => {
+      const land = () => { if (live) setLeft((x) => { const y = new Set(x); y.delete(p); return y; }); };
+      if (el) void flyIn(el, deck.r, { layer: true, spin: -10, delay: wait + i * 80 }).then(land); else land();
+    });
+    return () => { live = false; clearTimeout(gone); deck.cards.forEach((c) => c.remove()); };
+  }, []);
+  return { has: (p) => !left.has(p) };
 }
