@@ -16,7 +16,9 @@ export type GameProps<V, A> = { view: V; room: RoomView; me: UserId; send: (a: A
   /** «← Кімната» посеред партії: та сама кімната (місця команд) лише для читання, з пігулкою живої гри на місці запуску. */
   peek?: { status: GameStatus; since?: number; until?: number; ret: () => void };
   /** Лише в того, хто керує: меню гравця (дії гри з playerActions, передати керування, прибрати) від його місця. */
-  pick?: (id: UserId, at: Anchor) => void };
+  pick?: (id: UserId, at: Anchor) => void;
+  /** Хто щойно зайшов у кімнату (store.ts, 1.5 с): лобі віддає його в useArrivals (lobby.tsx). */
+  arrived?: readonly UserId[] };
 
 /** Пункт меню гравця в того, хто керує (src/games/<id>/host.ts playerActions): дія гри щодо цього гравця. */
 export type PlayerAction = { key: string; label: string; icon: string; msg: { t: 'game.action'; a: unknown } };

@@ -8,7 +8,7 @@ import { GAMES, type GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { streaks } from '../shared/evening.ts';
 import { S } from '../shared/strings/index.ts';
-import { Av, Nick, cls } from './ui.tsx';
+import { Av, Nick, cls, who } from './ui.tsx';
 import { AGAIN, sendWant, useWant, type Vote } from './chat.ts';
 import { PLAYABLE } from './games.ts';
 import { Evening } from './Evening.tsx';
@@ -98,7 +98,7 @@ export function Results(p: ResultsProps) {
   const streak = streaks(room.evening);
   const badge = (id: UserId, m: MemberView) => (
     <span className="av-wrap">
-      <Av a={m.avatar} me={id === me} className={m.online ? undefined : 'is-away'} vt={fly ? id : undefined} />
+      <Av a={m.avatar} me={id === me} className={m.online ? undefined : 'is-away'} vt={fly ? id : undefined} {...who(id)} />
       {id === room.hostId && <span className="host" role="img" aria-label={S.resHostBy(m.name)} title={S.resHostBy(m.name)}><i className="i i-crown" /></span>}
       {p.capt?.(id) && <span className="capt" role="img" aria-label={S.cnGives} title={S.cnGives}><i className="i i-eye" /></span>}
     </span>
@@ -140,7 +140,7 @@ export function Results(p: ResultsProps) {
             <div className="res__rest">
               {p.rest.map((id) => {
                 const m = whom(id);
-                return m && <span key={id} className="who"><Av a={m.avatar} me={id === me} className={m.online ? undefined : 'is-away'} vt={fly ? id : undefined} />
+                return m && <span key={id} className="who"><Av a={m.avatar} me={id === me} className={m.online ? undefined : 'is-away'} vt={fly ? id : undefined} {...who(id)} />
                   <span className="who__n"><Nick name={m.name} /></span>
                   {p.restTail ? p.restTail(id, m) : <span className="cup" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span>}</span>;
               })}

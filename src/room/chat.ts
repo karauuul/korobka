@@ -19,7 +19,9 @@ export const useChat = () => useSyncExternalStore(subscribe, () => state);
 export const useChatOpen = () => useSyncExternalStore(subscribe, () => state.open);
 export const chatState = () => state;
 
-export type Fx = { t: 'react'; by: UserId; e: number } | { t: 'line'; line: ChatLine };
+/** to: у кого кинуто; from: звідки летить моя наліпка (місце під пальцем), в інших вона летить від моєї фішки. */
+export type Thrown = { t: 'react'; by: UserId; e: number; to?: UserId; from?: DOMRect };
+export type Fx = Thrown | { t: 'line'; line: ChatLine };
 const fx = new Set<(x: Fx) => void>();
 export const onFx = (f: (x: Fx) => void) => { fx.add(f); return () => { fx.delete(f); }; };
 
@@ -38,8 +40,13 @@ export function line(l: ChatLine) {
   if (!mine(l)) play('tuk');   // чуже повідомлення (audio.ts: tuk, тихо); своє не звучить, його й так видно під пальцем
   for (const f of fx) f({ t: 'line', line: l });
 }
-export function react(by: UserId, e: number) {
-  for (const f of fx) f({ t: 'react', by, e });
+const show = (x: Thrown) => { for (const f of fx) f(x); };
+/** Свої реакції, які вже намальовано під пальцем: перше таке саме відлуння пропускаємо. Інша моя вкладка їх не має, тож малює. */
+const drawn: { e: number; to?: UserId }[] = [];
+export function react(by: UserId, e: number, to?: UserId) {
+  const i = by === get().me?.id ? drawn.findIndex((d) => d.e === e) : -1;
+  if (i < 0) show({ t: 'react', by, e, to });
+  else drawn.splice(i, 1);
 }
 
 // Голоси гостей у підсумках (room.want): окремий маленький стор, лише аркуш підсумків його читає
@@ -81,9 +88,14 @@ export function setOpen(open: boolean) {
 
 // тротлінг клієнта тими самими межами, що й сервер: зайвий тап нічого не шле
 const sent = { say: [] as number[], react: [] as number[] };
-export function sendReact(e: number): boolean {
-  if (!allow(sent.react, Date.now(), RATE.react)) return false;
-  void send({ t: 'chat.react', e });
+/** Реакція, з to кинута в людину: малюється одразу, не чекаючи сервера. false: зачасто. */
+export function sendReact(e: number, to?: UserId | null, from?: DOMRect): boolean {
+  const by = get().me?.id;
+  if (!by || !allow(sent.react, Date.now(), RATE.react)) return false;
+  const d = { e, to: to ?? undefined };
+  drawn.push(d);
+  show({ t: 'react', by, ...d, from });
+  void send({ t: 'chat.react', ...d }).then((a) => { if (!a.ok && drawn.includes(d)) drawn.splice(drawn.indexOf(d), 1); });
   return true;
 }
 export async function say(text: string): Promise<'ok' | 'slow' | 'fail'> {

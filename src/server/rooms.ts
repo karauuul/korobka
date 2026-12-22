@@ -59,7 +59,7 @@ const Msg: z.ZodType<ClientMsg> = z.discriminatedUnion('t', [
   z.object({ t: z.literal('room.crown'), id: Id, user: Id }),
   z.object({ t: z.literal('room.leave'), id: Id }),
   z.object({ t: z.literal('chat.say'), id: Id, text: z.string().max(CHAT_RAW) }),
-  z.object({ t: z.literal('chat.react'), id: Id, e: z.number().int().min(0).max(REACTIONS.length - 1) }),
+  z.object({ t: z.literal('chat.react'), id: Id, e: z.number().int().min(0).max(REACTIONS.length - 1), to: Id.optional() }),
   z.object({ t: z.literal('chat.status'), id: Id, s: z.enum(STATUSES).nullable() }),
   z.object({ t: z.literal('room.want'), id: Id, on: z.boolean(), game: z.enum(GAME_IDS).optional() }),
   z.object({ t: z.literal('hb') }),
@@ -527,7 +527,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
     if (m.t === 'chat.react') {
       if (!allow(rt.react, now, RATE.react)) return 'SLOW';
-      for (const c of r.clients) if (c.home !== 'signals') send(c.ws, { t: 'react', by, e: m.e });
+      const to = m.to && m.to !== by && r.members.has(m.to) ? m.to : undefined;   // не з цієї кімнати чи в себе: звичайна реакція
+      for (const c of r.clients) if (c.home !== 'signals') send(c.ws, { t: 'react', by, e: m.e, to });
       return null;
     }
     const text = cleanChat(m.text), p = names(byJoined(r)).get(by);

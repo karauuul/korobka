@@ -10,13 +10,15 @@ import { keyAction } from '../../shared/keys.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { SOON } from '../../room/games.ts';
 import { GamePick } from '../../room/pick.tsx';
-import { InviteMore, Live, Nick, SoonTile, anchorOf, cls, lightDismiss, menuable, roomShort, softCancel, vtAv, type Anchor } from '../../room/ui.tsx';
+import { InviteMore, Live, Nick, SoonTile, anchorOf, cls, lightDismiss, menuable, roomShort, softCancel, vtAv, who as whoAt, type Anchor } from '../../room/ui.tsx';
+import { Rail } from '../../room/Throw.tsx';
 import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
 import { epochNow, useCueHold, useGlow } from '../../shared/attention.ts';
 import { play } from '../../shared/audio.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES, type GameId } from '../meta.ts';
 import { clueError, similarOnBoard } from './clue.ts';
+import { actor, waitingOnMe } from './signal.ts';
 import { ADD_CHARS, ownCheck } from './own.ts';
 import { blockers } from './ready.ts';
 import { TIMERS, type Action, type Blocker, type Team, type View } from './types.ts';
@@ -98,11 +100,11 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
 /* ---------- дрібне ---------- */
 
 /** vt: єдиний аватар людини на цьому екрані, з ім’ям переходу між екранами (shared/vt.ts): місця лобі, рейки чи склад команд у грі,
- *  підсумки. Решта (капсула, око капітана, чипи на плитках, лог, вирішальний хід) без імені: два однакові імена обривають перехід. */
+ *  підсумки; false: лише якір (room/ui.tsx who). Решта (капсула, око капітана, чипи на плитках, лог, вирішальний хід) без імені: два однакові імена обривають перехід. */
 function Av({ m, me, label, id, vt }: { m: MemberView; me?: boolean; label?: boolean; id?: boolean; vt?: boolean }) {
   return (
     <span className={`av${me ? ' is-me' : ''}${m.online ? '' : ' is-away'}`} data-c={m.avatar.c} data-shape={m.avatar.s} data-id={id ? m.id : undefined}
-      data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} role={label ? 'img' : undefined} aria-label={label ? m.name : undefined} {...(vt ? vtAv(m.id) : {})} />
+      data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} role={label ? 'img' : undefined} aria-label={label ? m.name : undefined} {...(vt ? vtAv(m.id) : vt === false ? whoAt(m.id) : {})} />
   );
 }
 
@@ -1009,6 +1011,8 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
   const clueN = clue && <span className="clue__n" role="img" aria-label={clue.number === 'inf' ? '∞' : S.cnWords(clue.number)}>{num(clue.number)}</span>;
   // відлік стоїть на часі знімка, який видно (d): поки плитка перевертається, це ще старий хід
   const chip = !over && <span className={`chip chip--solid-${team} turn`}><b>{S.cnTurn[team]}</b>{d.deadline !== null && <Countdown deadline={d.deadline} skew={c.skew} />}</span>;
+  // чекаю на хід: наліпки в того, на кого чекають (room/Throw.tsx); слово підказки чи чужа кнопка на табличці лишає одну кнопку
+  const rail = !over && !waitingOnMe(d) && <Rail actor={actor(d)} compact={!!clue || !capM || capAway || !!promote || !!fill} />;
   const sim = clue && <Sim w={clue.similar} />;
   const past = useMemo(() => history(d), [d]);
   const pastA = useMemo(() => past.filter((p) => p.team === 'a'), [past]);
@@ -1042,7 +1046,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
                         ? <button key={p} className="ppl__b" type="button" aria-haspopup="dialog" aria-label={S.cnPlayerMenu(m.name)} onClick={(e) => c.pick!(p, anchorOf(e.currentTarget))}>{av}</button>
                         : av;
                     })}
-                    {shown.length < ids.length && <span className="count">+{ids.length - shown.length}</span>}
+                    {shown.length < ids.length && <span className="count" {...whoAt(...ids.slice(shown.length))}>+{ids.length - shown.length}</span>}
                   </span>
                 </section>
               );
@@ -1061,8 +1065,8 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
           {!over && <div className="dock cn-dock" ref={dockRef}><div className="cn-dock__in">
             <section className={`m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${call}`} aria-label={S.cnClues} aria-live="polite">
               {composing ? <><span className="m-clue__main">{wordInput}</span>{stepper}{msg}{fill}</>
-                : clue ? <><span className="m-clue__main has-word">{from(false)}{clueWord}{clueN}{lack || triesEl}</span>{sim}{fill}</>
-                : <span className="m-clue__main">{from(true)}{lack}{promote}{fill}</span>}
+                : clue ? <><span className="m-clue__main has-word">{from(false)}{clueWord}{clueN}{lack || triesEl}{rail}</span>{sim}{fill}</>
+                : <span className="m-clue__main">{from(true)}{lack}{promote}{fill}{rail}</span>}
             </section>
             {acts && <div className="cn-acts">{acts}</div>}
           </div></div>}
@@ -1085,8 +1089,8 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
           <div className={`cn-bar${!over && composing ? ' is-cmp' : ''}`}>
             {!over && <div className={`clue is-${team}${wrap ? ' is-wrap' : ''}${composing ? ' is-cmp' : ''}${!composing && clue ? ' has-word' : ''}${!composing && clue?.similar ? ' has-sim' : ''}${call}`} aria-live="polite" ref={clueRef}>
               {composing ? <>{wordInput}{stepper}{coarse && msg}{fill}</>
-                : clue ? <>{clueWord}{clueN}{sim}<span className="clue__side">{from(false)}{lack || triesEl}</span>{fill}</>
-                : <>{from(true)}{promote}{lack}{fill}</>}
+                : clue ? <>{clueWord}{clueN}{sim}<span className="clue__side">{from(false)}{lack || triesEl}</span>{fill}{rail}</>
+                : <>{from(true)}{promote}{lack}{fill}{rail}</>}
             </div>}
             <div className="foot">
               <span className={`foot__log${composing && !coarse && cmpBad ? ' is-bad' : ''}`}>{line}</span>

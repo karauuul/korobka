@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { GameProps } from '../../room/game-props.ts';
 import { GamePick } from '../../room/pick.tsx';
-import { Av, InviteMore, Live, Nick, PHONE, Who, anchorOf, cls, useMedia } from '../../room/ui.tsx';
+import { Rail } from '../../room/Throw.tsx';
+import { Av, InviteMore, Live, Nick, PHONE, Who, anchorOf, cls, useMedia, who as whoAt } from '../../room/ui.tsx';
 import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
 import { upperEm } from '../../shared/fit.ts';
 import { pickup } from '../../shared/fly.ts';
@@ -14,6 +15,7 @@ import { S } from '../../shared/strings/index.ts';
 import { GAMES, type GameId } from '../meta.ts';
 import { fresh, lastN } from './events.ts';
 import * as sfx from './sfx.ts';
+import { actor } from './signal.ts';
 import { ANSWERS, DECKS, OWN_MAX, OWN_RE, type Action, type Answer, type CardView, type Deck, type Out, type View } from './types.ts';
 import { Results, useEnding } from '../../room/Results.tsx';
 import { answered, load, save, type Notes } from './notes.ts';
@@ -99,8 +101,8 @@ function Seat({ p, c, word, back, m, me, host, asker, stamp, vote, place, limit,
     <Card c={c} word={word} back={back} stamp={stamp}>{notes}</Card>
     <span className="wh-who">
       {vote
-        ? <span className="av-wrap"><Av a={m.avatar} me={me} /><span className={`wh-vb is-${vote}`} role="img" aria-label={S.whAnswer[vote]}>{VOTE_MARK[vote]}</span></span>
-        : <Who a={m.avatar} host={host} me={me} name={m.name} />}
+        ? <span className="av-wrap"><Av a={m.avatar} me={me} {...whoAt(p)} /><span className={`wh-vb is-${vote}`} role="img" aria-label={S.whAnswer[vote]}>{VOTE_MARK[vote]}</span></span>
+        : <Who a={m.avatar} host={host} me={me} name={m.name} {...whoAt(p)} />}
       <span className="wh-nick"><Nick name={m.name} /></span>
       {/* підсумки: місце замість лічильника (питання вже на печатці); на картці воно лягало б на слово */}
       {place !== undefined ? <span className="wh-place num">{place}</span> : !m.online ? <span className="wh-n">{S.away}</span> : c && limit && <span className="wh-n num">{S.whOf(c.asked, limit)}</span>}
@@ -234,9 +236,10 @@ function Write({ v, room, me, act, err, sealed, who }: Ctx) {
       <ul className="wh-wrote" aria-label={S.whWritten}>
         {w.authors.map((p) => {
           const m = who(p);
-          return m && <li key={p} className={w.wrote.includes(p) ? 'is-done' : undefined}><Av a={m.avatar} me={p === me} className={w.wrote.includes(p) ? undefined : 'is-off'} />
+          return m && <li key={p} className={w.wrote.includes(p) ? 'is-done' : undefined}><Av a={m.avatar} me={p === me} className={w.wrote.includes(p) ? undefined : 'is-off'} {...whoAt(p)} />
             <span><Nick name={m.name} /></span>{w.wrote.includes(p) && <i className="i i-check" aria-label={S.whWritten} />}</li>;
         })}
+        {(!w.to || w.word !== null) && <li className="wh-wrote__r"><Rail actor={actor(v)} compact /></li>}
       </ul>
       {isHost && <footer className="wh-dock"><div className="wh-dock__in"><button className="btn btn--secondary" type="button" onClick={() => act({ type: 'go' })}><i className="i i-play" />{S.whGoNow}</button></div></footer>}
     </main>
@@ -331,6 +334,7 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
         <Av a={asker.avatar} me={mine} />
         {mine ? <b className="wh-head__t">{S.whAskMe}</b> : <span className="wh-head__t">{S.whAsks} <b><Nick name={asker.name} /></b></span>}
         <span className="wh-head__n num">{S.whOf(v.cards[asker.id]?.asked ?? 0, v.limit)}</span>
+        <Rail actor={asker.id} compact />
       </>}</div>;
 
   const cells = (vote: boolean) => (

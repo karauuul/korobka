@@ -115,6 +115,23 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
   transform:rotate(45deg);box-shadow:inset -3px -3px 0 rgb(0 0 0/.16)}
 .tfx__b.is-below::after{top:-6px;border-radius:4px 0 0 0;box-shadow:none}
 
+/* ---------- наліпка в людину (Throw.tsx) ----------
+   рейка там, де чекають на чужий хід: наліпка 36, ціль 44. Згорнута (.rail--c): одна кнопка, п’ятеро виїжджають ліворуч поверх сусідів,
+   тло дає місце через --rail-bg */
+.rail{position:relative;flex:0 1 220px;min-width:180px;display:flex}
+.rail__e{flex:1;min-width:36px;height:44px;border-radius:12px;display:grid;place-items:center;padding:0}
+.rail__e .stk{width:36px;height:36px;display:block;transition:transform var(--d-fast) var(--ease-out)}
+@media (hover:hover){.rail__e:hover .stk{transform:translateY(-2px) rotate(-6deg)}}
+.rail--c{flex:none;min-width:0}
+.rail--c>.rail__e{flex:none;width:44px}
+.rail__w{position:absolute;right:0;top:0;z-index:2;overflow:hidden;visibility:hidden;transition:visibility 0s 160ms}
+.rail__in{display:flex;width:220px;border-radius:12px;background:var(--rail-bg,var(--bg));transform:translateX(100%);transition:transform 160ms var(--ease-out)}
+.rail--c.is-open .rail__w{visibility:visible;transition-delay:0s}
+.rail--c.is-open .rail__in{transform:none}
+/* кинута наліпка в шарі польотів: не більша за 36 px, тож лягає на фішку, а не на сусідні слова */
+.thr{width:var(--sz);height:var(--sz)}
+.thr svg{display:block;width:100%;height:100%}
+
 /* шапка телефону: кнопка чату забирає місце в «Запросити», той лишається значком посилання з кодом */
 @media (max-width:767px){
   .mbar:has(.chat-btn) .invite .btn{font-size:0;gap:0;padding:0 13px}

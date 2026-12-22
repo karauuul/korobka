@@ -1,7 +1,7 @@
 // Оболонка кімнати (spec v2 1.5, 2.6–2.9, 3.1): шапка з капсулою завжди, під нею кімната або гра поточної сесії.
 // Екран вирішує room.state: session === null означає кімнату, інакше гру; «← Кімната» може лише подивитися на кімнату поверх сесії
 // (у кожного, і в того, хто керує), а нова сесія, нова партія чи вихід з підсумків повертають у гру (store.ts unpeek).
-import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GameId } from '../games/meta.ts';
 import type { UserId } from '../shared/protocol.ts';
 import { useTab, useTurnSignal, useWakeLock } from '../shared/attention.ts';
@@ -13,9 +13,10 @@ import { Bar, HostMenu, MBar, PlayerMenu } from './Capsule.tsx';
 import { ChatPanel, StatusFx, TableFx } from './Chat.tsx';
 import type { HostAction } from './game-props.ts';
 import { endKey, latch } from './end-notice.ts';
-import { endScope, gameView, hostActionsOf, playerActionsOf, reload, sinceTap, statusOf, turnOf } from './games.ts';
+import { actorOf, endScope, gameView, hostActionsOf, playerActionsOf, reload, sinceTap, statusOf, turnOf } from './games.ts';
 import { send } from './net.ts';
 import { ProfileSheet, ProfileStep } from './Profile.tsx';
+import { clearFlights } from '../shared/flip.ts';
 import { drop } from '../shared/fly.ts';
 import { get, set, useStore, watch, type State } from './store.ts';
 import { PHONE, cls, useMedia, type Anchor } from './ui.tsx';
@@ -90,6 +91,13 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   render() { return this.state.failed ? <Retry /> : this.props.children; }
+}
+
+/** Нова сесія чи партія, обрив і повернення зв’язку: недолетілі картки й наліпки прибрано. Стоїть перед грою, тож її власна роздача
+ *  (layout-ефект того самого знімка) стартує вже в чистому шарі. */
+function Sweep({ k }: { k: string }) {
+  useLayoutEffect(() => clearFlights(), [k]);
+  return null;
 }
 
 const Logo = () => <a className="logo" href="/" aria-label={S.homeAria} />;
@@ -197,14 +205,15 @@ export function App() {
 
   return (
     <>
+      <Sweep k={`${session.id}:${session.match}:${sealed}`} />
       <div className={cls('app', playing ? 'app--game app--play' : 'app--room app--launch', over && 'is-over', playing && !over && 'has-turn', hasCrown && 'has-crown', connOn && 'has-conn', s.offline && 'is-offline')} data-game={session.game}>
         {phone ? <MBar {...bar} /> : <Bar {...bar} />}
         <div className="play" inert={s.offline || s.restarting}>{G ? <Guard key={session.id}><Suspense fallback={<Loading />}>
           <G view={session.view} room={room} me={me.id} send={sendGame} backToRoom={backToRoom} endSession={endGame} sealed={s.offline || s.restarting} notice={ended} skew={s.skew}
-            peek={live && { status: live, since, until, ret: toGame }} pick={pick} />
+            peek={live && { status: live, since, until, ret: toGame }} pick={pick} arrived={s.arrived} />
         </Suspense></Guard> : <Wait />}</div>
       </div>
-      <ChatPanel room={room} me={me.id} session={session} />
+      <ChatPanel room={room} me={me.id} session={session} actor={playing ? actorOf(session.game, session.view) : null} />
       <TableFx />
       <StatusFx />
       {profile && <ProfileSheet onClose={() => setProfile(false)} />}

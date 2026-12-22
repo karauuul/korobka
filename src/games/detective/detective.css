@@ -219,6 +219,10 @@ button.dc-place--free .dc-place__slot{border:1.5px solid var(--dc-amb);color:var
 .dc-act .btn--secondary{flex:1;min-width:0}
 .dc-act .btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dc-act:has(.dc-compose) .btn--primary{flex:none;padding:0 16px;font-size:17px}
+/* чекаю на чужий хід: фішка й нік того, на кого чекають, праворуч наліпки (room/Throw.tsx) */
+.dc-act.is-wait .dock__in{align-items:center}
+.dc-act.is-wait .hold{flex:1;justify-content:flex-start;padding:0 8px 0 0;color:var(--t1);overflow:hidden}
+.dc-act.is-wait .hold__t{min-width:0;overflow:hidden;text-overflow:ellipsis}
 
 /* ================= фінал ================= */
 .dc-final{display:flex;flex-direction:column;gap:20px}

@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import type { GameProps } from '../../room/game-props.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { GamePick } from '../../room/pick.tsx';
-import { InviteMore, Live, Nick, PHONE, anchorOf, menuable, roomShort, useMedia, vtAv, type Anchor } from '../../room/ui.tsx';
+import { Rail } from '../../room/Throw.tsx';
+import { InviteMore, Live, Nick, PHONE, anchorOf, menuable, roomShort, useMedia, vtAv, who as whoAt, type Anchor } from '../../room/ui.tsx';
 import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
 import { useGlow } from '../../shared/attention.ts';
 import { upperEm } from '../../shared/fit.ts';
@@ -14,6 +15,7 @@ import { A, EIN } from '../../shared/motion.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES, type GameId } from '../meta.ts';
 import { blockers } from './blockers.ts';
+import { actor, waitingOnMe } from './signal.ts';
 import { sound } from './sound.ts';
 import type { Action, PlayView, Recap, View } from './types.ts';
 import { cardUrl, cardsOf, current, shown, standings, tally, verdictBeat, type Shown } from './ui.ts';
@@ -67,9 +69,10 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
 
 /* ---------- дрібне ---------- */
 
-function Av({ m, me, sm }: { m: MemberView; me?: boolean; sm?: boolean }) {
+/** at: єдина фішка людини на екрані, її якір (room/ui.tsx who). */
+function Av({ m, me, sm, at }: { m: MemberView; me?: boolean; sm?: boolean; at?: boolean }) {
   return <span className={`av${me ? ' is-me' : ''}${m.online ? '' : ' is-away'}${sm ? ' av--sm' : ''}`} data-c={m.avatar.c} data-shape={m.avatar.s}
-    data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} aria-hidden="true" />;
+    data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} aria-hidden="true" {...(at ? whoAt(m.id) : {})} />;
 }
 
 
@@ -446,7 +449,7 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
   } else if (v.phase === 'discuss') {
     const canSpeak = me === v.ap || isHost || me === cur;
     const next = v.speakers[v.speaker + 1];
-    action = <>
+    if (canSpeak && next || me === v.ap || isHost) action = <>
       {canSpeak && next && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'speak', index: v.speaker + 1 }, true)}>{S.dcNext(name(next))}</button>}
       {(me === v.ap || isHost) && <button className="btn btn--primary" type="button" onClick={() => act({ type: 'toVote' })}>{S.dcToVote}</button>}
     </>;
@@ -457,6 +460,8 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
       {t ? (same ? S.dcAccused(t.name) : S.dcAccuse(t.name)) : S.dcWhom}
     </button>;
   }
+  // чекаю на когось: кого саме й наліпки в нього (room/Throw.tsx); зі своєю дією поруч лише одна кнопка наліпок
+  const on = actor(v), onM = who(on), idle = !!onM && !waitingOnMe(v);
 
   return (
     <main className={`dc dc-play${verdict ? ' is-verdict' : ''}${glow ? ' is-glow' : ''}`} data-game="detective" data-phase={v.phase} data-role={v.role}
@@ -501,7 +506,10 @@ function Table(c: Ctx & { endSession: (next?: GameId) => void }) {
         </section>
       )}
 
-      {action && <footer className="dock dc-act"><div className="dock__in">{action}</div></footer>}
+      {(action || idle) && <footer className={`dock dc-act${action ? '' : ' is-wait'}`}><div className="dock__in">
+        {action || <span className="hold"><Av m={onM!} sm /><b className="hold__t"><Nick name={onM!.name} /></b></span>}
+        {idle && <Rail actor={on} compact={!!action} />}
+      </div></footer>}
     </main>
   );
 }
@@ -520,7 +528,7 @@ function ApSeat({ v, me, who, sh, zoomOf, round }: Ctx & { sh: Shown; zoomOf: (c
       {b ? <span data-card={b.card ?? undefined} className="dc-plate__slot">{one(b, 2)}</span> : <span className="dc-plate__slot">{one(undefined, 2)}</span>}
     </div>
     {m && <div className="dc-plate__who">
-      <Av m={m} me={sh.ap === me} sm />
+      <Av m={m} me={sh.ap === me} sm at />
       <span><span className="dc-plate__role">{S.dcRole.ap}</span> <b><Nick name={m.name} /></b></span>
       {d !== undefined && d > 0 && <span className="dc-delta">+{d}</span>}
       {v.phase === 'word' && !sh.recap && <i className="spark spark--load" aria-hidden="true" />}
@@ -547,7 +555,7 @@ function Dossier({ v, me, who, p, sh, cur, round, zoomOf, pick, chosen }: Ctx & 
     : <span key={k} className="dc-dos__slot"><Slot className="dc-dos__c" /></span>);
   const body = <>
     <span className="dc-dos__h">
-      {m ? <Av m={m} me={p === me} sm /> : <span className="av av--sm is-away" />}
+      {m ? <Av m={m} me={p === me} sm at /> : <span className="av av--sm is-away" />}
       <span className="dc-dos__n">{m ? <Nick name={m.name} /> : ''}</span>
       {voted && <i className="i i-check dc-dos__voted" role="img" aria-label={S.dcVoting} />}
       {d !== undefined && d > 0 && <span className="dc-delta">+{d}</span>}

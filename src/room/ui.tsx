@@ -15,15 +15,29 @@ export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(B
 /** Меню гравця (в того, хто керує) не на собі; на власнику лише в самого власника: заступник його не прибирає (spec 2.8). */
 export const menuable = (room: RoomView, me: UserId, id: UserId) => id !== me && (room.ownerId === me || id !== room.ownerId);
 
-/** Ім’я переходу між екранами (shared/vt.ts) для єдиного на екрані аватара людини: діє лише під html.is-vt (room.css).
- *  data-who: той самий єдиний аватар як якір реакцій і бульбашок чату над столом (Chat.tsx). */
-export const vtAv = (id: UserId) => ({ 'data-vt': '', 'data-who': id, style: { '--vt': `av-${id}` } as CSSProperties });
+/** Якір людини: на її єдину видиму фішку екрана гри, звідси реакції, бульбашки, статуси й наліпки (Chat.tsx, Throw.tsx). Імені
+ *  переходу не дає: два однакові імені обірвали б перехід. Кілька id: фішка «+N», за якою вони сховані. */
+export const who = (...ids: UserId[]) => ({ 'data-who': ids.join(' ') });
+/** Де зараз фішка людини: на екрані й не під панеллю чи аркушем. Аркуш підсумків має власні фішки, і поки він розгорнутий, вони перші;
+ *  згорнутий стоїть за краєм вікна, тоді це фішка столу. under: байдуже, що її закрито. */
+export function whoEl(id: UserId, under = false): HTMLElement | null {
+  const all = [...document.querySelectorAll<HTMLElement>(`[data-who~="${CSS.escape(id)}"]`)];
+  if (all.length > 1) all.sort((a, b) => +!!b.closest('.res') - +!!a.closest('.res'));
+  return all.find((el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false;
+    const over = under ? null : document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.chat, dialog');
+    return !over || over.contains(el);
+  }) ?? null;
+}
+/** Ім’я переходу між екранами (shared/vt.ts) для єдиного на екрані аватара людини: діє лише під html.is-vt (room.css). Він же її якір. */
+export const vtAv = (id: UserId) => ({ 'data-vt': '', ...who(id), style: { '--vt': `av-${id}` } as CSSProperties });
 
 /** Аватар з system.md «Аватар»: суцільний візерунок = без data-pat. vt: id людини, чий це єдиний аватар на екрані. */
-export function Av({ a, me, className, style, vt }: { a: Avatar; me?: boolean; className?: string; style?: CSSProperties; vt?: UserId }) {
+export function Av({ a, me, className, style, vt, ...at }: { a: Avatar; me?: boolean; className?: string; style?: CSSProperties; vt?: UserId; 'data-who'?: UserId }) {
   const v = vt ? vtAv(vt) : undefined;
   return <span className={cls('av', me && 'is-me', className)} data-c={a.c} data-shape={a.s} data-pat={a.p === 'solid' ? undefined : a.p}
-    data-vt={v?.['data-vt']} data-who={v?.['data-who']} style={v ? { ...style, ...v.style } : style} />;
+    data-vt={v?.['data-vt']} data-who={v?.['data-who'] ?? at['data-who']} style={v ? { ...style, ...v.style } : style} />;
 }
 
 /** Аватар з короною того, хто керує. */
@@ -33,10 +47,10 @@ export function Nick({ name }: { name: string }) {
   return b ? <span className="nk"><span>{a}</span><span>{b}</span></span> : <>{name}</>;
 }
 
-export function Who({ a, host, me, name }: { a: Avatar; host: boolean; me?: boolean; name: string }) {
+export function Who({ a, host, me, name, ...at }: { a: Avatar; host: boolean; me?: boolean; name: string; 'data-who'?: UserId }) {
   return (
     <span className="av-wrap">
-      <Av a={a} me={me} />
+      <Av a={a} me={me} {...at} />
       {host && <span className="host" role="img" aria-label={S.hostTitle(name)} title={S.hostTitle(name)}><i className="i i-crown" /></span>}
     </span>
   );

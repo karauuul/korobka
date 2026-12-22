@@ -8,3 +8,7 @@ export const turn = (v: View): Turn => ({
   mine: v.phase === 'write' ? !!v.write?.to && v.write.word === null : v.phase === 'play' && v.me && v.asker !== null && v.cards[v.asker]?.word === null,
   over: v.phase === 'over',
 });
+
+/** На кого чекає стіл: чиє питання; у підготовці карток перший, хто ще не написав. */
+export const actor = (v: View): string | null => (v.phase === 'play' ? v.asker
+  : v.phase === 'write' ? v.write?.authors.find((p) => !v.write!.wrote.includes(p)) ?? null : null);

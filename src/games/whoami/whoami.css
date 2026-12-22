@@ -231,6 +231,7 @@ button.wh-pc{--edge:2px;cursor:pointer}
 .wh-wrote li.is-done{color:var(--t1)}
 .wh-wrote .av{--size:28px}
 .wh-wrote .i{--s:14px;color:var(--ok)}
+.wh-wrote li.wh-wrote__r{padding:0;border:0;background:none;margin-left:auto}
 
 /* ---------- десктоп ---------- */
 @media (min-width:768px){

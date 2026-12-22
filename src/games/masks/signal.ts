@@ -14,3 +14,14 @@ export function waitingOnMe(v: View, me: string | null): boolean {
 
 /** Оболонка не передає мого id, тож проєкція гравця несе його сама (view.you). */
 export const turn = (v: View): Turn => ({ turn: v.turn, mine: waitingOnMe(v, v.you), over: v.phase === 'over' });
+
+/** На кого чекає стіл: хто вирішує під столом чи про свою силу, чий хід; після оголошення (і під час показу)
+ *  перший за місцями, хто ще не відповів. */
+export function actor(v: View): string | null {
+  if (v.phase === 'show') return v.seats.find((p) => !v.ready.includes(p)) ?? null;
+  if (v.phase === 'turn') return v.active;
+  if (v.phase === 'under') return v.under?.by ?? null;
+  if (v.phase === 'power') return v.power?.owner ?? null;
+  if (v.phase === 'claim' && v.claim) return v.seats.find((p) => p !== v.claim!.by && v.claim!.answers[p] === undefined) ?? v.claim.by;
+  return null;
+}

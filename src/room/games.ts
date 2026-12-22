@@ -142,6 +142,9 @@ export const SOON = (Object.keys(GAMES) as GameId[]).filter((id) => !PLAYABLE.in
 // «Твій хід»: чиста функція з view (src/games/<id>/signal.ts), не екран: оболонка стежить за ходом і тоді, коли гру не показано
 const TURNS = import.meta.glob<(v: any) => Turn>('../games/*/signal.ts', { eager: true, import: 'turn' });
 export const turnOf = (id: GameId, view: unknown): Turn | null => TURNS[`../games/${id}/signal.ts`]?.(view) ?? null;
+/** На кого зараз чекає стіл (signal.ts actor), усім той самий; null: ні на кого одного. У нього летять наліпки (Throw.tsx). */
+const ACTORS = import.meta.glob<(v: any) => UserId | null>('../games/*/signal.ts', { eager: true, import: 'actor' });
+export const actorOf = (id: GameId, view: unknown): UserId | null => ACTORS[`../games/${id}/signal.ts`]?.(view) ?? null;
 
 // Пігулка живої гри поверх кімнати: так само чиста функція з view (src/games/<id>/status.ts). Гра без неї показує свою назву
 const STATUS = import.meta.glob<(v: any, name: (id: UserId) => string | undefined) => GameStatus>('../games/*/status.ts', { eager: true, import: 'status' });

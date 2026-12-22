@@ -332,6 +332,12 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .clue::before,.m-clue::before{content:"";position:absolute;z-index:-2;inset:var(--ce) 0 0;border-radius:inherit;background:var(--cn-cream-e);box-shadow:var(--sh-vol)}
 .clue::after,.m-clue::after{content:"";position:absolute;z-index:-1;inset:0 0 var(--ce);border-radius:inherit;background:var(--cn-cream);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgb(0 0 0/.16)}
 .clue__side{display:contents}
+/* чекаю на хід (room/Throw.tsx): рейка на табличці, поруч зі словом вона одна кнопка, і слово віддає їй 48 px */
+:is(.clue,.m-clue):has(.rail){--rail-bg:var(--cn-cream)}
+:is(.clue,.m-clue):has(.rail--c){--rw:48px}
+:is(.clue,.m-clue) .rail{margin-left:auto}
+:is(.clue,.m-clue) .tries+.rail{margin-left:0}
+.m-clue:has(.rail) .clue__from .spark{display:none}
 .clue .cn-sim,.m-clue .cn-sim{border-color:rgb(16 17 20/.3);color:rgb(16 17 20/.66)}
 /* «твій хід»: табличка раз коротко бере кільце кольору команди (кільце замість світіння). Анімується лише колір кільця */
 .clue.is-call,.m-clue.is-call{animation:cn-call 1.5s var(--ease-out) both}
@@ -364,8 +370,8 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .clue.has-word .clue__from:not(.is-away)>span:not(.av-wrap){display:none}
 /* слово підказки: довге тоншає (--fit від ширини дока й довжини слова), але лишається цілим */
 .clue__word{white-space:nowrap;transform-origin:0 60%;letter-spacing:-.03em;text-transform:uppercase;
-  font:700 clamp(13px,calc((100cqi - 250px) / var(--len,4) / .9),32px)/1 var(--font-display)}
-.clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 360px) / var(--len,4) / .9),32px)}
+  font:700 clamp(13px,calc((100cqi - 250px - var(--rw,0px)) / var(--len,4) / .9),32px)/1 var(--font-display)}
+.clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 360px - var(--rw,0px)) / var(--len,4) / .9),32px)}
 /* число: чорний кубик під кремовим словом (прев’ю .clue-n) */
 .clue__n{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;font:600 20px/1 var(--font-display);font-variant-numeric:tabular-nums;
   background:var(--ink);color:var(--cn-cream);box-shadow:0 2px 0 #000}
@@ -374,8 +380,8 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 /* тісний док (1280 з повними рейками, 768–1023): «ще 2» без слова, звільнене віддано слову */
 @container (max-width:380px){
   .tries__w{display:none}
-  .clue__word{font-size:clamp(13px,calc((100cqi - 170px) / var(--len,4) / .9),32px)}
-  .clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 280px) / var(--len,4) / .9),32px)}
+  .clue__word{font-size:clamp(13px,calc((100cqi - 170px - var(--rw,0px)) / var(--len,4) / .9),32px)}
+  .clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 280px - var(--rw,0px)) / var(--len,4) / .9),32px)}
 }
 
 /* композер того, хто підказує: табличка сама поле, числа лунками в ній, обране число чорним кубиком; задумані плитки на полі */
@@ -560,7 +566,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .m-clue .clue__from .av{--size:36px}
 .m-clue .clue__from{order:0;gap:10px}
 .m-clue__main.has-word .clue__from:not(.is-away)>span:not(.av-wrap){display:none}
-.m-clue .clue__word{font-size:clamp(12px,calc((100cqi - 190px) / var(--len,4) / .9),28px);min-width:0;overflow:hidden;text-overflow:ellipsis}
+.m-clue .clue__word{font-size:clamp(12px,calc((100cqi - 190px - var(--rw,0px)) / var(--len,4) / .9),28px);min-width:0;overflow:hidden;text-overflow:ellipsis}
 .m-clue .clue__n{width:32px;height:32px;border-radius:8px;font-size:17px}
 .m-clue .tries{height:auto;font-size:13px}
 .m-clue .cn-lack{font-size:13px}
@@ -776,8 +782,8 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .clue__from .av{--size:32px}
   .clue.has-word .clue__from{display:none}   /* хто підказує, видно оком у рейці; доку лишається слово, число й спроби */
   .cn-bar .btn--primary,.cn-bar .btn--secondary{font-size:15px}
-  .clue__word{font-size:clamp(13px,calc((100cqi - 110px) / var(--len,4) / .9),28px)}
-  .clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 280px) / var(--len,4) / .9),28px)}
+  .clue__word{font-size:clamp(13px,calc((100cqi - 110px - var(--rw,0px)) / var(--len,4) / .9),28px)}
+  .clue.has-sim .clue__word{font-size:clamp(13px,calc((100cqi - 280px - var(--rw,0px)) / var(--len,4) / .9),28px)}
   /* капітан: цифри вужчі, «Надіслати» значком (назва кнопки лишається для читачів), полю підказки місце для слова */
   .cmp__num{gap:3px}
   .cmp__num button,.cmp__num button.is-on{width:30px;height:40px;border-radius:9px}

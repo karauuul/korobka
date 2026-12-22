@@ -217,6 +217,8 @@ button.mk-spot .mk-card__f{outline:2px dashed var(--line-3);outline-offset:3px}
 .mk[data-phase="over"] .mk-dock{visibility:hidden}   /* під підсумками порожній док не виглядає з-за картки */
 .mk-dock__in{--on:var(--s1);width:min(100%,640px);padding:12px;border-radius:var(--r-4);background:var(--s1);border:1px solid transparent;display:flex;flex-direction:column;gap:12px}
 .mk-dock__row{display:flex;align-items:center;gap:12px;min-height:52px}
+.mk-acts:has(.rail){--rail-bg:var(--s1)}
+@media (max-width:767px){.mk-hold__p{display:none}.mk-hold:has(+.rail){padding:0 4px;gap:8px}}   /* поруч з наліпками місце лише нікові */
 .mk-acts{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-end}
 .mk-acts>.btn{--h:52px;border-radius:14px;flex:1 1 0;min-width:0;padding:0 14px}
 .mk-acts>.btn--icon{flex:none;width:52px;padding:0}

@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import type { GameProps } from '../../room/game-props.ts';
 import { GamePick } from '../../room/pick.tsx';
 import { SOON } from '../../room/games.ts';
-import { InviteMore, Live, Nick, SoonTile, anchorOf, menuable, roomShort, vtAv } from '../../room/ui.tsx';
+import { Rail } from '../../room/Throw.tsx';
+import { InviteMore, Live, Nick, SoonTile, anchorOf, menuable, roomShort, vtAv, who as whoAt } from '../../room/ui.tsx';
 import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
 import { pickup } from '../../shared/fly.ts';
 import { A, EO, SPR, still } from '../../shared/motion.ts';
@@ -12,6 +13,7 @@ import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES, type GameId } from '../meta.ts';
 import { sfx } from './sfx.ts';
+import { actor } from './signal.ts';
 import { MaskFan, MaskSvg } from './svg.tsx';
 import { ART } from './art.ts';
 import { CLOCKS, MAX_SEATS, MIN_SEATS, type Action, type LogEntry, type Mask, type Move, type Spot, type View } from './types.ts';
@@ -64,9 +66,10 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
 
 /* ---------- дрібне ---------- */
 
+/** vt: єдина фішка людини на екрані; true дає й ім’я переходу, false лише якір (room/ui.tsx who). */
 function Av({ m, me, vt }: { m: MemberView; me?: boolean; vt?: boolean }) {
   return <span className={`av${me ? ' is-me' : ''}${m.online ? '' : ' is-away'}`} data-c={m.avatar.c} data-shape={m.avatar.s}
-    data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} {...(vt ? vtAv(m.id) : {})} />;
+    data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p} {...(vt ? vtAv(m.id) : vt === false ? whoAt(m.id) : {})} />;
 }
 function Badged({ m, me, host, vt }: { m: MemberView; me?: boolean; host?: boolean; vt?: boolean }) {
   return (
@@ -418,7 +421,7 @@ function Table({ c }: { c: Ctx }) {
               {eyes[x] && <i key={eyes[x]} className="i i-eye mk-eye" aria-hidden="true" />}
             </span>
             {m ? <span className="mk-spot__lab">
-              <span className="mk-spot__who"><Av m={m} /><span className="mk-spot__n"><Nick name={m.name} /></span></span>
+              <span className="mk-spot__who"><Av m={m} vt={false} /><span className="mk-spot__n"><Nick name={m.name} /></span></span>
               <Purse n={v.coins[x] ?? 0} />
             </span> : isChair(x) && <span className="mk-spot__lab is-chair"><span className="mk-spot__chair" aria-hidden="true" /></span>}
             {answered !== undefined && <span className={`mk-said${answered ? ' is-yes' : ''}`}>{answered ? S.mkItsMe : S.mkPass}</span>}
@@ -530,7 +533,9 @@ function Dock({ c, mode, setMode, target, setTarget }: { c: Ctx; mode: null | 's
   const turn = v.turn;
   let acts: ReactNode = null, fan: ReactNode = null;
   const cancel = <button className="btn btn--secondary btn--icon" type="button" aria-label={S.mkCancel} onClick={() => { setMode(null); setTarget(null); }}><i className="i i-close" /></button>;
-  const holdOf = (id: UserId | null | undefined, text: ReactNode) => { const m = who(id); return <span className="hold mk-hold">{m && <Badged m={m} />}<span className="hold__t">{text}</span></span>; };
+  // чекаю на когось: хто й що робить, праворуч наліпки в нього (room/Throw.tsx)
+  const rail = <Rail actor={actor(v)} />;
+  const holdOf = (id: UserId | null | undefined, text: ReactNode) => { const m = who(id); return <><span className="hold mk-hold">{m && <Badged m={m} />}<span className="hold__t">{text}</span></span>{rail}</>; };
   const pickMask = (ms: Mask[], on: (m: Mask) => void) => (
     <div className="mk-fan" role="group">{ms.map((m) => (
       <button key={m} type="button" className="mk-fan__b" onClick={() => on(m)}><Card face={m} /><span>{name(m)}</span></button>
@@ -540,7 +545,7 @@ function Dock({ c, mode, setMode, target, setTarget }: { c: Ctx; mode: null | 's
   if (v.phase === 'show') {
     acts = seated && !v.ready.includes(me)
       ? <button className="btn btn--primary" type="button" onClick={() => act({ type: 'ready' })}><i className="i i-check" />{S.mkReady}</button>
-      : <span className="hold mk-hold"><i className="i i-check" /><span className="hold__t num">{v.ready.length} / {v.seats.length}</span></span>;
+      : <><span className="hold mk-hold"><i className="i i-check" /><span className="hold__t num">{v.ready.length} / {v.seats.length}</span></span>{rail}</>;
   } else if (v.phase === 'turn' && v.active === me) {
     if (mode === 'claim') {
       fan = pickMask(v.masks, (m) => { setMode(null); void act({ type: 'claim', turn, mask: m }); });
@@ -555,7 +560,7 @@ function Dock({ c, mode, setMode, target, setTarget }: { c: Ctx; mode: null | 's
       </>;
     }
   } else if (v.phase === 'turn') {
-    acts = holdOf(v.active, <>{S.mkTurnOf('')}<b><Nick name={who(v.active)?.name ?? ''} /></b></>);
+    acts = holdOf(v.active, <><span className="mk-hold__p">{S.mkTurnOf('')}</span><b><Nick name={who(v.active)?.name ?? ''} /></b></>);
   } else if (v.phase === 'under' && v.under?.by === me) {
     acts = <>
       <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'swap', turn, did: 0 })}>{S.mkKeep}</button>
