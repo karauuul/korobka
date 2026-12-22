@@ -57,6 +57,7 @@ export const entry = {
   signInGoogle: 'Увійти через Google',
   google: 'Google',
   signOut: 'Вийти',
+  privacy: 'Приватність',
   friends: 'Друзі',
   rating: 'Рейтинг',
   evening: 'Вечір',

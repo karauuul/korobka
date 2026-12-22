@@ -129,7 +129,7 @@ export default defineConfig({
   define: { __DOOR__: JSON.stringify(renderToStaticMarkup(createElement(Door))), __BUILD__: JSON.stringify(BUILD) },
   server: {
     // Об’єктна форма зберігає Host (рядкова вмикає changeOrigin), тож перевірка Origin бачить той самий origin, що й браузер.
-    proxy: { '/api': { target: API }, '/auth': { target: API }, '/healthz': { target: API }, '/cards': { target: API }, '/ws': { target: API, ws: true } },
+    proxy: { '/api': { target: API }, '/auth': { target: API }, '/healthz': { target: API }, '/privacy': { target: API }, '/cards': { target: API }, '/ws': { target: API, ws: true } },
   },
   build: {
     // лого йде в CSS data-URI: шапка малюється з першим кадром, без окремого запиту й миготіння
