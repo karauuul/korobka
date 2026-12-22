@@ -510,8 +510,9 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     // той, хто підказує: доки плитка порожня, кольору ключа на ній немає
     const at = await page.evaluate(() => {
       (window as unknown as D).show('clue-captain');
-      return new Promise<unknown>((ok) => requestAnimationFrame(() => {
+      return new Promise<unknown>((ok) => requestAnimationFrame(function first() {
         const ts = [...document.querySelectorAll('.tile:is(.k-a,.k-b,.k-n,.k-x)')];   // на фікстурі є й відкриті, у справжній роздачі їх нема
+        if (!ts.length) return requestAnimationFrame(first);   // React ще не поставив поле
         ok({ faces: new Set(ts.map((t) => getComputedStyle(t, '::after').backgroundColor)).size, words: ts.filter((t) => getComputedStyle(t.querySelector('.tile__w')!).visibility !== 'hidden').length, label: ts[0].getAttribute('aria-label') });
       }));
     });
@@ -817,8 +818,11 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       if (card < 0) {
         const board = () => page.locator('.cn-board').evaluate((b) => [b.clientWidth, b.clientHeight].join());
         const size = await board();
-        await expect(page.locator('.tile.is-flip')).toHaveCount(0);
-        expect(await page.evaluate(() => [document.querySelector<HTMLElement>('main')!.dataset.phase, !!document.querySelector('.res')])).toEqual(['play', false]);
+        // у першому ж кадрі після посадки, на сторінці: опитування Playwright могло б прийти вже після хвилі
+        expect(await page.evaluate(() => new Promise((ok) => requestAnimationFrame(function down() {
+          if (document.querySelector('.tile.is-flip')) return requestAnimationFrame(down);
+          ok([document.querySelector<HTMLElement>('main')!.dataset.phase, !!document.querySelector('.res')]);
+        })))).toEqual(['play', false]);
         await expect(page.locator('dialog.res[open]')).toBeVisible();
         await expect(page.locator('.res')).not.toHaveClass(/\bis-live\b/, { timeout: 6000 });
         expect(await board(), 'поле не міняє розміру').toBe(size);

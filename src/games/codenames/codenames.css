@@ -429,7 +429,6 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 [data-phase="play"] .cn-board.has-key .tile.is-a{color:var(--cn-op-a)}
 [data-phase="play"] .cn-board.has-key .tile.is-b{color:var(--cn-op-b)}
 [data-phase="play"] .cn-board.has-key .tile.is-n{color:rgb(232 225 208/.6)}
-[data-phase="play"] .cn-board.has-key .tile.is-x{opacity:.6}
 /* моя пропозиція і задумане тим, хто підказує: світле кільце */
 .tile.is-mine,.tile.is-target{outline:2px solid var(--t1);outline-offset:3px}
 .tile.is-mine{--f:var(--cn-cl-mine);transform:translateY(-2px)}
@@ -554,6 +553,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
 .m-log.is-empty{display:none}
 /* док: підказка й дії ходу під пальцем */
 .dock.cn-dock.is-gone{visibility:hidden}   /* підсумки: док мовчки тримає місце, поле не міняє розміру */
+.dock.cn-dock.is-out{visibility:hidden;opacity:0;transition:opacity 160ms linear 300ms,visibility 0s 460ms}   /* і гасне перед аркушем (SHEET_AT), щоб той не йшов напівпрозорим поверх слова */
 .dock.cn-dock{padding:0 var(--page-pad) calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
 .cn-dock__in{display:flex;flex-direction:column;gap:12px;max-width:448px;margin:0 auto}
 .m-clue{flex:none;flex-direction:column;align-items:stretch;gap:8px;padding:8px 10px calc(8px + var(--ce))}

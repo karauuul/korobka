@@ -1095,7 +1095,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
           <p className={`m-log${text ? '' : ' is-empty'}`}>{line}</p>
           </div>
           {sayEl}
-          <div className={`dock cn-dock${over && !waited ? ' is-gone' : ''}`} ref={dockRef} inert={over}><div className="cn-dock__in">
+          <div className={`dock cn-dock${over ? waited ? ' is-out' : ' is-gone' : ''}`} ref={dockRef} inert={over}><div className="cn-dock__in">
             <section className={`m-clue is-${team}${clue && [...clue.word].length > 7 ? ' is-long' : ''}${acts ? '' : ' is-tall'}${call}`} aria-label={S.cnClues} aria-live="polite">
               {composing ? <><span className="m-clue__main">{wordInput}</span>{stepper}{msg}{fill}</>
                 : clue ? <><span key="word" className="m-clue__main has-word">{from(false)}{clueWord}{clueN}{lack || triesEl}{rail}</span>{sim}{fill}</>
