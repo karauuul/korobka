@@ -1,6 +1,6 @@
 // Дрібні спільні шматки кімнати: аватар, корона, арт ігор, медіазапит, «Запросити».
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type RefObject, type SyntheticEvent } from 'react';
-import type { GameId } from '../games/meta.ts';
+import { GAMES, type GameId } from '../games/meta.ts';
 import { isMuted, onMuted, setMuted } from '../shared/audio.ts';
 import { EIN, still } from '../shared/motion.ts';
 import type { Avatar } from '../shared/avatar.ts';
@@ -8,7 +8,6 @@ import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { nickParts } from '../shared/text.ts';
 import type { GameStatus } from './game-props.ts';
-import { MaskFan } from '../games/masks/svg.tsx';
 
 export const cls = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ');
 
@@ -58,27 +57,19 @@ export function Who({ a, host, me, name, ...at }: { a: Avatar; host: boolean; me
 
 // арт гри в тонах ключа (agent/design/v6 ART_KEY): це не справжній ключ, гру ще не роздано
 const TILES = [...'.b...a..b...k.a.ab...a..b'].map((c) => (c === '.' ? '' : c));
-const board = (hop?: { id: UserId; k: number; c: number }) => <div className="art__vt"><div className="board">{TILES.map((t, i) => (hop?.k === i
-  ? <i key={`${i}-${hop.id}`} className="hop" data-c={hop.c} />
-  : <i key={i} className={t || undefined} />))}</div></div>;
-/** Арт гри лише CSS (agent/design/v6): поле, що лежить, або віяло карт.
- *  hop: порожня плитка k підскакує кольором фішки того, хто щойно прийшов; новий id дає новий key, тож рух повторюється.
- *  Дошка в рамці `.art__vt` без 3D: під переходом між екранами летить рамка (ім’я на самій дошці сплющило б її). */
-export function Art({ game, className, hop }: { game: GameId; className?: string; hop?: { id: UserId; k: number; c: number }; live?: boolean }) {
-  if (game === 'masks') return <MaskFan className={className} />;
-  if (game === 'whoami') return <div className={cls(className, 'art-wh')} aria-hidden="true"><div className="whfan"><i /><i /><i /></div></div>;
-  return game === 'codenames'
-    ? <div className={cls(className, 'art-cn')} aria-hidden="true">{board(hop)}</div>
-    : <div className={cls(className, 'art-dc')} aria-hidden="true"><div className="fan"><i /><i /><i /><i /><i /></div></div>;
-}
+const board = () => <div className="art__vt"><div className="board">{TILES.map((t, i) => <i key={i} className={t || undefined} />)}</div></div>;
+/** Обкладинка гри: той самий стос карток, що на плитках головної, картинкою (scripts/covers.py). */
+export const Cover = ({ game }: { game: GameId }) => <i className="cov" data-g={game} aria-hidden="true" />;
+/** Кольори плити гри: лице й грань. */
+export const paint = (game: GameId) => ({ '--f': GAMES[game].paint.face, '--g': GAMES[game].paint.edge }) as CSSProperties;
 
 /** Плитка гри з реєстру без екрана: приглушена, з чипом «скоро», без дії (system.md «Плитка гри в перемикачі»).
  *  button: у перемикачі того, хто керує, вимкнена кнопка (без фокуса, скрінрідер чує «недоступно»); деінде просто плитка.
  *  Кома для скрінрідера: інакше назва склеюється в «45 хвскоро». */
 export function SoonTile({ game, button }: { game: GameId; button?: boolean }) {
-  const inner = <><Art game={game} /><span className="switch__l"><b>{S.title(game)}</b><span>{S.gameMeta(game)}</span></span>
+  const inner = <><Cover game={game} /><span className="switch__l"><b>{S.title(game)}</b><span>{S.gameMeta(game)}</span></span>
     <span className="sr-only">, </span><span className="switch__soon">{S.soon}</span></>;
-  return button ? <button type="button" className="switch is-soon" disabled>{inner}</button> : <div className="switch is-soon">{inner}</div>;
+  return button ? <button type="button" className="switch is-soon" style={paint(game)} disabled>{inner}</button> : <div className="switch is-soon" style={paint(game)}>{inner}</div>;
 }
 
 const SEATS = [0, 2, 10, 4, 1, 9, 5, 11, 3, 8, 6];

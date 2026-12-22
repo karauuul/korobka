@@ -20,7 +20,7 @@
 
 /* ================= лобі: кімната з підготовкою ================= */
 .app[data-game="codenames"].app--launch{height:100dvh;min-height:760px}
-.launch{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-rows:auto minmax(min-content,1fr) auto 72px;column-gap:32px;row-gap:32px;
+.launch{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-rows:auto minmax(min-content,1fr) auto 72px;column-gap:32px;row-gap:20px;
   grid-template-areas:"top top games" "a art b" "watch watch watch" "dock dock dock"}
 /* ряд команд не нижчий за склад: коли гравців більше, ніж влазить у вікно, док з’їжджає нижче (сторінка гортається), а не лягає на картки */
 .launch.no-watch{grid-template-rows:auto minmax(min-content,1fr) 72px;grid-template-areas:"top top games" "a art b" "dock dock dock"}
@@ -29,11 +29,12 @@
 .band__games{grid-area:games;display:flex;justify-content:flex-end;gap:16px;min-width:0;margin-left:calc(-1*(var(--rail) + 32px))}
 .band__games .switch{width:208px;height:104px}
 
-.band{grid-area:top;display:flex;flex-direction:column;gap:24px;min-width:0}
-.band__title{font:600 32px/40px var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
-.band .cn-err{margin-top:-12px}
+/* верх той самий, що в решти лобі (room.css .lob__top): назва на весь голос, факти й налаштування одним рядком */
+.band{grid-area:top;container-type:inline-size;display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;min-width:0}
+.band>:is(.gtitle,.cn-err){flex:1 0 100%}
+.band__title{font:600 clamp(32px,5.3cqw,80px)/1.06 var(--font-display);letter-spacing:var(--ls-display);white-space:nowrap}
 .band__art{grid-area:art;position:relative;min-width:0;min-height:0;container-type:size}
-.band__art>.art-cn{position:absolute;inset:0;overflow:visible;--u:min(calc(100cqw / 53),calc(100cqh / 25));--ty:calc(100% - 11.625em - 1.75em)}
+.band__art>.art-cn{position:absolute;inset:0;overflow:visible;--u:min(calc(100cqw / 53),calc(100cqh / 28.5));--ty:calc(100% - 11.625em - 1.75em)}
 /* поле лежить на синій плиті гри (та сама, що прилетіла з головної), плитки в кольорах плити: закриті темно-сині, ключ повним кольором */
 .launch .art-cn .board{padding:1.25em;border-radius:2.25em}
 .launch .art-cn .board::before{content:"";position:absolute;z-index:-2;inset:1.1em 0 -1.1em;border-radius:inherit;box-shadow:var(--sh-vol);
@@ -169,7 +170,7 @@ li.place--free{width:auto}
   .launch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 124px auto auto auto;column-gap:12px;row-gap:14px;
     grid-template-areas:"top top" "art art" "a b" "watch watch" "dock dock"}
   .launch.no-watch{grid-template-rows:auto 124px auto auto;grid-template-areas:"top top" "art art" "a b" "dock dock"}
-  .band{gap:10px;margin-top:4px}
+  .band{flex-flow:column;align-items:stretch;gap:10px}
   .band__title{font:600 28px/32px var(--font-display)}
   .team__name{height:20px;gap:8px;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .team__name::before{width:9px;height:9px}

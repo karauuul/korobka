@@ -634,20 +634,20 @@ body[data-m="phone"] .gall svg{width:20px;height:20px}
 /* сам: мій знак це плакат, зрізаний краєм плити, і справжнє поле ніка на чорнилі (main.ts fitField рахує кегль --nf).
    Рядами (телефон, вузький планшет) знак ліворуч, поле праворуч від нього; усе від висоти плити --H */
 #people.is-solo .ps.is-flat:not(.is-gone) .sl-f{padding:0;--fh:max(54px,calc(var(--H)*.42))}
-#people.is-solo .ps.is-flat:not(.is-gone) .ps-g{--gw:calc(var(--H)*1.2);position:absolute;left:calc(var(--H)*.09);top:calc(var(--H)*.07);display:block}
+#people.is-solo .ps.is-flat:not(.is-gone) .ps-g{--gw:calc(var(--H)*.78);position:absolute;left:calc(var(--H)*.15);top:calc((var(--H) - var(--e) - var(--gw))/2);display:block}
 #people.is-solo .ps:not(.is-gone) .ps-g svg{position:absolute;inset:0;width:100%;height:100%;max-width:none}
-#people.is-solo .ps.is-flat:not(.is-gone) .nick{left:calc(var(--H)*1.4);right:clamp(14px,calc(var(--H)*.14),24px);top:calc((100% - var(--fh))/2);height:var(--fh);padding:2px clamp(16px,calc(var(--H)*.13),28px) 0;
+#people.is-solo .ps.is-flat:not(.is-gone) .nick{left:calc(var(--H)*1.1);right:clamp(14px,calc(var(--H)*.14),24px);top:calc((100% - var(--fh))/2);height:var(--fh);padding:2px clamp(16px,calc(var(--H)*.13),28px) 0;
   border-radius:var(--r3);background:var(--ink);color:var(--t1);caret-color:var(--acc);text-align:left;text-overflow:clip;font:600 max(16px,var(--nf,17px))/1 var(--fd);letter-spacing:-.03em;box-shadow:var(--lo)}
-@media (max-width:340px){#people.is-solo .ps.is-flat:not(.is-gone) .ps-g{--gw:calc(var(--H)*1.08)}#people.is-solo .ps.is-flat:not(.is-gone) .nick{left:calc(var(--H)*1.26);right:10px;padding-inline:10px}}
+@media (max-width:340px){#people.is-solo .ps.is-flat:not(.is-gone) .nick{right:10px;padding-inline:10px}}
 #people.is-solo .ps.is-flat:not(.is-gone).has-w .nick{right:calc(var(--H)*.42 + 34px)}
 #people.is-solo .ps.is-flat:not(.is-gone) .nick::placeholder{color:#a9a8b4;font-weight:600}
 #people.is-solo .ps.is-flat:not(.is-gone) .nick-l,#people.is-solo .ps:not(.is-gone) .bricks{display:none}
 #people.is-solo .ps.is-flat:not(.is-gone) .ps-w{position:absolute;right:0;top:0;bottom:0;width:calc(var(--H)*.42 + 34px);justify-content:center;padding:0}
 #people.is-solo .ps.is-flat:not(.is-gone) .ps-k{--s:18px;left:12px;top:6px;translate:none}
-/* з короною знак нижчий: чорна корона не лягає на чорний знак */
-#people.is-solo:not(.is-poster) .ps:not(.is-gone):has(.ps-k:not([hidden])) .ps-g{top:calc(6px + 18px + var(--H)*.02)}
-/* поруч з іграми: знак 520 px у плиті 560×647 заходить під поле внизу, праворуч його зрізає край */
-#people.is-poster .ps.is-flat:not(.is-gone) .ps-g{--gw:min(107cqw,calc(var(--H) - 127px));left:max(44px,calc((100% - var(--gw))/2));top:64px}
+/* з короною знак менший і праворуч від неї: чорна корона не лягає на чорний знак */
+#people.is-solo:not(.is-poster) .ps.is-flat:not(.is-gone):has(.ps-k:not([hidden])) .ps-g{--gw:calc(var(--H)*.68);left:calc(var(--H)*.32)}
+/* поруч з іграми: знак на всю плиту над полем і цілий: листок чи арка, зрізані краєм, ставали чорною плямою */
+#people.is-poster .ps.is-flat:not(.is-gone) .ps-g{--gw:min(82cqw,calc(var(--H) - 168px));left:calc((100% - var(--gw))/2);top:calc((var(--H) - 116px - var(--gw))/2)}
 #people.is-poster .ps.is-flat:not(.is-gone) .nick,#people.is-poster .ps.is-flat:not(.is-gone).has-w .nick{--fh:92px;left:20px;right:20px;top:auto;bottom:20px;height:92px;padding:2px 28px 0;border-radius:var(--r2)}
 #people.is-poster .ps.is-flat:not(.is-gone) .ps-w{left:auto;right:24px;top:18px;bottom:auto;width:auto}
 #people.is-poster .ps:not(.is-gone) .ps-n{font-size:52px}

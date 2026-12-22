@@ -48,6 +48,10 @@
 .res__win[data-n="2"]{--k:2}
 .res__win:is([data-n="3"],[data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"],[data-n="11"],[data-n="12"]){--k:3}
 .res__win[data-n="4"]{--k:2;--h:112px}
+/* неповний останній ряд ділить ширину порівну, а не лишає дірку */
+.res__win:is([data-n="5"],[data-n="7"],[data-n="8"],[data-n="10"],[data-n="11"]){--k:6}
+.res__win:is([data-n="5"],[data-n="7"],[data-n="8"],[data-n="10"],[data-n="11"])>li{grid-column:span 2}
+.res__win:is([data-n="5"],[data-n="7"])>li:nth-child(n+4),.res__win:is([data-n="8"],[data-n="10"])>li:nth-child(n+7),.res__win[data-n="11"]>li:nth-child(n+10){grid-column:span 3}
 .res__win:is([data-n="5"],[data-n="6"]){--h:112px}
 .res.is-slim .res__win:is([data-n="4"],[data-n="5"],[data-n="6"]){--h:84px}
 .res__win:is([data-n="7"],[data-n="8"],[data-n="9"]){--h:84px}
@@ -158,17 +162,19 @@
 .res__want.is-on{--action:var(--acc);--action-edge:var(--acc-edge);--on-action:var(--on-acc);--eh:1px;transform:translateY(2px)}
 /* інші ігри: плитка кольорів гри (--f лице, --e грань) з її малюнком, зрізаним краєм; фішки охочих сидять на верхньому краї */
 .res__next{display:flex;gap:8px;margin:0 0 12px}
-.res__game{--edge:4px;flex:1 1 0;min-width:0;position:relative;isolation:isolate;height:var(--gh,72px);padding:10px 12px;border:0;border-bottom:5px solid var(--e);border-radius:16px;background:var(--f);
+.res__game{--edge:4px;flex:1 1 0;min-width:0;position:relative;isolation:isolate;height:var(--gh,88px);padding:10px 12px;border:0;border-bottom:5px solid var(--g);border-radius:16px;container-type:size;background:var(--f);
   color:#fff;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 rgb(255 255 255/.2),var(--sh-vol);transition:transform var(--d-fast) var(--ease-out)}
 .res__gt{position:absolute;left:10px;right:4px;top:9px;font:600 14px/1.12 var(--font-body);letter-spacing:-.01em}
-.res__game>[class*="art-"]{position:absolute;z-index:-1;inset:0;overflow:hidden;border-radius:16px 16px 12px 12px;background:none;--u:1.7px;--tx:56%;--ty:96%;--fx:70%;--fy:100%}
+.res__film{position:absolute;z-index:-1;inset:0;overflow:hidden;border-radius:16px 16px 12px 12px}
+.res__game .cov{--ct:32px;--u:min(calc((100cqh - var(--ct))/132),.445cqw)}
+@media (hover:hover){.res__game:hover .cov{translate:0 -4px}}
 .res__game[aria-pressed="true"]{--edge:0px;transform:translateY(4px)}
-.res__game:is([data-down],[aria-pressed="true"]){height:calc(var(--gh,72px) - 4px);margin-bottom:4px;border-bottom-width:1px;box-shadow:inset 0 1px 0 rgb(255 255 255/.2)}
+.res__game:is([data-down],[aria-pressed="true"]){height:calc(var(--gh,88px) - 4px);margin-bottom:4px;border-bottom-width:1px;box-shadow:inset 0 1px 0 rgb(255 255 255/.2)}
 .res__game[aria-pressed="true"]{outline:2px solid var(--t1);outline-offset:2px}
 .res__game:focus-visible{outline:2px solid var(--t1);outline-offset:3px}
 @media (hover:hover){.res__game:hover{background:color-mix(in oklab,var(--f) 88%,#fff)}}
 /* вечір картинкою: у тому ж ряду, без кольору гри */
-.res__eve{--f:var(--s3);--e:#0e0e14;flex:0 0 48px;padding:0;display:grid;place-items:center;color:var(--t1)}
+.res__eve{--f:var(--s3);--g:#0e0e14;flex:0 0 48px;padding:0;display:grid;place-items:center;color:var(--t1)}
 .res__eve .i{--s:20px}
 .pm.evc{--w:min(400px,calc(100vw - 32px),calc((100dvh - 132px) * .8));width:calc(var(--w) + 34px);padding:16px;gap:16px;justify-items:center}
 .evc>*{width:var(--w)}
@@ -218,7 +224,9 @@
   .res__rest:has(.res__pts){--ex:48px}
   .res__top:not(:has(.rail)) .res__fact{display:none}   /* раунди видно на столі над аркушем */
   .res__top:not(:has(.rail,.res__s,.res__t:not(.sr-only))){position:absolute}
-  .res__foot{--gh:56px}
+  .res__foot{--gh:46px}
+  .res__film{display:none}
+  .res__gt{top:0;bottom:0;display:flex;align-items:center}
   .res__next{margin-bottom:10px}
   .res__cta .btn{--h:50px}
   .res__hold{height:50px}
@@ -251,7 +259,7 @@
   .res__rest:nth-child(n) .res__rl{gap:4px 8px}
   .res.is-none .res__rest{grid-column:1/-1;--rc:3!important}
   .res__foot{--gh:44px;flex:0 0 clamp(250px,40%,330px);align-self:end;padding:18px var(--p) calc(12px + env(safe-area-inset-bottom)) 14px}
-  .res__game>[class*="art-"]{display:none}
+  .res__film{display:none}
   .res__gt{top:0;bottom:0;display:flex;align-items:center;font-size:11px;left:8px;right:2px}
   .res__next{gap:6px}
   .res__cta{gap:8px}
@@ -264,7 +272,7 @@
 
 /* ---------- смуга від 1024 ---------- */
 @media (min-width:1024px){
-  .app.is-over{--res-h:clamp(286px,45.8dvh,470px);--res-b:clamp(12px,4.4dvh,40px)}
+  .app.is-over{--res-h:clamp(286px,45.8dvh,470px);--res-b:clamp(12px,3dvh,28px)}
   /* у Кодових іменах смуга стає на місце рядка підказки (codenames.css): поле не рухається й не меншає */
   .app.is-over:not([data-game="codenames"]):has(.res:not([data-wait])){padding-bottom:calc(var(--res-h) + var(--res-b) + var(--res-g,24px))}
   .res{--p:20px;bottom:var(--res-b);width:min(var(--page-max),calc(100% - 2*var(--page-pad) - var(--side,0px)));height:var(--res-h);max-height:none;border-radius:36px;box-shadow:inset 0 1px 0 rgb(255 255 255/.07)}
@@ -279,8 +287,18 @@
   .res__win{--g:12px;grid-area:win;order:0;min-height:0;grid-auto-rows:minmax(0,1fr)}
   .res__win li{--rr:26px;--e:8px}
   .res__win[data-n="4"]{--k:4}
-  .res__win:is([data-n="7"],[data-n="8"]){--k:4}
-  .res__win:is([data-n="9"],[data-n="10"]){--k:5}
+  .res__win:is([data-n="8"],[data-n="10"])>li:nth-child(n){grid-column:auto}
+  .res__win[data-n="8"]{--k:4}
+  .res__win[data-n="10"]{--k:5}
+  .res__win[data-n="7"]{--k:12}
+  .res__win[data-n="7"]>li{grid-column:span 3}
+  .res__win[data-n="7"]>li:nth-child(n+5){grid-column:span 4}
+  .res__win[data-n="9"]{--k:20}
+  .res__win[data-n="9"]>li{grid-column:span 4}
+  .res__win[data-n="9"]>li:nth-child(n+6){grid-column:span 5}
+  @container res (min-width:1120px){.res:not(.is-slim) .res__win[data-n="5"]{--k:5}.res:not(.is-slim) .res__win[data-n="5"]>li:nth-child(n){grid-column:auto}}
+  /* усі виграли: рядка решти немає, його місце беруть обкладинки */
+  .res__body:not(:has(.res__rest))~.res__foot{--gh:clamp(56px,calc(var(--res-h) - 206px),250px)}
   .res__top{grid-area:top;min-height:44px}
   .res__top:not(:has(.rail,.res__s,.res__t:not(.sr-only))){display:contents}
   .res__body>.rail{position:relative;grid-area:win;place-self:end;right:14px;top:auto;bottom:20px}
@@ -295,9 +313,10 @@
   .res__foot{grid-area:foot;padding:0}
   .res__msg{margin:0 0 6px;text-align:left}
   .res__next{margin-bottom:14px}
-  .res__foot{--gh:clamp(56px,10.4dvh,104px)}
+  .res__foot{--gh:clamp(56px,14.6dvh,150px)}
+  .res__body:has(.res__rest:is([data-n="5"],[data-n="6"],[data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"],[data-n="11"]))~.res__foot{--gh:clamp(56px,10.4dvh,104px)}
   .res__game{border-radius:18px}
-  .res__game>[class*="art-"]{border-radius:18px 18px 13px 13px;--u:2.7px}
+  .res__film{border-radius:18px 18px 13px 13px}
   .res__cta{align-items:center;padding-bottom:4px}
   .res__cta .btn{--h:clamp(52px,6.6dvh,60px);font-size:16px}
   .res__cta .res__again{--h:clamp(56px,8.4dvh,80px);flex-direction:column;font-size:24px;border-radius:20px}
@@ -346,6 +365,14 @@
   .res.is-slim .res__s{font-size:14px}
   .res.is-slim .res__win{--g:8px;align-self:stretch;margin:var(--p) 0;grid-template-columns:repeat(var(--k),minmax(0,260px))}
   .res.is-slim .res__win:is([data-n="2"],[data-n="4"]){--k:2}
+  .res.is-slim .res__win[data-n="5"]{grid-template-columns:repeat(6,minmax(0,130px))}
+  @container res (min-width:1500px){
+    .res.is-slim .res__win:is([data-n="4"],[data-n="5"],[data-n="6"]){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,260px)}
+    .res.is-slim .res__win>li:nth-child(n){grid-column:auto}
+    .res.is-slim .res__in{grid-template-columns:auto minmax(0,1fr) 560px}
+    .res.is-slim .res__film{display:block;border-radius:14px 14px 10px 10px}
+    .res.is-slim .res__game .cov{--u:.36px;--cx:calc(100cqw - 40px);--ct:6px}
+  }
   .res.is-slim .res__win li{--rr:18px;--e:5px}
   .res.is-slim .res__rest{grid-area:win;align-self:stretch;margin:var(--p) 0;--rr:2;--rc:3}
   .res.is-slim .res__rest:is([data-n="7"],[data-n="8"]){--rc:4}
@@ -355,7 +382,7 @@
   .res.is-slim .res__foot{--gh:42px}
   .res.is-slim .res__game{border-radius:14px;border-bottom-width:4px}
   .res.is-slim .res__gt{top:0;bottom:0;display:flex;align-items:center;left:12px}
-  .res.is-slim .res__game>[class*="art-"]{display:none}
+  .res.is-slim .res__film{display:none}
   .res.is-slim .res__cta .btn{--h:50px;font-size:15px}
   .res.is-slim .res__cta .res__again{flex-direction:row;font-size:19px;border-radius:16px;padding:0 16px}
   .res.is-slim .res__cta .res__want{font-size:17px;border-radius:16px}

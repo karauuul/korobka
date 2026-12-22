@@ -5,12 +5,12 @@
 // live: кінець прийшов наживо (рух), rise: підсумки виїжджають самі, at: коли вони рушають (мс), fly: аватари з іменами переходу
 // між екранами (shared/vt.ts), лише коли їх не несе власний рух підсумків.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { GAMES, type GameId } from '../games/meta.ts';
+import type { GameId } from '../games/meta.ts';
 import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { streaks } from '../shared/evening.ts';
 import { upperEm, wordEm } from '../shared/fit.ts';
 import { S } from '../shared/strings/index.ts';
-import { Art, Av, Nick, cls, who, vtAv } from './ui.tsx';
+import { Av, Cover, Nick, cls, paint, who, vtAv } from './ui.tsx';
 import { AGAIN, sendWant, useWant, type Vote } from './chat.ts';
 import { PLAYABLE } from './games.ts';
 import { Evening } from './Evening.tsx';
@@ -180,9 +180,9 @@ export function Results(p: ResultsProps) {
               {others.map((g) => {
                 const all = fans(g);
                 return (
-                  <button key={g} className="res__game" type="button" aria-pressed={isHost ? undefined : mine === g} style={{ '--f': GAMES[g].paint.face, '--e': GAMES[g].paint.edge } as CSSProperties}
+                  <button key={g} className="res__game" type="button" aria-pressed={isHost ? undefined : mine === g} style={paint(g)}
                     aria-label={all.length ? `${S.title(g)}, ${S.resFans(all.length)}` : undefined} onClick={() => (isHost ? p.next(g) : vote(g))}>
-                    <Art game={g} /><span className="res__gt">{S.title(g)}</span>
+                    <span className="res__film"><Cover game={g} /></span><span className="res__gt">{S.title(g)}</span>
                     {all.length > 0 && <span className="res__fans" aria-hidden="true" style={{ '--n': all.length } as CSSProperties}>{all.map((m) => <Av key={m.id} a={m.avatar} />)}</span>}
                   </button>
                 );

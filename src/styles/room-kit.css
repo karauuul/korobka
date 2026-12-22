@@ -289,21 +289,29 @@
   .meta__l{display:none}
   .meta>.btn::after{content:"";position:absolute;inset:-4px -2px}   /* ціль 44 px, плашка 36 */
 }
-/* ігри: мала картка з артом на все тло; обрана в світлому кільці */
+/* обкладинка гри: той самий стос карток, що на головній (scripts/covers.py). --u: одиниця його сітки 340×270, --ct: де верх середньої картки, --cx: вісь */
+.cov{position:absolute;z-index:-1;left:calc(var(--cx,62cqw) - 170*var(--u));top:calc(var(--ct) - 16*var(--u));width:calc(340*var(--u));height:calc(270*var(--u));background:center/100% 100% no-repeat;pointer-events:none;
+  transition:translate var(--d-base) var(--ease-out)}
+.cov[data-g="codenames"]{background-image:url(../assets/cover-codenames.svg)}
+.cov[data-g="whoami"]{background-image:url(../assets/cover-whoami.svg)}
+.cov[data-g="detective"]{background-image:url(../assets/cover-detective.svg)}
+.cov[data-g="masks"]{background-image:url(../assets/cover-masks.svg)}
+/* плитка гри та сама, що на головній (home.css .gs.is-tile): лице й грань кольору гри, назва й цифри вгорі, обкладинка зрізана краєм; обрана в світлому кільці */
 .switcher{display:flex;gap:16px}
-.switch{width:208px;height:104px;border-radius:var(--r-3);position:relative;overflow:hidden;flex:none;text-align:left;
-  border:1px solid var(--line);background:var(--s1);color:var(--t1)}
-.switch>[class^="art-"]{position:absolute;inset:0}
+.switch{--edge:4px;width:208px;height:104px;border:0;border-bottom:5px solid var(--g);border-radius:var(--r-3);position:relative;isolation:isolate;container-type:size;overflow:hidden;flex:none;padding:0;text-align:left;
+  background:var(--f);color:#fff;box-shadow:inset 0 1px 0 rgb(255 255 255/.18),var(--sh-vol)}
 .switch.is-on{outline:2px solid var(--t1);outline-offset:3px}
-.switch .art-cn{--u:2.1px;--tx:71%;--ty:66%}
-.switch .art-dc{--u:3.4px;--fx:78%;--fy:58%}
-.switch__l{position:absolute;left:16px;top:14px;z-index:1;display:flex;flex-direction:column;gap:8px}
-.switch__l b{font:600 15px/1.2 var(--font-body)}
-.switch__l span{font:500 13px/1 var(--font-body);color:var(--t2)}
+.switch>*{--pd:clamp(12px,6cqw,20px);--fs:clamp(15px,min(8.2cqw,12cqh),28px);--ln:1}
+@container (max-width:158px){.switch>*{--ln:2;--uw:.6cqw}}
+.switch>.cov{--ct:calc(var(--pd) + var(--fs)*1.08*var(--ln) + 32px);--u:min(calc((100cqh - var(--ct))/138),var(--uw,.445cqw))}
+.switch__l{display:flex;flex-direction:column;gap:8px;padding:var(--pd) var(--pd) 0}
+.switch__l b{font:600 var(--fs)/1.08 var(--font-display);letter-spacing:-.03em}
+.switch__l span{font:500 13px/1 var(--font-body);color:rgb(255 255 255/.72);white-space:nowrap}
+@media (hover:hover){button.switch:hover .cov{translate:0 -6px}}
 .is-guest .switch{cursor:default}
 /* гра без екрана: та сама картка, арт тихіший, назва відступає тоном, пігулка «скоро» */
 .switch.is-soon{cursor:default}
-.switch.is-soon>[class^="art-"]{opacity:.78}
+.switch.is-soon>.cov{opacity:.5}
 .switch.is-soon .switch__l b{color:var(--t2)}
 .switch__soon{position:absolute;left:16px;bottom:14px;z-index:1;height:24px;padding:0 9px;border-radius:var(--r-full);display:inline-flex;align-items:center;
   background:var(--s2);border:1px solid var(--line);font:500 13px/1 var(--font-body);color:var(--t2);white-space:nowrap}
@@ -316,11 +324,8 @@
 @media (max-width:767px){
   .switcher{gap:8px}
   .switch{width:calc(50% - 4px);height:88px}
-  .switch__l{left:12px;top:12px;gap:6px}
+  .switch__l{gap:6px}
   .switch__soon{left:12px;bottom:12px}
-  .switch .art-cn{--u:1.7px;--tx:72%;--ty:68%}
-  .switch .art-mk{--u:2.6px}
-  .switch .art-wh{--u:2.6px}
 }
 
 /* ---------- арт: Кодові імена, поле лежить ---------- */
@@ -341,53 +346,15 @@
 .board .k{--e:#000;--f:var(--cn-black);--dash:rgb(243 241 236/.85)}
 .board .k::after{outline:max(1px,.125em) solid rgb(243 241 236/.9);outline-offset:calc(-1*max(1px,.125em));box-shadow:none}
 
-/* ---------- арт: Детектив клуб, віяло карт з оком; пласкі форми ---------- */
-.art-dc{position:relative;font-size:var(--u,10px);overflow:hidden;background:var(--dc-deep)}
-.fan{position:absolute;left:var(--fx,50%);top:var(--fy,58%);width:0;height:0}
-.fan i{position:absolute;left:-6.6em;top:-11.4em;width:13.2em;height:18.8em;border-radius:1.8em;transform-origin:50% 185%;
-  background:var(--dc-card);border:.27em solid var(--dc-rim)}
-.fan i:nth-child(1){transform:rotate(-30deg)}
-.fan i:nth-child(2){transform:rotate(-15deg)}
-.fan i:nth-child(3){transform:rotate(15deg)}
-.fan i:nth-child(4){transform:rotate(30deg)}
-/* бурштинова карта: грань це сама карта, лице псевдоелементом над нею, око поверх */
-.fan i:nth-child(5){transform:translateY(-2.2em);border:0;background:var(--dc-amber-edge)}
-.fan i:nth-child(5)::after{content:"";position:absolute;inset:0 0 1.1em;border-radius:inherit;background:var(--dc-amber)}
-.fan i:nth-child(5)::before{content:"";position:absolute;z-index:1;left:50%;top:calc(50% - .55em);width:8.4em;height:5em;margin:-2.5em 0 0 -4.2em;background:#1d1005;
-  mask:var(--eye) center/contain no-repeat}
-
-/* ---------- арт: Бал масок, віяло карток з масками на тлі балу; картка це лице над гранню ---------- */
-.art-mk{position:relative;font-size:var(--u,10px);overflow:hidden;background:#1d1433}
-.mkfan{position:absolute;left:var(--fx,50%);top:var(--fy,60%);width:0;height:0}
-.mkfan i{position:absolute;left:-6em;top:-12em;width:12em;height:16em;border-radius:1.6em;transform-origin:50% 160%;display:grid;place-items:center;
-  box-shadow:0 .5em 0 rgb(0 0 0/.45),0 .8em .6em rgb(0 0 0/.3)}
-.mkfan i svg{width:11em;height:11em}
-.mkfan i:nth-child(1){transform:rotate(-34deg)}
-.mkfan i:nth-child(2){transform:rotate(-17deg)}
-.mkfan i:nth-child(3){transform:translateY(-1.4em);z-index:2}
-.mkfan i:nth-child(4){transform:rotate(17deg)}
-.mkfan i:nth-child(5){transform:rotate(34deg)}
-.switch .art-mk{--u:3.2px;--fx:76%;--fy:66%}
-
-/* ---------- арт: Хто я?, віяло з трьох карток, середня сорочкою зі знаком питання (моя) ---------- */
-.art-wh{position:relative;font-size:var(--u,10px);overflow:hidden;background:#22184f}
-.whfan{position:absolute;left:var(--fx,50%);top:var(--fy,58%);width:0;height:0}
-.whfan i{position:absolute;left:-6em;top:-8.2em;width:12em;height:16.4em;border-radius:1.6em;box-shadow:0 .55em 0 rgb(0 0 0/.45)}
-.whfan i:nth-child(1){background:var(--av-6);transform:translateX(-6.4em) rotate(-13deg)}
-.whfan i:nth-child(2){background:var(--av-2);transform:translateX(6.4em) rotate(11deg)}
-.whfan i:nth-child(3){display:grid;place-items:center;background:#24242e;color:#ffc24a;transform:translateY(-1.2em) rotate(-2deg)}
-.whfan i:nth-child(3)::after{content:"?";font:700 9em/1 var(--font-display)}
-.switch .art-wh{--u:3.2px;--fx:76%;--fy:62%}
-
 /* назва гри в лобі з шевроном вибору іншої гри (room/pick.tsx): лише в того, хто керує */
 .gtitle{display:flex;align-items:center;gap:6px;min-width:0}
 .gpick{--h:36px;border-radius:10px;margin-left:4px}
 .gpick .i{--s:22px}
-.pm.gpick__m{width:min(456px,calc(100vw - 24px));padding:12px;border-radius:var(--r-4)}
+.pm.gpick__m{width:min(560px,calc(100vw - 24px));padding:12px;border-radius:var(--r-4)}
 .pm.gpick__m::backdrop{background:var(--scrim)}
 @media (max-width:767px){.pm.gpick__m{width:auto;border-radius:var(--r-4) var(--r-4) 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}}   /* аркуш на всю ширину, як решта меню телефону, а не притиснутий ліворуч */
-.gpick__l{display:flex;flex-direction:column;gap:8px}
-.gpick__l .switch{width:100%;height:96px}
+.gpick__l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gpick__l .switch{width:100%;height:clamp(150px,24dvh,216px)}
 
 /* фішка глядача (.who у кожній грі): кільце «це я» щільніше до аватара, інакше лягало на межу фішки (обхід 06.12) */
 .who .av.is-me{outline-offset:1px}

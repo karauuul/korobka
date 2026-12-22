@@ -13,12 +13,5 @@ export function MaskSvg({ m, bg = false, className }: { m: Mask | 'back'; bg?: b
   return <svg className={className} viewBox="0 0 100 100" aria-hidden="true">{els.map(node)}</svg>;
 }
 
-/** Арт гри для плиток кімнати й перемикача: віяло з п’яти масок на тлі балу. */
+/** Маски віяла в лобі балу. */
 export const FAN: Mask[] = ['fox', 'peacock', 'lion', 'cat', 'moth'];
-export function MaskFan({ className }: { className?: string }) {
-  return (
-    <div className={className ? `art-mk ${className}` : 'art-mk'} aria-hidden="true">
-      <div className="mkfan">{FAN.map((m) => <i key={m} style={{ background: ART[m].bg }}><MaskSvg m={m} /></i>)}</div>
-    </div>
-  );
-}

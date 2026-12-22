@@ -3,7 +3,7 @@ import { COLORS, PATTERNS, SHAPES, type Avatar } from '../shared/avatar.ts';
 import { GAME_IDS, READY } from '../games/meta.ts';
 import { S } from '../shared/strings/index.ts';
 import { clipNick } from '../shared/text.ts';
-import { Art, Ring, SoonTile, Who, cls } from './ui.tsx';
+import { Cover, Ring, SoonTile, Who, cls, paint } from './ui.tsx';
 
 function Row({ field, label, value, grid, children }: { field: keyof Avatar; label: string; value: string; grid: string; children: ReactNode }) {
   const id = useId();
@@ -76,7 +76,7 @@ export function Door() {
             <h2 className="sr-only">{S.games}</h2>
             <div className="switcher">
               {READY.map((id) => (
-                <div className="switch" data-game={id} key={id}><Art game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
+                <div className="switch" data-game={id} style={paint(id)} key={id}><Cover game={id} /><span className="switch__l"><b>{S.title(id)}</b><span>{S.gameMeta(id)}</span></span></div>
               ))}
               {GAME_IDS.filter(id => !READY.includes(id)).map((id) => <SoonTile key={id} game={id} />)}
             </div>
