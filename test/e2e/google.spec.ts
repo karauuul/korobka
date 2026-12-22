@@ -75,7 +75,14 @@ test('друзі після спільної партії: «+» у профіл
   await a.locator('.meb').click();
   const sa = a.getByRole('dialog');
   await sa.getByRole('button', { name: 'Друзі' }).click();
-  await sa.getByRole('button', { name: 'Додати в друзі: Богдан' }).click();
+  // запит не дійшов: кнопка лишається й знову жива
+  const add = sa.getByRole('button', { name: 'Додати в друзі: Богдан' });
+  await a.route('**/api/friends/ask', (r) => r.abort(), { times: 1 });
+  const lost = a.waitForEvent('requestfailed');
+  await add.click();
+  await lost;
+  await expect(add).not.toHaveAttribute('aria-busy');
+  await add.click();
   await expect(sa.locator('.fr-r', { hasText: 'Богдан' })).toContainText('Запит');
   // запит видно з головної: число на фішці в шапці, профіль відкривається на друзях
   await b.reload();
@@ -151,10 +158,27 @@ test('профіль акаунта: історія партій, друг «н�
   await a.locator('.meb').click();
   const sheet = a.getByRole('dialog');
   await sheet.getByRole('button', { name: 'Друзі' }).click();
+  await expect(sheet.locator('.fr-r')).toHaveCount(1);
+  await a.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  // друзі вже є, а свіжа відповідь спізнюється
+  let late!: () => void;
+  const held = new Promise<void>((r) => { late = r; });
+  await a.route('**/api/friends', async (r) => { await held; await r.continue(); });
+  const asked = a.waitForRequest('**/api/friends');
+  await a.locator('.meb').click();
+  await asked;
+  await sheet.getByRole('button', { name: 'Друзі' }).click();
   const row = sheet.locator('.fr-r', { hasText: 'Богдан' });
   await expect(row.locator('small')).toHaveText('на сайті');
   await row.getByRole('button', { name: 'Покликати в кімнату: Богдан' }).click();
   await expect(row.locator('.inv')).toHaveClass(/is-done/);
+  // список, що прийшов тим часом без змін, «Скопійовано» не стирає
+  const came = a.waitForResponse('**/api/friends');
+  late();
+  await (await came).finished();
+  await a.waitForTimeout(100);
+  expect(await row.locator('.inv').getAttribute('class')).toContain('is-done');
   expect(await copied(a)).toBe(link);
   // історія: лише своя участь, від найсвіжішої
   await sheet.getByRole('button', { name: 'Партії' }).click();

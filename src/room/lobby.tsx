@@ -17,6 +17,7 @@ import { Evening } from './Evening.tsx';
 import { GamePick } from './pick.tsx';
 import { LAND, useSeatsFx } from './seats-fx.ts';
 import { get } from './store.ts';
+import { Friends } from './Friends.tsx';
 import { Carton } from './World.tsx';
 import { Av, Nick, anchorOf, cls, menuable, vtAv, type Anchor } from './ui.tsx';
 
@@ -50,6 +51,7 @@ export function Facts({ game, room, watchers, children, clock = 'clock' }: { gam
       {children}
       <RulesBtn game={game} />
       <Evening room={room} className="btn btn--quiet btn--sm btn--icon" />
+      <Friends room={room} className="btn btn--quiet btn--sm btn--icon" />
     </div>
   );
 }

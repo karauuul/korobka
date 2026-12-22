@@ -180,6 +180,16 @@ button.seat--free .i{--s:32px;color:var(--acc)}
 .pm__row .av{--size:28px}
 .pm__row .av-wrap{--bs:14px}
 div.pm__row:hover{background:none}
+/* друзі після партії (Friends.tsx): кнопка з числом запитів і список тих, з ким щойно грали */
+.fr-b{position:relative}
+.fr-b__n{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;display:grid;place-items:center;background:var(--acc);color:#231829;font:700 12px/1 var(--font-body)}
+.fr-d{grid-template-columns:minmax(0,1fr);width:min(380px,calc(100vw - 32px));padding:8px;outline:0;max-height:min(560px,calc(100dvh - 48px));overflow:auto}
+.fr-d .pm__row{height:56px}
+@media (max-width:767px){.fr-d{width:auto}}
+.fr-d .av{--size:34px}
+.fr-d .i-check{--s:20px;margin-right:12px;color:var(--ok)}
+.fr-d .pm__w{margin-right:12px}
+.fr-d [aria-busy] .btn{opacity:.6}
 .pm__ppl{display:grid;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
 .pm__msg{min-height:20px;padding:0 10px;font:500 13px/20px var(--font-body);color:var(--t2)}
 .pm__msg:empty{min-height:0}

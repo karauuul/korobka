@@ -138,8 +138,11 @@ function onMessage(m: ServerMsg) {
       stale = m.build !== __BUILD__;
       build = m.build;
       fresh = true;
-      set({ me: m.me, limited: false, ...skew(m.now) });
+      set({ me: m.me, limited: false, acct: m.acct && (get().acct ?? 0) + 1, ...skew(m.now) });
       if (m.pending) void merge();
+      break;
+    case 'friends':
+      set({ acct: (get().acct ?? 0) + 1 });
       break;
     case 'merge':
       void merge();

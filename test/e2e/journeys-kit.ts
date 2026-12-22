@@ -18,13 +18,13 @@ import type { View as WhView } from '../../src/games/whoami/types.ts';
 import { offlineable } from './support.ts';
 
 export type Srv = Awaited<ReturnType<typeof start>>;
-export type World = { srv: Srv; base: string; close: () => Promise<void> };
+export type World = { srv: Srv; base: string; dataDir: string; close: () => Promise<void> };
 
 /** Свій сервер і тимчасова БД; hostGrace короткий, щоб корона переходила без 30 с чекання. */
-export async function world(opts: { hostGrace?: number } = {}): Promise<World> {
+export async function world(opts: Pick<NonNullable<Parameters<typeof start>[0]>, 'hostGrace' | 'google'> = {}): Promise<World> {
   const dataDir = mkdtempSync(join(tmpdir(), 'korobka-e2e-jr-'));
-  const srv = await start({ port: 0, dataDir, hostGrace: opts.hostGrace });
-  return { srv, base: `http://localhost:${srv.port}`, close: async () => { await srv.close(); rmSync(dataDir, { recursive: true, force: true }); } };
+  const srv = await start({ port: 0, dataDir, ...opts });
+  return { srv, base: `http://localhost:${srv.port}`, dataDir, close: async () => { await srv.close(); rmSync(dataDir, { recursive: true, force: true }); } };
 }
 
 // Помилки, яких сторінка не винна: обрив мережі в тесті, сокет, що рветься під час перезавантаження

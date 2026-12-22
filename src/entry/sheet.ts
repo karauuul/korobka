@@ -107,8 +107,11 @@ async function invite(b: HTMLElement) {
     inp.select();
   }
 }
-/** Новий вміст, а фокус лишається на тій самій кнопці; зникла кнопка («Прийняти») віддає його хрестику, щоб він не вийшов з аркуша. */
+const filled = new WeakMap<HTMLElement, string>();
+/** Новий вміст (той самий не чіпаємо: «Скопійовано» біля друга пережило б оновлення списку), а фокус лишається на тій самій кнопці; зникла кнопка («Прийняти») віддає його хрестику, щоб він не вийшов з аркуша. */
 function fill(box: HTMLElement, html: string) {
+  if (filled.get(box) === html) return;
+  filled.set(box, html);
   const a = document.activeElement, at = a && box.contains(a) ? [...a.attributes].find((x) => x.name.startsWith('data-') && x.value) : undefined, had = !!a && box.contains(a);
   box.innerHTML = html;
   if (had) ((at && box.querySelector<HTMLElement>(`[${at.name}="${CSS.escape(at.value)}"]`)) ?? root.querySelector<HTMLElement>('.x'))?.focus({ preventScroll: true });
@@ -179,7 +182,7 @@ function onClick(e: MouseEvent) {
   if (b.hasAttribute('data-out')) { b.setAttribute('aria-busy', 'true'); return void api.signOut(); }
   if (b.dataset.fa) return void loadFriends('/api/friends/accept', { id: b.dataset.fa });
   if (b.dataset.fi) return void invite(b);
-  if (b.dataset.fq) { b.setAttribute('aria-busy', 'true'); return void loadFriends('/api/friends/ask', { id: b.dataset.fq }); }
+  if (b.dataset.fq) { b.setAttribute('aria-busy', 'true'); return void loadFriends('/api/friends/ask', { id: b.dataset.fq }).then(() => b.removeAttribute('aria-busy')); }
   if (b.dataset.t) {
     const box = root.querySelector<HTMLElement>('#acBody')!;
     if (api.phone()) box.style.minHeight = `${box.offsetHeight}px`;   // коротша вкладка не стискає аркуш: вкладки лишаються під пальцем

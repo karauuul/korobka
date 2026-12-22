@@ -7,9 +7,12 @@ import type { AvatarColor, AvatarPattern, AvatarShape } from '../../shared/avata
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useTurnSignal } from '../../shared/attention.ts';
 import { Bar, MBar } from '../../room/Capsule.tsx';
+import { init } from '../../room/store.ts';
 import Game from './Game.tsx';
 import { turn } from './signal.ts';
 import type { Action, Answer, CardView, LogEntry, LogEvent, Out, View } from './types.ts';
+
+init({ me: null, arrived: [] } as unknown as Parameters<typeof init>[0]);   // підсумки питають стор, чи я акаунт (room/Friends.tsx)
 
 const M = (id: string, name: string, c: AvatarColor, s: AvatarShape, p: AvatarPattern, wins: number): MemberView =>
   ({ id, name, avatar: { c, s, p }, online: true, live: true, wins, plays: wins + 4 });

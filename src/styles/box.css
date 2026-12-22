@@ -48,6 +48,7 @@
 .is-lit :is(.ldock:has(>.ct),.dock,.res) .btn--lg:not(.btn--primary),.app--launch :is(.ldock:has(>.ct),.dock) .btn:not(.btn--primary){border-bottom:3px solid #a26e35}
 .is-lit :is(.ldock:has(>.ct),.dock,.res) .btn--lg:not(.btn--primary),.app--launch :is(.ldock:has(>.ct),.dock) .btn:not(.btn--primary)[data-down]{border-bottom-width:1px;translate:0 2px}
 :root:has(.is-lit) dialog.glass .btn--secondary{background:var(--cream);box-shadow:none;border-bottom:3px solid #c9a56e}
+:root:has(.is-lit) dialog.fr-d .btn--secondary{background:#f1dbb0}
 :root:has(.is-lit) dialog.glass .glyph{background:var(--kink)}   /* світлі кольори на світлому не читались */
 /* верх лобі: дії й вибір на підкладці світу, обране кремове */
 .app--launch :is(.band,.lob__top){--sock-bg:var(--won);--sock:none}

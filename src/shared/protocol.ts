@@ -90,7 +90,9 @@ export type ChatLine = { n: number; by: UserId; name: string; avatar: Avatar; te
 
 export type ServerMsg =
   // pending: цей гість чекає злиття з акаунтом (product-v3 розділ 2): клієнт питає HTTP, щоб сервер злив і дав sid акаунта
-  | { t: 'welcome'; me: Profile; build: string; now: number; pending?: true }
+  // acct: це акаунт Google, тож є що питати в /api/friends
+  | { t: 'welcome'; me: Profile; build: string; now: number; pending?: true; acct?: true }
+  | { t: 'friends' }                                // лише акаунту: запит у друзі, згода чи новий акаунт за столом, спитати /api/friends знову
   | { t: 'merge' }                                  // партія, що тримала злиття, скінчилась: те саме HTTP-питання
   | { t: 'room.state'; room: RoomView }
   | { t: 'd'; i: number; now: number; d: Change }     // лише ?v=2, після повного знімка цього сокета

@@ -64,6 +64,8 @@ export const entry = {
   look: 'Вигляд',
   profileAsks: (n: number) => `Профіль, запитів у друзі: ${n}`,
   addFriend: (name: string) => `Додати в друзі: ${name}`,
+  addFriends: 'Додати в друзі',
+  friendsAsks: (n: number) => `Запитів у друзі: ${n}`,
   accept: 'Прийняти',
   asked: 'Запит',
   /** «з 7»: зіграні партії поруч із перемогами. */
