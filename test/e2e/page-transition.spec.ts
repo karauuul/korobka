@@ -230,6 +230,12 @@ test('з профілем з головної в кімнату: плита ст
       const g = document.querySelector<HTMLElement>('.fly-ghost');
       if (g) (self as unknown as { kbGhost?: string }).kbGhost ??= g.style.background;
     }).observe(document, { childList: true, subtree: true });
+    // поле лобі: рух, яким воно лягає з плити, записуємо в мить запуску (потім від нього нічого не лишається)
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (kf, o) {
+      if (this.classList.contains('board')) (self as unknown as { kbTip?: string }).kbTip ??= JSON.stringify(kf);
+      return animate.call(this, kf, o);
+    };
   });
   await host.getByRole('button', { name: 'У кімнату' }).click();
   await host.waitForURL(url);
@@ -238,6 +244,11 @@ test('з профілем з головної в кімнату: плита ст
   expect(await host.evaluate(() => (self as unknown as { kbGhost?: string }).kbGhost)).toMatch(/^rgb/);
   expect(await host.evaluate(() => sessionStorage.getItem('kb-fly'))).toBeNull();
   await expect(host.locator('.fly-ghost')).toHaveCount(0, { timeout: 5000 });
+  // Кодові імена: плита перекидається в стіл лобі. Поле стартує сторч (0°) непрозорим і лягає; після руху нічого не лишилось
+  const tip = await host.evaluate(() => (self as unknown as { kbTip?: string }).kbTip) ?? '';
+  expect(tip).toContain('rotateX(0deg)');
+  expect(tip).not.toContain('opacity');
+  await expect.poll(() => host.locator('.launch .board').evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
   await settled(host);
   expect(await names(host)).toEqual([]);
   // назад: дошка лобі й плита головної під одним ім’ям, перехід парний
