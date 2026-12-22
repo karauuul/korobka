@@ -431,7 +431,8 @@ function paintSeats() {
     const k = Math.max(GAMES[id].min, ppl.length), shown = Math.max(0, Math.min(k, soon ? Math.min(maxSeats, fitN) : maxSeats)), rest = !soon && ppl.length > shown ? 1 : 0;
     const lim = shown - rest;
     let h = '';
-    for (let i = 0; i < lim; i++) h += i < ppl.length ? chip(ppl[i].avatar, size, { label: ppl[i].me ? me.name || S.you : ppl[i].name, key: ppl[i].key }) : '<i></i>';
+    // плитка поза кімнатою без фішок: скільки гравців, уже в рядку цифр, а внизу обкладинка
+    if (st.game || inRoom()) for (let i = 0; i < lim; i++) h += i < ppl.length ? chip(ppl[i].avatar, size, { label: ppl[i].me ? me.name || S.you : ppl[i].name, key: ppl[i].key }) : '<i></i>';
     if (rest) h += `<em class="num">+${ppl.length - lim}</em>`;
     // за столом місць менше, ніж людей: решта дивиться (у кімнаті гра сама розсаджує перших max)
     const watch = GAMES[id].spectators && inRoom() ? ppl.length - GAMES[id].max : 0;
@@ -566,9 +567,9 @@ function applyLayout() {
   body.classList.toggle('is-one', !!one);
   body.classList.toggle('is-all', !one);
   body.classList.toggle('is-many', slabs.length >= 4);
-  // усі ігри: до трьох плиток стовпчиком, далі у дві чи три колонки, коли блок досить широкий; блок росте вниз разом зі сторінкою
-  const gw = gamesW();
-  body.style.setProperty('--gc', String(slabs.length > 6 && gw >= 960 ? 3 : slabs.length > 3 && gw >= 600 ? 2 : 1));
+  // усі ігри: до трьох плиток стовпчиком, від чотирьох дві колонки на будь-якій ширині (обкладинка на всю плиту, чотири гри на екрані),
+  // а коли ігор багато й місця досить, три; блок росте вниз разом зі сторінкою
+  body.style.setProperty('--gc', String(slabs.length > 6 && gamesW() >= 960 ? 3 : slabs.length > 3 ? 2 : 1));
   b.classList.toggle('is-allg', !one);
   for (const el of slabs) {
     el.hidden = !!one && el.dataset.g !== one;
@@ -603,13 +604,33 @@ function paintFilm(many: boolean) {
     if (had && shown.length > had && fresh) A(fresh, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: T.enter, easing: EO, delay: 80 });
   }
 }
+/** Обкладинка на плитці w×h: [масштаб, центр x, центр y]. Передня картка (150×200) на дві третини ширини, на вузькій плитці майже
+ *  на всю, зрізана правим і нижнім краєм. Верх під назвою, а коли картка заходить під цифри, то під ними. fs: кегль назви, top: її
+ *  верх, meta і metaR: низ і правий край цифр під назвою у два рядки (назва в один рядок обкладинку не зсуває: вони на одній лінії). */
+function tileFan(w: number, h: number, fs: number, top: number, meta: number, metaR: number): [number, number, number] {
+  const at = (y: number): [number, number, number] => {
+    const k = Math.max(0.6, Math.min((h - y) / 144, Math.max(w * 0.667, Math.min(w * 0.9, 260)) / 150));
+    return [k, Math.max(w / 2, Math.min(w * 0.71, w - 68 * k)), y + 108 * k];
+  };
+  const t = at(top + 2.08 * fs);
+  return t[1] - 86 * t[0] > metaR + 6 ? t : at(meta);
+}
 function fitFans() {
   // clientWidth/clientHeight не залежать від CSS scale: читаємо всі видимі обкладинки одним пакетом, потім пишемо стилі
   const fans = $$('.gs:not([hidden]) .hfan', gamesBox);
-  const dims = fans.map((f) => [f, f.clientWidth, f.clientHeight] as const);
-  for (const [f, w, h] of dims) {
+  const dims = fans.map((f) => {
+    const w = f.clientWidth, h = f.clientHeight;
+    if (!f.closest('.is-tile') || !w || !h) return [f, h, w && h ? Math.min(2, w / 320, h / 250) : 0, ''] as const;
+    const n = $('.gs-n', f.parentElement!), m = n.nextElementSibling as HTMLElement, last = m.children[1] as HTMLElement;
+    const fs = parseFloat(getComputedStyle(n).fontSize), two = Math.max(0, 2.08 * fs - n.offsetHeight);
+    const [k, x, y] = tileFan(w, h, fs, n.offsetTop, m.offsetTop + m.offsetHeight + two, last.offsetLeft + last.offsetWidth);
+    return [f, h, k, `${(x - w / 2).toFixed(1)}px ${(y - h / 2).toFixed(1)}px`] as const;
+  });
+  for (const [f, h, k, at] of dims) {
     f.style.visibility = h < 90 ? 'hidden' : '';
-    f.style.scale = w && h ? Math.min(1.4, w / 320, h / 250).toFixed(3) : '';
+    f.style.scale = k ? k.toFixed(3) : '';
+    f.style.translate = at;
+    f.style.setProperty('--k', (k || 1).toFixed(3));
   }
 }
 

@@ -41,13 +41,14 @@ body[data-m="row"] .people>.sl{height:auto}
 .gbody.is-one{grid-template-columns:minmax(0,1fr)}
 .gbody>.sl{width:auto}
 .gs[hidden]{display:none}
-body[data-m="tab"] .gbody.is-all{grid-auto-rows:208px}
+body[data-m="tab"] .gbody.is-all{grid-auto-rows:clamp(208px,calc((100vh - 480px)/2),340px);grid-auto-rows:clamp(208px,calc((100svh - 480px)/2),340px)}
 body.is-side .gbody.is-all{grid-auto-rows:minmax(160px,1fr)}
 /* багато ігор поруч з картками: сцена лишається на екран заввишки, плитки гортаються в самому блоці ігор, а картки людей
    не тягнуться на висоту списку */
 body.is-side .gbody.is-all{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent;padding-bottom:var(--e);margin-bottom:calc(-1 * var(--e))}
 body[data-m="tab"] .gbody.is-one{grid-auto-rows:var(--GB,680px)}   /* телефон боком: гра на екран заввишки (layout.ts GB) */
-body[data-m="phone"] .gbody.is-all{grid-auto-rows:128px}
+/* телефон: сітка 2×2, чотири гри на одному екрані 390×844 (шапка 64, плита ніка 92, смуга коду 157, проміжки) */
+body[data-m="phone"] .gbody.is-all{grid-auto-rows:clamp(200px,calc((100vh - 350px)/2),280px);grid-auto-rows:clamp(200px,calc((100svh - 350px)/2),280px)}
 body[data-m="phone"] .gbody.is-one{grid-auto-rows:auto}
 body[data-m="phone"] .stage{padding-bottom:calc(40px + env(safe-area-inset-bottom));padding-inline:max(var(--pad),env(safe-area-inset-left))}
 
@@ -156,7 +157,7 @@ button.ps-g{cursor:pointer}
 .gs .sl-f{display:flex;flex-direction:column;padding:var(--in);container-type:inline-size;box-shadow:inset 0 1px 0 rgb(255 255 255/.18),inset 0 -1px 0 rgb(0 0 0/.22);color:var(--t1)}
 .gs-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex:none;min-height:59px}
 .gs-h>div{min-width:0}
-.gs-n{display:block;font:600 clamp(22px,calc((100cqi - 70px)/5.6),34px)/1.04 var(--fd);letter-spacing:-.04em;white-space:nowrap}
+.gs-n{display:block;font:600 clamp(26px,min(calc((100cqi - 130px)/5.6),max(34px,5cqi)),56px)/1.04 var(--fd);letter-spacing:-.04em;white-space:nowrap}
 .hmeta{display:flex;align-items:center;gap:14px;margin-top:14px;font:500 15px/1 var(--fb);color:color-mix(in oklab,var(--t1) 72%,var(--f));white-space:nowrap}
 .hmeta span{display:inline-flex;align-items:center;gap:6px}
 .hfan{position:relative;flex:1;min-height:0;pointer-events:none}   /* обкладинка лише картинка; збільшена scale, вона накривала «Правила» */
@@ -295,22 +296,28 @@ button.ps-g{cursor:pointer}
 body[data-m="phone"] .well-wh{padding-bottom:10px}
 body[data-m="phone"] .whp,body[data-m="phone"] .whp-a{gap:7px}
 
-/* місце під майбутню гру серед плиток: обрис плитки, усе вдавлене; знак у гнізді обкладинки */
-/* плитка гри серед усіх: назва й місця ліворуч, обкладинка праворуч; уся плитка це кнопка, що відкриває гру */
+/* плитка гри серед усіх: назва й цифри вгорі ліворуч, обкладинка на всю плиту, зрізана правим і нижнім краєм (місце й масштаб рахує
+   main.ts fitFans); уся плитка це кнопка, що відкриває гру */
 .gs-open{display:none}
 .gs.is-tile .gs-open{--edge:calc(var(--e) - 1px);--face:.sl-f;display:block;position:absolute;inset:0;z-index:3;border-radius:var(--r);cursor:pointer}
 .gs.is-tile .gs-open:focus-visible{outline:3px solid var(--t1);outline-offset:-6px}
-.gs.is-tile .sl-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%);grid-template-rows:minmax(0,1fr) auto;column-gap:12px;padding:20px}
-.gs.is-tile .gs-h{grid-area:1/1;min-height:0}
-.gs.is-tile .gs-n{font-size:clamp(20px,5.4cqi,28px)}
-/* від чотирьох ігор плитки низькі: назва в рядок, переноситься лише коли не влазить, інакше «Скоро» й місця налазили на хвилини */
-.gbody.is-many .gs.is-tile .gs-n{white-space:normal}
-.gbody.is-many .gs.is-tile .gs-n br{display:none}
-.gs.is-tile .hmeta{margin-top:10px}
-.gs.is-tile .hfan{grid-area:1/2/3/3;margin:0}
-.gs.is-tile .gs-b{grid-area:2/1;padding-top:0;justify-content:flex-start}
-.gs.is-tile .well,.gs.is-tile .wcta,.gs.is-tile .go,.gs.is-tile .by,.gs.is-tile .hrules,.gs.is-tile .wins,.gs.is-tile .gs-r,.gs.is-tile.is-soon .seats{display:none}
+.gs.is-tile .sl-f{container-type:size;padding:0}
+.gs-h{position:relative;z-index:1}
+.gs.is-tile .gs-h{display:block;min-height:0;padding:clamp(14px,6.4cqi,28px)}
+.gs.is-tile .gs-n{font-size:clamp(19px,min(9.8cqi,14cqb),56px)}
+.gs.is-tile .hmeta{margin-top:clamp(9px,3.6cqi,16px);gap:clamp(9px,3.4cqi,16px);font-size:clamp(13px,3.9cqi,19px)}
+.gs.is-tile .hfan{position:absolute;inset:0;margin:0;rotate:-4deg}
+.gs.is-tile .gs-b{position:absolute;z-index:1;left:clamp(14px,5cqi,24px);bottom:clamp(14px,5cqi,24px);margin:0;padding:0}
+.gs.is-tile .seats>i,.gs.is-tile .well,.gs.is-tile .wcta,.gs.is-tile .go,.gs.is-tile .by,.gs.is-tile .hrules,.gs.is-tile .wins,.gs.is-tile .gs-r,.gs.is-tile.is-soon .seats{display:none}
 .gs.is-tile .tag{height:40px;padding:1px 16px 0;border-radius:var(--r4);font-size:15px}
+/* миша над плиткою: обкладинка випрямляється й підіймається на 10 px, бічні картки розходяться */
+.hfan{transition:rotate 240ms var(--ease-out),transform 240ms var(--ease-out)}
+.hfan svg{transition:translate 240ms var(--ease-out)}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .gs-open:hover~.hfan{rotate:0deg;transform:translateY(calc(-10px/var(--k,1)))}
+  .gs-open:hover~.hfan svg:nth-child(1){translate:calc(-14px/var(--k,1)) 0}
+  .gs-open:hover~.hfan svg:nth-child(2){translate:calc(14px/var(--k,1)) 0}
+}
 /* перетягування блоків (blocks.ts): значок модифікатора внизу, пігулка з назвою їде за курсором, ціль стає вдавленим місцем */
 .kbd-b{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:60;min-width:48px;height:48px;padding:0 14px 2px;border-radius:var(--r4);background:var(--s3);box-shadow:var(--up),var(--sh-pop);display:grid;place-items:center;font:600 20px/1 var(--fb);color:var(--t1);pointer-events:none}
 .drag-p{position:fixed;left:0;top:0;z-index:61;margin:16px 0 0 14px;height:34px;padding:0 13px 2px;border-radius:11px;background:var(--s3);box-shadow:var(--up),var(--sh-pop);font:600 14px/32px var(--fb);color:var(--t1);white-space:nowrap;pointer-events:none}
@@ -376,8 +383,6 @@ body[data-m="phone"] .hkey{border-radius:12px}
 body[data-m="phone"] .hkey b{font-size:22px}
 body[data-m="phone"] .racts{gap:8px}
 body[data-m="phone"] .copy,body[data-m="phone"] .leave,body[data-m="phone"] .slot-url{height:48px;border-radius:14px}
-body[data-m="phone"] .gs.is-tile .sl-f{padding:14px 16px}
-body[data-m="phone"] .gs.is-tile .gs-n{font-size:20px}
 body[data-m="phone"] .gs.is-tile .seats{display:none}
 body[data-m="phone"] .gs.is-tile .tag{height:32px;font-size:13px;padding:1px 12px 0;border-radius:10px}
 body[data-m="phone"] .nick{margin:0 9px 9px;padding:2px 12px 0;font-size:16px}
@@ -393,9 +398,8 @@ body[data-m="phone"] .ps-n{font-size:clamp(18px,34cqi,30px)}
 body[data-m="phone"] .ps-w{gap:4px;padding:0 7px 8px}
 body[data-m="phone"] .gs:not(.is-tile){height:auto}
 body[data-m="phone"] .gs:not(.is-tile) .sl-f{position:relative;inset:auto;margin-bottom:var(--e)}
-body[data-m="phone"] .gs-n{font-size:26px;white-space:normal}
-body[data-m="phone"] .gs-n br{display:none}
-body[data-m="phone"] .hmeta{margin-top:10px;font-size:13px;gap:10px}
+body[data-m="phone"] .gs:not(.is-tile) .gs-n{font-size:26px}
+body[data-m="phone"] .gs:not(.is-tile) .hmeta{margin-top:10px;font-size:13px;gap:10px}
 body[data-m="phone"] .gs-h{min-height:51px}
 body[data-m="phone"] .well{flex:none;margin-top:16px;padding:10px 10px 0;gap:10px}
 body[data-m="phone"] .well-dc,body[data-m="phone"] .well-mk{padding-bottom:10px}
@@ -534,12 +538,12 @@ body[data-m="phone"] .champ .i-cup{--s:17px}
 /* телефон боком (layout.ts land): плита гри на екран заввишки; віконце дошки стискається, рядок місць і «Грати» лишаються */
 .gs .well{flex-shrink:1}
 body.is-land{--r:24px}
-body.is-land .gs .sl-f{padding:16px 18px}
+body.is-land .gs:not(.is-tile) .sl-f{padding:16px 18px}
 body.is-land .gs-h{min-height:53px}
 body.is-land .hmeta{margin-top:8px}
 body.is-land .well{margin-top:12px}
-body.is-land .gs-n{font-size:26px;white-space:normal}
-body.is-land .gs-n br{display:none}
+body.is-land .gs:not(.is-tile) .gs-n{font-size:26px;white-space:normal}
+body.is-land .gs:not(.is-tile) .gs-n br{display:none}
 
 /* фокус на світлих плитах людей (аудит 10.2): світле кільце на жовтій чи рожевій плиті давало 1.4:1, темне чорнилом дає 11:1 */
 .ps .shuf:focus-visible,.ps .ps-g:focus-visible{outline-color:var(--ink)}
