@@ -2,7 +2,7 @@
 // (змовник далі ходить зі сторінки), глядач посеред раунду, «Пропустити» навздогін за ходом гравця (застарілий, а не пропуск
 // наступного), той, за кого голосували, іде посеред голосування (голос знято, сторінка дає обрати знову), хтось без мережі
 // голосує зі сторінки після повернення, змовник іде; повний стіл 8 і дев’ятий. Слово змовник і глядач не отримують жодним кадром.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { State } from '../../src/games/detective/types.ts';
 import { S } from '../../src/shared/strings/index.ts';
 import { closeContexts, setOffline } from './support.ts';
@@ -171,6 +171,96 @@ test('Змовник: 8 за столом, 9-й у лобі дивиться, п
     noLeaks([host, ninth]);
     await clean([host, ninth]);
     for (const b of bots) b.close();
+  } finally {
+    await w.close();
+  }
+});
+
+/** Кроки сцени (data-beat), які сторінка справді показала. */
+const beats = (page: Page) => page.evaluate(() => (window as unknown as { beats: string[] }).beats.splice(0));
+
+test('Змовник: розкриття й вирок по черзі, рука стоїть, картка наперед, телефон не гортається, останній вирок перед підсумками', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const w = await world();
+  try {
+    const [ivan, olia, marko] = await Promise.all([person(browser, w, 'Іван'), person(browser, w, 'Олександрина', true), person(browser, w, 'Марко')]);
+    const ps = [ivan, olia, marko];
+    await marko.page.emulateMedia({ reducedMotion: 'reduce' });
+    const id = await makeRoom(w, ivan, 'detective');
+    for (const p of ps) { await enter(w, p, id); await remote(w, p, id); }
+    const b = await bot(w, 'Всеволод', id);
+    const st = () => truth<State>(w, id);
+    const by = (pid: string) => (pid === b.id ? b : ps.find((p) => p.id === pid)!.remote!);
+    const turn = () => st().r!.queue[st().r!.qi];
+    const word = async (t: string) => { const ap = st().r!.ap; await by(ap).must({ type: 'chooseWord', card: st().hands[ap][0], word: t }); };
+    const playOne = async () => { const p = turn(); await by(p).must({ type: 'playCard', card: st().hands[p][0], turn: st().turn }); };
+    const accuse = async () => {
+      await by(st().r!.ap).must({ type: 'toVote' });
+      const { voters, conspirator: x } = st().r!;
+      for (const v of voters) await by(v).must({ type: 'vote', target: v === x ? voters.find((q) => q !== x)! : x!, turn: st().turn });
+    };
+    await ivan.remote!.must({ type: 'length', value: 'short' });
+    await ivan.remote!.must({ type: 'start' });
+    await synced(w, id, ps);
+    for (const p of ps) await p.page.evaluate(() => {
+      const seen: string[] = ((window as unknown as { beats: string[] }).beats = []);
+      new MutationObserver(() => { const x = document.querySelector<HTMLElement>('main.dc-play')?.dataset.beat; if (x && seen.at(-1) !== x) seen.push(x); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-beat'] });
+    });
+
+    // ---------- телефон: картка обрана, поки ходять інші; у свій хід нічого не гортається, картки ведучого на екрані ----------
+    await word('маяк');
+    if (turn() === olia.id) await playOne();
+    await synced(w, id, ps);
+    const hand = () => olia.page.locator('.dc-hand__pick').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.card!));
+    const pick = olia.page.locator('.dc-hand__pick').nth(2), was = await hand();
+    await pick.click();
+    await expect(pick).toHaveAttribute('aria-pressed', 'true');
+    await expect(olia.page.getByRole('button', { name: S.dcPlay })).toHaveCount(0);
+    while (turn() !== olia.id) await playOne();
+    await expect(olia.page.getByRole('button', { name: S.dcPlay })).toBeEnabled();
+    expect(await olia.page.evaluate(() => scrollY), 'сторінка не погорталась сама').toBe(0);
+    for (const c of await olia.page.locator('.dc-plate__cards .dc-card').all()) await expect(c).toBeInViewport({ ratio: 1 });
+    await olia.page.getByRole('button', { name: S.dcPlay }).click();
+    await expect.poll(async () => (await hand())[2]).not.toBe(was[2]);
+    expect((await hand()).toSpliced(2, 1), 'решта руки стоїть, нова картка на місці зіграної').toEqual(was.toSpliced(2, 1));
+
+    // ---------- розкриття: слово останнім; без руху одразу кінець ----------
+    while (st().phase === 'play') await playOne();
+    await expect.poll(() => ivan.page.locator('main.dc-play').getAttribute('data-beat')).toBeNull();
+    for (const p of ps) { await expect(p.page.locator('.dc-word')).toBeVisible(); await expect(p.page.locator('.dc-dos .dc-card.is-back')).toHaveCount(0); await expect(p.page.locator('main.dc-play')).not.toHaveAttribute('data-beat'); }
+    expect((await beats(ivan.page)).at(-1)).toBe('t2');
+    expect(await beats(marko.page), 'без руху сцени немає').toEqual([]);
+
+    // ---------- вирок: голоси, змовник, плакат, штамп ----------
+    await accuse();
+    for (const p of ps) await expect(p.page.locator('.dc-v .dc-stamp')).toBeVisible();
+    await expect(ivan.page.locator('main.dc-play')).not.toHaveAttribute('data-beat');
+    // завантажена машина може злити два кроки в один кадр: перевіряємо початок, порядок і штамп у кінці
+    const seen = await beats(ivan.page);
+    expect(seen).toEqual([...seen].sort());
+    expect([seen[0], seen.at(-1)]).toEqual(['v0', 'v3']);
+    expect(await beats(marko.page)).toEqual([]);
+
+    // ---------- вкладку сховали посеред розкриття: стіл одразу в кінцевому вигляді ----------
+    await word('пором');
+    while (st().r!.qi < st().r!.queue.length - 1) await playOne();
+    await playOne();
+    await expect.poll(() => olia.page.locator('main.dc-play').getAttribute('data-beat')).toMatch(/^t/);
+    await hide(olia.page, true);
+    await expect(olia.page.locator('main.dc-play')).not.toHaveAttribute('data-beat', { timeout: 300 });   // сама сцена йде довше секунди
+    await expect(olia.page.locator('.dc-word')).toBeVisible();
+    await hide(olia.page, false);
+    await accuse();
+
+    // ---------- останній раунд: спершу вирок, далі підсумки ----------
+    while (st().phase !== 'over') { await word('ліхтар'); while (st().phase === 'play') await playOne(); await accuse(); }
+    await expect(marko.page.locator('dialog.res')).toBeVisible();
+    await expect(ivan.page.locator('main.dc-play[data-phase="over"] .dc-v .dc-stamp')).toBeVisible();
+    await expect(ivan.page.locator('dialog.res')).toHaveCount(0);
+    for (const p of ps) await expect(p.page.locator('dialog.res')).toBeVisible();
+    noLeaks(ps);
+    await clean(ps);
+    b.close();
   } finally {
     await w.close();
   }
