@@ -475,11 +475,11 @@ function paintSeats() {
     const k = Math.max(GAMES[id].min, ppl.length), shown = Math.max(0, Math.min(k, soon ? Math.min(maxSeats, fitN) : maxSeats)), rest = !soon && ppl.length > shown ? 1 : 0;
     const lim = shown - rest;
     let h = '';
-    // плитка поза кімнатою без фішок: скільки гравців, уже в рядку цифр, а внизу обкладинка
-    if (st.game || inRoom()) for (let i = 0; i < lim; i++) h += i < ppl.length ? chip(ppl[i].avatar, size, { label: ppl[i].me ? me.name || S.you : ppl[i].name, key: ppl[i].key }) : '<i></i>';
-    if (rest) h += `<em class="num">+${ppl.length - lim}</em>`;
+    // плитка без фішок: хто за столом, видно на плитах людей поруч, скільки треба, у рядку цифр, а внизу обкладинка
+    if (st.game) for (let i = 0; i < lim; i++) h += i < ppl.length ? chip(ppl[i].avatar, size, { label: ppl[i].me ? me.name || S.you : ppl[i].name, key: ppl[i].key }) : '<i></i>';
+    if (st.game && rest) h += `<em class="num">+${ppl.length - lim}</em>`;
     // за столом місць менше, ніж людей: решта дивиться (у кімнаті гра сама розсаджує перших max)
-    const watch = GAMES[id].spectators && inRoom() ? ppl.length - GAMES[id].max : 0;
+    const watch = GAMES[id].spectators && inRoom() && st.game ? ppl.length - GAMES[id].max : 0;
     if (watch > 0) h += `<em class="watch num" role="img" aria-label="${S.watching(watch)}"><i class="i i-eye" aria-hidden="true"></i>${watch}</em>`;
     if (box.dataset.sig === h) continue;
     const had = new Set($$('.av', box).map((a) => a.dataset.key));
@@ -736,16 +736,16 @@ function movePeople(was: Snap, fresh: HTMLElement[], gone: HTMLElement[]) {
   if (grow) {
     const cols = getComputedStyle(stage).gridTemplateColumns;
     if (cols !== was.cols) A(stage, [{ gridTemplateColumns: was.cols }, { gridTemplateColumns: cols }], o);
-    for (const el of fresh) A(el, [{ flexGrow: 0, marginInlineStart: pg, opacity: 0 }, { opacity: 1, offset: 0.6 }, { flexGrow: 1, marginInlineStart: '0px', opacity: 1 }], o);
-    for (const el of gone) done(el, A(el, [{ flexGrow: 1, marginInlineStart: '0px', opacity: 1 }, { opacity: 0, offset: 0.6 }, { flexGrow: 0, marginInlineStart: pg, opacity: 0 }], { ...o, fill: 'forwards' }));
+    for (const el of fresh) A(el, [{ flexGrow: 0, marginInlineStart: pg }, { flexGrow: 1, marginInlineStart: '0px' }], o);
+    for (const el of gone) done(el, A(el, [{ flexGrow: 1, marginInlineStart: '0px' }, { flexGrow: 0, marginInlineStart: pg }], { ...o, fill: 'forwards' }));
     if (!L.side) flip(was.blocks);
     settle(MOVE + 40);
     return;
   }
   flip(was.blocks);
   flip(was.cards);
-  for (const el of fresh) A(el, [{ transform: 'translateY(-24px)', opacity: 0 }, { transform: 'none', opacity: 1 }], o);
-  for (const el of gone) done(el, A(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-24px)', opacity: 0 }], { duration: 200, easing: EIN, fill: 'forwards' }));
+  for (const el of fresh) A(el, [{ transform: 'scale(0)' }, { transform: 'none' }], o);
+  for (const el of gone) done(el, A(el, [{ transform: 'none' }, { transform: 'scale(0)' }], { duration: 200, easing: EIN, fill: 'forwards' }));
 }
 /** Елементи доїжджають зі старих місць на нові (лише transform). */
 function flip(was: Map<HTMLElement, DOMRect>, ms = MOVE) {

@@ -633,20 +633,22 @@ body[data-m="phone"] .gall svg{width:20px;height:20px}
 #people .ps.is-flat .ps-k{--s:clamp(12px,min(16cqi,var(--H)*.1),26px);top:calc(var(--ht,16px) + var(--nf,16px)*1.3*var(--nl,1) + clamp(2px,min(4cqi,var(--H)*.02),10px))}
 /* сам: мій знак це плакат, зрізаний краєм плити, і справжнє поле ніка на чорнилі (main.ts fitField рахує кегль --nf).
    Рядами (телефон, вузький планшет) знак ліворуч, поле праворуч від нього; усе від висоти плити --H */
-#people.is-solo .ps.is-flat .sl-f{padding:0;--fh:max(54px,calc(var(--H)*.42))}
-#people.is-solo .ps.is-flat .ps-g{--gw:calc(var(--H)*1.2);position:absolute;left:calc(var(--H)*.09);top:calc(var(--H)*.07);display:block}
-#people.is-solo .ps-g svg{position:absolute;inset:0;width:100%;height:100%;max-width:none}
-#people.is-solo .ps.is-flat .nick{left:calc(var(--H)*1.4);right:clamp(14px,calc(var(--H)*.14),24px);top:calc((100% - var(--fh))/2);height:var(--fh);padding:2px clamp(16px,calc(var(--H)*.13),28px) 0;
+#people.is-solo .ps.is-flat:not(.is-gone) .sl-f{padding:0;--fh:max(54px,calc(var(--H)*.42))}
+#people.is-solo .ps.is-flat:not(.is-gone) .ps-g{--gw:calc(var(--H)*1.2);position:absolute;left:calc(var(--H)*.09);top:calc(var(--H)*.07);display:block}
+#people.is-solo .ps:not(.is-gone) .ps-g svg{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+#people.is-solo .ps.is-flat:not(.is-gone) .nick{left:calc(var(--H)*1.4);right:clamp(14px,calc(var(--H)*.14),24px);top:calc((100% - var(--fh))/2);height:var(--fh);padding:2px clamp(16px,calc(var(--H)*.13),28px) 0;
   border-radius:var(--r3);background:var(--ink);color:var(--t1);caret-color:var(--acc);text-align:left;text-overflow:clip;font:600 max(16px,var(--nf,17px))/1 var(--fd);letter-spacing:-.03em;box-shadow:var(--lo)}
-@media (max-width:340px){#people.is-solo .ps.is-flat .ps-g{--gw:calc(var(--H)*1.08)}#people.is-solo .ps.is-flat .nick{left:calc(var(--H)*1.26);right:10px;padding-inline:10px}}
-#people.is-solo .ps.is-flat.has-w .nick{right:calc(var(--H)*.42 + 34px)}
-#people.is-solo .ps.is-flat .nick::placeholder{color:#a9a8b4;font-weight:600}
-#people.is-solo .ps.is-flat .nick-l,#people.is-solo .bricks{display:none}
-#people.is-solo .ps.is-flat .ps-w{position:absolute;right:0;top:0;bottom:0;width:calc(var(--H)*.42 + 34px);justify-content:center;padding:0}
-#people.is-solo .ps.is-flat .ps-k{--s:18px;left:10px;top:7px;translate:none}
+@media (max-width:340px){#people.is-solo .ps.is-flat:not(.is-gone) .ps-g{--gw:calc(var(--H)*1.08)}#people.is-solo .ps.is-flat:not(.is-gone) .nick{left:calc(var(--H)*1.26);right:10px;padding-inline:10px}}
+#people.is-solo .ps.is-flat:not(.is-gone).has-w .nick{right:calc(var(--H)*.42 + 34px)}
+#people.is-solo .ps.is-flat:not(.is-gone) .nick::placeholder{color:#a9a8b4;font-weight:600}
+#people.is-solo .ps.is-flat:not(.is-gone) .nick-l,#people.is-solo .ps:not(.is-gone) .bricks{display:none}
+#people.is-solo .ps.is-flat:not(.is-gone) .ps-w{position:absolute;right:0;top:0;bottom:0;width:calc(var(--H)*.42 + 34px);justify-content:center;padding:0}
+#people.is-solo .ps.is-flat:not(.is-gone) .ps-k{--s:18px;left:12px;top:6px;translate:none}
+/* з короною знак нижчий: чорна корона не лягає на чорний знак */
+#people.is-solo:not(.is-poster) .ps:not(.is-gone):has(.ps-k:not([hidden])) .ps-g{top:calc(6px + 18px + var(--H)*.02)}
 /* поруч з іграми: знак 520 px у плиті 560×647 заходить під поле внизу, праворуч його зрізає край */
-#people.is-poster .ps.is-flat .ps-g{--gw:min(107cqw,calc(var(--H) - 127px));left:max(44px,calc((100% - var(--gw))/2));top:64px}
-#people.is-poster .ps.is-flat .nick,#people.is-poster .ps.is-flat.has-w .nick{--fh:92px;left:20px;right:20px;top:auto;bottom:20px;height:92px;padding:2px 28px 0;border-radius:var(--r2)}
-#people.is-poster .ps.is-flat .ps-w{left:auto;right:24px;top:18px;bottom:auto;width:auto}
-#people.is-poster .ps-n{font-size:52px}
-#people.is-poster .ps.is-flat .ps-k{--s:34px;left:24px;top:18px}
+#people.is-poster .ps.is-flat:not(.is-gone) .ps-g{--gw:min(107cqw,calc(var(--H) - 127px));left:max(44px,calc((100% - var(--gw))/2));top:64px}
+#people.is-poster .ps.is-flat:not(.is-gone) .nick,#people.is-poster .ps.is-flat:not(.is-gone).has-w .nick{--fh:92px;left:20px;right:20px;top:auto;bottom:20px;height:92px;padding:2px 28px 0;border-radius:var(--r2)}
+#people.is-poster .ps.is-flat:not(.is-gone) .ps-w{left:auto;right:24px;top:18px;bottom:auto;width:auto}
+#people.is-poster .ps:not(.is-gone) .ps-n{font-size:52px}
+#people.is-poster .ps.is-flat:not(.is-gone) .ps-k{--s:34px;left:24px;top:18px}
