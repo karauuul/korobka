@@ -29,7 +29,7 @@
 .wh-id .av{--size:var(--av-s)}
 .wh-nick{min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.3;font-size:clamp(9.5px,calc((100cqi - var(--room,130px)) / var(--nem)),var(--nk))}
 .wh-asks{flex:none;opacity:.72;margin-right:calc(.3em - var(--ig,10px))}
-.wh-n{flex:none;margin-left:auto;font:600 13px/1 var(--font-body);opacity:.72;padding-left:4px}
+.wh-n{flex:none;margin-left:auto;font:600 13px/1 var(--font-body);opacity:.82;padding-left:4px}
 .wh-place{flex:none;margin-left:auto;font:600 24px/1 var(--font-display)}
 /* слово: рядки задає poster.ts, кегль найбільший, що вміщає найширший рядок і всі рядки в рамку під шапкою */
 .wh-word{position:absolute;left:var(--p);bottom:var(--bot);width:max-content;font-family:var(--font-display);font-weight:600;line-height:1.04;letter-spacing:-.02em;white-space:nowrap;hyphens:none;
