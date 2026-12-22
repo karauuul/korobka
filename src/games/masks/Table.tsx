@@ -16,7 +16,7 @@ import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { homeMs, useDuel } from './duel.ts';
 import { Av, Badged, Card, clockOf, Dial, name, Pot, Purse, Timer, type Who } from './parts.tsx';
-import { duelSlots, fanSlots, plan, type Plan, type Slot } from './plan.ts';
+import { duelSlots, duelTag, fanSlots, plan, type Plan, type Slot } from './plan.ts';
 import { sfx } from './sfx.ts';
 import { actor } from './signal.ts';
 import { MaskSvg } from './svg.tsx';
@@ -80,10 +80,9 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
 
   const revN = v.reveal ? lastOf(v, 'reveal') : 0, shown = v.reveal?.shown ?? [], k = shown.length;
   const duel = useDuel(revN, k, news(revN));
-  const h = useHeld(v, duel.held, sock);
+  const h = useHeld(v, duel.held, sock), last = h.phase === 'over' && !duel.out;   // last: остання мить, усі маски лицем, далі підсумки
   useCueHold(duel.held);
-  // кінець наживо стежить стіл, що живе всю партію: підсумки монтуються вже з over і переходу не побачили б
-  const ending = useEnding(h.phase === 'over');
+  const ending = useEnding(last);   // стежить стіл, що живе всю партію: підсумки монтуються вже з over і переходу не побачили б
 
   const stage = useRef<HTMLDivElement>(null), dial = useRef<HTMLDivElement>(null), pot = useRef<HTMLSpanElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -150,7 +149,9 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
         const wait = Math.max(0, homeAt.current - performance.now()), out: Coin[] = [];
         for (const m of e.moves) for (let i = 0, c = Math.min(m.n, 4); i < c; i++) out.push({ id: ++ids.current, from: m.from, to: m.to, n: i < c - 1 ? 1 : m.n - c + 1, gone: false });
         setCoins((xs) => [...xs, ...out]);
-        for (const o of out) later(wait + 80 * lane++, () => toss(o), coinT.current);
+        // зі стосу беруть, коли внесок уже ліг у нього
+        const paid = out.some((o) => o.to === 'pot') ? 440 : 0;
+        for (const o of out) later(wait + (o.from === 'pot' ? paid : 0) + 80 * lane++, () => toss(o), coinT.current);
       }
     }
   }, [v.log]);
@@ -166,7 +167,7 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
     void throwAt(el, a.getBoundingClientRect(), at, { ms: 440, lift: 56, spin: 180 }).then(() => { end(); hop(b.closest('.mk-purse, .mk-pot'), 4); });
   }
   /** Гаманець на екрані: дукати, що ще летять, у нього не впали, а ті, що не вилетіли, лежать у того, хто платить. */
-  const coinsOf = (p: Move['from'], n: number) => coins.reduce((s, x) => s - (x.to === p ? x.n : 0) + (x.from === p && !x.gone ? x.n : 0), n);
+  const coinsOf = (p: Move['from'], n: number) => Math.max(0, coins.reduce((s, x) => s - (x.to === p ? x.n : 0) + (x.from === p && !x.gone ? x.n : 0), n));
 
   // Полонез Метелика: маска кожного гравця переїжджає до наступного за столом, і те, що про неї знали, їде з нею. Після відкриття він
   // починається, коли картки дуелі вже полежали на місцях; новий хід до того показує його підсумок одразу
@@ -239,7 +240,7 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
   const faceOf = (x0: Spot): Mask | null => {
     const x = revN ? bare(x0) : x0, o = orderOf(x);
     if (o >= 0) return o < duel.step ? shown.find((r) => r.spot === x)!.mask : null;
-    return (hide ? null : h.faces?.[x0]) ?? flash[x0] ?? null;
+    return (hide || h.phase === 'over' && !last ? null : h.faces?.[x0]) ?? flash[x0] ?? null;
   };
   const hadFace = useRef(false), myFace = !!faceOf(me);
   useEffect(() => { hadFace.current = myFace; }, [myFace]);
@@ -260,7 +261,7 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
   const at = (p: Pos): CSSProperties => ({ left: p.x, top: p.y });
 
   return (
-    <main className="mk" data-phase={h.phase}>
+    <main className="mk" data-phase={h.phase} data-end={!over ? undefined : !last ? 'duel' : ending ? 'last' : undefined}>
       <h1 className="sr-only" tabIndex={-1}>{GAMES.masks.title}</h1>
       <p className="sr-only" role="status">{sayOf(h, me, who, verdict)}</p>
       <div className={`mk-stage${P?.rows ? ' is-rows' : ''}${P?.tight ? ' is-tight' : ''}${choosing ? ' is-choosing' : ''}${cover ? ' is-cover' : ''}`} ref={stage} data-n={n} style={vars as CSSProperties | undefined}>
@@ -301,7 +302,7 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
               </div>
             );
           })}
-          <Claimed m={claimed} P={P} me={me} who={who} news={news(claimed?.n ?? 0)} answers={h.phase === 'claim' ? h.claim?.answers : undefined} seatOf={(id) => P.seats[spots.indexOf(id)]} owner={v.reveal ? v.reveal.owner : undefined} from={() => {
+          <Claimed m={claimed} P={P} k={k} me={me} who={who} news={news(claimed?.n ?? 0)} answers={h.phase === 'claim' ? h.claim?.answers : undefined} seatOf={(id) => P.seats[spots.indexOf(id)]} owner={v.reveal ? v.reveal.owner : undefined} from={() => {
             const r = claimed?.by === me ? picked.current : null;
             picked.current = null;
             return r ?? (claimed?.by ? cardEl(claimed.by)?.getBoundingClientRect() ?? null : null);
@@ -310,8 +311,8 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
           {fanFor && <Fan masks={v.masks} slots={fanSlots(P, v.masks.length)} pick={pickMask} />}
         </>}
       </div>
-      <Dock c={{ ...c, v: h, act }} live={v} quiet={duel.held} mode={mode} setMode={setMode} target={target} setTarget={setTarget} />
-      {over && results(ending)}
+      <Dock c={{ ...c, v: h, act }} live={v} quiet={duel.held} last={last} mode={mode} setMode={setMode} target={target} setTarget={setTarget} />
+      {last && results(ending)}
     </main>
   );
 }
@@ -372,7 +373,7 @@ function Did({ e, x }: { e: Extract<LogEntry, { kind: 'power' }>; x: Spot }) {
 type Big = { n: number; mask: Mask; use?: Mask; by: UserId | null; at: 'mid' | 'tag' | 'fall' };
 /** Велика картка поверх годинника. Прилітає від місця того, хто оголосив (моя з віяла), пів оберту з сорочки, для правди й блефу однаково.
  *  «Це я!» врізається фішкою в бік і нахиляє її. Зникає останньою дією: до власника, до того, хто оголосив, або за край столу. */
-function Claimed({ m, P, me, who, news, answers, seatOf, owner, from, chipOf, timer }: { m: Big | null; P: Plan; me: UserId; who: Who; news: boolean; answers?: Record<UserId, boolean>; seatOf: (id: UserId) => Pos | undefined; owner?: UserId | null;
+function Claimed({ m, P, k, me, who, news, answers, seatOf, owner, from, chipOf, timer }: { m: Big | null; P: Plan; k: number; me: UserId; who: Who; news: boolean; answers?: Record<UserId, boolean>; seatOf: (id: UserId) => Pos | undefined; owner?: UserId | null;
   from: () => DOMRect | null; chipOf: (id: UserId) => DOMRect | null; timer: ReactNode }) {
   const [, tick] = useState(0), last = useRef<Big | null>(null), t = useRef<ReturnType<typeof setTimeout>>(undefined);
   if (m) last.current = m;
@@ -387,10 +388,10 @@ function Claimed({ m, P, me, who, news, answers, seatOf, owner, from, chipOf, ti
   const caught = owner !== undefined, heir = caught ? owner : b.by, seat = heir ? seatOf(heir) : undefined, fall = b.at === 'fall' || (gone && !seat);
   // до справжнього власника лягає на його картку, без заперечень ховається в його фішку: стіл не каже, що то правда
   const x = seat ? seat.x + P.sw / 2 - P.dial.x : 0, y = seat ? seat.y + (caught ? P.cw * 2 / 3 : P.sh - P.lh / 2) - P.dial.y : 0;
-  const top = duelSlots(P, 2)[0], tag = Math.min(56, P.big * 0.36);
+  const tag = duelTag(P, k);
   const pose = fall ? { transform: `translate(0,${P.mid.y + P.mid.h - P.dial.y}px) rotate(14deg) scale(.4)`, opacity: 0 }
     : gone ? { transform: `translate(${x}px,${y}px) scale(${caught ? P.cw / P.big : 0.14})`, opacity: caught ? 1 : 0 }
-    : b.at === 'tag' ? { transform: `translate(0,${top.y - top.w * 2 / 3 - P.dial.y - 2}px) scale(${tag / P.big})` } : undefined;
+    : b.at === 'tag' ? { transform: `translate(0,${tag.y - P.dial.y}px) scale(${tag.w / P.big})` } : undefined;
   return <BigCard key={b.n} b={b} P={P} me={me} who={who} news={news} answers={b.at === 'mid' && !gone ? answers : undefined} pose={pose} state={fall ? 'fall' : gone ? 'home' : b.at} from={from} chipOf={chipOf} timer={timer} />;
 }
 
@@ -446,8 +447,8 @@ function Fan({ masks, slots, pick }: { masks: Mask[]; slots: Slot[]; pick: (m: M
 
 /* ---------- рядок ходу ---------- */
 
-/** Хто зараз і що робить, мої дії, час балу. Висота стала: стіл ніколи не міняє розміру. quiet: дуель до вироку, без дій. */
-function Dock({ c, live, quiet, mode, setMode, target, setTarget }: { c: Ctx; live: View; quiet: boolean; mode: Mode; setMode: (m: Mode) => void; target: Spot | null; setTarget: (x: Spot | null) => void }) {
+/** Хто зараз і що робить, мої дії, час балу. Висота стала: стіл ніколи не міняє розміру. quiet: дуель до вироку, без дій; last: остання мить партії. */
+function Dock({ c, live, quiet, last, mode, setMode, target, setTarget }: { c: Ctx; live: View; quiet: boolean; last: boolean; mode: Mode; setMode: (m: Mode) => void; target: Spot | null; setTarget: (x: Spot | null) => void }) {
   const { v, me, act, who, err, phone, skew } = c;
   const turn = live.turn;
   type On = { currentTarget: HTMLElement };
@@ -455,9 +456,9 @@ function Dock({ c, live, quiet, mode, setMode, target, setTarget }: { c: Ctx; li
   const btn = (kind: 'primary' | 'secondary', text: string, on: (e: On) => void, icon?: string, off = false) =>
     <button className={`btn btn--${kind}`} type="button" disabled={off} onClick={on}>{icon && <i className={`i i-${icon}`} />}{text}</button>;
   const cancel = <button className="btn btn--secondary btn--icon" type="button" aria-label={S.mkCancel} onClick={() => { setMode(null); setTarget(null); }}><i className="i i-close" /></button>;
-  /** Плакат рядка: фішка чи маска, велике ім’я, дрібніше, що він робить. */
+  /** Плакат рядка: фішка чи маска, велике ім’я, дрібніше, що він робить. key: інший рядок це новий вузол, а не зсув старого. */
   const line = (icon: ReactNode, big: string, note?: ReactNode) => (
-    <span className="mk-hold">{icon}<b className="mk-hold__n" style={{ '--em': posterPx(big, 1000, 400) / 1000 } as CSSProperties}><Nick name={big} /></b>{note && <span className="mk-hold__s">{note}</span>}</span>
+    <span className="mk-hold" key={`${big}${!!note}`}>{icon}<b className="mk-hold__n" style={{ '--em': posterPx(big, 1000, 400) / 1000 } as CSSProperties}><Nick name={big} /></b>{note && <span className="mk-hold__s">{note}</span>}</span>
   );
   const person = (id: UserId | null | undefined, note?: ReactNode) => { const m = who(id); return m && line(<Badged m={m} />, id === me && v.phase === 'turn' ? S.mkMyTurn : m.name, note); };
   const mask = (m: Mask) => <><MaskSvg m={m} />{name(m)}</>;
@@ -490,14 +491,16 @@ function Dock({ c, live, quiet, mode, setMode, target, setTarget }: { c: Ctx; li
   } else if (v.phase === 'power' && v.power) {
     const pw = v.power;
     left = pw.owner !== me ? person(pw.owner, mask(pw.mask)) : pw.need === 'guess' && target ? line(cancel, who(target)?.name ?? '', mask(pw.mask)) : line(<Card face={pw.mask} />, name(pw.mask));
+  } else if (v.phase === 'over' && v.over) {
+    left = last || !v.reveal?.owner ? line(null, S.mkReason[v.over.reason]) : person(v.reveal.owner, mask(v.reveal.claimed));
   }
   const rail = !acts && v.phase !== 'over' && <Rail actor={quiet ? v.claim?.by ?? null : actor(v)} />;
   return (
     <footer className={`mk-dock${acts ? ' has-acts' : ''}`} data-n={v.phase === 'turn' && acts ? 3 : undefined}>
       <p className="mk-err" role="status">{err}</p>
       {left}
-      {(acts || rail) && <div className="mk-acts">{acts || rail}</div>}
-      {!phone && v.phase !== 'over' && <b className="mk-dock__t num" aria-hidden="true">{clockOf(v)}</b>}
+      {(acts || rail) && <div className="mk-acts" key={acts ? v.phase : 'rail'}>{acts || rail}</div>}
+      {!phone && <b className="mk-dock__t num" aria-hidden="true">{clockOf(v)}</b>}
     </footer>
   );
 }

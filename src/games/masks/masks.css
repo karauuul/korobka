@@ -51,7 +51,7 @@
 .mk-hand{transform-box:view-box;transform-origin:100px 100px;transition:transform 480ms var(--ease-pop)}
 .mk-sector{fill:#ffc24a}
 .mk-sector.is-late{fill:var(--acc)}
-.mk-stage.is-cover :is(.mk-dial,.mk-pot){opacity:0}
+.mk-stage.is-cover :is(.mk-dial,.mk-pot,.mk-big){opacity:0}
 .mk-stage.is-cover .mk-dial{scale:.9}
 
 /* скарбничка: стос монет і число */
@@ -148,7 +148,7 @@
 @media (hover:hover){.mk-spot.is-can:hover .mk-spot__card{translate:0 -5px;transition-duration:160ms}.mk-spot.is-can:hover .mk-card__f{outline:3px solid var(--acc)}}
 
 /* оголошена маска посеред столу, поверх годинника */
-.mk-big{position:absolute;width:var(--bw);height:calc(var(--bw)*4/3);margin:calc(var(--bw)*-2/3) 0 0 calc(var(--bw)/-2);z-index:8;pointer-events:none}
+.mk-big{position:absolute;width:var(--bw);height:calc(var(--bw)*4/3);margin:calc(var(--bw)*-2/3) 0 0 calc(var(--bw)/-2);z-index:8;pointer-events:none;transition:opacity 160ms var(--ease-out)}
 .mk-big[data-at="tag"]{z-index:9}
 .mk-big__p{position:absolute;inset:0;transition:transform 340ms var(--ease-in-out),opacity 80ms 240ms linear}
 .mk-big[data-at="fall"] .mk-big__p{transition:transform 300ms var(--ease-in),opacity 80ms 220ms linear}
@@ -175,7 +175,9 @@
 
 /* ================= рядок ходу ================= */
 .mk-dock{--on:var(--bg);--rail-bg:var(--bg);position:relative;flex:none;height:60px;display:flex;align-items:center;gap:20px}
-.mk[data-phase="over"] .mk-dock{visibility:hidden}   /* під підсумками порожній рядок не виглядає з-за картки */
+.mk[data-phase="over"]:not([data-end]) .mk-dock{visibility:hidden}   /* під підсумками рядок не виглядає з-за картки */
+.mk[data-end="last"] .mk-dock{animation:mk-out 200ms linear 1500ms forwards}
+@keyframes mk-out{to{opacity:0;visibility:hidden}}
 .mk-dock .mk-err{position:absolute;left:50%;bottom:calc(100% + 12px);translate:-50% 0;z-index:12;padding:12px 16px;border-radius:12px;background:var(--s3);box-shadow:var(--sh-pop);color:var(--t1);white-space:nowrap}
 .mk-hold{flex:1 1 0;min-width:0;container-type:inline-size;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;row-gap:5px;align-content:center;align-items:center}
 .mk-hold>:is(.av-wrap,.btn,.mk-card){grid-row:1/3}
@@ -202,6 +204,8 @@
 }
 @media (max-width:767px){
   .app:has(.mk){height:100dvh;min-height:0;padding:8px 4px max(8px,env(safe-area-inset-bottom));gap:8px}
+  /* кінець партії стола не стискає (results.css): згорнутий аркуш лягає на порожній рядок ходу, а дуель, що кінчає бал, його не виказує */
+  .app.app--play.is-over:has(.mk){padding-bottom:max(8px,env(safe-area-inset-bottom))}
   .app:has(.mk)>.mbar{padding-inline:8px}
   .mk{gap:8px}
   .mk-stage{--pe:6px;--rr:30px}

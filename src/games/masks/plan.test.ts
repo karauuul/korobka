@@ -1,7 +1,7 @@
 // Стіл Балу масок на кожному вікні: місця, годинник, дуель і віяло не налазять одне на одного й не виходять за борт.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cardH, duelSlots, fanSlots, plan, type Box, type Slot } from './plan.ts';
+import { cardH, duelSlots, duelTag, fanSlots, plan, type Box, type Slot } from './plan.ts';
 
 /** Розмір плити: телефон 360×640 і 390×844, 320×568, планшет стоячи й боком, ноут, 1440×900 (і з чатом), 2000×990. */
 const SIZES: [number, number][] = [[352, 504], [382, 708], [312, 430], [740, 930], [944, 542], [944, 414], [1000, 674], [1360, 674], [1360, 764], [1200, 400]];
@@ -25,7 +25,8 @@ for (const [W, H] of SIZES) for (const n of [6, 7, 8]) for (const em of [3, 9.2]
     const big: Box = { x: p.dial.x - p.big / 2, y: p.dial.y - cardH(p.big) / 2 - 8, w: p.big, h: cardH(p.big) + 24 };
     assert.ok(seats.every((s) => !hit(s, big)), 'оголошена маска налазить на місце');
     for (const k of [2, 3, 5, n]) {
-      const xs = duelSlots(p, k).map(box);
+      const xs = duelSlots(p, k).map(box), tag = box(duelTag(p, k));
+      assert.ok(inside(tag, W, H) && (k < 5 || xs.every((a) => !hit(a, tag))), `дуель на ${k}: ярлик на картці`);
       for (const [i, a] of xs.entries()) {
         assert.ok(a.w >= 36 && inside(a, W, H), `дуель на ${k}: ${a.w}`);
         for (const b of xs.slice(i + 1)) assert.ok(!hit(a, b), `дуель на ${k}: картки налазять`);

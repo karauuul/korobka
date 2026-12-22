@@ -105,7 +105,7 @@ function MkResults({ c, live, next }: { c: Ctx; live: boolean; next: (game: Game
       sub={<>{o.reason === 'midnight' && <i className="i i-clock" />}{S.mkReason[o.reason]}</>} fact={S.mkReason[o.reason]}
       winners={win} rest={rest} of={(p) => ({ pts: <Purse n={o.coins[p] ?? 0} />, art: mask(p) && <span role="img" aria-label={name(mask(p)!)}><Card face={mask(p)!} /></span> })}
       back={{ label: S.mkToRoom, onClick: () => act({ type: 'toSetup' }) }} again={{ label: S.mkAgain, onClick: () => act({ type: 'rematch' }) }} next={next}
-      live={live} rise={live} at={live ? 800 : 0} fly={!live} />
+      live={live} rise={live} at={live ? 1500 : 0} fly={!live} />
   );
 }
 

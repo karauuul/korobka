@@ -51,10 +51,16 @@ export function plan(n: number, W: number, H: number, em = 0): Plan {
 }
 
 export type Slot = { x: number; y: number; w: number };
+const tagW = (p: Plan, k: number) => (k > 4 ? Math.min(56, p.mid.h * 0.1) : Math.min(56, p.big * 0.36));
+/** Ярлик оголошеної маски над дуеллю: центр і ширина. Над рядом карток, не на них. */
+export function duelTag(p: Plan, k: number): Slot {
+  const [s] = duelSlots(p, Math.max(1, k)), w = tagW(p, k);
+  return { x: p.dial.x, y: s.y - cardH(s.w) / 2 - 2 - (k > 4 ? cardH(w) / 2 : 0), w };
+}
 /** Дуель посеред столу: k карток у ряд (понад чотири у два), центр кожної й спільна ширина. */
 export function duelSlots(p: Plan, k: number): Slot[] {
   const area = p.rows ? { x: p.mid.x + 4, w: p.mid.w - 8, y: p.mid.y, h: p.mid.h } : { x: p.mid.x, w: p.mid.w, y: p.mid.y + 16, h: p.mid.h - 32 };
-  const lines = k > 4 ? 2 : 1, per = Math.ceil(k / lines), gap = p.cw * 0.12, TOP = 26, FOOT = 16;   // згори ярлик оголошеної маски, знизу фішка
+  const lines = k > 4 ? 2 : 1, per = Math.ceil(k / lines), gap = p.cw * 0.12, TOP = lines > 1 ? cardH(tagW(p, k)) + 4 : 26, FOOT = 16;   // згори ярлик оголошеної маски, знизу фішка
   const w = Math.min(p.cw * (k < 3 ? 1.65 : 1.3), (area.w - gap * (per - 1)) / per, ((area.h - TOP) / lines - FOOT - 6) / 1.04 * 0.75);
   const pitch = Math.min(area.w / per, w * 1.3), line = Math.min((area.h - TOP) / lines, cardH(w) + FOOT + 26);
   const y0 = area.y + TOP + (area.h - TOP - line * lines) / 2;
