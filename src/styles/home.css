@@ -286,13 +286,14 @@ body[data-m="phone"] .grab{display:block;width:44px;height:5px;border-radius:3px
 @media (hover:hover){.bt:hover{background-color:var(--tile-mine)}}
 .bt[aria-busy]{opacity:.6}
 .gl{flex:none;display:block}
+.pop{position:absolute;z-index:40;width:320px;max-height:calc(100vh - 24px);overflow:auto;padding:14px;border-radius:22px;background:var(--s1);box-shadow:var(--sh-vol),inset 0 0 0 1px var(--line-2);color:var(--t1)}
 body[data-m="phone"] .pop{width:calc(100vw - 24px);max-width:340px}
 .pop h3{display:flex;align-items:center;gap:10px;font:600 17px/1 var(--fd);letter-spacing:-.03em;padding:6px 6px 14px}
 .pop h3 span{margin-left:auto;font:500 13px/1 var(--fb);color:var(--t2)}
 .rr{display:flex;align-items:center;gap:12px;height:54px;padding:0 10px;border-radius:14px;font:600 15px/1 var(--fb);white-space:nowrap}
 .rr.is-me{background:var(--s2)}
-.rr .k{width:16px;flex:none;color:var(--t3);font:600 13px/1 var(--fd)}
-.rr>span:not(.k):not(.av){min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.rr .rk{width:16px;flex:none;color:var(--t3);font:600 13px/1 var(--fd)}
+.rr>span:not(.rk):not(.av){min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
 .rr b{margin-left:auto;font:600 20px/1 var(--fd)}
 .rr small{width:44px;flex:none;text-align:right;font:500 13px/1 var(--fb);color:var(--t3)}
 .ac-in{display:flex;flex-direction:column}

@@ -94,6 +94,7 @@ test('друзі після спільної партії: «+» у профіл
   await champ.click();
   const pop = a.locator('#pop');
   await expect(pop.locator('.rr')).toHaveCount(2);
+  await expect(pop.locator('.rr').nth(1)).toBeInViewport({ ratio: 1 });
   await expect(pop.locator('.rr').nth(0)).toContainText('Богдан');
   await expect(pop.locator('.rr').nth(0)).toContainText('з 3');
   await expect(pop.locator('.rr.is-me')).toContainText('Аня');

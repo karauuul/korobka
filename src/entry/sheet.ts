@@ -67,7 +67,7 @@ function friendsHtml(f: Friends) {
     `<small class="num">${DAY.format(m.at)}</small><b>${outcome(m)}</b></div>`).join('');
   const played = f.played.map((p) => who(p, `<button class="add" type="button" data-fq="${p.id}" aria-label="${esc(S.addFriend(p.name))}">${ic('plus', 18, 2.4)}</button>`)).join('');
   const rows = rateG ? (f.rating[rateG] ?? []).slice(0, 5).map((r) =>
-    `<div class="rr${r.me ? ' is-me' : ''}"><span class="k num">${r.place}</span>${chip(r.avatar, 32)}<span>${esc(r.name)}</span><b class="num">${r.wins}</b><small class="num">${S.ofPlays(r.plays)}</small></div>`).join('') : '';
+    `<div class="rr${r.me ? ' is-me' : ''}"><span class="rk num">${r.place}</span>${chip(r.avatar, 32)}<span>${esc(r.name)}</span><b class="num">${r.wins}</b><small class="num">${S.ofPlays(r.plays)}</small></div>`).join('') : '';
   return (list ? `<div class="ac-t">${S.friends}<i class="num">${f.friends.length}</i></div><div class="fl">${list}</div>` : '') +
     (played ? `<div class="ac-t">${S.playedWith}</div><div class="fl">${played}</div>` : '') +
     (rows ? `<div class="ac-t">${S.rating}</div>` +

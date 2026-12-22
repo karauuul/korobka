@@ -415,7 +415,7 @@ function showGame(id: GameId, from: { x: number; y: number } | null = null) {
 // ---------- рейтинг ----------
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 function rateRow(r: { name: string; avatar: Avatar; wins: number; place: number; me: boolean; plays?: number }) {
-  return `<div class="rr${r.me ? ' is-me' : ''}"><span class="k num">${r.place}</span>${chip(r.avatar, 32)}<span>${esc(r.name)}</span>` +
+  return `<div class="rr${r.me ? ' is-me' : ''}"><span class="rk num">${r.place}</span>${chip(r.avatar, 32)}<span>${esc(r.name)}</span>` +
     `<b class="num">${r.wins}</b>${r.plays !== undefined ? `<small class="num">${S.ofPlays(r.plays)}</small>` : ''}</div>`;
 }
 /** Поповер рейтингу з фішки чемпіона: в акаунта таблиця серед мене й друзів (GET /api/friends), у гостя переможці вечора. */
@@ -439,7 +439,7 @@ async function openPop(id: GameId, from: HTMLElement) {
   const r = from.getBoundingClientRect(), pw = el.offsetWidth;
   const x = Math.max(12, Math.min(r.right - pw, innerWidth - 12 - pw));
   el.style.left = `${x + scrollX}px`;
-  el.style.top = `${r.bottom + 10 + scrollY}px`;
+  el.style.top = `${Math.max(12, Math.min(r.bottom + 10, innerHeight - 12 - el.offsetHeight)) + scrollY}px`;
   A(el, [{ transform: 'translateY(-8px) scale(.97)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: T.state, easing: EO });
 }
 function closePop() {
