@@ -151,7 +151,7 @@ test('перемога: фішки зі столу сідають у свої п
     const slots = (page: Page) => page.locator('.res [data-slot]'), chips = (page: Page) => page.locator('.flights .res__chip');
     /** Кінцевий стан: жодного гнізда, чужого вузла в шарі чи анімації в аркуші. */
     const clear = (page: Page) => page.evaluate(() => ({
-      left: document.querySelectorAll('.res [data-slot], .res[data-wait], .res__was, .flights > *').length,
+      left: document.querySelectorAll('.res [data-slot], .res[data-wait], .flights > *').length,
       moving: document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target?.closest('.res, .wh-play') && (a.effect as KeyframeEffect).getKeyframes().length > 0 && a.playState === 'running').length,
       seen: [...document.querySelectorAll('.res__win .res__n')].filter((e) => getComputedStyle(e).visibility === 'visible').length,
     }));

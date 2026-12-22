@@ -64,7 +64,7 @@
 .res__n:not(:has(wbr)){white-space:nowrap}
 .res__n:has(wbr){line-height:1.04;max-width:var(--lw)}
 /* під ніком ще картинка чи очки: рядок один */
-.res__win li:has(.res__x) .res__n{white-space:nowrap;line-height:1.14;font-size:min(29cqh,120px,calc(var(--lw)/var(--em1)))}
+.res__win li.has-x .res__n{white-space:nowrap;line-height:1.14;font-size:min(29cqh,120px,calc(var(--lw)/var(--em1)))}
 .res__n .nk{display:inline-flex;max-width:100%}
 .res__word{display:block;margin:1cqh 0 0 var(--pw);max-width:var(--lw);font:600 min(clamp(11px,6.6cqh,24px),calc(var(--lw)/var(--em)))/1.12 var(--font-display);letter-spacing:.01em;hyphens:none;word-break:keep-all}
 .res__x{margin:3cqh 0 0 var(--pw);display:flex;align-items:center;gap:12px;font:600 clamp(12px,6.6cqh,24px)/1 var(--font-body)}
@@ -79,7 +79,7 @@
 .res__w .i{--s:1em;color:rgb(16 17 20/.6)}
 .res__cn{position:relative;display:inline-block;overflow:hidden;padding:.12em 0;margin:-.12em 0}
 .res__cn>*{display:block}
-.res__was{position:absolute;inset:.12em 0 auto;font-style:normal}
+.res__cn::after{content:attr(data-was);position:absolute;inset:.12em 0 auto;translate:0 -110%}   /* попередня цифра над віконцем: перегортання (victory.ts) не додає вузлів і не рахує розкладку */
 .res__end .capt{position:static;--bs:1.3em;border:0;background:var(--ink);color:var(--av)}
 /* майже квадратна мала плита: нік на всю ширину, знак нижче праворуч */
 @container plate (max-aspect-ratio:2/1){
@@ -93,7 +93,7 @@
 /* стояча плита: знак, нік, слово, приріст колонкою посередині */
 @container plate (max-aspect-ratio:11/10){
   .res__win li>*{--sg:min(43cqh,70cqw);--st:10.5cqh;--gp:4.6cqh}
-  .res__win li:has(.res__x)>*{--sg:min(36cqh,66cqw);--st:8cqh}
+  .res__win li.has-x>*{--sg:min(36cqh,66cqw);--st:8cqh}
   .res__win .sign{--sz:var(--sg);right:auto;left:50%;top:var(--st);bottom:auto;translate:-50% 0}
   .res__win li .res__n:nth-child(n){align-self:center;text-align:center;margin:calc(var(--st) + var(--sg) + var(--gp)) 0 0;font-size:min(11.5cqh,44px,calc((100cqw - 2*var(--pw))/var(--em1)),calc((100cqw - 2*var(--pw))*1.5/var(--max)))}
   .res__word{align-self:center;max-width:calc(100cqw - 12px);margin:.8cqh 0 0;text-align:center;font-size:min(clamp(11px,4.6cqh,17px),calc((100cqw - 12px)/var(--em)))}
@@ -108,7 +108,7 @@
 }
 @container plate (max-aspect-ratio:11/10) and (max-height:180px){
   .res__win li>*{--sg:min(37cqh,66cqw);--st:7.5cqh;--gp:3.5cqh}
-  .res__win li:has(.res__x)>*{--sg:min(32cqh,60cqw);--st:6cqh;--gp:3cqh}
+  .res__win li.has-x>*{--sg:min(32cqh,60cqw);--st:6cqh;--gp:3cqh}
   .res__win li .res__n:nth-child(n){font-size:min(10.5cqh,calc((100cqw - 2*var(--pw))/var(--em1)))}
   .res__end{bottom:calc(var(--e) + 2.6cqh)}
 }

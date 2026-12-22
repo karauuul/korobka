@@ -27,7 +27,6 @@ export function victory(res: HTMLElement, ids: UserId[], me: UserId, at: number)
     delete res.dataset.wait;
     for (const li of plates) delete li.dataset.slot;
     for (const a of [...mine, ...air.flatMap((n) => n.getAnimations()), ...plates.flatMap((li) => li.getAnimations({ subtree: true }))]) a.cancel();   // скасований політ прибирає свою фішку сам
-    res.querySelectorAll('.res__was').forEach((e) => e.remove());
   };
   const hide = () => { if (document.hidden) end(); };
   document.addEventListener('visibilitychange', hide);
@@ -88,14 +87,8 @@ function push(res: HTMLElement, keep: (a: Animation | null) => unknown) {
 function count(plates: HTMLElement[], keep: (a: Animation | null) => unknown) {
   const cups = plates.map((li) => li.querySelector<HTMLElement>('.res__cn')).filter((e) => e?.getClientRects().length), t = { duration: 300, easing: EIO } as const;   // спершу заміри, тоді записи
   for (const cn of cups) {
-    const now = cn!.firstElementChild!, was = document.createElement('i');
-    was.className = 'res__was';
-    was.textContent = String(Number(now.textContent) - 1);
-    cn!.append(was);
-    keep(A(now, [{ translate: '0 110%' }, { translate: '0 0' }], t));
-    const a = A(was, [{ translate: '0 0' }, { translate: '0 -110%' }], { ...t, fill: 'both' });
-    keep(a);
-    if (a) a.onfinish = () => was.remove(); else was.remove();
+    keep(A(cn!.firstElementChild, [{ translate: '0 110%' }, { translate: '0 0' }], t));
+    keep(cn!.animate([{ translate: '0 0' }, { translate: '0 -110%' }], { ...t, pseudoElement: '::after' }));
   }
   for (const li of plates) keep(A(li.querySelector('.delta'), [{ scale: '1' }, { scale: '1.5', offset: 0.3 }, { scale: '1' }], { duration: 420, easing: SPR }));
 }

@@ -125,15 +125,16 @@ export function Results(p: ResultsProps) {
     const m = whom(id), x = p.of?.(id);
     if (!m) return null;
     const [rows, w] = nickLines(m.name);
+    const hasX = !!x?.art || (x?.pts !== undefined && !said(x.pts));   // клас, а не :has(…)>*: такий :has перераховує стилі всієї сторінки на кожен новий вузол
     return (
-      <li key={id} className={cls('pp', id === me && 'is-me', !m.online && 'is-away')} style={{ '--i': i, '--em': w, '--em1': Math.max(1, em(m.name)) } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
+      <li key={id} className={cls('pp', hasX && 'has-x', id === me && 'is-me', !m.online && 'is-away')} style={{ '--i': i, '--em': w, '--em1': Math.max(1, em(m.name)) } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
         <span className="pp__cut"><i className="sign" data-shape={m.avatar.s} {...(fly ? vtAv(id) : who(id))} /></span>
         <b className="res__n">{rows.length > 1 ? <>{rows[0]}<wbr />{rows[1]}</> : <Nick name={m.name} />}</b>
         {x?.word && <span className="res__word" style={{ '--em': wordsEm(x.word) } as CSSProperties}>{x.word}</span>}
-        {(x?.art || (x?.pts !== undefined && !said(x.pts))) && <span className="res__x">{x.art && <span className="res__art">{x.art}</span>}{!said(x.pts) && x.pts}</span>}
+        {hasX && <span className="res__x">{x.art && <span className="res__art">{x.art}</span>}{!said(x.pts) && x.pts}</span>}
         <span className="res__end">
           {n === 1 && !slim && sub}
-          <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" /><span className="res__cn"><span>{m.wins}</span></span></span></span>
+          <span className="res__w" role="img" aria-label={`+1, ${S.winsN(m.wins)}`}><span className="delta">+1</span><span className="res__cup"><i className="i i-cup" /><span className="res__cn" data-was={m.wins - 1}><span>{m.wins}</span></span></span></span>
           {(streak[id] ?? 0) >= 2 && <span className="streak" role="img" aria-label={S.streakN(streak[id])}><i className="i i-flame" />{streak[id]}</span>}
           {x?.capt && <span className="capt" role="img" aria-label={S.cnGives} title={S.cnGives}><i className="i i-eye" /></span>}
         </span>
