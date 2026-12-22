@@ -215,7 +215,7 @@ li.place--free{width:auto}
 /* рамка переходу поля (.cn-board__vt) ширша за плиту й на підсумках звисала нижче вікна: сторінка гортала на 60 px у порожнечу */
 @media (min-width:1280px){.app[data-game="codenames"].app--play{overflow-y:clip}}
 :root{--cn-rail:clamp(200px,15.5vw,224px)}   /* і ширина панелі чату над рейкою (room/chat.css) */
-@media (min-width:1600px){:root{--cn-rail:clamp(224px,15vw,320px)}}
+@media (min-width:1600px){:root{--cn-rail:clamp(224px,15vw,320px)}.launch{--rail:var(--cn-rail)}}
 .cn{--rail:var(--cn-rail);flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-rows:minmax(0,1fr);column-gap:32px}   /* #29: на 1280 рейки 200, поле й док ширші; від 1445 як у макеті */
 /* «Хід синіх» стоїть у шапці по центру (над грою), а не в доці: шапка в грі компактна, док віддано підказці */
 .turn{position:absolute;z-index:2;top:28px;left:50%;translate:-50% 0;height:40px;padding:0 16px;gap:10px;font:600 15px/1 var(--font-body);pointer-events:none}
