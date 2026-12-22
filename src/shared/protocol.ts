@@ -49,6 +49,8 @@ export type IndexBoot = {
   gone?: string;
   /** off: Google не налаштовано, кнопки немає; pending: акаунт є, але злиття з гостем чекає кінця партії (product-v3 розділ 2). */
   auth: 'off' | 'guest' | 'account' | 'pending';
+  /** Скільки запитів у друзі чекає на мене (лише акаунт). */
+  asks?: number;
   /** Чемпіон гри на плитці: в акаунта перше місце серед мене й друзів, у гостя переможці цього вечора в цій грі. */
   champs: Partial<Record<GameId, Champ[]>>;
   film: Partial<Record<GameId, Film>>;

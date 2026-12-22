@@ -400,7 +400,8 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
   const indexBoot = (id: UserId | null, gone?: string | null): IndexBoot => {
     const me = hub.profile(id), r = me ? backRoom(me) : null;
     if (id) hub.visit(id);   // головна: «на сайті» для друзів (присутність без сокета)
-    const rate = id && db.isAccount(id) ? rating(id, db.friendsOf(id).filter((x) => x.ok).map((x) => x.id)) : null;
+    const rows = id && db.isAccount(id) ? db.friendsOf(id) : null, asks = rows?.filter((x) => !x.ok && x.asker !== id).length;
+    const rate = rows && rating(id!, rows.filter((x) => x.ok).map((x) => x.id));
     return {
       me,
       room: r && {
@@ -410,6 +411,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       // ?gone без цифр: закрита кімната з новим id; цифри лише в старого цифрового посилання
       ...(gone != null && !r ? { gone: isCode(gone) ? gone : '' } : {}),
       auth: authOf(id),
+      ...(asks ? { asks } : {}),
       champs: champs(id, r, rate),
       film: film(r, rate),
     };

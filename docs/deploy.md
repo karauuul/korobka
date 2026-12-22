@@ -59,8 +59,8 @@ OnUnitActiveSec=2min
 Без `GOOGLE_CLIENT_ID` і `GOOGLE_CLIENT_SECRET` кнопки «Увійти через Google» немає, маршрути `/auth/google*` віддають 404, гра працює як раніше. Щоб увімкнути:
 
 1. [Google Cloud Console](https://console.cloud.google.com/): створити проєкт (або взяти наявний).
-2. **APIs & Services → OAuth consent screen**: тип *External*, назва «коробка», домен `korobka.katr.net`, scope лише `openid` (пошта й профіль не потрібні). Опублікувати (*In production*), інакше ввійти зможуть лише тестові користувачі.
-3. **APIs & Services → Credentials → Create credentials → OAuth client ID**: тип *Web application*.
+2. **Google Auth Platform → Get started** (`/auth/overview`): назва «коробка», тип *External*, без логотипа. Лишити в *Testing*: сайт просить лише `openid`, тож за довідкою Google список тестових користувачів на нього не діє. *Publish app* сірий, доки на *Branding* немає посилань на головну й політику приватності; вони потрібні лише для перевірки бренду, без неї Google пише «katr.net» замість назви.
+3. **Google Auth Platform → Clients → Create client** (`/auth/clients/create`): тип *Web application*. Секрет видно лише одразу після створення.
    - *Authorized JavaScript origins*: `https://korobka.katr.net`
    - *Authorized redirect URIs*: `https://korobka.katr.net/auth/google/callback` (точно так, з `PUBLIC_URL`; сервер будує адресу лише з нього)
 4. Client ID і Client secret дописати в `.env` на VPS (секрет у чат і git не класти):

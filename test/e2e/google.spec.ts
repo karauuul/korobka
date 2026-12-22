@@ -74,13 +74,22 @@ test('друзі після спільної партії: «+» у профіл
   await a.reload();
   await a.locator('.meb').click();
   const sa = a.getByRole('dialog');
+  await sa.getByRole('button', { name: 'Друзі' }).click();
   await sa.getByRole('button', { name: 'Додати в друзі: Богдан' }).click();
   await expect(sa.locator('.fr-r', { hasText: 'Богдан' })).toContainText('Запит');
+  // запит видно з головної: число на фішці в шапці, профіль відкривається на друзях
   await b.reload();
-  await b.locator('.meb').click();
+  await expect(b.locator('.meb>i')).toHaveText('1');
+  const ready = b.waitForResponse('**/api/friends');
+  await b.reload();
+  await ready;
+  await b.getByRole('button', { name: 'Профіль, запитів у друзі: 1' }).click();
   const sb = b.getByRole('dialog');
   await sb.getByRole('button', { name: 'Прийняти' }).click();
-  await expect(sb.locator('.ac-t', { hasText: 'Друзі' })).toContainText('1');
+  await expect(sb.locator('.fr-r', { hasText: 'Аня' })).toBeVisible();
+  await expect(sb.getByRole('button', { name: 'Прийняти' })).toHaveCount(0);
+  await expect(b.locator('.meb>i')).toHaveCount(0);
+  await sb.getByRole('button', { name: 'Рейтинг' }).click();
   await expect(sb.locator('.rr')).toHaveCount(2);
   await expect(sb.locator('.rr').first()).toContainText('Богдан');
 
@@ -141,15 +150,21 @@ test('профіль акаунта: історія партій, друг «н�
   await expect(a.locator('.gm .champ .i-cup')).toBeVisible();
   await a.locator('.meb').click();
   const sheet = a.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Друзі' }).click();
   const row = sheet.locator('.fr-r', { hasText: 'Богдан' });
   await expect(row.locator('small')).toHaveText('на сайті');
   await row.getByRole('button', { name: 'Покликати в кімнату: Богдан' }).click();
   await expect(row.locator('.inv')).toHaveClass(/is-done/);
   expect(await copied(a)).toBe(link);
   // історія: лише своя участь, від найсвіжішої
-  await expect(sheet.locator('.ac-t', { hasText: 'Партії' })).toContainText('2');
+  await sheet.getByRole('button', { name: 'Партії' }).click();
   await expect(sheet.locator('.hi-r')).toHaveCount(2);
   await expect(sheet.locator('.hi-r').nth(0)).toContainText('Кодові імена');
   await expect(sheet.locator('.hi-r').nth(0)).toContainText('перемога');
   await expect(sheet.locator('.hi-r').nth(1)).toContainText('поразка');
+  // звук і вихід на вкладці вигляду, без гортання
+  await sheet.getByRole('button', { name: 'Вигляд' }).click();
+  await expect(sheet.locator('.hi-r')).toHaveCount(0);
+  await expect(sheet.getByRole('switch', { name: 'Звук' })).toBeInViewport({ ratio: 1 });
+  await expect(sheet.getByRole('button', { name: 'Вийти' })).toBeInViewport({ ratio: 1 });
 });
