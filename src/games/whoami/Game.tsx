@@ -7,7 +7,7 @@ import { Av, InviteMore, Live, Nick, PHONE, Who, cls, useMedia, who as whoAt } f
 import { Fact, Hold, LobbyDock, LobbyTop, Me, PhoneDock, Seats, Seg } from '../../room/lobby.tsx';
 import { buzz } from '../../shared/audio.ts';
 import { wordEm } from '../../shared/fit.ts';
-import { clearFlights, flyIn } from '../../shared/flip.ts';
+import { flyIn } from '../../shared/flip.ts';
 import { pickup } from '../../shared/fly.ts';
 import { A, burst, EIN, EIO, EO, flights, hop, off, shake, SOFT } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
@@ -299,7 +299,7 @@ function useStage(v: View, key: string): { s: View; beat: Beat | null; held: boo
 function useShift(root: RefObject<HTMLElement | null>, sig: string) {
   const was = useRef(sig), from = useRef<Map<Element, DOMRect> | null>(null), runs = useRef<Animation[]>([]);
   if (was.current !== sig && !from.current && root.current && !off()) {
-    if (runs.current.some((a) => a.playState === 'running')) { clearFlights(); for (const a of runs.current) a.cancel(); }   // новий хід посеред руху: попередній одразу на місці
+    if (runs.current.some((a) => a.playState === 'running')) for (const a of runs.current) a.cancel();   // новий хід посеред руху: попередній одразу на місці
     from.current = new Map([...root.current.querySelectorAll('.wh-seat,[data-m]')].map((e) => [e, e.getBoundingClientRect()]));
   }
   useLayoutEffect(() => {
@@ -341,7 +341,7 @@ function useShift(root: RefObject<HTMLElement | null>, sig: string) {
 }
 
 /** Поки попередня сцена стоїть і чекає (delay), її тло розтягнуте з маленької картки: кут, грань і візерунок (base.css .pp) стискаємо так,
- *  щоб вигляд не змінився. Виміри одразу, кадри потім. */
+ *  щоб вигляд не змінився; далі кут і грань розтискаються п’ятьма кроками, бо кожен це перемальована плита. Виміри одразу, кадри потім. */
 function rest(plate: HTMLElement, from: DOMRect, b: DOMRect, R: number) {
   const { borderRadius, borderBottomWidth } = getComputedStyle(plate, '::before'), kx = b.width / from.width, ky = b.height / from.height, pat = plate.dataset.pat;
   const a = Math.atan2(-1 / kx, 1 / ky), t = (44 * Math.SQRT2) / Math.hypot(1 / kx, 1 / ky);
@@ -349,7 +349,7 @@ function rest(plate: HTMLElement, from: DOMRect, b: DOMRect, R: number) {
   const was = { borderRadius: `${R * kx}px / ${R * ky}px`, borderBottomWidth: `${8 * ky}px` }, now = { borderRadius, borderBottomWidth };
   return (delay: number, ms: number): [Keyframe[], number][] => {
     const offset = delay / (delay + ms);
-    return [[[was, { ...was, offset }, { ...now, offset }, now], delay + ms], ...(back ? [[[back, back], delay] as [Keyframe[], number]] : [])];
+    return [[[was, { ...was, offset, easing: 'steps(5)' }, now], delay + ms], ...(back ? [[[back, back], delay] as [Keyframe[], number]] : [])];
   };
 }
 
