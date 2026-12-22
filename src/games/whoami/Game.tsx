@@ -468,7 +468,7 @@ function Table(c: Ctx & { deck: Deck3 | null; endSession: (next?: GameId) => voi
       <ul className={cls('wh-table', asker && 'has-stage')} style={{ '--cols': cols, '--lean': lean } as CSSProperties} data-n={n}>
         {order.map((p) => {
           const m = who(p)!, k = s.cards[p];
-          return <Seat key={p} p={p} c={k} m={m} me={p === me} vt={!deck && !over} asker={p === asker} wide={p === me && wide} span={p === asker ? cols : span[row.indexOf(p)]} beat={beat}
+          return <Seat key={p} p={p} c={k} m={m} me={p === me} vt={!over && up_.has(p)} asker={p === asker} wide={p === me && wide} span={p === asker ? cols : span[row.indexOf(p)]} beat={beat}
             back={k.word === null || !up_.has(p)} place={place.get(p)} limit={s.limit}
             notes={p === me && <MyNotes key={match} id={match} v={s} me={me} />}
             rail={p === asker && p !== me && up_.has(p) && <Rail actor={p} compact />}
