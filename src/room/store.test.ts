@@ -165,3 +165,17 @@ test('кінець Кодових імен відкриттям: без пере
     await tick();
   }
 });
+
+test('кінець інших ігор показує сам стіл: перехід лише на останній картці виказав би кінець раніше за неї', async () => {
+  gate(() => null);
+  for (const game of ['masks', 'whoami', 'detective']) {
+    const at = (phase: string) => { const r = room(phase); (r.session as { game: string }).game = game; return r; };
+    init({ ...base, room: at('play') });
+    set({ room: at('over') });
+    assert.equal(pending.length, 0, game);
+    set({ room: at('setup') });
+    assert.equal(pending.length, 1, `${game}: до кімнати переходом`);
+    pending.shift()!();
+    await tick();
+  }
+});
