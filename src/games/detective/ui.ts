@@ -64,3 +64,20 @@ export function tally(r: Recap): Record<PlayerId, PlayerId[]> {
   for (const [by, t] of Object.entries(r.votes)) if (t) (out[t] ??= []).push(by);
   return out;
 }
+
+/** Сцена скінчилась (або її й не було): усе на місці. */
+export const DONE = 99;
+export type Scene = { kind: string | null; epoch: unknown; step: number; live: boolean };
+/** Чистий крок сцени: нова kind починається з 0, лише коли попередня їй передує (runs) на тому самому сокеті й у тій самій партії і рух
+ *  увімкнено; інакше одразу кінець. live: подія сталась на очах, навіть якщо без руху (тоді звук усе одно лунає). */
+export function sceneStep(was: Scene | null, kind: string | null, epoch: unknown, runs: (prev: string | null) => boolean, still: boolean): Scene {
+  if (was && was.kind === kind && was.epoch === epoch) return was;
+  const live = !!was && was.epoch === epoch && kind !== null && runs(was.kind);
+  return { kind, epoch, live, step: live && !still ? 0 : DONE };
+}
+
+/** Рука, у якій місця не рухаються: нова картка стає туди, звідки зіграли; інша партія чи інша кількість карток: як роздали. */
+export function keepHand(old: readonly string[], hand: string[]): string[] {
+  const fresh = hand.filter((c) => !old.includes(c));
+  return old.length === hand.length ? old.map((c) => (hand.includes(c) ? c : fresh.shift()!)) : hand;
+}

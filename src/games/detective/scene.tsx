@@ -6,17 +6,7 @@ import type { UserId } from '../../shared/protocol.ts';
 import { whoEl } from '../../room/ui.tsx';
 import { clearFlights, flyIn } from '../../shared/flip.ts';
 import { A, EIN, EO, hop, off } from '../../shared/motion.ts';
-
-/** Сцена скінчилась (або її й не було): усе на місці. */
-export const DONE = 99;
-export type Scene = { kind: string | null; epoch: unknown; step: number; live: boolean };
-/** Чистий крок сцени: нова kind починається з 0, лише коли попередня їй передує (runs) на тому самому сокеті й у тій самій партії і рух
- *  увімкнено; інакше одразу кінець. live: подія сталась на очах, навіть якщо без руху (тоді звук усе одно лунає). */
-export function sceneStep(was: Scene | null, kind: string | null, epoch: unknown, runs: (prev: string | null) => boolean, still: boolean): Scene {
-  if (was && was.kind === kind && was.epoch === epoch) return was;
-  const live = !!was && was.epoch === epoch && kind !== null && runs(was.kind);
-  return { kind, epoch, live, step: live && !still ? 0 : DONE };
-}
+import { DONE, sceneStep, type Scene } from './ui.ts';
 
 /** Крок сцени в тому самому рендері, що й зміна kind. at: мс від початку, коли настає наступний крок (останній: кінець). Схована
  *  вкладка закінчує сцену одразу. */

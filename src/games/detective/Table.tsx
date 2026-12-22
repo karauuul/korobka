@@ -15,11 +15,11 @@ import { feel } from '../../shared/audio.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { Av, Card, Envelope, Letter, preload, upper, type Ctx } from './bits.tsx';
-import { DONE, FLIP, Stage, press, shock, slam, travel, useScene, voteStep, type Rects } from './scene.tsx';
+import { FLIP, Stage, press, shock, slam, travel, useScene, voteStep, type Rects } from './scene.tsx';
 import { actor, waitingOnMe } from './signal.ts';
 import { sound } from './sound.ts';
 import type { Action, PlayView, Recap } from './types.ts';
-import { after, cardsOf, current, shown, tally, votersOf, type Shown } from './ui.ts';
+import { DONE, after, cardsOf, current, keepHand, shown, tally, votersOf, type Shown } from './ui.ts';
 import { cleanWord } from './word.ts';
 import './table.css';
 
@@ -62,10 +62,7 @@ export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (li
   const [sel, setSel] = useState<string | null>(null);
   // нова картка лягає на місце зіграної: решта руки не рухається
   const kept = useRef<string[]>([]), handX = useRef(0);
-  if (v.hand) {
-    const fresh = v.hand.filter((c) => !kept.current.includes(c));
-    kept.current = kept.current.length === v.hand.length ? kept.current.map((c) => (v.hand!.includes(c) ? c : fresh.shift()!)) : v.hand;
-  }
+  if (v.hand) kept.current = keepHand(kept.current, v.hand);
   const [target, setTarget] = useState<UserId | null>(null);
   const [word, setWord] = useState('');
 
