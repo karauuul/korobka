@@ -48,9 +48,9 @@ body.is-side .gbody.is-all{grid-auto-rows:minmax(160px,1fr)}
 body.is-side .gbody.is-all{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent;padding-bottom:var(--e);margin-bottom:calc(-1 * var(--e))}
 body[data-m="tab"] .gbody.is-one{grid-auto-rows:var(--GB,680px)}   /* телефон боком: гра на екран заввишки (layout.ts GB) */
 /* телефон: сітка 2×2, чотири гри на одному екрані 390×844 (шапка 64, плита ніка 92, смуга коду 157, проміжки) */
-body[data-m="phone"] .gbody.is-all{grid-auto-rows:clamp(200px,calc((100vh - 350px)/2),280px);grid-auto-rows:clamp(200px,calc((100svh - 350px)/2),280px)}
+body[data-m="phone"] .gbody.is-all{grid-auto-rows:clamp(200px,calc((100vh - 358px)/2),280px);grid-auto-rows:clamp(200px,calc((100svh - 358px)/2),280px)}
 body[data-m="phone"] .gbody.is-one{grid-auto-rows:auto}
-body[data-m="phone"] .stage{padding-bottom:calc(40px + env(safe-area-inset-bottom));padding-inline:max(var(--pad),env(safe-area-inset-left))}
+body[data-m="phone"] .stage{padding-bottom:calc(20px + env(safe-area-inset-bottom));padding-inline:max(var(--pad),env(safe-area-inset-left))}
 
 /* плита: лице над гранню */
 .sl{position:relative;flex:none;height:100%;border-radius:var(--r)}
@@ -307,13 +307,27 @@ body[data-m="phone"] .whp,body[data-m="phone"] .whp-a{gap:7px}
 .gs.is-tile .gs-n{font-size:clamp(19px,min(9.8cqi,14cqb),56px)}
 .gs.is-tile .hmeta{margin-top:clamp(9px,3.6cqi,16px);gap:clamp(9px,3.4cqi,16px);font-size:clamp(13px,3.9cqi,19px)}
 .gs.is-tile .hfan{position:absolute;inset:0;margin:0;rotate:-4deg}
-.gs.is-tile .hfan svg:nth-child(2) text{visibility:hidden}   /* правій бічній картці край плити різав би слово навпіл */
+.gs.is-tile .hfan svg:nth-child(2) text,.gs.is-big .hfan svg:nth-child(2) text{visibility:hidden}   /* правій бічній картці край плити різав би слово навпіл */
 .gs.is-tile .gs-b{position:absolute;z-index:1;left:clamp(14px,5cqi,24px);bottom:clamp(14px,5cqi,24px);margin:0;padding:0}
 .gs.is-tile .seats>i,.gs.is-tile .well,.gs.is-tile .wcta,.gs.is-tile .go,.gs.is-tile .by,.gs.is-tile .hrules,.gs.is-tile .wins,.gs.is-tile .gs-r,.gs.is-tile.is-soon .seats{display:none}
 .gs.is-tile .tag{height:40px;padding:1px 16px 0;border-radius:var(--r4);font-size:15px}
+/* дуже широка плита (вікно від ~1700): обкладинка плакатом праворуч, хід гри й «Грати» ліворуч */
+.gs.is-big .hfan{position:absolute;inset:0;margin:0;rotate:-4deg}
+.gs.is-big .well,.gs.is-big .gs-b,.gs.is-big .wcta{position:relative;z-index:1;width:50%}
+.gs.is-big .well{margin-top:auto}
+.gs.is-big .gs-b{margin-top:0}
+/* зміна одна ↔ усі (main.ts switchGames): сусіди лежать під плитою, що росте, плита, що складається, лежить над плитками */
+.gbody{position:relative}
+.gs.is-under,.gs.is-over{position:absolute}
+.gs.is-under{pointer-events:none}
+.gs.is-over{z-index:4}
+.gs.is-over,.gs.is-over *{pointer-events:none}
+.gbody.is-one>.gs:not(.is-under){z-index:4}
+.gs-hole{min-width:0;border-radius:var(--r)}
 /* миша над плиткою: обкладинка випрямляється й підіймається на 10 px, бічні картки розходяться */
 .hfan{transition:rotate 240ms var(--ease-out),transform 240ms var(--ease-out)}
 .hfan svg{transition:translate 240ms var(--ease-out)}
+.gbody.is-swap .hfan{transition:none}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){
   .gs-open:hover~.hfan{rotate:0deg;transform:translateY(calc(-10px/var(--k,1)))}
   .gs-open:hover~.hfan svg:nth-child(1){translate:calc(-14px/var(--k,1)) 0}
@@ -338,7 +352,7 @@ body.is-drag,body.is-drag *{cursor:grabbing!important;-webkit-user-select:none;u
 
 /* перехід між сторінками: плита першої гри перелітає в стіл кімнати (vt-hush.ts, base.css) */
 /* у стіл кімнати летить та гра, яку видно: вибрана на весь блок, а серед плиток усіх ігор перша */
-.is-nav-vt .gbody.is-one .gs:not([hidden]),.is-nav-vt .gbody.is-all .gs[data-g="codenames"]{view-transition-name:table}
+.is-nav-vt .gbody.is-one .gs:not([hidden],.is-under),.is-nav-vt .gbody.is-all .gs[data-g="codenames"]{view-transition-name:table}
 
 /* шар над сторінкою: профіль */
 .hscrim{position:fixed;inset:0;z-index:50;background:rgb(4 4 6/.62)}
