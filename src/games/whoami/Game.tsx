@@ -7,7 +7,7 @@ import { Av, InviteMore, Live, Nick, PHONE, Who, anchorOf, cls, useMedia } from 
 import { Fact, Facts, Hold, LobbyDock, Me, PhoneDock, Seg, Setup } from '../../room/lobby.tsx';
 import { upperEm } from '../../shared/fit.ts';
 import { pickup } from '../../shared/fly.ts';
-import { A, EO, SOFT, still } from '../../shared/motion.ts';
+import { A, burst, EO, SOFT, still } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
 import { useSure } from '../../shared/sure.ts';
 import { S } from '../../shared/strings/index.ts';
@@ -258,11 +258,11 @@ function useNews(v: View, root: RefObject<HTMLElement | null>) {
     for (const e of news) {
       sfx.news(e);
       const seat = root.current?.querySelector<HTMLElement>(`.wh-seat[data-id="${CSS.escape(e.kind === 'over' ? '' : e.by)}"]`);
-      // «вгадано» ставить сталу печатку після перевороту (burst), тимчасовий штамп відповіді лише для решти
+      // «вгадано» ставить сталу печатку після перевороту (got), тимчасовий штамп відповіді лише для решти
       if (e.kind === 'answer' && e.out !== 'got') setStamp({ by: e.by, out: e.out, n: e.n });
       if (e.kind === 'open' && seat) {
         A(seat.querySelector('.wh-card__f'), [{ transform: 'rotateY(90deg)' }, { transform: 'none' }], { duration: 420, easing: EO });
-        if (e.status === 'got') burst(seat);
+        if (e.status === 'got') got(seat);
       }
     }
   }, [v.log]);
@@ -298,24 +298,11 @@ function WhResults({ v, room, me, act, err, sealed, who, endSession, winners, li
   );
 }
 
-/** Вгадано: картка розвертається (420 мс), слово видно саме, іскри, і на 700 мс зверху падає печатка, тоді ж звук (sfx.ts). */
-function burst(seat: HTMLElement) {
+/** Вгадано: картка розвертається (420 мс), слово видно саме, і на 700 мс зверху падає печатка, тоді ж іскри й звук (sfx.ts). */
+function got(seat: HTMLElement) {
   A(seat.querySelector('.wh-got'), [{ scale: 1.6, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 210, easing: EO, delay: GOT_AT });
   A(seat.querySelector('.wh-card'), [{ transform: 'none' }, { transform: 'translateY(-10px)', offset: 0.4 }, { transform: 'none' }], { duration: 480, easing: SOFT, delay: 200 });
-  if (still()) return;
-  const card = seat.querySelector<HTMLElement>('.wh-card');
-  if (!card) return;
-  for (let i = 0; i < 6; i++) {
-    const s = document.createElement('i');
-    s.className = 'spark wh-spark';
-    s.setAttribute('aria-hidden', 'true');
-    card.append(s);
-    const a = (i / 6) * Math.PI * 2 + 0.4, d = 46 + (i % 2) * 18;
-    const an = s.animate([{ transform: 'translate(-50%,-50%) scale(.2) rotate(0deg)', opacity: 1 },
-      { transform: `translate(calc(-50% + ${Math.cos(a) * d}px),calc(-50% + ${Math.sin(a) * d}px)) scale(1) rotate(90deg)`, opacity: 0 }],
-      { duration: 560, delay: 240, easing: EO, fill: 'both' });
-    an.onfinish = an.oncancel = () => s.remove();
-  }
+  setTimeout(() => { const card = seat.querySelector('.wh-card'); if (card) burst(card, { reach: 90 }); }, GOT_AT);
 }
 
 function Table(c: Ctx & { endSession: (next?: GameId) => void }) {

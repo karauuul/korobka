@@ -40,6 +40,10 @@ html{-webkit-tap-highlight-color:transparent}
 .i-eye{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z'/><circle cx='12' cy='12' r='3'/></svg>")}
 .i-search{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'><circle cx='10.5' cy='10.5' r='6.5'/><path d='M15.5 15.5 20 20'/></svg>")}
 .i-close{--i:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'><path d='M6 6l12 12M18 6 6 18'/></svg>")}
+/* шар польотів (shared/motion.ts flights): над аркушем підсумків і наліпками, під меню. Копія в ньому лише картинка */
+.flights{position:fixed;inset:0;z-index:47;pointer-events:none}
+.flights [data-copy],.flights [data-copy] *{animation:none!important;view-transition-name:none!important}
+
 /* кнопки, спільні з шторкою правил на головній (закриття, повтор); решта варіантів у room-kit.css */
 .btn{--h:48px;height:var(--h);min-width:var(--h);padding:0 18px;border-radius:12px;display:inline-flex;align-items:center;
   justify-content:center;gap:8px;font:600 15px/1 var(--font-body);white-space:nowrap;
@@ -116,10 +120,24 @@ a.logo:active{transform:translateY(1px)}
 /* палітра */
 [data-c="1"]{--av:var(--av-1)} [data-c="2"]{--av:var(--av-2)} [data-c="3"]{--av:var(--av-3)} [data-c="4"]{--av:var(--av-4)}
 [data-c="5"]{--av:var(--av-5)} [data-c="6"]{--av:var(--av-6)} [data-c="7"]{--av:var(--av-7)} [data-c="8"]{--av:var(--av-8)}
+/* знак людини плакатом: <i class="sign" data-shape="leaf" style="--sz:640px">; зрізає його батько (.pp__cut або свій overflow) */
+.sign{display:block;flex:none;width:var(--sz);height:var(--sz);background:var(--shape) center/contain no-repeat;pointer-events:none}
+.sign--ghost{opacity:.13}
+/* плита людини: <div class="pp" data-c data-pat>, лице з великим візерунком над гранню --e, радіус --rr. Усе тло це ::before, тож grow()
+   тягне лише його, а натиск топить лице в грань. .pp__cut: шар лиця під вмістом, що зрізає знак краєм плити */
+.pp{--e:6px;--rr:28px;position:relative;isolation:isolate;min-width:0;border-radius:var(--rr);padding-bottom:var(--e);color:var(--ink)}
+.pp::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--av);border-bottom:var(--e) solid color-mix(in oklab,var(--av) 54%,#000);
+  box-shadow:inset 0 1px 0 rgb(255 255 255/.5),var(--sh-vol)}
+.pp[data-pat="stripes"]::before{background-image:repeating-linear-gradient(-45deg,rgb(16 17 20/.1) 0 22px,transparent 0 44px)}
+.pp[data-pat="dots"]::before{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><circle cx='4' cy='4' r='1.15' fill='%23101114' fill-opacity='.16'/></svg>");background-size:40px 40px}
+.pp[data-pat="split"]::before{background-image:linear-gradient(135deg,transparent 50%,rgb(16 17 20/.11) 50%)}
+.pp__cut{position:absolute;z-index:-1;inset:0 0 var(--e);overflow:hidden;pointer-events:none;
+  border-radius:var(--rr) var(--rr) var(--rr) var(--rr)/var(--rr) var(--rr) calc(var(--rr) - var(--e)) calc(var(--rr) - var(--e))}
 /* візерунки: тушшю, масштабуються з розміром */
 [data-pat="stripes"]{--pat:repeating-linear-gradient(-45deg,rgb(16 17 20/.15) 0 9%,transparent 0 18%)}
 [data-pat="dots"]{--pat:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><circle cx='4' cy='4' r='1.15' fill='%23101114' fill-opacity='.2'/></svg>");--pat-size:25% 25%}
 [data-pat="split"]{--pat:linear-gradient(135deg,transparent 50%,rgb(16 17 20/.17) 50%)}
+.av:not([data-pat]){--pat:none}   /* суцільна фішка на візерунчастій плиті не бере її візерунок */
 /* форми: чорнилом, бо лице малює їх тлом; маска гліфа конструктора бере лише контур */
 [data-shape="leaf"]{--shape:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%23101114'><path d='M6 94V52A46 46 0 0 1 52 6h42v42a46 46 0 0 1-46 46z'/></svg>")}
 [data-shape="ring"]{--shape:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%23101114'><path fill-rule='evenodd' d='M50 4a46 46 0 1 0 0 92a46 46 0 1 0 0-92zm0 28a18 18 0 1 1 0 36a18 18 0 1 1 0-36z'/></svg>")}
