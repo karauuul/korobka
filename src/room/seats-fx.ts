@@ -126,7 +126,7 @@ export function useSeatsFx(ref: RefObject<HTMLElement | null>, arrived: readonly
       const old = left && performance.now() - left.at < 400 ? left.seats : null;
       left = null;
       if (old) order.forEach((id) => old.has(id) && slide(seat(id).li, old.get(id)!, seat(id).box, 0, OPEN, EO));
-      else if (busy()) order.forEach((id) => unfold(seat(id)));
+      else if (busy()) queueMicrotask(() => unfold(order.map(seat)));   // після замірів решти лобі й самого переходу: розкладка рахується раз
       else if (document.querySelector('.fly-ghost')) lis.forEach((li, i) => rise(li, i));
       return;
     }
@@ -178,12 +178,15 @@ export function useSeatsFx(ref: RefObject<HTMLElement | null>, arrived: readonly
 }
 
 /** Фішка щойно прилетіла переходом (shared/vt.ts, 300 мс): до того плити під нею немає, далі розкривається з неї. */
-function unfold({ li, box: b }: Seat) {
-  const s = seatOf(li), c = chipOf(b), size = { width: `${c.w}px`, height: `${c.h}px` };
-  s.animate([{ ...size, translate: `${c.dx}px ${c.dy}px`, easing: SOFT }, { translate: '0 0' }], { duration: OPEN, delay: FLIGHT, fill: 'backwards' });
-  s.animate([{ opacity: 0 }, { opacity: 0 }], { duration: FLIGHT, pseudoElement: '::before' });
-  s.animate([{ outlineColor: 'transparent' }, { outlineColor: 'transparent' }], FLIGHT);
-  say(li, FLIGHT + 60);
+function unfold(all: Seat[]) {
+  // анімація псевдоелемента змушує рахувати розкладку: спершу всі такі, поки ще нічого не змінено, тоді решта
+  for (const { li } of all) seatOf(li).animate([{ opacity: 0 }, { opacity: 0 }], { duration: FLIGHT, pseudoElement: '::before' });
+  for (const { li, box: b } of all) {
+    const s = seatOf(li), c = chipOf(b), size = { width: `${c.w}px`, height: `${c.h}px` };
+    s.animate([{ ...size, translate: `${c.dx}px ${c.dy}px`, easing: SOFT }, { translate: '0 0' }], { duration: OPEN, delay: FLIGHT, fill: 'backwards' });
+    s.animate([{ outlineColor: 'transparent' }, { outlineColor: 'transparent' }], FLIGHT);
+    say(li, FLIGHT + 60);
+  }
 }
 const FLIGHT = 280;
 /** З головної: плити виходять з-за нижнього краю хвилею. */
