@@ -15,11 +15,14 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
     try {
       const host = await person(browser, w, 'Іван'), page = host.page, seats = page.locator('.seats__l > li'), free = page.locator('.seat--free');
       await page.addInitScript(() => {
-        const fell: Record<string, number> = {}, was = Element.prototype.animate;
-        (window as unknown as { fell: typeof fell }).fell = fell;
+        const fell: Record<string, number> = {}, lead: (string | undefined)[] = [], was = Element.prototype.animate;
+        Object.assign(window, { fell, lead });
         Element.prototype.animate = function (k, o) {
           const id = this.closest('li')?.querySelector<HTMLElement>('[data-who]')?.dataset.who;
-          if (id && Array.isArray(k) && String(k[0]?.transform).startsWith('translateY(-160px)')) fell[id] = (fell[id] ?? 0) + 1;
+          if (id && typeof o === 'object' && o.id === 'fall') {
+            fell[id] = (fell[id] ?? 0) + 1;
+            requestAnimationFrame(() => lead.push(document.querySelector('.btn--primary')?.textContent ?? ''));   // головна дія, поки фішка летить
+          }
           return was.call(this, k, o);
         };
       });
@@ -64,6 +67,10 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       await expect(page.locator('.seat.pp')).toHaveCount(max);
       await expect(free).toHaveCount(0);
       expect(Object.values(await fell()).every((n) => n === 1), 'кожен падає раз').toBe(true);
+      // «Почати» стає можливим, коли фішка вдарилась об стіл, а не раніше: доти кнопка стоїть, як була
+      const lead = await page.evaluate(() => (window as unknown as { lead: string[] }).lead), start = page.getByRole('button', { name: 'Почати' });
+      if (min > 2) expect(lead[min - 2], 'поки летить той, хто наповнив стіл').toContain('Запросити');
+      await expect(start).toBeEnabled();
       const guest = await person(browser, w, 'Катя', true);
       await guest.page.setViewportSize({ width: 360, height: 640 });
       await enter(w, guest, id);
@@ -72,6 +79,11 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       for (const p of [page, guest.page]) expect(await p.locator('.seat__t').evaluateAll((all) => all.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent)), 'обрізані ніки').toEqual([]);
       expect(await page.locator('.seat__n').evaluateAll((all) => new Set(all.map((n) => getComputedStyle(n).fontSize)).size), 'один кегль на стіл').toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'повний стіл у вікні').toBeLessThanOrEqual(0);
+      // старт: плити падають завісою, після неї в шарі польотів нічого
+      await start.click();
+      await expect(page.locator('.flights .seat')).toHaveCount(max);
+      await expect(page.locator('.flights > *')).toHaveCount(0);
+      await expect(page.locator('.lob')).toHaveCount(0);
     } finally {
       await w.close();
     }

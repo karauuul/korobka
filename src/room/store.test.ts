@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Profile, RoomView } from '../shared/protocol.ts';
-import { CHUNK_WAIT, gate, get, init, reloadable, screen, set, unpeek, type State } from './store.ts';
+import { CHUNK_WAIT, gate, get, init, reloadable, screen, set, subscribe, unpeek, type State } from './store.ts';
 
 // Документ з переходом: колбек браузер кличе пізніше, тут вручну
 const pending: (() => void)[] = [];
@@ -113,6 +113,21 @@ test('екран гри, чий чанк ще в дорозі: перехід ч
   ok();
   await tick();
   assert.equal(pending.length, 0, 'перший знімок сокета показано одразу');
+
+  // інша гра в тому самому лобі: старе лобі стоїть, доки не прийде чанк, далі міняється без переходу
+  chunk = null;
+  const lobby = (game: string) => ({ ...room('setup'), session: { ...room('setup').session!, game } } as unknown as RoomView);
+  set({ room: lobby('codenames') }, true);
+  let notified = 0;
+  const n = notified, off = subscribe(() => { notified++; });
+  fresh();
+  set({ room: lobby('masks') });
+  assert.equal(notified, n, 'лобі чекає чанк');
+  ok();
+  await tick();
+  assert.equal(notified, n + 1);
+  assert.equal(pending.length, 0, 'екран той самий: без переходу');
+  off();
   gate(() => null);
 });
 

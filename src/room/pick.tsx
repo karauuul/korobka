@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameId } from '../games/meta.ts';
 import { S } from '../shared/strings/index.ts';
-import { PLAYABLE } from './games.ts';
+import { PLAYABLE, preloadGame } from './games.ts';
 import { send } from './net.ts';
 import { Art, cls, lightDismiss, shut, softCancel } from './ui.tsx';
 
@@ -22,6 +22,7 @@ function Menu({ game, onClose }: { game: GameId; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
+    PLAYABLE.forEach(preloadGame);   // обрана гра стає на стіл без порожнього кадру
     // showModal ставить фокус на першу плитку: на дотику її обвідка стояла поруч з обвідкою обраної, і здавалось, що обрано дві
     ref.current?.querySelector<HTMLElement>('.switch.is-on')?.focus();
     return undefined;

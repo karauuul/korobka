@@ -67,8 +67,9 @@
 .lob__err{font:500 var(--fs-small)/1.3 var(--font-body);color:var(--danger)}
 .lob .hold{min-width:0}
 /* док телефона: «Почати» не стискається нижче свого тексту, «Запускає …» бере місце, а не ділить навпіл */
-.lob .dock__in>.btn--primary{flex:1 0 auto}
-.lob .dock__in>.hold{flex:1 1 auto}
+.lob .dock__in .btn--primary{flex:1 0 auto}
+.lob .dock__in .hold{flex:1 1 auto}
+.lead{display:contents}
 .seats{--dw:clamp(72px,11cqw,156px);--gap:12px;position:relative;isolation:isolate;flex:1;min-width:0;container-type:inline-size;display:flex;flex-direction:column;gap:12px}
 /* колода виглядає з-за місць: низ карток ховається за плитами (.seats__l над нею), а між плитами її видно лише до заокруглень */
 .seats__deck{position:absolute;z-index:-1;right:calc(var(--dw)*.4);bottom:100%;width:calc(var(--dw)*2.8);height:calc(var(--dw)*1.04);clip-path:inset(-200px -200px -30px);pointer-events:none}
@@ -79,8 +80,9 @@
 .seats__l{--mc:calc((var(--l) + var(--ix))*15px + 18px);--one:calc((100cqi - (var(--n) - 1)*var(--gap))/var(--n) - .5px);--two:calc((100cqi - (var(--rows) - 1)*var(--gap))/var(--rows) - .5px);
   --w:max(var(--one),min(var(--two),(var(--mc) - var(--one))*9999));
   flex:1;min-height:0;display:flex;flex-wrap:wrap;gap:var(--gap);font:600 clamp(13px,calc((var(--w) - 18px)/(var(--l) + var(--ix))),24px)/1.2 var(--font-body)}
-.seats__l>li{flex:1 1 var(--w);min-width:0;min-height:148px;container-type:size}
-.seat{--sz:min(260px,66cqw,100cqh - 122px);width:100%;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;padding:18px 8px calc(16px + var(--e));font:inherit;text-align:center}
+/* плита абсолютна: її ріст у русі (seats-fx.ts) не перераховує розкладку всього стола, у 14 разів дешевше */
+.seats__l>li{flex:1 1 var(--w);min-width:0;min-height:148px;container-type:size;contain:layout}
+.seat{--sz:min(260px,66cqw,100cqh - 122px);position:absolute;inset:0;width:100%;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;padding:18px 8px calc(16px + var(--e));font:inherit;text-align:center}
 .seat.pp{--rr:min(36px,22cqw)}
 .seat__n{display:inline-flex;align-items:baseline;gap:.4em;max-width:100%;letter-spacing:-.01em;white-space:nowrap}
 .seat__t{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -124,6 +126,7 @@ button.seat--free .i{--s:32px;color:var(--acc)}
   .seat{--sz:min(112px,100cqh - 52px);grid-template:minmax(0,1fr) auto/minmax(0,1fr) auto;justify-items:start;gap:6px 8px;padding:12px 14px calc(10px + var(--e));text-align:left}
   .seat.pp{--e:5px;--rr:22px}
   .seat__s{grid-area:1/1}
+  .seat :is(.seat__s,.seat__n){transform-origin:0 50%}   /* ростуть від лівого краю картки (seats-fx.ts) */
   .seat__n{grid-area:2/1/3/3}
   .seat__w{grid-area:1/2;align-self:start;font-size:17px}
   .seat.is-away .seat__w{font-size:13px}
@@ -322,6 +325,10 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
    а так він і в польоті той самий, що на екрані). Центр дошки в cqw/cqh арту (.art-cn тут контейнер), тож рахується і всередині рамки */
 /* аватар, якого не видно (поза вікном, за краєм блока, під доком), без імені: data-vt-off ставить shared/vt.ts перед знімком */
 .is-vt [data-vt]:not([data-vt-off]){view-transition-name:var(--vt)}
+/* місце лобі: знак лежить на плиті, а сам летів би чорним по чорному. На час переходу він фішка: лице кольору людини, рівне знакові */
+.is-vt .seat__s{--b:min(var(--sz)*.3,(100cqw - var(--sz))/2);padding:var(--b);margin:calc(-1*var(--b));border-radius:calc(var(--b) + var(--sz)*.18);background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av)}
+@media (max-width:767px){.is-vt .seat__s{--b:10px}}
+.is-vt .seat__s>.host{right:calc(var(--bs)*-.2);top:calc(var(--bs)*-.2)}
 .is-vt::view-transition-group(*){animation-duration:300ms;animation-timing-function:var(--ease-in-out);z-index:1}
 /* дошка під аватарами. Знімки дошки міняються за перші --d-base, далі летить лише новий: зрізаний краєм арту старий
    (сцена кімнати на 1440) і велика дошка над смугою підказки й заголовком не летять увесь переліт */

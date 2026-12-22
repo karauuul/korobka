@@ -76,14 +76,16 @@ export const init = (s: State) => { state = shown = s; };
 /** Новий стан одразу (get() його бачить); екран, що змінився, React показує через перехід (shared/vt.ts).
  *  still: перший знімок після (пере)підключення, без руху. Зміни, що прийшли, поки браузер знімає старий кадр, ідуть тим самим рендером. */
 export function set(patch: Partial<State>, still = false) {
-  const was = screen(state);
+  const was = screen(state), game = state.room?.session?.game;
   state = { ...state, ...patch };
   for (const f of raw) f(state);
   // перший знімок після перепідключення не чекає чанка: показуємо одразу, без переходу
   if (held && still && wait) return notify();
   if (held) return;
   const now = screen(state);
-  if (!still && was && now && was !== now) {
+  // інша гра в тому самому лобі: екран той самий, але без її чанка на 300 мс лишилася б порожнеча (Suspense), тож теж чекаємо
+  const other = game && state.room?.session?.game !== game;
+  if (!still && was && now && (was !== now || (other && pend(state)))) {
     held = true;
     // екран гри без завантаженого чанка в новому знімку мав би знак очікування, і дошка згасла б замість перельоту: чекаємо
     // чанк до CHUNK_WAIT, далі перехід (зміни за цей час ідуть тим самим рендером) або, якщо чанк ще не прийшов, без переходу
@@ -100,7 +102,7 @@ export function set(patch: Partial<State>, still = false) {
     });
   } else notify();
 }
-const subscribe = (f: () => void) => {
+export const subscribe = (f: () => void) => {
   subs.add(f);
   return () => { subs.delete(f); };
 };
