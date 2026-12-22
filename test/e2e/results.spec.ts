@@ -190,3 +190,38 @@ test('перемога: фішки зі столу сідають у свої п
     await w.close();
   }
 });
+
+test('кінець наживо без переможця: стіл стискається разом зі смугою, місця не вилазять за нього, сторінка не дістає прокрутки', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const w = await world();
+  try {
+    for (const game of ['masks', 'whoami'] as const) {
+      const host = await person(browser, w, 'Іван');
+      const id = await makeRoom(w, host, game);
+      await enter(w, host, id); await remote(w, host, id);
+      for (const n of ['Оля', 'Марко', 'Катя', 'Денис']) await bot(w, n, id);
+      await host.remote!.until((x) => x.members.length === 5, 'п’ятеро');
+      await host.remote!.must({ type: 'start' });
+      await host.page.waitForTimeout(3000);   // роздача лягла
+      await host.page.evaluate(() => {
+        const x = { page: 0, out: 0 }, look = () => {
+          x.page = Math.max(x.page, document.documentElement.scrollHeight - innerHeight);
+          const t = document.querySelector('.mk-stage')?.getBoundingClientRect();
+          if (t) for (const s of document.querySelectorAll('.mk-spot__card')) x.out = Math.max(x.out, Math.round(s.getBoundingClientRect().bottom - t.bottom));
+          requestAnimationFrame(() => setTimeout(look));   // після кадру: місця стають на нові точки з ResizeObserver, тобто вже після rAF
+        };
+        Object.assign(window, { __x: x });
+        look();
+      });
+      await host.remote!.must({ type: 'endGame' });
+      await expect(host.page.locator('.res')).toBeVisible();
+      await expect(host.page.locator('.res[data-wait]')).toHaveCount(0);
+      await host.page.waitForTimeout(700);
+      expect(await host.page.evaluate(() => (window as unknown as { __x: unknown }).__x), game).toEqual({ page: 0, out: 0 });
+      expect(await host.page.locator('.res').evaluate((e) => innerHeight - e.getBoundingClientRect().bottom), `${game}: смуга на місці`).toBeGreaterThanOrEqual(0);
+      await clean([host]);
+    }
+  } finally {
+    await w.close();
+  }
+});

@@ -2,6 +2,7 @@
 // маска й дуель поверх годинника, рядок ходу внизу. Рух лише transform і opacity; події логу анімуються один раз, лише нові записи цього
 // з’єднання. Дії йдуть за живим знімком v, а показ за h: до вироку дуелі h стоїть на попередньому знімку (duel.ts, shared/hold.ts).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Nick } from '../../room/ui.tsx';
 import { Rail } from '../../room/Throw.tsx';
 import { useEnding } from '../../room/Results.tsx';
@@ -89,7 +90,7 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
   useLayoutEffect(() => {
     const el = stage.current!, measure = () => setSize((s) => (s?.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }));
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => flushSync(measure));   // ще до кадру: інакше один кадр місця стоять за старою міркою
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
