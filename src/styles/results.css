@@ -274,7 +274,8 @@
     html.chat-side:has(.app .cn) .res{left:max(var(--page-pad),calc((100vw - var(--page-max))/2));right:calc(var(--chat-w) + 16px);width:auto;margin:0}
   }
   .res__handle{display:none}
-  .res__in{display:grid;grid-template:"win top" auto "win rest" minmax(0,1fr) "win foot" auto/minmax(0,1fr) clamp(300px,30.6cqw,416px);gap:10px 24px;padding:var(--p)}
+  /* основа 0, а не вміст: інакше сітка спершу міряється без висоти, і контейнери в ній (плити, решта) рахують стилі двічі на кожну дрібницю */
+  .res__in{flex:1 1 0px;display:grid;grid-template:"win top" auto "win rest" minmax(0,1fr) "win foot" auto/minmax(0,1fr) clamp(300px,30.6cqw,416px);gap:10px 24px;padding:var(--p)}
   .res__body{display:contents}
   .res__win{--g:12px;grid-area:win;order:0;min-height:0;grid-auto-rows:minmax(0,1fr)}
   .res__win li{--rr:26px;--e:8px}
