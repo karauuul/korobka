@@ -87,6 +87,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
         }
         await page.waitForTimeout(500);
         await expect.poll(() => stuck.count(), { message: 'четверта збила першу', timeout: 700, intervals: [50] }).toBe(3);
+        expect((await stuck.evaluateAll((l) => l.map((e) => (e as HTMLElement).dataset.spot))).sort(), 'троє кожна на своєму місці').toEqual(['0', '1', '2']);
         await expect(stuck).toHaveCount(0, { timeout: 5000 });
         await page.waitForTimeout(1500);   // ліміт 5 за 3 с на людину
       }

@@ -411,9 +411,11 @@ for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768]] as const) 
         tiles: [...document.querySelectorAll('.cn-board .tile')].filter((t) => box(t).bottom > bar.top).length,
         out: body.filter((b) => b.top < bar.top || b.bottom > bar.bottom || b.right > foot.left).length,
         low: bar.bottom <= innerHeight && foot.right <= bar.right,
+        shrunk: bar.top - box(document.querySelector('.cn-board')!).bottom > 40,   // смуга стає на місце рядка підказки: поле не меншає
+        scroll: document.documentElement.scrollHeight - innerHeight,
       };
     });
-    expect(r).toEqual({ tiles: 0, out: 0, low: true });
+    expect(r).toEqual({ tiles: 0, out: 0, low: true, shrunk: false, scroll: 0 });
     await ctx.close();
   });
 }
