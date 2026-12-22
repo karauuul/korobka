@@ -267,7 +267,7 @@
   .app.is-over{--res-h:clamp(286px,45.8dvh,470px);--res-b:clamp(12px,4.4dvh,40px)}
   /* у Кодових іменах смуга стає на місце рядка підказки (codenames.css): поле не рухається й не меншає */
   .app.is-over:not([data-game="codenames"]):has(.res:not([data-wait])){padding-bottom:calc(var(--res-h) + var(--res-b) + var(--res-g,24px))}
-  .res{--p:20px;bottom:var(--res-b);width:min(1360px,calc(100% - 2*var(--page-pad) - var(--side,0px)));height:var(--res-h);max-height:none;border-radius:36px;box-shadow:inset 0 1px 0 rgb(255 255 255/.07)}
+  .res{--p:20px;bottom:var(--res-b);width:min(var(--page-max),calc(100% - 2*var(--page-pad) - var(--side,0px)));height:var(--res-h);max-height:none;border-radius:36px;box-shadow:inset 0 1px 0 rgb(255 255 255/.07)}
   html.chat-side .res{--side:var(--chat-w)}
   /* поле Кодових імен від 1280 під чат не посувається (chat.css): смуга стає під рейкою й полем, до краю панелі */
   @media (min-width:1280px){

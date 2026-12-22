@@ -88,7 +88,7 @@
   --sp-7:32px; --sp-8:40px; --sp-9:48px; --sp-10:64px; --sp-11:96px;
 
   /* розкладка: поля 40, шапка 24..72, перший блок на 104 */
-  --page-max:1360px; --page-pad:40px; --gap:16px; --cols:12;
+  --page-max:1920px; --page-pad:40px; --gap:16px; --cols:12;
   --block-pad:20px; --bar-h:48px; --tap:44px;
   --rail:224px;
 
