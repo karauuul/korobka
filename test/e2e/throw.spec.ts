@@ -54,6 +54,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       await synced(w, id, people);
       for (const p of people) await expect.poll(() => anchors(p.page, ids, false), `гра ${p.name}`).toEqual(one);
       for (const p of people) {
+        await expect(p.page.locator('.flights > *')).toHaveCount(0);   // «Хто я?»: картка в польоті імені не має, після роздачі має кожна
         const t = await twins(p.page);
         expect([t.names > 0, t.twins], `імена переходу ${p.name}`).toEqual([true, []]);
       }
