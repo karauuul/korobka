@@ -39,6 +39,7 @@ export type OverReason = 'done' | 'ended' | 'few';
 export type State = {
   phase: Phase; length: Length;
   seats: PlayerId[];                           // за столом у порядку ходу; решта учасників дивиться
+  out?: PlayerId[];                            // хто сам обрав дивитися: перезахід, «Ще раз» і нове лобі його не садять (стан старої збірки без поля)
   schedule: PlayerId[]; ri: number;            // ведучі раундів; ri: поточний
   firstAp: PlayerId | null;                    // перший ведучий партії: реванш починає з наступного місця
   deck: CardId[]; discard: CardId[]; hands: Record<PlayerId, CardId[]>;

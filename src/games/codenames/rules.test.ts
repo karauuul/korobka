@@ -737,6 +737,23 @@ test('join і leave, заміна капітана посеред гри', () =>
   assert.equal(w.s.seats.p3, null);
 });
 
+test('замінений капітан дивиться лише до кінця партії: на «Ще раз» і в лобі сідає, без зв’язку сяде, коли повернеться', () => {
+  for (const next of ['rematch', 'toSetup'] as const) for (const away of [false, true]) {
+    const g = started(1, ['p4', 'p5', 'w']), cap = 'p2';
+    for (const p of ['p4', 'p5']) ok(g, 'p0', { type: 'setRole', player: p, team: p === 'p4' ? 'a' : 'b', role: 'guesser' });
+    ok(g, 'p0', { type: 'setRole', player: 'p3', team: 'b', role: 'captain' });
+    assert.equal(g.s.seats[cap], null);
+    if (away) g.offline = new Set([cap]);
+    ok(g, 'p0', { type: 'endGame' });
+    ok(g, 'p0', { type: next });
+    assert.equal(g.s.phase, next === 'rematch' ? 'clue' : 'setup');
+    g.offline = new Set();
+    if (away) join(g.s, cap, ctxOf(g));
+    assert.deepEqual(g.s.seats[cap], { team: 'b', role: 'guesser' }, `${next}, без зв’язку: ${away}`);
+    assert.equal(g.s.seats.w, null);   // цей обрав дивитися сам
+  }
+});
+
 test('таймер ходу: лише той, хто керує, і лише в підготовці; початок кожної фази дає кінець відліку, без таймера його немає', () => {
   const g = launch(['p0', 'p1', 'p2', 'p3']);
   const v = () => codenames.view(g.s, null);

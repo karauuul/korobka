@@ -306,6 +306,7 @@ export const whoami: GameDef<State, Action, View> = {
     const at = s.seats.indexOf(p);
     if (at < 0) return;
     s.seats.splice(at, 1);
+    if (s.phase === 'over') return;   // підсумки це знімок кінця партії: картка того, хто вийшов, лишається на них
     delete s.cards[p];
     delete s.votes[p];
     delete s.writes[p];

@@ -12,7 +12,6 @@ import { holdDown } from '../../shared/press.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES, type GameId } from '../meta.ts';
 import { Cry, sentFrom, type Sent } from './Cry.tsx';
-import { useComposer } from './composer.ts';
 import { mosaic, turn, type Face } from './deal.ts';
 import { AGENTS, TURNS } from './duo.ts';
 import { Av, Badged, Countdown, Decisive, Early, Mark, Sim, WordField, num, upper, type Ctx } from './Game.tsx';
@@ -127,7 +126,7 @@ export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow
   const doReveal = () => guessing && mine !== null && !off && run({ type: 'reveal', card: mine, turn: v.turn }, btn('.cn-rev'), tileAt(mine));
   useEndKey(mainRef, doEnd);
 
-  const cmp = useComposer(v), { similar, targets, n } = cmp, ready = cmp.ready && !off;
+  const { cmp } = c, { similar, targets, n } = cmp, ready = cmp.ready && !off;
   const sent = useRef<Sent | null>(null);
   const sendClue = async () => {
     if (!ready || n === null) return;

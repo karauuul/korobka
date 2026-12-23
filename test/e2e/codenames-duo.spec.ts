@@ -62,6 +62,16 @@ test('удвох: перемога, поразка, перезавантажен
     // у кожного свій ключ на екрані: 9 агентів і 3 чорні
     for (const p of all) { await expect(p.page.locator('.cn-board .tile.k-b')).toHaveCount(9); await expect(p.page.locator('.cn-board .tile.k-x')).toHaveCount(3); }
 
+    // «← Кімната» посеред підказки не стирає ні слова, ні задуманих плиток
+    const g0 = giver().page, plan = tile(g0, pick('b')[0]);
+    await plan.click();
+    await g0.locator('.cmp__word').fill('чернетка');
+    await g0.locator('.capsule__back, .mbar .back').click();
+    await g0.locator('.live--lg').click();
+    await expect(g0.locator('.cmp__word')).toHaveValue('чернетка');
+    await expect(plan).toHaveClass(/\bis-target\b/);
+    await plan.click();
+
     // ---------- нейтральна закінчує хід і лишає фішку, партнер цю саму плитку ще може відкрити ----------
     await clue(pick('b').slice(0, 2));
     const spent = st().duo!.turns, miss = pick('n')[0], missed = mate();

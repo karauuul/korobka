@@ -46,7 +46,7 @@ const Sim = ({ w }: { w: string | null | undefined }) => w ? <span className="cn
 
 type Act = (a: Action, quiet?: boolean) => Promise<string | null>;
 export type Ctx = { v: View; room: RoomView; me: UserId; act: Act; phone: boolean; play: boolean; err: string | null; notice: string | null; sealed: boolean; who: (id: UserId | undefined) => MemberView | undefined;
-  peek?: GameProps<View, Action>['peek']; pick?: (id: UserId, at: Anchor) => void; arrived?: readonly UserId[]; skew: number };
+  peek?: GameProps<View, Action>['peek']; pick?: (id: UserId, at: Anchor) => void; arrived?: readonly UserId[]; skew: number; cmp: Composer };
 
 export default function Game({ view: v, room, me, send, endSession, sealed = false, notice = null, peek, pick, arrived, skew = 0 }: GameProps<View, Action>) {
   const phone = usePhone(), play = usePlayPhone();
@@ -66,7 +66,8 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   };
   const who = (id: UserId | undefined) => room.members.find((m) => m.id === id);
   // notice: відмова дії, яку послала оболонка (завершити партію з меню корони), тим самим рядком, що й відмова своєї дії
-  const ctx: Ctx = { v, room, me, act, phone, play, err, notice, sealed, who, peek, pick, arrived, skew };
+  const cmp = useComposer(v);   // тут, а не на столі: «← Кімната» посеред підказки знімає стіл з екрана
+  const ctx: Ctx = { v, room, me, act, phone, play, err, notice, sealed, who, peek, pick, arrived, skew, cmp };
   const glow = useGlow();   // стукає оболонка кімнати (attention.ts), екран лише світить смугою
   // підготовка це кімната; «← Кімната» посеред партії показує її ж, лише для читання (peek)
   return v.phase === 'setup' || peek ? <Lobby {...ctx} /> : v.duo ? <Duo {...ctx} endSession={endSession} glow={glow} /> : <Play {...ctx} endSession={endSession} glow={glow} />;
@@ -489,7 +490,7 @@ function Play(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
   const doReveal = () => mine !== null && !busy && !quiet && run({ type: 'reveal', card: mine, turn: v.turn }, btn('.cn-rev'), tileAt(mine));
   useEndKey(mainRef, () => guessing && doEnd());
 
-  const cmp = useComposer(v), { similar, targets } = cmp, n = cmp.n, ready = cmp.ready;
+  const { cmp } = c, { similar, targets } = cmp, n = cmp.n, ready = cmp.ready;
   const sent = useRef<Sent | null>(null);
   const send = async () => {
     if (!ready || busy || n === null) return;

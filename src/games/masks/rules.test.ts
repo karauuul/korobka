@@ -365,6 +365,75 @@ test('той, хто керує, знімає хід, що завис; гляд�
   assert.equal(v(s, 'z').mine, null);
 });
 
+test('заперечений Заєць: після «Міняти» чи «Лишити» відкриття згасає, у підсумках лиця справжні', () => {
+  for (const coins of [START, GOAL - 2]) {
+    const s = table(4, ['lion', 'hare', 'cat', 'raven', 'fox', 'owl']);
+    openRound(s);
+    s.coins.b = coins;
+    act(s, 'a', { type: 'claim', turn: s.turn, mask: 'hare' });
+    for (const p of ['b', 'c', 'd']) act(s, p, { type: 'answer', turn: s.turn, contest: p === 'b' });
+    act(s, 'b', { type: 'power', turn: s.turn, target: 'a', guess: null });
+    assert.equal(v(s, null).reveal?.owner, 'b');
+    const yes = structuredClone(s), no = structuredClone(s);
+    act(yes, 'b', { type: 'swap', turn: s.turn, did: 1 });
+    act(no, 'b', { type: 'swap', turn: s.turn, did: 0 });
+    for (const x of [yes, no]) {
+      assert.equal(x.phase, coins === START ? 'turn' : 'over');
+      assert.equal(v(x, null).reveal, null);
+    }
+    if (coins === START) for (const p of ['a', 'c', 'd', null]) assert.equal(J(v(yes, p)), J(v(no, p)));
+  }
+});
+
+test('відкриття, коли хтось вийшов: справжній власник лишається власником на стільці, після полонезу відкриття згасає', () => {
+  const duel = (mask: Mask, coins = START) => {
+    const s = table(5, ['lion', 'cat', 'moth', 'raven', 'fox', 'owl']), owner = s.seats.find((p) => s.at[p] === mask)!;
+    openRound(s);
+    s.coins[owner] = coins;
+    act(s, 'a', { type: 'claim', turn: s.turn, mask });
+    for (const p of ['b', 'c', 'd', 'e']) act(s, p, { type: 'answer', turn: s.turn, contest: p === owner });
+    assert.equal(s.phase, coins === START ? 'turn' : 'over');
+    masks.leave!(s, owner, cx(s));
+    return v(s, null).reveal;
+  };
+  assert.deepEqual(duel('cat'), { claimed: 'cat', shown: [{ spot: 'a', mask: 'lion' }, { spot: '#1', mask: 'cat' }], owner: '#1' });
+  assert.equal(duel('moth'), null);
+  assert.equal(duel('moth', GOAL - 2), null);   // і на підсумках
+});
+
+test('лобі після балу: новенькі сідають, а хто сам обрав дивитися, дивиться, хоч би скільки разів перезайшов', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'], room = (xs: string[]) => ctxOf(xs, seeded(1), now, 'a');
+  const s = masks.init(ids, room(ids));
+  act(s, 'e', { type: 'seat', sit: false });
+  masks.join!(s, 'e', room(ids));
+  assert.deepEqual(s.seats, ['a', 'b', 'c', 'd']);
+  assert.ok(!('out' in v(s, 'e')));
+  // «До кімнати»: f зайшов посеред балу
+  const all = [...ids, 'f'];
+  masks.act(s, 'a', { type: 'start' }, room(all));
+  masks.act(s, 'a', { type: 'endGame' }, room(all));
+  masks.act(s, 'a', { type: 'toSetup' }, room(all));
+  assert.deepEqual([...s.seats].sort(), ['a', 'b', 'c', 'd', 'f']);
+  // «Ще раз», за столом замало: лобі, і новенький g вже сидить
+  masks.act(s, 'a', { type: 'start' }, room(all));
+  masks.act(s, 'a', { type: 'endGame' }, room(all));
+  masks.act(s, 'a', { type: 'rematch' }, room(['a', 'b', 'c', 'e', 'g']));
+  assert.equal(s.phase, 'setup');
+  assert.deepEqual([...s.seats].sort(), ['a', 'b', 'c', 'g']);
+  // сів сам, і вибір забуто; вийшов з кімнати й повернувся: сідає, як новенький; стан старої збірки поля не має
+  act(s, 'e', { type: 'seat', sit: true });
+  assert.ok(s.seats.includes('e'));
+  masks.act(s, 'a', { type: 'place', player: 'e', sit: false }, room(ids));
+  masks.join!(s, 'e', room(ids));
+  assert.ok(!s.seats.includes('e'));
+  masks.leave!(s, 'e', room(ids));
+  masks.join!(s, 'e', room(ids));
+  assert.ok(s.seats.includes('e'));
+  delete s.out;
+  masks.join!(s, 'h', room(ids));
+  assert.ok(s.seats.includes('h'));
+});
+
 test('коди відмов не залежать від того, де маски', () => {
   const s = table(4, ['lion', 'sun', 'cat', 'raven', 'fox', 'owl']);
   openRound(s);

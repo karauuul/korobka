@@ -31,6 +31,12 @@ test('Хто я?: 3 гравці, свої картки, перезаванта�
     await olia.remote!.must({ type: 'write', word: 'Шевченко' });
     await olia.page.reload();
     await synced(w, id, [olia]);
+    // «← Кімната» посеред написання не стирає чернетку
+    const field = (p: Person) => p.page.locator('.wh-pen__f input');
+    for (const p of all) await field(p).fill('Дід Панас');
+    await marko.page.locator('.capsule__back').click();
+    await marko.page.locator('.live--lg').click();
+    await expect(field(marko)).toHaveValue('Дід Панас');
     await ivan.remote!.must({ type: 'write', word: 'Бджола' });
     await marko.remote!.must({ type: 'write', word: 'Кавун' });
     await synced(w, id, all);
@@ -80,6 +86,7 @@ test('Хто я?: 3 гравці, свої картки, перезаванта�
     const host = by(all.map((p) => p.id).find((pid) => pid === all[0].remote!.room!.hostId) ?? all[0].id);
     await host.remote!.must({ type: 'rematch' });
     await synced(w, id, all);
+    for (const p of all) await expect(field(p)).toHaveValue('');   // чернетка минулої партії в нову не йде
     noLeaks([ivan, olia, marko, denys]);
     await clean([ivan, olia, marko, denys]);
   } finally {

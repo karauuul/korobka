@@ -240,7 +240,7 @@ export function Table({ c, fan, results }: { c: Ctx; fan: { current: DOMRect | n
     });
     t = setTimeout(fire, Math.max(0, ms));
     return () => clearTimeout(t);
-  }, [v.phase, v.turn, v.deadline, skew]);
+  }, [v.phase, v.turn, v.deadline, skew, sock]);   // sock: час минув без мережі, тож після повернення ще раз
 
   /* ---------- що на столі ---------- */
   // черга відкриття: shown іде [той, хто оголосив, ...ті, хто заперечив]; відкриваємо заперечників спершу, зліва направо
@@ -338,7 +338,7 @@ function nickPx(nick: string, P: Plan) {
 /** Рядок для скрінрідера: що зараз за столом, до вироку без нього. */
 function sayOf(v: View, me: UserId, who: Who, verdict: View['reveal']) {
   const nick = (id: UserId | null | undefined) => who(id)?.name ?? '';
-  const told = verdict ? `${verdict.owner ? `${S.mkTrue}: ${nick(verdict.owner)}` : S.mkNobody}. ` : '';
+  const told = verdict ? `${verdict.owner ? `${S.mkTrue}: ${isChair(verdict.owner) ? S.mkChair : nick(verdict.owner)}` : S.mkNobody}. ` : '';
   if (v.phase === 'show') return S.mkShow;
   if (v.phase === 'claim' && v.claim) return S.mkSays(nick(v.claim.by), name(v.claim.mask));
   if (v.phase === 'under') return `${nick(v.under?.by)}: ${S.mkUnder}`;
@@ -504,7 +504,7 @@ function Dock({ c, live, quiet, last, mode, setMode, target, setTarget }: { c: C
     const pw = v.power;
     left = pw.owner !== me ? person(pw.owner, mask(pw.mask)) : pw.need === 'guess' && target ? line(cancel, who(target)?.name ?? '', mask(pw.mask)) : line(<Card face={pw.mask} />, name(pw.mask));
   } else if (v.phase === 'over' && v.over) {
-    left = last || !v.reveal?.owner ? line(null, S.mkReason[v.over.reason]) : person(v.reveal.owner, mask(v.reveal.claimed));
+    left = last || !v.reveal?.owner || isChair(v.reveal.owner) ? line(null, S.mkReason[v.over.reason]) : person(v.reveal.owner, mask(v.reveal.claimed));
   }
   const rail = !acts && v.phase !== 'over' && <Rail actor={quiet ? v.claim?.by ?? null : actor(v)} />;
   return (
