@@ -137,14 +137,17 @@ function changed(spin = false) {
 
 /** Профіль з boot: його могли змінити за столом чи на іншому пристрої. */
 function adopt(p: ProfileUpdate) {
-  if (p.name === me.name && p.avatar.c === me.avatar.c && p.avatar.s === me.avatar.s && p.avatar.p === me.avatar.p) return;
-  me.name = p.name;
+  const named = p.name === cleanText(me.name);   // у полі може стояти ще й пробіл перед наступним словом: його не чіпаємо
+  if (named && p.avatar.c === me.avatar.c && p.avatar.s === me.avatar.s && p.avatar.p === me.avatar.p) return;
   me.avatar = p.avatar;
-  store(me);
-  for (const id of ['nick', 'acNick']) {
-    const inp = document.getElementById(id) as HTMLInputElement | null;
-    if (inp) inp.value = p.name;   // і у фокусі: тут ще нічого не дописано
+  if (!named) {
+    me.name = p.name;
+    for (const id of ['nick', 'acNick']) {
+      const inp = document.getElementById(id) as HTMLInputElement | null;
+      if (inp) inp.value = p.name;   // і у фокусі: незбереженого тут немає
+    }
   }
+  store({ name: p.name, avatar: p.avatar });
   repaintMe();
   fitNick();
 }

@@ -126,6 +126,12 @@ test('той самий профіль деінде: стіл і головна 
     await page.unroute('**/api/profile');
   }
 
+  // головна перечитує boot після власного збереження: пробіл посеред недописаного ніка лишається в полі
+  await home.locator('#acNick').fill('Соня ');
+  await expect(chip.locator('.me-chip__t')).toHaveText('Соня');
+  await home.waitForTimeout(600);   // сигнал з кімнати, 120 мс debounce і boot
+  await expect(home.locator('#acNick')).toHaveValue('Соня ');
+
   // правка збережена: далі сервер знову головний. Чужий профіль іншим не йде
   await elsewhere('Соломія', 5);
   await expect(nick).toHaveValue('Соломія');
