@@ -316,3 +316,25 @@ test('сокет, що мовчить на дію, і закритий за 4429
     rmSync(w.dataDir, { recursive: true, force: true });
   }
 });
+
+test('телефон боком і клавіатура на низькому: поле повідомлення ціле у видимому, порожня стрічка не схлопується', async ({ browser }) => {
+  const w = await world();
+  try {
+    const p = await person(browser, w, 'Іван', true), id = await makeRoom(w, p, 'codenames');
+    await p.page.addInitScript(() => {
+      const vv = visualViewport!, h = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(vv), 'height')!;
+      Object.defineProperty(vv, 'height', { get: () => h.get!.call(vv) - ((window as { __kb?: number }).__kb ?? 0) });
+    });
+    await enter(w, p, id);
+    await open(p);
+    for (const [width, height, kb] of [[734, 343, 0], [667, 331, 0], [667, 375, 0], [734, 343, 200], [844, 390, 0], [844, 390, 215], [375, 553, 0], [375, 553, 260], [390, 844, 320]]) {
+      await p.page.setViewportSize({ width, height });
+      await p.page.evaluate((k) => { (window as { __kb?: number }).__kb = k; visualViewport!.dispatchEvent(new Event('resize')); }, kb);
+      const look = () => p.page.evaluate((vh) => {
+        const y = (s: string) => document.querySelector(s)!.getBoundingClientRect(), f = y('.chat__in');
+        return { field: f.bottom <= vh && f.top >= y('.chat__log').bottom, top: y('#chat').top >= 0, log: vh < 250 || y('.chat__log').height >= 90 };
+      }, height - kb);
+      await expect.poll(look, `${width}x${height}, клавіатура ${kb}`).toEqual({ field: true, top: true, log: true });
+    }
+  } finally { await w.close(); }
+});
