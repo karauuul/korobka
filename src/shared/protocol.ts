@@ -92,6 +92,7 @@ export type ServerMsg =
   // pending: цей гість чекає злиття з акаунтом (product-v3 розділ 2): клієнт питає HTTP, щоб сервер злив і дав sid акаунта
   // acct: це акаунт Google, тож є що питати в /api/friends
   | { t: 'welcome'; me: Profile; build: string; now: number; pending?: true; acct?: true }
+  | { t: 'me'; me: Profile }                        // лише власнику: профіль змінився тут, в іншій вкладці чи на іншому пристрої
   | { t: 'friends' }                                // лише акаунту: запит у друзі, згода чи новий акаунт за столом, спитати /api/friends знову
   | { t: 'merge' }                                  // партія, що тримала злиття, скінчилась: те саме HTTP-питання
   | { t: 'room.state'; room: RoomView }

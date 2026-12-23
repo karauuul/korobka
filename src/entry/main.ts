@@ -102,6 +102,8 @@ function people(): Person[] {
 const iHost = () => !!st.room?.host;
 const iOwn = () => !!st.room?.owner;
 // ---------- профіль: localStorage зараз, POST /api/profile з debounce 400 мс (В17) ----------
+/** edits: скільки правок тут було, saved: яка з них уже на сервері. */
+let edits = 0, saved = 0;
 let synced = !!boot.me, saveTimer: ReturnType<typeof setTimeout> | undefined, saving: Promise<void> = Promise.resolve();
 function push() {
   clearTimeout(saveTimer);
@@ -111,12 +113,14 @@ function push() {
   return (saving = save(name));
 }
 async function save(name: string) {
+  const n = edits;
   try {
     const r = await fetch('/api/profile', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, avatar: me.avatar } satisfies ProfileUpdate), signal: AbortSignal.timeout(8000), keepalive: true,
     });
     if (!r.ok) throw new Error(String(r.status));
+    saved = n;
   } catch {
     synced = false;
   }
@@ -125,9 +129,27 @@ async function save(name: string) {
 function changed(spin = false) {
   store({ name: cleanText(me.name), avatar: me.avatar });
   synced = false;
+  edits++;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(push, 400);
   repaintMe(spin);
+}
+
+/** Профіль з boot: його могли змінити за столом чи на іншому пристрої. */
+function adopt(p: ProfileUpdate) {
+  const named = p.name === cleanText(me.name);   // у полі може стояти ще й пробіл перед наступним словом: його не чіпаємо
+  if (named && p.avatar.c === me.avatar.c && p.avatar.s === me.avatar.s && p.avatar.p === me.avatar.p) return;
+  me.avatar = p.avatar;
+  if (!named) {
+    me.name = p.name;
+    for (const id of ['nick', 'acNick']) {
+      const inp = document.getElementById(id) as HTMLInputElement | null;
+      if (inp) inp.value = p.name;   // і у фокусі: незбереженого тут немає
+    }
+  }
+  store({ name: p.name, avatar: p.avatar });
+  repaintMe();
+  fitNick();
 }
 
 /** Перехід у кімнату: спершу профіль на сервер, щоб кімната не питала його вдруге (не довше 2 с). */
@@ -434,7 +456,7 @@ async function openPop(id: GameId, from: HTMLElement) {
   if (st.auth === 'account') {
     const f = await fetch('/api/friends', { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() as Promise<Friends> : null)).catch(() => null);
     if (st.pop !== id) return;
-    rows = (f?.rating[id] ?? []).slice(0, 6).map(rateRow).join('');
+    rows = (f?.rating[id] ?? []).filter((r, i) => i < 6 || r.me).map(rateRow).join('');
   } else rows = (st.champs[id] ?? []).map((c) => rateRow({ ...c, place: 1 })).join('');
   if (!rows) return closePop();
   const el = document.createElement('div');
@@ -927,13 +949,14 @@ function syncLink() {
 // ---------- компанія вечора: boot за сигналом з кімнати ----------
 async function refresh(force = false) {
   if (document.hidden && !force) return;
-  const request = ++refreshId;
+  const request = ++refreshId, at = saved === edits ? edits : -1;   // незбережену правку відповідь не чіпає
   try {
     const reply = await fetch('/api/boot', { signal: AbortSignal.timeout(8000) });
     if (!reply.ok) throw new Error('boot');
     const b = await reply.json() as IndexBoot;
     if (request !== refreshId) return;
     retryBoot = false;
+    if (b.me && at === edits) adopt(b.me);
     const sig = (x: Pick<IndexBoot, 'room' | 'auth' | 'champs' | 'asks'>) => JSON.stringify([x.room, x.auth, x.champs, x.asks ?? 0]);
     if (sig(b) === sig(st)) return;
     st.room = b.room;

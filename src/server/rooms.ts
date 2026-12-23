@@ -669,10 +669,14 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     run(r, (d, s, cx) => d.away!(s, u, cx));
   }
 
-  /** Профіль змінився (POST /api/profile): новий знімок у кожну живу кімнату, де людина учасник. */
+  /** Профіль змінився (POST /api/profile): новий знімок у кожну живу кімнату, де людина учасник, а її власним столам ще й сам
+   *  профіль: у знімку нік може мати число тезки («Іван 2»). Головна дізнається з boot. */
   function profileChanged(p: Profile) {
     profiles.set(p.id, p);
-    for (const r of live.values()) if (r.members.has(p.id)) broadcast(r);
+    for (const r of live.values()) if (r.members.has(p.id)) {
+      for (const c of r.clients) if (!c.home && c.user === p.id) send(c.ws, { t: 'me', me: p });
+      broadcast(r);
+    }
   }
 
   /** Кімната для boot і GET /api/rooms/:code без завантаження в пам’ять: з пам’яті, якщо жива, інакше з БД, усі офлайн.

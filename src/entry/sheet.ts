@@ -94,7 +94,7 @@ function historyHtml(f: Friends) {
 function ratingHtml(f: Friends) {
   const games = (Object.keys(f.rating) as GameId[]).filter((g) => f.rating[g]?.length);
   if (!rateG || !games.includes(rateG)) rateG = games.includes(api.game()) ? api.game() : games[0] ?? null;
-  const rows = rateG ? (f.rating[rateG] ?? []).slice(0, 5).map((r) =>
+  const rows = rateG ? (f.rating[rateG] ?? []).filter((r, i) => i < 5 || r.me).map((r) =>
     `<div class="rr${r.me ? ' is-me' : ''}"><span class="rk num">${r.place}</span>${chip(r.avatar, 32)}<span>${esc(r.name)}</span><b class="num">${r.wins}</b><small class="num">${S.ofPlays(r.plays)}</small></div>`).join('') : '';
   return rows && (games.length > 1 ? `<div class="seg seg--g" role="group" aria-label="${S.rating}" style="--n:${games.length === 4 ? 2 : Math.min(3, games.length)}">${games.map((g) => `<button type="button" data-rg="${g}" class="${g === rateG ? 'is-on' : ''}" aria-pressed="${g === rateG}">${GAMES[g].title}</button>`).join('')}</div>` : '') +
     `<div class="rt">${rows}</div>`;

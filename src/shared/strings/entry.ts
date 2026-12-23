@@ -26,7 +26,7 @@ export const entry = {
   // плити людей і місце для друга
   callFriends: 'Покликати друзів',
   joinRoom: 'Зайти',
-  yourNick: 'Ваш нік',
+  yourNick: 'Твій нік',
   otherChip: 'Інша фішка',
   soonTag: 'Скоро',
   vibration: 'Вібрація',

@@ -4,7 +4,7 @@ import { rebase } from '../shared/attention.ts';
 import { reader } from '../shared/delta.ts';
 import { play } from '../shared/audio.ts';
 import { isCode } from '../shared/text.ts';
-import { CLOSE, type ClientMsg, type RoomView, type ServerMsg } from '../shared/protocol.ts';
+import { CLOSE, type ClientMsg, type Profile, type ProfileUpdate, type RoomView, type ServerMsg } from '../shared/protocol.ts';
 import * as chat from './chat.ts';
 import { skewClock } from './clock.ts';
 import { arrivals } from './presence.ts';
@@ -38,6 +38,19 @@ let retry: ReturnType<typeof setTimeout> | undefined, dog: ReturnType<typeof set
 let calm: ReturnType<typeof setTimeout> | undefined, mint: ReturnType<typeof setTimeout> | undefined;
 const pending = new Map<string, { done: (a: Ack) => void; timer: ReturnType<typeof setTimeout> }>();
 const afterRev: { rev: number; done: (a: Ack) => void }[] = [];
+
+/** Моя правка профілю, якої сервер ще не підтвердив (Profile.tsx). Доти профіль із сокета (кожна зміна на будь-якому пристрої,
+ *  і луна власної) чекає в server, щоб старіший не відкотив її. echo: відправлене, чия луна ще не дійшла. Сокет буває повільніший
+ *  за відповідь POST, а профілі шле в порядку сервера: усе, що прийшло перед луною, старіше за відправлене. */
+export const edit = { mine: null as ProfileUpdate | null, server: null as Profile | null, echo: null as ProfileUpdate | null };
+const sig = ({ name, avatar: a }: ProfileUpdate) => JSON.stringify([name, a.c, a.s, a.p]);
+function own(me: Profile): Profile {
+  const now = get().me;
+  if (edit.echo && sig(edit.echo) === sig(me)) edit.echo = null;
+  if (!now || !edit.mine && !edit.echo) return me;
+  if (edit.mine) edit.server = me;
+  return { ...me, name: now.name, avatar: now.avatar };
+}
 
 type Early = { id: string; ws: WebSocket; queue: [string, number][] };
 function takeEarly() {
@@ -139,8 +152,12 @@ function onMessage(m: ServerMsg) {
       stale = m.build !== __BUILD__;
       build = m.build;
       fresh = true;
-      set({ me: m.me, limited: false, acct: m.acct && (get().acct ?? 0) + 1, ...skew(m.now) });
+      edit.echo = null;   // луна могла загубитися зі старим сокетом
+      set({ me: own(m.me), limited: false, acct: m.acct && (get().acct ?? 0) + 1, ...skew(m.now) });
       if (m.pending) void merge();
+      break;
+    case 'me':
+      set({ me: own(m.me) });
       break;
     case 'friends':
       set({ acct: (get().acct ?? 0) + 1 });
