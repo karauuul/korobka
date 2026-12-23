@@ -92,6 +92,17 @@ test('друзі після спільної партії: «+» у профіл
   await ready;
   await b.getByRole('button', { name: 'Профіль, запитів у друзі: 1' }).click();
   const sb = b.getByRole('dialog');
+  // відхилити: число на фішці зникає. В Ані запит ще на екрані: скасувати вже нічого, але список оживає, і можна покликати знову
+  await sb.getByRole('button', { name: 'Відхилити запит: Аня' }).click();
+  await expect(sb.getByRole('button', { name: 'Прийняти' })).toHaveCount(0);
+  await expect(b.locator('.meb>i')).toHaveCount(0);
+  await sa.getByRole('button', { name: 'Скасувати запит: Богдан' }).click();
+  await add.click();
+  await expect(sa.getByRole('button', { name: 'Скасувати запит: Богдан' })).toBeVisible();
+  const again = b.waitForResponse('**/api/friends');
+  await b.reload();
+  await again;
+  await b.getByRole('button', { name: 'Профіль, запитів у друзі: 1' }).click();
   await sb.getByRole('button', { name: 'Прийняти' }).click();
   await expect(sb.locator('.fr-r', { hasText: 'Аня' })).toBeVisible();
   await expect(sb.getByRole('button', { name: 'Прийняти' })).toHaveCount(0);
@@ -114,6 +125,23 @@ test('друзі після спільної партії: «+» у профіл
   await expect(pop.locator('.rr').nth(0)).toContainText('Богдан');
   await expect(pop.locator('.rr').nth(0)).toContainText('з 3');
   await expect(pop.locator('.rr.is-me')).toContainText('Аня');
+
+  // прибрати друга: хрестик перепитує, подвійний тап не підтверджує
+  await sb.getByRole('button', { name: 'Друзі' }).click();
+  await sb.getByRole('button', { name: 'Прибрати друга: Аня' }).dblclick();
+  await b.waitForTimeout(450);
+  await sb.getByRole('button', { name: 'Так, прибрати' }).click();
+  await expect(sb.getByRole('button', { name: 'Додати в друзі: Аня' })).toBeVisible();
+});
+
+test('вбудований браузер месенджера: кнопки входу немає ні в шапці, ні в профілі', async ({ browser }) => {
+  for (const [userAgent, n] of [['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22A Instagram 350.0', 0], [undefined, 1]] as const) {
+    const p = await (await browser.newContext({ userAgent })).newPage();
+    await p.goto(`${base}/`);
+    await p.locator('.meb').click();
+    await expect(p.getByRole('dialog').getByRole('switch', { name: 'Звук' })).toBeVisible();
+    await expect(p.locator('a[href^="/auth/google"]')).toHaveCount(n * 2);
+  }
 });
 
 test('без налаштованого Google кнопки входу немає', async ({ browser }) => {

@@ -25,7 +25,8 @@ const BACK = 1200;            // м’ятна смуга після повер�
 const RESTART_AFTER = 10_000; // після bye: заміна контейнера займає 2–3 с, тривога лише якщо сервер не повернувся
 const ACK_TIMEOUT = 5000;
 const LIMIT_RETRY = 60_000;   // 4430: вікно ліміту кодів сервера
-const FINAL: number[] = [CLOSE.NO_PROFILE, CLOSE.KICKED, CLOSE.NO_ROOM, CLOSE.BAD_MSG, CLOSE.FULL, CLOSE.FLOOD];
+const FLOOD_RETRY = 5000;     // 4429: пауза, щоб справді зламаний клієнт не крутився в петлі
+const FINAL: number[] = [CLOSE.NO_PROFILE, CLOSE.KICKED, CLOSE.NO_ROOM, CLOSE.BAD_MSG, CLOSE.FULL];
 
 let ws: WebSocket | null = null;
 /** Сесія в підготовці (екран кімнати). */
@@ -68,7 +69,7 @@ export function connect() {
     if (m) onMessage(m);
     else connect();
   };
-  s.onclose = (e) => { if (ws === s) onClose(e.code); };
+  s.onclose = (e) => { if (ws === s) onClose(e.code, e.reason); };
   // За час завантаження могли змінитися гра або роль. У React віддаємо лише останній
   // відновлений знімок, а годиннику зараховуємо час прийому, без очікування JS.
   if (early) {
@@ -220,7 +221,7 @@ function onMessage(m: ServerMsg) {
   }
 }
 
-function onClose(code: number) {
+function onClose(code: number, why: string) {
   ws = null;
   drop();
   if (get().back) set(noBack());
@@ -236,28 +237,34 @@ function onClose(code: number) {
     stopped = true;
     clearTimeout(dog);
     backOnline();
-    if (code === CLOSE.KICKED) return void location.replace('/?out=1');   // головна скаже, що сталося, а не мовчки покаже порожній слот
+    if (code === CLOSE.KICKED) return void location.replace(why === 'left' ? '/' : '/?out=1');   // прибраному головна скаже, що сталося, а не мовчки покаже порожній слот
     if (code === CLOSE.NO_ROOM) return void location.replace(`/?gone=${isCode(get().id) ? get().id : ''}`);
     // посадку теж скасовує; кешована кімната йде разом із профілем, інакше крок профілю тримав би увагу сесії й Wake Lock
     if (code === CLOSE.NO_PROFILE) return set({ me: null, room: null, peek: null, arrived: [], landing: false, offline: false });
     if (code === CLOSE.FULL) return set({ full: true });
-    return set({ offline: true, ...noBack() });   // 4400, 4429: клієнт зламаний, не перепідключаємось (v1 3.4)
+    return set({ offline: true, ...noBack() });   // 4400: клієнт зламаний, не перепідключаємось (v1 3.4)
   }
   soonOffline();
   clearTimeout(retry);
   // без мережі спроби лише сиплють помилками в консоль: повертає слухач online (і watchdog, якщо події не буде)
   if (navigator.onLine === false) return;
   // поки сервер піднімається, сокет закривається 1006, а не 1012: кожні 500 мс, щоб повернутися за пів секунди, а не за backoff
-  retry = setTimeout(connect, code === 1012 || get().restarting ? RESTART : (BACKOFF[tries++] ?? 5000 + Math.random() * 1000));
+  // 4429 дає й звичайний клієнт: тапи, що накопичились у завислій мережі, приходять разом. Черга не перевідправляється
+  retry = setTimeout(connect, code === CLOSE.FLOOD ? FLOOD_RETRY : code === 1012 || get().restarting ? RESTART : (BACKOFF[tries++] ?? 5000 + Math.random() * 1000));
 }
 
-/** Повідомлення з id; обіцянка ack. Без сокета одразу OFFLINE, без відповіді 5 с TIMEOUT. Після обриву не перевідправляємо. */
+/** Повідомлення з id; обіцянка ack. Без сокета одразу OFFLINE, без відповіді 5 с TIMEOUT. Після обриву не перевідправляємо.
+ *  Відтоді не прийшло взагалі нічого: з’єднання напіввідкрите, і новий сокет не чекає 60 с watchdog. */
 export function send(m: NoId<Out>): Promise<Ack> {
   if (ws?.readyState !== WebSocket.OPEN) return Promise.resolve({ ok: false, code: 'OFFLINE' });
-  const id = String(++seq);
-  ws.send(JSON.stringify({ ...m, id }));
+  const id = String(++seq), s = ws, at = Date.now();
+  s.send(JSON.stringify({ ...m, id }));
   return new Promise((done) => {
-    const timer = setTimeout(() => { pending.delete(id); done({ ok: false, code: 'TIMEOUT' }); }, ACK_TIMEOUT);
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      done({ ok: false, code: 'TIMEOUT' });
+      if (ws === s && heard < at) connect();
+    }, ACK_TIMEOUT);
     pending.set(id, { done, timer });
   });
 }
