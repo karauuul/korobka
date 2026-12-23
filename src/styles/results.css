@@ -116,6 +116,7 @@
   .res__win li .res__n:nth-child(n){font-size:min(10.5cqh,calc((100cqw - 2*var(--pw))/var(--em1)))}
   .res__end{bottom:calc(var(--e) + 2.6cqh)}
 }
+@container plate (max-aspect-ratio:11/10) and (max-width:210px){.res__win li.has-x>*{--sg:min(27cqh,60cqw);--st:6cqh;--gp:3cqh}}   /* два рядки ніка, а під ними ще маска й гаманець */
 /* низькі плити (шестеро): слово вже на столі над аркушем, нік з дефісом одним рядком */
 @container plate (min-aspect-ratio:11/10) and (max-height:130px){.res__win li wbr{display:none}.res__win li .res__n:has(wbr){white-space:nowrap;max-width:calc(100cqw - 2*var(--pw));line-height:1.14;font-size:min(24cqh,calc(var(--lw)/var(--em1)))}}
 /* вузька плита (телефон): довгий нік двома рядками, на дефісі чи пробілі (--em2), а не одним дрібним; у нижчу два не стають */
@@ -276,8 +277,8 @@
   .res.is-none .res__win:is([data-n="11"],[data-n="12"]){--k:6}
   .res.is-none .res__win:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"],[data-n="11"],[data-n="12"])>li:nth-child(n){grid-column:auto}
   .res__move,.res__body>.rail{display:none}
-  .res__rest:nth-child(n){--rc:1!important;--cs:20px;--ex:0px;order:0;flex:0 0 clamp(124px,20cqw,190px);margin:0;overflow-y:auto;scrollbar-width:none}
-  .res__rest:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"],[data-n="11"]){--rc:2!important;flex-basis:clamp(124px,calc(39cqw - 127px),230px)}
+  .res__rest:nth-child(n){--rc:1!important;--cs:20px;--ex:0px;order:0;flex:none;width:clamp(124px,20cqw,190px);margin:0;overflow-y:auto;scrollbar-width:none}
+  .res__rest:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"],[data-n="11"]){--rc:2!important;width:clamp(124px,calc(39cqw - 127px),230px)}   /* width, а не basis: WebKit не рахує basis у ширину .res__foot */
   .res__rest .res__word,.res__rest:nth-child(n) .res__pts{display:none}
   .res__rest:nth-child(n) .res__rl{gap:4px 8px}
   .res__foot{--gh:44px;flex:none;display:flex;align-items:flex-end;gap:12px;padding:20px var(--p) calc(12px + env(safe-area-inset-bottom)) 14px}
