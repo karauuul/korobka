@@ -323,6 +323,8 @@ for (const w of [1440, 390] as const) test(`${w}: з профілю на при�
   await p.getByRole('link', { name: S.privacy }).click();
   await expect(p).toHaveURL(/\/privacy$/);
   await expect(p.getByRole('heading', { level: 1 })).toHaveText(S.privacy);
+  await expect(p.locator('main')).toContainText('запис ходів');
+  await expect(p.locator('main')).toContainText('Копії всієї бази за останні 7 днів');
   expect(await noSideScroll(p)).toBe(true);
   await p.getByRole('link', { name: S.homeAria }).click();
   await expect(p.locator('.tab')).toHaveCount(5);
