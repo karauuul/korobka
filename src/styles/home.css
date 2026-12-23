@@ -299,6 +299,7 @@ body[data-m="phone"] .pop{width:calc(100vw - 24px);max-width:340px}
 .fr-r .bt{margin-left:auto;height:40px}
 .fr-r .add{flex:none;margin-left:auto;width:44px;height:44px;padding-bottom:var(--es);border-radius:13px;display:grid;place-items:center;color:var(--t2);background:var(--tile);box-shadow:var(--up)}
 .fr-r :is(small,.bt)+.add{margin-left:0}
+@media (max-width:359px){.fr-r{gap:8px}}
 .fr-r .bt.is-sure{background:var(--err);color:var(--ink)}
 @media (hover:hover){.fr-r .add:hover{background-color:var(--tile-mine);color:var(--t1)}.fr-r .bt.is-sure:hover{background-color:var(--err);color:var(--ink)}}
 .seg{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
