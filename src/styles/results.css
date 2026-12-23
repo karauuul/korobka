@@ -437,7 +437,10 @@
   .res__win .sign{--sz:118cqh;right:calc(var(--sz)*-.2);top:50%;bottom:auto;translate:0 -50%}
   .res__end{clip-path:inset(50%)}
 }
-@container plate (min-height:39px) and (max-height:60px) and (max-width:210px){.res__win li>*{--nk:34cqh}}   /* два рядки з полями */
+@container plate (min-height:39px) and (max-height:60px) and (max-width:210px){
+  .res__win li>*{--nk:34cqh}   /* два рядки з полями */
+  .res__win li .res__n:nth-child(n){--lw:calc(100cqw - 100cqh - var(--pw));max-width:var(--lw);font-size:min(17px,var(--nk),calc(var(--lw)/var(--em1)))}   /* нік, що став одним рядком, не заходить на знак */
+}
 @container plate (max-height:60px) and (max-width:160px){
   .res__win .sign{opacity:.13}
   .res__win li .res__n:nth-child(n){max-width:calc(100cqw - 2*var(--pw));font-size:min(17px,var(--nk,17px),calc((100cqw - 2*var(--pw))/var(--em1)))}
