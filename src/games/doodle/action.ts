@@ -6,7 +6,7 @@ const n = z.number().int().min(0);
 export const action = z.union([
   z.object({ type: z.literal('pace'), time: z.union([z.literal(60), z.literal(90), z.literal(120)]) }),
   z.object({ type: z.literal('start') }),
-  z.object({ type: z.literal('submit'), turn: n, v: z.string().max(INK_MAX) }),
+  z.object({ type: z.literal('submit'), turn: n, v: z.string().max(INK_MAX), open: z.literal(true).optional() }),   // open: чернетка, ще не «Готово»
   z.object({ type: z.literal('edit'), turn: n }),
   z.object({ type: z.literal('time'), turn: n }),
   z.object({ type: z.literal('go'), turn: n }),

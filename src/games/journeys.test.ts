@@ -10,14 +10,17 @@ import { makeDetective } from './detective/rules.ts';
 import { doodle } from './doodle/rules.ts';
 import { masks } from './masks/rules.ts';
 import { whoami } from './whoami/rules.ts';
+import { witness } from './witness/rules.ts';
 import { seeded, type Rng } from './masks/bots.ts';
 import { MASKS } from './masks/types.ts';
 import { MIN_DECK } from './detective/types.ts';
+import { CATS, DECK, TRAITS } from './witness/types.ts';
 import type { State as CnState, View as CnView } from './codenames/types.ts';
 import type { State as DcState, View as DcView } from './detective/types.ts';
 import type { State as DlState, View as DlView } from './doodle/types.ts';
 import type { State as MkState, View as MkView } from './masks/types.ts';
 import type { State as WhState, View as WhView } from './whoami/types.ts';
+import type { State as WtState, View as WtView } from './witness/types.ts';
 
 type Def = GameDef<unknown, unknown, unknown>;
 const CARDS = Array.from({ length: MIN_DECK }, (_, i) => `v1/${String(i + 1).padStart(4, '0')}.webp`);
@@ -114,6 +117,14 @@ const dlCands: Cands = (w, p) => {
   if (w.rng() < 0.05) out.push({ type: 'go', turn });
   return out;
 };
+const wtCands: Cands = (w, p) => {
+  const s = w.s as WtState, turns = s.turns, rack = s.racks[p];
+  const out: unknown[] = [{ type: 'start' }, { type: 'rematch' }, { type: 'skip', turns }];
+  for (const to of s.seats.slice(0, 3)) out.push({ type: 'ask', turns, to, is: pick(TRAITS, w.rng), cat: pick([null, ...CATS], w.rng) });
+  // часом правильно, інакше партія не кінчається, часом навмання
+  if (w.rng() < 0.3) out.push({ type: 'name', turns, cards: w.rng() < 0.4 && rack ? rack : CATS.map((c) => pick(DECK.filter((d) => d.cat === c), w.rng).id) });
+  return out;
+};
 /** Аварійні дії того, хто керує: вони теж рух, а не застрягання. Завершення партії не рахується. */
 const END = new Set(['endGame']);
 
@@ -194,6 +205,17 @@ const dlCheck: Check = (w) => {
     if (view.show) assert.equal(view.show.items.length, s.at.n, 'невідкритий аркуш');
   }
 };
+const wtCheck: Check = (w) => {
+  const s = w.s as WtState;
+  for (const p of s.seats) assert.ok(ids(w).includes(p), `місце того, кого немає: ${p}`);
+  if (s.phase === 'play') assert.ok(s.turn !== null && s.seats.includes(s.turn) && !s.out.includes(s.turn), 'хід того, хто не грає');
+  for (const v of [...ids(w), null]) {
+    const view = witness.view(s, v) as WtView, mine = v !== null && s.seats.includes(v);
+    if (mine && s.phase === 'play' && !s.out.includes(v)) assert.equal(view.racks[v], null, `свої картки видно ${v}`);
+    assert.deepEqual(view.alibi, mine ? s.alibi[v] ?? [] : [], `не свої підказки в ${v}`);
+    assert.ok(!JSON.stringify(view).includes('selfs'), 'чужі висновки');
+  }
+};
 
 type Game = { name: string; def: Def; min: number; max: number; cands: Cands; check: Check; playing: (s: unknown) => boolean };
 const GAMES_: Game[] = [
@@ -203,6 +225,7 @@ const GAMES_: Game[] = [
   { name: 'detective', def: detective as Def, min: 4, max: 8, cands: dcCands, check: dcCheck, playing: (s) => ['word', 'play', 'discuss', 'vote'].includes((s as DcState).phase) },
   { name: 'masks', def: masks as Def, min: 4, max: 8, cands: mkCands, check: mkCheck, playing: (s) => ['show', 'turn', 'under', 'claim', 'power'].includes((s as MkState).phase) },
   { name: 'doodle', def: doodle as Def, min: 3, max: 10, cands: dlCands, check: dlCheck, playing: (s) => ['play', 'show'].includes((s as DlState).phase) },
+  { name: 'witness', def: witness as Def, min: 3, max: 6, cands: wtCands, check: wtCheck, playing: (s) => (s as WtState).phase === 'play' },
 ];
 
 /** Кодові імена вдвох: один із двох не на зв’язку, другий чекає (замінити нікого, вихід лише «Завершити»). */

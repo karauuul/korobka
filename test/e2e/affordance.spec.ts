@@ -8,7 +8,7 @@ test.afterEach(closeContexts);
 // Правило читання (base.css): усе, що натискається, стоїть на плашці, а текст без плашки ніколи не натискається. Лобі кожної гри
 // складене з тих самих шарів (room/lobby.tsx): факти, налаштування того, хто керує, док.
 
-const GAMES = { codenames: /Кодові імена/, masks: /Бал масок/, detective: /Змовник/, whoami: /Хто я\?/, doodle: /Каляки/ } as const;
+const GAMES = { codenames: /Кодові імена/, masks: /Бал масок/, detective: /Змовник/, whoami: /Хто я\?/, doodle: /Каляки/, witness: /Свідки/ } as const;
 const NAMES = ['Іван', 'Оля', 'Марко', 'Ліна'];
 let ip = 0;
 
@@ -62,7 +62,7 @@ for (const game of Object.keys(GAMES) as (keyof typeof GAMES)[]) {
       expect(a.bare, `${who}: кнопки без плашки`).toEqual([]);
       expect(a.facts, `${who}: факти з плашкою`).toEqual([]);
       expect(a.meta, `${who}: один рядок фактів`).toBe(1);
-      expect(a.set, `${who}: налаштування лише в того, хто керує`).toBe(isHost ? 1 : 0);
+      expect(a.set, `${who}: налаштування лише в того, хто керує`).toBe(isHost && game !== 'witness' ? 1 : 0);
       expect(a.dock, `${who}: один док`).toBe(1);
     }
     // ведучий з телефона: та сама сторінка вузько

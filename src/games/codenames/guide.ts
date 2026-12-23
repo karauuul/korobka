@@ -32,7 +32,7 @@ function now(raw: unknown, me: string): GuideNow | null {
   if (v.phase === 'clue') {
     if (mine && seat?.role === 'captain') return { head: 'Твоя підказка', text: 'Одне слово й число: скільки слів на полі з ним пов’язані. Задумані плитки можна позначити, їх бачиш лише ти.', faq: ['clues', 'zero', 'infinity'] };
     if (mine) return { head: 'Ваш хід: чекаємо підказку', text: 'Той, хто підказує за вашу команду, думає. Далі ставите фішки й відкриваєте плитки ви.', faq: ['opening', 'tries', 'silence'] };
-    return { head: `Хід ${TEAM_OF[v.team]}`, text: `${TEAM[v.team]} чекають на підказку. Ви відгадуватимете наступними.`, faq: ['tries', 'opening', 'gift'] };
+    return { head: `Хід ${TEAM_OF[v.team]}`, text: `${TEAM[v.team]} чекають на підказку.${seat ? ' Ви відгадуватимете наступними.' : ''}`, faq: ['tries', 'opening', 'gift'] };
   }
   const left = v.guessesLeft === null ? 'Ліміту спроб немає.' : `Спроб лишилось: ${v.guessesLeft}.`;
   const said = clue ? `Підказка ${clue.word} · ${clue.number === 'inf' ? '∞' : clue.number}. ` : '';

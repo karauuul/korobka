@@ -142,6 +142,8 @@
 @media (max-width:767px),(max-width:1023px) and (orientation:portrait),(max-width:1023px) and (max-height:500px){
   .app--game:has(.dl-play){gap:8px}
   .dl-play,.dl-play:not([data-kind="ink"]){--sz:min(100vw - 24px,100dvh - 378px);display:flex;flex-direction:column;align-items:center;gap:12px}
+  /* клавіатура вбудованого браузера вкорочує саму сторінку: аркуш із текстом не дрібнішає до нуля, гортається сторінка */
+  .dl-play:not([data-kind="ink"]){--sz:max(min(100vw - 24px,100dvh - 378px),min(100vw - 24px,240px))}
   .dl-head{max-width:none;display:grid;grid-template:"label step clock" auto "brief brief brief" auto/auto 1fr auto;align-items:center;gap:8px 10px}
   .dl-label,.dl-play[data-kind="ink"] .dl-label{grid-area:label;font-size:17px;color:var(--t1);letter-spacing:-.01em}
   .dl-step{grid-area:step;font-size:14px}
@@ -194,7 +196,7 @@
   .dl-heart{height:52px;border-radius:15px;font-size:19px;padding:0 16px}
   .dl-fans .av{--size:30px}
   .dl-dock{position:fixed;z-index:30;left:0;right:0;bottom:0;min-height:0;padding:10px var(--page-pad) calc(14px + env(safe-area-inset-bottom));background:var(--bg)}
-  .dl-dock .btn{--h:56px;height:56px;border-radius:16px;font-size:17px}
+  .dl-dock .btn{--h:56px;flex-shrink:0;height:56px;padding:0 16px;border-radius:16px;font-size:17px}
   .dl-dock .btn--primary{flex:1}
 }
 @media (max-width:767px) and (min-height:501px),(max-width:567px){

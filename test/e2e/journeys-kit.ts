@@ -16,6 +16,7 @@ import type { View as DcView } from '../../src/games/detective/types.ts';
 import type { View as DlView } from '../../src/games/doodle/types.ts';
 import type { View as MkView } from '../../src/games/masks/types.ts';
 import type { View as WhView } from '../../src/games/whoami/types.ts';
+import type { View as WtView } from '../../src/games/witness/types.ts';
 import { offlineable } from './support.ts';
 
 export type Srv = Awaited<ReturnType<typeof start>>;
@@ -144,8 +145,8 @@ export async function remote(w: World, p: Person, id: string) {
   return r;
 }
 /** Бот без браузера (наповнити стіл до максимуму): профіль HTTP і сокет. */
-export async function bot(w: World, name: string, id: string) {
-  const res = await fetch(`${w.base}/api/profile`, { method: 'POST', headers: { origin: w.base, 'content-type': 'application/json', 'x-real-ip': `10.7.0.${ip++ & 255}` }, body: JSON.stringify({ name, avatar: { c: 3, s: 'ring', p: 'dots' } }) });
+export async function bot(w: World, name: string, id: string, avatar = { c: 3, s: 'ring', p: 'dots' }) {
+  const res = await fetch(`${w.base}/api/profile`, { method: 'POST', headers: { origin: w.base, 'content-type': 'application/json', 'x-real-ip': `10.7.0.${ip++ & 255}` }, body: JSON.stringify({ name, avatar }) });
   const cookie = res.headers.get('set-cookie')!.split(';')[0];
   const me = ((await res.json()) as { me: { id: string } }).me.id;
   const r = new Remote(name, w.base, cookie, id);
@@ -214,6 +215,13 @@ export function leak(game: GameId, view: unknown, me: string): string | null {
     if (v.phase === 'play' && (v.show || v.over)) return 'ланцюжки до показу';
     if (v.phase !== 'over' && v.over) return 'книжка до кінця';
     if (v.task && v.you !== me) return 'аркуш глядачеві';
+  }
+  if (game === 'witness') {
+    const v = view as WtView;
+    if (v.phase === 'play' && v.over) return 'картки до кінця';
+    if (v.phase === 'play' && !v.out.includes(me) && v.racks[me]) return 'свої картки';
+    if (v.alibi.length && !v.seats.includes(me)) return 'підказки глядачеві';
+    if (v.log.some((e) => 'selfs' in e)) return 'чужі висновки';
   }
   return null;
 }

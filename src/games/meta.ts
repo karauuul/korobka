@@ -46,6 +46,10 @@ export const GAMES = {
     title: 'Каляки', min: 3, max: 10, minutes: 15, status: 'ready', format: 'draw', result: 'winners', device: 'any', spectators: true,
     paint: { face: '#0f7a6c', edge: '#07403a', accent: '#ffd43a' },
   },
+  witness: {
+    title: 'Свідки', min: 3, max: 6, minutes: 15, status: 'ready', format: 'table', result: 'winners', device: 'any', spectators: true,
+    paint: { face: '#8f5f0c', edge: '#4d3204', accent: '#8fd0ff' },
+  },
 } as const satisfies Record<string, GameMeta>;
 
 export type GameId = keyof typeof GAMES;

@@ -1,6 +1,6 @@
 // Дія з повторним тапом («Вийти з кімнати», «Прибрати», «Завершити партію»): перший тап озброює на 4 с, другий підтверджує.
 // Другий тап раніше за 400 мс не рахується: подвійний тап чи подвійний клік інакше проскакували підтвердження одним жестом.
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const ARM = 4000, SETTLE = 400;
 
@@ -30,4 +30,12 @@ export function useSureKey(scope?: unknown): [armed: string | null, tap: (key: s
     confirm();
   };
   return [st?.key ?? null, tap];
+}
+
+/** «Далі» під тим самим пальцем: пів секунди після зміни scope тап не рахується. Другий тап (чи тап другої людини) влучав би вже в
+ *  наступний крок, якого ніхто ще не бачив. */
+export function useFresh(scope: unknown): () => boolean {
+  const at = useRef(0);
+  useLayoutEffect(() => { at.current = Date.now(); }, [scope]);
+  return () => Date.now() - at.current < 500;
 }

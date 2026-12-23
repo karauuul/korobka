@@ -10,7 +10,7 @@ test.afterEach(closeContexts);
 // на планшеті стоячи картки не дрібні, на телефоні «← Кімната» з підписом. Справжній сервер, гравці через UI.
 
 const NAMES = ['Іван', 'Оля', 'Марко', 'Наталія-Вікторія', 'Денис', 'Катя', 'Христофор', 'Святослав'];
-const TITLE = { codenames: /Кодові імена/, whoami: /Хто я\?/, masks: /Бал масок/, detective: /Змовник/, doodle: /Каляки/ } as const;
+const TITLE = { codenames: /Кодові імена/, whoami: /Хто я\?/, masks: /Бал масок/, detective: /Змовник/, doodle: /Каляки/, witness: /Свідки/ } as const;
 // свій IP на кожну кімнату й гостя: ліміт 10 нових кімнат і 60 профілів з адреси за хвилину інакше ловить інші спеки того ж прогону
 let ip = 0;
 
@@ -202,6 +202,23 @@ test('Змовник на низькому екрані: картки ведуч
     await width('.dc-plate__slot .dc-card', 70);
     while (st().phase === 'play') await play();
     await width('.dc-plate__slot .dc-card', 70);
+  } finally {
+    await w.close();
+  }
+});
+
+test('Змовник на 9 у телефоні: з глядачем «Правила» в лобі лишаються на екрані', async ({ browser }) => {
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван', true), id = await makeRoom(w, host, 'detective');
+    await enter(w, host, id); await remote(w, host, id);
+    for (const n of [...NAMES.slice(1), 'Зайвий']) await bot(w, n, id);
+    await host.remote!.until((r) => r.members.length === NAMES.length + 1, 'усі');
+    for (const width of [360, 390]) {
+      await host.page.setViewportSize({ width, height: 740 });
+      const b = (await host.page.locator('.lob .meta a').boundingBox())!;
+      expect(b.x + b.width, String(width)).toBeLessThanOrEqual(width);
+    }
   } finally {
     await w.close();
   }

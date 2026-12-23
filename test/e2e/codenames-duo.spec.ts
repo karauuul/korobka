@@ -74,7 +74,7 @@ test('удвох: перемога, поразка, перезавантажен
 
     // ---------- нейтральна закінчує хід і лишає фішку, партнер цю саму плитку ще може відкрити ----------
     await clue(pick('b').slice(0, 2));
-    const spent = st().duo!.turns, miss = pick('n')[0], missed = mate();
+    const spent = st().duo!.turns, missed = mate(), miss = pick('n').find((i) => st().duo!.keys[side(missed)][i] === 'b')!;
     await reveal(miss);
     expect(st().duo!.turns).toBe(spent - 1);
     expect(st().board[miss].by).toBeNull();
@@ -100,6 +100,9 @@ test('удвох: перемога, поразка, перезавантажен
     expect([...st().over!.players].sort()).toEqual([ivan.id, olia.id].sort());
     for (const p of all) await expect(p.page.locator('.res')).toContainText('Перемога', { timeout: 15_000 });
     for (const p of all) await expect(p.page.locator('.res__win li')).toHaveCount(2);
+    // слово, що його один відкрив нейтральним, а другий знайшов, рахується раз
+    const words = await ivan.page.locator('.res__win li').allTextContents();
+    expect(words.reduce((n, x) => n + Number(x.match(/(\d+)\s+сл/)?.[1] ?? 0), 0), words.join(' | ')).toBe(15);
     // після кінця видно обидва ключі
     await expect(ivan.page.locator('.duo-mate')).toHaveCount(10);
 

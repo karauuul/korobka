@@ -96,6 +96,24 @@ test('здане можна забрати й виправити; чернетк
   assert.equal(t.w.s.chains[0][0].v, 'перше');
 });
 
+test('чернетка схованої сторінки: не здана, нікому не видна, справжнє її замінює, а без людини йде в ланцюжок', () => {
+  const t = table(3);
+  t.act('p0', { type: 'start' });
+  const [a, b, c] = t.w.s.order, draft = (p: string, v: string) => t.act(p, { type: 'submit', turn: t.w.s.turn, v, open: true });
+  assert.equal(draft(a, 'чернетка а'), null);
+  assert.equal(draft(c, 'чернетка в'), null);
+  assert.deepEqual(t.view(b).ready, []);
+  for (const p of [b, c, null]) assert.ok(!JSON.stringify(t.view(p)).includes('чернетка а'));
+  // a повернувся: стіл чекає на справжнє, а чернетка, що спізнилась, зданого не відкриває
+  t.send(b);
+  assert.equal(t.w.s.step, 0);
+  t.send(a, 'справжнє');
+  assert.equal(draft(a, 'запізніла'), null);
+  assert.deepEqual(t.view(b).ready, [a, b]);
+  t.away(c);
+  assert.deepEqual(t.w.s.chains.map((x) => x[0].v), ['справжнє', `${b} крок 0`, 'чернетка в']);
+});
+
 test('перевірка: фраза чиста й до 60 знаків, малюнок лише у своєму форматі', () => {
   const t = table(3);
   t.act('p0', { type: 'start' });

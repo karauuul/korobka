@@ -11,6 +11,7 @@ import { GAMES, GAME_IDS, READY, isGame, type GameId } from '../games/meta.ts';
 import { codenames } from '../games/codenames/rules.ts';
 import { masks } from '../games/masks/rules.ts';
 import { doodle } from '../games/doodle/rules.ts';
+import { witness } from '../games/witness/rules.ts';
 import { whoami } from '../games/whoami/rules.ts';
 import { makeDetective } from '../games/detective/rules.ts';
 import { CLOSE, type Champ, type Film, type Friends, type IndexBoot, type Person, type ProfileUpdate, type RateRow, type RoomBoot, type UserId } from '../shared/protocol.ts';
@@ -39,7 +40,7 @@ const WS_ORIGIN = ORIGIN ? ORIGIN.replace(/^http/, 'ws') : '';
 // Серверний реєстр правил; тести передають власний через start({ games }). Колода Змовника з теки в dataDir.
 // Лише ігри зі статусом ready: гра «скоро» з правилами в реєстрі однаково не обирається (room.pick відмовляє грі поза реєстром).
 const defsFor = (dataDir: string): Defs => {
-  const all: Defs = { codenames, masks, whoami, doodle, detective: makeDetective(() => listCards(cardsDir(dataDir))) };
+  const all: Defs = { codenames, masks, whoami, doodle, witness, detective: makeDetective(() => listCards(cardsDir(dataDir))) };
   return Object.fromEntries(Object.entries(all).filter(([id]) => READY.includes(id as GameId)));
 };
 
@@ -445,7 +446,8 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
 
   async function postProfile(req: IncomingMessage, res: ServerResponse) {
     if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
-    if (limited(req, 'profile', 60)) return json(res, 429, { error: 'rate' });
+    // уся компанія за одним домашнім IP, а шторка вигляду шле кожен тап: 16 людей раз на 2 с це 480
+    if (limited(req, 'profile', 600)) return json(res, 429, { error: 'rate' });
     let body: ProfileUpdate;
     try { body = ProfileBody.parse(await readJson(req)); } catch { return json(res, 400, { error: 'bad_request' }); }
     const me = { id: identify(req, res), name: body.name, avatar: body.avatar };

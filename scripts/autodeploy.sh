@@ -12,7 +12,10 @@ git fetch -q origin main
 SHA=$(git rev-parse origin/main)
 SHORT=$(git rev-parse --short origin/main)
 LIVE=$(curl -fsS https://korobka.katr.net/healthz | sed -n 's/.*"build":"\([^"]*\)".*/\1/p')
-[ "$LIVE" = "$SHORT" ] && exit 0
+DONE=.git/deployed
+[ "$LIVE" = "$SHORT" ] && { echo "$SHA" > "$DONE"; exit 0; }
+# Цей коміт уже був на проді, а живе інше: відкотили чи зупинили руками. Чекаємо нового коміту в main
+[ "$(cat "$DONE" 2>/dev/null)" = "$SHA" ] && exit 0
 # Зелений CI цього коміту, одне з двох.
 # 1. Статус local/test від scripts/ci-local.sh (перевірка на VPS, Actions без хвилин з 07.12): на самому коміті або на
 #    другій батьківській мерджа з тим самим деревом.

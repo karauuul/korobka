@@ -44,6 +44,38 @@ test('довідник: унікальні id, «Зараз» і теми пос
   }
 });
 
+test('«Зараз» глядачеві: лише що відбувається, без дій, яких у нього немає', async () => {
+  const views: [string, object, RegExp, RegExp][] = [
+    ['masks', { phase: 'turn', active: 'u1', you: null, me: false }, /підглянути/, /Стеж|іншого/],
+    ['masks', { phase: 'claim', claim: { by: 'u1', mask: 'lion' }, you: null, me: false }, /Сила: .*ті, хто за столом/, /у тебе|«Пас»/],
+    ['detective', { phase: 'word', ap: 'u1', role: 'spectator' }, /за столом/, /ти /],
+    ['detective', { phase: 'vote', ap: 'u1', role: 'spectator' }, /Голоси відкриються/, /Постав/],
+    ['whoami', { phase: 'play', asker: 'u1', seats: ['u1', 'u2'], me: false }, /за столом/, /Тисни|Відповідай/],
+    ['codenames', { phase: 'clue', team: 'a', seats: { u1: { team: 'a', role: 'captain' } }, clues: [] }, /чекають на підказку/, /Ви /],
+    ['witness', { phase: 'play', turn: 'u1', seats: ['u1', 'u2'], out: [], me: false }, /всі картки за столом/, /Обери|тисни/],
+    ['doodle', { phase: 'show', show: { by: 'u1' }, you: null }, /змінилась фраза/, /постав/],
+  ];
+  for (const [id, view, has, not] of views) {
+    const { guide: g } = (await import(`./${id}/guide.ts`)) as { guide: GameGuide };
+    const n = g.now!(view, 'me')!, text = `${n.head} ${n.text}`;
+    assert.match(text, has, id);
+    assert.doesNotMatch(text, not, id);
+    for (const f of n.faq) assert.ok(g.faq.some((x) => x.id === f), `${id}: ${f}`);
+  }
+});
+
+test('правила не звертаються до гравця в минулому часі: він має рід', () => {
+  for (const id of GAME_IDS) {
+    const said = readFileSync(new URL(`./${id}/guide.ts`, import.meta.url), 'utf8').match(/(?<!\p{L})ти (?:не )?\p{L}+(?:в|ла)(?:ся|сь)?(?!\p{L})/giu);
+    assert.equal(said, null, `${id}: ${said}`);
+  }
+});
+
+test('виправлені форми не повертаються: колоди, ідеї, стільці', () => {
+  const text = ['doodle/ideas.uk.txt', 'whoami/decks/animals.uk.txt', 'whoami/decks/world.uk.txt', 'masks/guide.ts'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
+  assert.equal(text.match(/утконіс|Мохаммед|Чемодан|Баба Яга|тарілку з супом|на столі ще/), null);
+});
+
 test('пошук: апостроф і ґ не заважають, кожне слово обов’язкове, заголовок важить більше', async () => {
   assert.equal(fold('  П’ЯТЬ  Ґанок '), 'пять ганок');
   const faq = [

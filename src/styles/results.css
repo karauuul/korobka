@@ -1,7 +1,7 @@
 /* Підсумки партії (src/room/Results.tsx). Нижче 1024 аркуш знизу з ручкою, від 1024 смуга під столом:
    --res-h її висота, стіл над нею бере решту (.app padding нижче). Розкладка всередині міряє сам аркуш
    (container res), а плити переможців самі себе (container plate), тож панель чату й дванадцятеро за столом нічого не ламають. */
-.res{--p:16px;position:fixed;inset:auto 0 0;z-index:41;margin:0 auto;width:min(720px,100%);max-width:none;height:auto;max-height:76dvh;padding:0;border:0;
+.res{--p:16px;position:fixed;inset:auto 0 0;z-index:41;margin:0 auto;width:min(720px,100%);max-width:none;height:auto;max-height:82dvh;padding:0;border:0;
   container:res/inline-size;display:flex;flex-direction:column;border-radius:28px 28px 0 0;color:var(--t1);background:var(--won);
   transition:translate var(--d-slow) var(--ease-in-out)}
 .res:not([open]){display:none}
@@ -37,7 +37,7 @@
 .res__s .i{--s:1em;vertical-align:-.12em;margin-right:.35em}
 .nw{white-space:nowrap}
 /* вирішальний момент гри словом (Змовник: слово останнього раунду, змовник, вердикт) */
-.res__fact{display:inline-flex;align-items:center;gap:8px;margin:0;font:500 15px/1.3 var(--font-body);color:var(--t2)}
+.res__fact{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:0;font:500 15px/1.3 var(--font-body);color:var(--t2)}
 .res__fact-w{font:600 13px/1 var(--font-display);color:var(--t1);letter-spacing:.02em}
 .res__move{order:2}
 
@@ -116,6 +116,7 @@
   .res__win li .res__n:nth-child(n){font-size:min(10.5cqh,calc((100cqw - 2*var(--pw))/var(--em1)))}
   .res__end{bottom:calc(var(--e) + 2.6cqh)}
 }
+@container plate (max-aspect-ratio:11/10) and (max-width:210px){.res__win li.has-x>*{--sg:min(27cqh,60cqw);--st:6cqh;--gp:3cqh}}   /* два рядки ніка, а під ними ще маска й гаманець */
 /* низькі плити (шестеро): слово вже на столі над аркушем, нік з дефісом одним рядком */
 @container plate (min-aspect-ratio:11/10) and (max-height:130px){.res__win li wbr{display:none}.res__win li .res__n:has(wbr){white-space:nowrap;max-width:calc(100cqw - 2*var(--pw));line-height:1.14;font-size:min(24cqh,calc(var(--lw)/var(--em1)))}}
 /* вузька плита (телефон): довгий нік двома рядками, на дефісі чи пробілі (--em2), а не одним дрібним; у нижчу два не стають */
@@ -180,7 +181,7 @@
 .res__next{display:flex;gap:8px;margin:0 0 12px}
 .res__game{--edge:4px;flex:1 1 0;min-width:0;position:relative;isolation:isolate;height:var(--gh,88px);padding:10px 12px;border:0;border-bottom:5px solid var(--g);border-radius:16px;container-type:size;background:var(--f);
   color:#fff;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 rgb(255 255 255/.2),var(--sh-vol);transition:transform var(--d-fast) var(--ease-out)}
-.res__gt{position:absolute;left:10px;right:4px;top:9px;font:600 min(13px,calc((100cqw + 10px)/5.2))/1.12 var(--font-body);letter-spacing:-.01em}
+.res__gt{position:absolute;left:10px;right:4px;top:9px;font:600 min(13px,calc((100cqw + 10px)/5.4))/1.12 var(--font-body);letter-spacing:-.01em}
 .res__film{position:absolute;z-index:-1;inset:0;overflow:hidden;border-radius:16px 16px 12px 12px}
 .res__game .cov{--ct:39px;--u:min(calc((100cqh - var(--ct))/132),.445cqw)}
 @media (hover:hover){.res__game:hover .cov{translate:0 -4px}}
@@ -225,7 +226,7 @@
 @media (max-width:1023px){.app.app--play.is-over{padding-bottom:calc(64px + env(safe-area-inset-bottom))}}
 
 /* низький телефон: плити й дії нижчі */
-@media (max-width:767px) and (max-height:700px){
+@media (max-width:767px) and (max-height:820px){
   .res{--p:12px}
   .res__body{gap:8px;padding-bottom:10px}
   .res__body{--h:154px}
@@ -276,8 +277,8 @@
   .res.is-none .res__win:is([data-n="11"],[data-n="12"]){--k:6}
   .res.is-none .res__win:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"],[data-n="11"],[data-n="12"])>li:nth-child(n){grid-column:auto}
   .res__move,.res__body>.rail{display:none}
-  .res__rest:nth-child(n){--rc:1!important;--cs:20px;--ex:0px;order:0;flex:0 0 clamp(124px,20cqw,190px);margin:0;overflow-y:auto;scrollbar-width:none}
-  .res__rest:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"],[data-n="11"]){--rc:2!important;flex-basis:clamp(124px,calc(39cqw - 127px),230px)}
+  .res__rest:nth-child(n){--rc:1!important;--cs:20px;--ex:0px;order:0;flex:none;width:clamp(124px,20cqw,190px);margin:0;overflow-y:auto;scrollbar-width:none}
+  .res__rest:is([data-n="7"],[data-n="8"],[data-n="9"],[data-n="10"],[data-n="11"]){--rc:2!important;width:clamp(124px,calc(39cqw - 127px),230px)}   /* width, а не basis: WebKit не рахує basis у ширину .res__foot */
   .res__rest .res__word,.res__rest:nth-child(n) .res__pts{display:none}
   .res__rest:nth-child(n) .res__rl{gap:4px 8px}
   .res__foot{--gh:44px;flex:none;display:flex;align-items:flex-end;gap:12px;padding:20px var(--p) calc(12px + env(safe-area-inset-bottom)) 14px}
@@ -361,7 +362,7 @@
   @container rest (max-height:110px){.res__word.is-rest{display:none}}
   /* рядам тісно: очки поруч з ніком, слова видно на столі */
   @container rest (max-height:100px){.res__rest:not([data-n="1"],[data-n="2"]) .who__t:has(.res__pts){display:flex;align-items:baseline;gap:6px}.res__rest:not([data-n="1"],[data-n="2"]) .who:has(.res__pts){--ex:48px}}
-  @container rest (max-height:130px){.res__rest:not([data-n="1"],[data-n="2"],[data-n="3"],[data-n="4"],[data-n="5"],[data-n="6"]) .who__t:has(.res__pts){display:flex;align-items:baseline;gap:6px}.res__rest:not([data-n="1"],[data-n="2"],[data-n="3"],[data-n="4"],[data-n="5"],[data-n="6"]) .who:has(.res__pts){--ex:48px}}
+  @container rest (max-height:130px){.res__rest:not([data-n="1"],[data-n="2"],[data-n="3"],[data-n="4"]) .who__t:has(.res__pts){display:flex;align-items:baseline;gap:6px}.res__rest:not([data-n="1"],[data-n="2"],[data-n="3"],[data-n="4"]) .who:has(.res__pts){--ex:48px}}
 }
 
 /* ---------- низька смуга: команда або ніхто ---------- */
@@ -369,7 +370,7 @@
 @media (min-width:1024px){
   .app.is-over:has(.res.is-slim){--res-h:152px;--res-g:24px}
   .res.is-slim{--p:14px}
-  .res.is-slim .res__in{grid-template:"top win foot" minmax(0,1fr)/auto minmax(0,1fr) clamp(320px,30.6cqw,416px);gap:0 24px;align-items:center;padding:0 var(--p) 0 26px}
+  .res.is-slim .res__in{grid-template:"top win foot" minmax(0,1fr)/auto minmax(0,1fr) clamp(360px,34cqw,440px);gap:0 24px;align-items:center;padding:0 var(--p) 0 26px}
   .res.is-slim .res__top{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:8px;max-width:30cqw;min-height:44px;padding-right:50px}
   .res.is-slim .res__top:not(:has(.rail)){padding-right:0}
   .res.is-slim .res__top>.rail{right:-2px;top:50%;translate:0 -50%}
@@ -416,8 +417,8 @@
     .res.is-slim .res__socks{--w:72px}
     .res.is-slim .res__cta .res__again{padding:0 10px}
     .res.is-slim .res__go>.i{display:none}
-    .res.is-slim .res__gt{left:8px;right:2px;font-size:12px}
-    .res.is-none .res__in{grid-template:"top foot" auto "win foot" minmax(0,1fr)/minmax(0,1fr) 320px;gap:6px 24px}
+    .res.is-slim .res__gt{left:8px;right:2px;font-size:min(12px,calc((100cqw + 14px)/4.5))}
+    .res.is-none .res__in{grid-template:"top foot" auto "win foot" minmax(0,1fr)/minmax(0,1fr) 392px;gap:6px 24px}
     .res.is-none .res__top{flex-direction:row;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:flex-start;max-width:none}
     .res.is-none .res__win{margin:0}
   }
@@ -428,7 +429,7 @@
   .app[data-game="codenames"] .res.is-none .res__win{display:none}   /* гравці стоять у рейках обабіч поля */
   html.chat-side .app.is-over:not([data-game="codenames"]):has(.res.is-none){--res-h:var(--none-h,206px)}
   @container res (max-width:760px){.res.is-slim .res__win:is([data-n="2"],[data-n="3"]){--k:1}}   /* двоє в стовпчик лежачими, а не двома смужками */
-  @container res (max-width:760px){.res.is-none .res__in{grid-template:"top foot" auto "win win" minmax(0,1fr)/minmax(0,1fr) 320px}}
+  @container res (max-width:760px){.res.is-none .res__in{grid-template:"top foot" auto "win win" minmax(0,1fr)/minmax(0,1fr) 380px}}
 }
 @media (min-width:1024px) and (max-width:1199px){html.chat-side .app{--none-h:240px}}
 /* плита на 46 px (четверо й більше в команді): лише нік і знак, приріст лишається скрінрідеру */
@@ -486,10 +487,10 @@
   .res:not(.is-flat) .res__rest:is([data-n="1"],[data-n="2"]){--rr:1}
   .res:not(.is-flat) .res__win{margin:0 22px calc(-1*var(--sink))}
   .res:not(.is-flat) .res__body>.rail{top:auto;right:34px;bottom:14px}
-  .res:not(.is-flat) .res__foot{--gh:46px;display:grid;grid-template:"top acts" auto "rest acts" minmax(0,1fr)/minmax(0,1fr) clamp(320px,38cqw,420px);gap:6px 28px;padding:36px 28px 24px}
+  .res:not(.is-flat) .res__foot{--gh:46px;display:grid;grid-template:"top acts" auto "rest acts" minmax(0,1fr)/minmax(0,1fr) clamp(340px,47cqw,560px);gap:6px 28px;padding:36px 28px 24px}
   .res__acts{grid-area:acts}
   .res:not(.is-flat) .rhero{display:none}
-  .res:not(.is-flat) .res__next{margin-bottom:12px}
+  .res:not(.is-flat) .res__next{gap:6px;margin-bottom:12px}
   .res:not(.is-flat) .res__cta .btn{--h:56px}
   /* герой гри вітає з коробки поруч: очі над краєм, як на головній */
   @container res (min-width:900px){
@@ -497,13 +498,13 @@
     .res:not(.is-flat) .res__win:is([data-n="1"],[data-n="2"],[data-n="3"]){margin-right:30cqw}
     .res:not(.is-flat) .res__win:is([data-n="1"],[data-n="2"],[data-n="3"])~.rail{right:calc(30cqw + 12px)}
   }
-  @container res (max-width:1199px){
+  @container res (max-width:1319px){
     .res__film{display:none}
     .res__gt{top:0;bottom:0;display:flex;align-items:center}
   }
-  @container res (min-width:1200px){
+  @container res (min-width:1320px){
     .res:not(.is-flat) .res__foot{--gh:88px;grid-template-columns:minmax(0,1fr) auto}
-    .res:not(.is-flat) .res__acts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 16px;width:min(720px,52cqw)}
+    .res:not(.is-flat) .res__acts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 16px;width:min(860px,63cqw)}
     .res:not(.is-flat) .res__msg{flex:1 0 100%}
     .res:not(.is-flat) .res__next{flex:1 1 0;margin:0}
     .res:not(.is-flat) .res__cta{flex:1 1 0;padding-bottom:0}

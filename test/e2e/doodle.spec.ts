@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 import type { State, View } from '../../src/games/doodle/types.ts';
 import { INK_MAX, isInk, pack, unpack } from '../../src/games/doodle/ink.ts';
 import { S } from '../../src/shared/strings/index.ts';
-import { closeContexts } from './support.ts';
-import { bot, clean, enter, makeRoom, neverSaw, noLeaks, person, remote, synced, truth, world, type Person } from './journeys-kit.ts';
+import { closeContexts, setOffline } from './support.ts';
+import { bot, clean, enter, hide, makeRoom, neverSaw, noLeaks, person, remote, synced, truth, world, type Person } from './journeys-kit.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
@@ -92,7 +92,7 @@ test('Каляки: партія зі сторінок, перезавантаж
     // ---------- показ: веде автор, решта ставить сердечка, своєму не можна ----------
     for (let c = 0; c < 3; c++) {
       const lead = by(order[c]), painter = by(order[(c + 1) % 3]), poet = by(order[(c + 2) % 3]);
-      const next = lead.page.locator('.dl-dock > .btn');
+      const next = { click: async () => { await lead.page.waitForTimeout(600); await lead.page.locator('.dl-dock > .btn').click(); } };   // щойно відкритий аркуш тапів не приймає
       await expect(lead.page.locator('.dl-stage .dl-phrase')).toHaveText(first[c]);
       await next.click();
       const heart = (p: Person) => p.page.locator('.dl-heart');
@@ -180,6 +180,59 @@ test('Каляки: час скінчився посеред фрази й шт�
   }
 });
 
+test('Каляки: сторінку сховали чи весь стіл без мережі аж за нуль: аркуші однаково в ланцюжках; подвійний тап «Далі» відкриває один аркуш', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { w, id, all, st, by } = await table(browser, [['Іван', false], ['Оля', true], ['Марко', false]]);
+  const field = (p: Person) => p.page.locator('.dl-field');
+  try {
+    await all[0].remote!.must({ type: 'start' });
+    await synced(w, id, all);
+    // ---------- мережа зникла в усіх довше за grace, нуль минув понад 4 с тому ----------
+    for (const p of all) await field(p).fill(`Фраза ${p.name}`);
+    st().until = Date.now() + 3000;   // нуль знають і сторінки: їхній відлік минув, поки зв’язку не було
+    await all[0].remote!.must({ type: 'edit', turn: st().turn });
+    for (const p of all) await expect(p.page.locator('.dl-clock')).toHaveClass(/is-low/);
+    for (const p of all) { p.remote!.close(); await setOffline(p.page, true); }
+    await expect(all[0].page.locator('.app')).toHaveClass(/is-offline/);
+    await all[0].page.waitForTimeout(8000);
+    expect(st().step).toBe(0);
+    for (const p of all) await setOffline(p.page, false);
+    await expect.poll(() => st().step, { timeout: 15_000 }).toBe(1);
+    for (const p of all) expect(st().chains[st().order.indexOf(p.id)][0].v).toBe(`Фраза ${p.name}`);
+
+    // ---------- телефон сховали посеред малюнка, зв’язок урвався, решта здала ----------
+    const [a, b, c] = st().order.map(by);
+    await line(c.page, [[0.2, 0.2], [0.8, 0.8]]);
+    await hide(c.page, true);
+    await expect.poll(() => st().made[c.id]?.open).toBe(true);
+    await expect(a.page.locator('.dl-crew .is-ok')).toHaveCount(0);
+    for (const p of [a, b]) { await line(p.page, [[0.2, 0.5], [0.8, 0.5]]); await done(p.page).click(); }
+    await expect(b.page.locator('.dl-play')).toHaveAttribute('data-done', 'true');
+    expect(st().step).toBe(1);
+    await setOffline(c.page, true);
+    await expect.poll(() => st().step, { timeout: 15_000 }).toBe(2);
+    expect(st().chains.map((x) => x.length)).toEqual([2, 2, 2]);
+    await setOffline(c.page, false);
+    await hide(c.page, false);
+
+    // ---------- показ: другий тап потрапляє вже на новий аркуш ----------
+    for (const p of [a, b, c]) { await field(p).fill('Лінія'); await done(p.page).click(); }
+    await synced(w, id, all);
+    await a.page.waitForTimeout(600);
+    await a.page.locator('.dl-dock > .btn').evaluate(async (e: HTMLElement) => {
+      const n = () => document.querySelectorAll('.dl-strip button').length, was = n();
+      e.click();
+      while (n() === was) await new Promise(requestAnimationFrame);
+      e.click();
+    });
+    await a.page.waitForTimeout(300);
+    expect(st().at).toEqual({ c: 0, n: 2 });
+    await clean(all);
+  } finally {
+    await w.close();
+  }
+});
+
 test('Каляки: штрих пальцем не гортає сторінку, малюнок під саму стелю доходить', async ({ browser }) => {
   test.setTimeout(60_000);
   const w = await world();
@@ -219,6 +272,9 @@ test('Каляки: штрих пальцем не гортає сторінку
     await expect.poll(() => st().step).toBe(2);
     expect([a.closed, b.closed]).toEqual([null, null]);
     await expect(olia.page.locator('.dl-sheet canvas')).toBeVisible();
+    // клавіатура вбудованого браузера вкорочує сторінку: малюнок, який описують, лишається видним
+    await olia.page.setViewportSize({ width: 390, height: 400 });
+    expect((await olia.page.locator('.dl-sheet').boundingBox())!.width).toBeGreaterThanOrEqual(230);
     expect(olia.errors).toEqual([]);
   } finally {
     await w.close();

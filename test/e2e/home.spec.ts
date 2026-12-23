@@ -13,7 +13,7 @@ const VP = { 1440: { width: 1440, height: 900 }, 390: { width: 390, height: 844 
 const open = async (browser: Browser, w: 1440 | 390, path = '/') => {
   const p = await (await browser.newContext({ viewport: VP[w], isMobile: w === 390, hasTouch: w === 390 })).newPage();
   await p.goto(path);
-  await expect(p.locator('.tab')).toHaveCount(5);
+  await expect(p.locator('.tab')).toHaveCount(6);
   return p;
 };
 const box = async (l: Locator) => (await l.boundingBox())!;
@@ -195,11 +195,14 @@ for (const w of [1440, 390] as const) {
     await slot.locator('.leave').click();
     await expect(slot).toHaveClass(/is-leave/);
     await expect(slot.locator('.leave')).toHaveText(/Так, вийти/);
+    await host.waitForTimeout(450);
     await slot.locator('.leave').click();
     await expect(slot.locator('#code-l')).toHaveText('Немає зв’язку');
     await expect(slot).toHaveClass(/is-room/);
     await host.unroute('**/api/rooms/*/leave');
-    await slot.locator('.leave').click();
+    await slot.locator('.leave').dblclick();   // подвійний тап не підтверджує сам себе
+    await expect(slot).toHaveClass(/is-leave/);
+    await host.waitForTimeout(450);
     await slot.locator('.leave').click();
     await expect(slot).not.toHaveClass(/is-room/);
     await expect(slot.getByRole('button', { name: 'Створити кімнату' })).toBeVisible();
@@ -327,5 +330,5 @@ for (const w of [1440, 390] as const) test(`${w}: з профілю на при�
   await expect(p.locator('main')).toContainText('Копії всієї бази за останні 7 днів');
   expect(await noSideScroll(p)).toBe(true);
   await p.getByRole('link', { name: S.homeAria }).click();
-  await expect(p.locator('.tab')).toHaveCount(5);
+  await expect(p.locator('.tab')).toHaveCount(6);
 });

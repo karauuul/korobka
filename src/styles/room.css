@@ -143,7 +143,7 @@ button.seat--free .i{--s:32px;color:var(--acc)}
     .seat--free .sign{display:none}
   }
   .seats__w .who{height:44px}
-  .lob .meta{flex-wrap:nowrap;white-space:nowrap}
+  .lob .meta{white-space:nowrap}
 }
 
 /* ---------- рух від подій: хто прийшов, сідає; людей досить. Лише transform/opacity ---------- */
@@ -333,8 +333,8 @@ html.is-hidden .live__dot::after,html .is-offline .live__dot::after{animation-pl
    а так він і в польоті той самий, що на екрані). Центр дошки в cqw/cqh арту (.art-cn тут контейнер), тож рахується і всередині рамки */
 /* аватар, якого не видно (поза вікном, за краєм блока, під доком), без імені: data-vt-off ставить shared/vt.ts перед знімком */
 /* WebKit (iPhone) падає, коли сторінка без прокрутки переходить у сторінку з прокруткою й закріпленим доком: на час переходу
-   прокрутка є в обох (test/e2e/iphone.spec.ts) */
-@media (max-width:767px){.is-vt body{min-height:calc(100lvh + 1px)}}
+   прокрутка є в обох (test/e2e/iphone.spec.ts). @supports це лише WebKit: в інших на десктопі блимала б смуга прокрутки */
+@supports (hanging-punctuation:first){.is-vt body{min-height:calc(100lvh + 1px)}}
 .is-vt [data-vt]:not([data-vt-off]){view-transition-name:var(--vt)}
 /* місце лобі: знак лежить на плиті, а сам летів би чорним по чорному. На час переходу він фішка: лице кольору людини, рівне знакові */
 .is-vt .seat__s{--b:min(var(--sz)*.3,(100cqw - var(--sz))/2);padding:var(--b);margin:calc(-1*var(--b));border-radius:calc(var(--b) + var(--sz)*.18);background:var(--pat,none) 0 0/var(--pat-size,auto),var(--av)}
