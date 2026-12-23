@@ -27,6 +27,12 @@ const faults = (page: Page) => page.evaluate(() => {
     if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) bad.push(`накладається ${a.className} «${a.textContent}» і ${b.className} «${b.textContent}»`);
   }));
   for (const li of all('.res__win li')) {
+    const n = li.querySelector('.res__n')!, fs = parseFloat(getComputedStyle(n).fontSize);
+    if (li.clientHeight < 38) bad.push(`плита ${li.clientHeight} px «${n.textContent}»`);
+    if (innerWidth < 500 && li.clientHeight > 70 && /[- ]/.test(n.textContent) && fs < 10) bad.push(`нік ${fs} px «${n.textContent}»`);
+    const sg = li.querySelector('.sign')!, g = document.createRange();   // чорне на чорному не прочитати
+    g.selectNodeContents(n);
+    if (getComputedStyle(sg).opacity === '1' && [...g.getClientRects()].some((r) => r.right > box(sg).left + 3 && r.left < box(sg).right && r.bottom > box(sg).top + 3 && r.top < box(sg).bottom - 3)) bad.push(`нік на знаку «${n.textContent}»`);
     const parts = [...li.querySelectorAll('.res__n, .res__word, .res__end')].filter((e) => e.getClientRects().length && getComputedStyle(e).clipPath === 'none').map(box);
     if (parts.some((b, i) => i > 0 && b.top < parts[i - 1].bottom - 3)) bad.push(`рядки плити «${li.textContent}»`);
   }

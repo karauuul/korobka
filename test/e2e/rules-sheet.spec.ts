@@ -182,6 +182,51 @@ test('прямі посилання /rules/codenames і /rules/detective від�
   await expect(sheet.locator('.rs__title')).toHaveText('Кодові імена');
 });
 
+// Vite файла, що впав, вдруге не просить, а WebKit пам’ятає невдалий модуль і після перезавантаження: тап по поверненні мережі міняє сторінку
+for (const file of ['js', 'css']) {
+  test(`чанк шторки (${file}) чи профілю загубився: тап без мережі лишає сторінку, з мережею шторка зі стилями`, async ({ browser }) => {
+    // кожен екран зі своїм контекстом: WebKit бере вже завантажений модуль з кешу пам’яті
+    let p!: Page, down = false;
+    const home = async () => {
+      p = await openPage(browser, { viewport: { width: 390, height: 844 } });
+      await p.route(new RegExp(`/(rules-sheet|sheet)-[^/]+\\.${file}$`), (r) => (down ? r.abort() : r.continue()));
+      await p.goto('/');
+      await entered(p);
+    };
+    const lost = async (sel: string) => { down = true; await p.locator(sel).first().click(); await p.waitForTimeout(500); down = false; };
+    const styled = async () => {
+      await expect(p.locator('dialog.rs[open]')).toBeVisible();
+      await expect(p.locator('.rs__top')).toHaveCSS('display', 'flex');
+    };
+    await home();
+    await lost('a.hrules');
+    if (file === 'js') expect(new URL(p.url()).pathname).toBe('/');
+    await p.locator('a.hrules').click();
+    await styled();
+
+    if (file === 'js') {
+      await home();
+      await lost('.meb');
+      await Promise.all([p.waitForEvent('load'), p.locator('.meb').click()]);
+      await p.locator('.meb').click();
+      await expect(p.locator('.panel.acct')).toBeVisible();
+    }
+
+    await home();
+    await p.fill('#nick', 'Іван');
+    await p.getByRole('button', { name: 'Створити кімнату' }).click();
+    const rules = '.launch a[href="/rules/codenames"]';
+    await expect(p.locator(rules)).toBeVisible();
+    await lost(rules);
+    await expect(p.locator('dialog.rs')).toHaveCount(0);
+    await expect(async () => {
+      if (!(await p.locator('dialog.rs').count())) await p.locator(rules).click({ timeout: 1000 });
+      await expect(p.locator('dialog.rs')).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    await styled();
+  });
+}
+
 test('лобі гри й меню корони в партії: шторка відкривається без розриву сокета, кімната й гра відповідають', async ({ browser }) => {
   const { host } = await createAndFillLobby(browser, { viewport: { width: 1440, height: 900 } });
 

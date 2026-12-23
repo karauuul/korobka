@@ -35,9 +35,16 @@ test('Бал масок на 4: перезавантаження, вікно з�
     await synced(w, id, [olia]);
     await olia.page.getByRole('button', { name: S.mkReady }).click();
     await expect.poll(() => st().ready).toContain(olia.id);
-    for (const p of all) if (p !== olia) await p.remote!.must({ type: 'ready' });
+    // решта не готова, а кінець показу минув, поки всі сторінки без мережі: після повернення показ закривається сам
+    st().deadline = Date.now() + 4000;
+    await ivan.remote!.must({ type: 'ready' });
+    for (const p of all) await expect(p.page.locator('.mk-ok')).toHaveCount(2);
+    await Promise.all(all.map((p) => setOffline(p.page, true)));
+    await ivan.page.waitForTimeout(st().deadline - Date.now() + 3000);
+    expect(st().phase).toBe('show');
+    await Promise.all(all.map((p) => setOffline(p.page, false)));
+    await expect.poll(() => st().phase, { timeout: 15_000 }).toBe('turn');
     await synced(w, id, all);
-    expect(st().phase).toBe('turn');
 
     // ---------- той, чий хід, перезавантажує й підглядає зі сторінки; перше коло обмінами без обміну ----------
     const a0 = actor();

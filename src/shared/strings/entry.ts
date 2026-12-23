@@ -68,6 +68,9 @@ export const entry = {
   addFriends: 'Додати в друзі',
   friendsAsks: (n: number) => `Запитів у друзі: ${n}`,
   accept: 'Прийняти',
+  declineAria: (name: string) => `Відхилити запит: ${name}`,
+  withdrawAria: (name: string) => `Скасувати запит: ${name}`,
+  unfriendAria: (name: string) => `Прибрати друга: ${name}`,
   asked: 'Запит',
   /** «з 7»: зіграні партії поруч із перемогами. */
   ofPlays: (n: number) => `з ${n}`,

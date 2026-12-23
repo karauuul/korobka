@@ -32,7 +32,6 @@ export type State = {
   at: { c: number; n: number };      // показ: ланцюжок і скільки його аркушів відкрито
   votes: Votes[];
   over: Over | null;
-  used: string[];
 };
 
 export type Blocker = 'NEED_PLAYERS';

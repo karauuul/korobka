@@ -43,6 +43,7 @@ function Sheet({ rows, act, onClose }: { rows: Row[]; act: (path: string, id: Us
     if (busy) return;
     setBusy(id);
     await act(path, id);
+    if (path === '/drop') await new Promise((ok) => setTimeout(ok, 400));   // на місці хрестика вже «+»: подвійний тап не кличе щойно відхиленого
     setBusy(null);
     if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
   };
@@ -55,7 +56,10 @@ function Sheet({ rows, act, onClose }: { rows: Row[]; act: (path: string, id: Us
         <div key={m.id} className="pm__pl pm__row" aria-busy={busy === m.id || undefined}>
           <Av a={m.avatar} /><b className="pm__n"><Nick name={m.name} /></b>
           {kind === 'played' && <button className="btn btn--secondary btn--sm btn--icon" type="button" aria-label={S.addFriend(m.name)} onClick={() => void tap('/ask', m.id)}><i className="i i-plus" /></button>}
-          {kind === 'incoming' && <button className="btn btn--primary btn--sm" type="button" onClick={() => void tap('/accept', m.id)}>{S.accept}</button>}
+          {kind === 'incoming' && <>
+            <button className="btn btn--primary btn--sm" type="button" onClick={() => void tap('/accept', m.id)}>{S.accept}</button>
+            <button className="btn btn--secondary btn--sm btn--icon" type="button" aria-label={S.declineAria(m.name)} onClick={() => void tap('/drop', m.id)}><i className="i i-close" /></button>
+          </>}
           {kind === 'outgoing' && <span className="pm__w">{S.asked}</span>}
           {kind === 'friends' && <i className="i i-check" role="img" aria-label={S.friends} />}
         </div>

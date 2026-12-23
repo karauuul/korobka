@@ -1,16 +1,16 @@
 // Правила «Каляк» (docs/spec-doodle.md 2).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GameError, type Ctx } from '../types.ts';
+import { GameError, type Ctx, type Memory } from '../types.ts';
 import { doodle, IDEAS } from './rules.ts';
 import { ERASER, FIELD, INK_MAX, isInk, pack, thin, unpack } from './ink.ts';
 import { GRACE_MS, MAX_STEPS, TEXT_MAX, TEXT_MS, type Action, type State } from './types.ts';
 
 const INK = '01AAAABBBB';
-function table(n: number) {
+function table(n: number, memory: Memory = { usedWords: [], seenCards: [] }) {
   const ids = Array.from({ length: n }, (_, i) => `p${i}`), off = new Set<string>();
   const w = { now: 1000, ids, off, s: null as unknown as State };
-  const cx = (): Ctx => ({ now: w.now, rng: () => 0.42, hostId: 'p0', memory: { usedWords: [], seenCards: [] }, members: w.ids.map((id) => ({ id, name: id, online: !off.has(id), wins: 0 })) });
+  const cx = (): Ctx => ({ now: w.now, rng: () => 0.42, hostId: 'p0', memory, members: w.ids.map((id) => ({ id, name: id, online: !off.has(id), wins: 0 })) });
   w.s = doodle.init(ids, cx());
   const act = (by: string, a: Action) => {
     const next = structuredClone(w.s);
@@ -166,6 +166,20 @@ test('ідеї: фрази чисті, без повторів і не довш�
   const t = table(10);
   t.act('p0', { type: 'start' });
   assert.equal(new Set(Object.values(t.w.s.ideas).flat()).size, 30);
+  // нова сесія тієї ж кімнати (лобі, інша гра) пам’ятає роздане, а вичерпаний запас починається знову
+  const memory: Memory = { usedWords: [], seenCards: [] }, dealt: string[] = [];
+  const game = () => { const g = table(10, memory); assert.equal(g.act('p0', { type: 'start' }), null); return Object.values(g.w.s.ideas).flat(); };
+  for (let i = 0; i < Math.floor(IDEAS.length / 30); i++) dealt.push(...game());
+  assert.equal(new Set(dealt).size, dealt.length);
+  assert.equal(new Set(game()).size, 30);
+});
+test('ідеї: сесія старої збірки віддає роздане пам’яті кімнати', () => {
+  const t = table(3), memory: Memory = { usedWords: [], seenCards: [] }, old = { ...t.w.s, used: ['Кит у ванні'] };
+  doodle.restore!(old, memory);
+  assert.deepEqual(memory.usedIdeas, ['Кит у ванні']);
+  old.used = ['інше'];
+  doodle.restore!(old, memory);
+  assert.deepEqual(memory.usedIdeas, ['Кит у ванні'], 'пам’ять новіша за стан');
 });
 
 test('ink: рядок туди й назад, межі поля, проріджування тримає форму', () => {

@@ -40,6 +40,9 @@ const live = (ctx: Ctx) => {
   const on = new Set(ctx.members.filter((m) => m.online).map((m) => m.id));
   return (p: PlayerId) => on.has(p);
 };
+const canSit = (s: State, p: PlayerId) => !s.seats.includes(p) && !s.out?.includes(p) && s.seats.length < MAX;
+/** Хто дивився, бо зайшов посеред партії, сідає, поки є місце. */
+const sitLate = (s: State, ctx: Ctx) => { for (const m of ctx.members) if (m.online && canSit(s, m.id)) s.seats.push(m.id); };
 const log = (s: State, e: LogEvent) => s.log.push({ n: ++s.logN, ...e });
 const inRound = (s: State) => s.phase === 'word' || s.phase === 'play' || s.phase === 'discuss' || s.phase === 'vote';
 /** p1..pk: місця після ведучого за годинниковою стрілкою. */
@@ -187,11 +190,13 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
         const i = s.seats.indexOf(by);
         if (!a.on) {
           if (i >= 0) s.seats.splice(i, 1);
+          if (!s.out?.includes(by)) s.out = [...s.out ?? [], by];
           return;
         }
         if (i >= 0) return;
         need(s.seats.length < MAX, 'TABLE_FULL');
         s.seats.push(by);
+        if (s.out) s.out = s.out.filter((x) => x !== by);
         return;
       }
       case 'shuffleSeats':
@@ -283,13 +288,13 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
         return finish(s, 'ended');
       case 'rematch': {
         host(); phase('over');
-        // місця ті самі, плюс ті, хто дивився (до 8); перший ведучий наступний після першого минулої партії
+        // місця ті самі, плюс ті, хто дивився не з власного вибору (до 8); перший ведучий наступний після першого минулої партії
         // хто не на зв’язку, звільняє місце до того, як сідають глядачі: інакше 8 старих місць не пускали б нікого
         const on = live(ctx);
         const old = s.seats, pi = s.firstAp === null ? -1 : old.indexOf(s.firstAp);
         const first = [...old.slice(pi + 1), ...old.slice(0, pi + 1)].find(on) ?? null;
         s.seats = old.filter(on);
-        for (const m of ctx.members) if (m.online && !s.seats.includes(m.id) && s.seats.length < MAX) s.seats.push(m.id);
+        sitLate(s, ctx);
         const list = cards();
         s.cards = list.length;
         toSetup(s);
@@ -300,6 +305,7 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
         host(); phase('over');
         s.cards = cards().length;
         toSetup(s);
+        sitLate(s, ctx);
         return;
     }
   }
@@ -358,9 +364,10 @@ export function makeDetective(cards: () => CardId[]): GameDef<State, Action, Vie
     view,
     /** Новенький у лобі сідає, якщо є місце; посеред партії дивиться до реваншу (spec 6.3). */
     join(s, p) {
-      if (s.phase === 'setup' && !s.seats.includes(p) && s.seats.length < MAX) s.seats.push(p);
+      if (s.phase === 'setup' && canSit(s, p)) s.seats.push(p);
     },
     leave(s, p) {
+      if (s.out) s.out = s.out.filter((x) => x !== p);
       const i = s.seats.indexOf(p);
       if (i < 0) return;
       s.seats.splice(i, 1);

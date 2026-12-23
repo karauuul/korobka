@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { S } from '../../src/shared/strings/index.ts';
+import { bot, enter, makeRoom, person, remote, truth, world, type Remote } from './journeys-kit.ts';
 import { closeContexts, net } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -173,5 +174,56 @@ test('тісний телефон: док Змовника вміщає дії, 
     await p.setViewportSize({ width: 360, height: 700 });
     const turn = await p.locator('.turn').boundingBox(), chat = await p.locator('.mbar .chat-btn').boundingBox();
     expect(turn!.x + turn!.width, 'пігулка ходу закінчується до чату').toBeLessThanOrEqual(chat!.x);
+  }
+});
+
+test('Змовник на низькому екрані: картки ведучого видно в ході й обговоренні, рука ціла', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван'), id = await makeRoom(w, host, 'detective'), hands = new Map<string, Remote>();
+    await enter(w, host, id);
+    hands.set(host.id, await remote(w, host, id));
+    for (const n of NAMES.slice(1, 5)) { const b = await bot(w, n, id); hands.set(b.id, b); }
+    await host.remote!.until((r) => r.members.length === 5, 'п’ятеро');
+    await host.remote!.must({ type: 'start' });
+    const st = () => truth<{ phase: string; turn: number; hands: Record<string, string[]>; r: { ap: string; queue: string[]; qi: number } }>(w, id);
+    const width = async (sel: string, min: number) => {
+      for (const [width, height] of [[844, 390], [960, 540], [1000, 640]]) {
+        await host.page.setViewportSize({ width, height });
+        await expect.poll(() => host.page.locator(sel).first().evaluate((e) => (e as HTMLElement).offsetWidth), `${st().phase} ${sel} ${width}x${height}`).toBeGreaterThanOrEqual(min);
+      }
+    };
+    await width('.dc-hand__pick', 60);
+    const { ap } = st().r;
+    await hands.get(ap)!.must({ type: 'chooseWord', card: st().hands[ap][0], word: 'туман' });
+    const play = async () => { const s = st(), p = s.r.queue[s.r.qi]; await hands.get(p)!.must({ type: 'playCard', card: s.hands[p][0], turn: s.turn }); };
+    await play();
+    await width('.dc-plate__slot .dc-card', 70);
+    while (st().phase === 'play') await play();
+    await width('.dc-plate__slot .dc-card', 70);
+  } finally {
+    await w.close();
+  }
+});
+
+test('«Хто я?» на 8: у того, хто здався, на малій картці видно нік', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван'), id = await makeRoom(w, host, 'whoami'), all = new Map<string, Remote>();
+    await enter(w, host, id);
+    all.set(host.id, await remote(w, host, id));
+    for (const n of NAMES.slice(1)) { const b = await bot(w, n, id); all.set(b.id, b); }
+    await host.remote!.until((r) => r.members.length === NAMES.length, 'усі');
+    await host.remote!.must({ type: 'start' });
+    const st = () => truth<{ asker: string; q: number }>(w, id);
+    for (let i = 0; i < 4; i++) await all.get(st().asker)!.must({ type: 'giveUp', q: st().q });
+    await host.page.setViewportSize({ width: 390, height: 844 });
+    const nicks = host.page.locator('.wh-seat:has(.is-missed) .wh-card:not(.is-stage, .is-wide) .wh-nick');
+    await expect.poll(() => nicks.count()).toBeGreaterThan(1);
+    await expect.poll(() => nicks.evaluateAll((l) => Math.min(...l.map((e) => e.getBoundingClientRect().width)))).toBeGreaterThan(20);
+  } finally {
+    await w.close();
   }
 });

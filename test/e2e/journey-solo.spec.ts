@@ -66,4 +66,21 @@ test('прибраний з кімнати бачить на головній «
   await guest.waitForURL((u) => u.pathname === '/' && !u.search);
   await expect(guest.locator('#code-l')).toHaveText('Тебе прибрали з кімнати');
   await expect(guest.locator('#slot .call')).toHaveText('Створити кімнату');
+
+  // хто вийшов сам (з кімнати чи з головної в іншій вкладці), того ніхто не прибирав
+  const room = host.url(), alone = async () => {
+    await host.waitForURL((u) => u.pathname === '/' && !u.search);
+    await expect(host.locator('#slot .call')).toHaveText('Створити кімнату');
+    await expect(host.locator('#code-l')).not.toHaveText('Тебе прибрали з кімнати');
+  };
+  await host.getByRole('button', { name: 'Профіль' }).click();
+  await host.locator('.pf-leave').click();
+  await host.waitForTimeout(450);
+  await host.locator('.pf-leave').click();
+  await alone();
+  await host.goto(room);
+  await expect(host.locator('main.launch')).toBeVisible();
+  const { origin, pathname } = new URL(room);
+  expect((await host.request.post(`/api/rooms/${pathname.slice(3)}/leave`, { headers: { origin } })).status()).toBe(204);
+  await alone();
 });
