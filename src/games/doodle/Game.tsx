@@ -10,7 +10,7 @@ import { buzz } from '../../shared/audio.ts';
 import { flyIn } from '../../shared/flip.ts';
 import { A, EO, SPR, burst, hop, off, shake } from '../../shared/motion.ts';
 import type { MemberView, RoomView, UserId } from '../../shared/protocol.ts';
-import { useSure } from '../../shared/sure.ts';
+import { useFresh, useSure } from '../../shared/sure.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { COLORS, ERASER, INK_MAX, SIZES, pack, unpack, type Stroke } from './ink.ts';
@@ -118,17 +118,27 @@ function Play(c: Ctx & { hide: boolean }) {
   useEffect(() => { if (kind) store.set(key, value); }, [value]);
 
   const left = useLeft(v.until, skew), low = left < 10_500;
-  const submit = async () => {
+  const submit = async (open?: true) => {
     if (!good || busy || sealed) return;
     setBusy(true);
-    await act({ type: 'submit', turn: v.turn, v: value });
+    await act({ type: 'submit', turn: v.turn, v: value, open });
     setBusy(false);
   };
+  // щойно на зв’язку (і після перезавантаження): решта столу ще повертається, на їхні чернетки той самий запас
+  const since = useRef(Date.now()), back = () => Date.now() - since.current < GRACE_MS;
+  useEffect(() => { if (sealed) return () => { since.current = Date.now(); }; }, [sealed]);
   // час скінчився: здаємо, що є; потім, як чернетки всіх долетіли, крок закриває перший, хто встиг (решті відповідь STALE)
-  // (на такт пізніше за край: недомальований штрих ще лягає на аркуш)
-  useEffect(() => { if (left <= -150 && left > -GRACE_MS && !done) void submit(); }, [left <= -150, Math.floor(left / 1000), done]);
-  const turnToClose = left < -GRACE_MS - 200 - 350 * Math.max(0, v.seats.indexOf(me));
+  // (на такт пізніше за край: недомальований штрих ще лягає на аркуш). Хто щойно повернувся, здає чернетку й кроку не закриває:
+  // інакше аркуші тих, хто повернеться за мить, пропали б
+  useEffect(() => { if (left <= -150 && !done) void submit(back() || undefined); }, [left <= -150, Math.floor(left / 1000), done, sealed]);
+  const turnToClose = left < -GRACE_MS - 200 - 350 * Math.max(0, v.seats.indexOf(me)) && !back();
   useEffect(() => { if (turnToClose && !sealed) void act({ type: 'time', turn: v.turn }, true); }, [turnToClose, turnToClose && Math.floor(left / 2000), sealed]);
+  // сторінку сховали (дзвінок, інша програма): телефон може її приспати, тож те, що на аркуші, вже на сервері
+  useEffect(() => {
+    const f = () => { if (document.hidden && good && !done && !busy && !sealed) void act({ type: 'submit', turn: v.turn, v: value, open: true }, true); };
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  });
   useEffect(() => { if (low && left > 5000 && kind && !done) sfx.hurry(); }, [low]);
 
   const root = useRef<HTMLElement>(null), sheet = useRef<HTMLDivElement>(null);
@@ -172,7 +182,7 @@ function Play(c: Ctx & { hide: boolean }) {
       onChange={(e) => setText(e.target.value.replace(/\n/g, ' '))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void submit(); } }} />
   </>);
   const total = v.step % 2 ? v.time * 1000 : TEXT_MS;
-  const ready = <button className="btn btn--primary dl-done" type="button" disabled={!good || busy} onClick={submit}><i className="i i-check" />{S.dlDone}</button>;
+  const ready = <button className="btn btn--primary dl-done" type="button" disabled={!good || busy} onClick={() => submit()}><i className="i i-check" />{S.dlDone}</button>;
   const crew = (
     <ul className="dl-crew" aria-label={S.dlReady}>
       {v.seats.map((p) => { const m = who(p), ok = v.ready.includes(p); return m && (
@@ -263,8 +273,9 @@ function Show({ v, room, me, act, err, who }: Ctx) {
     if (!mine) { sfx.heart(); buzz(10); hop(el, 6); burst(el, { n: 8, color: '#ff5d73', reach: 70 }); }
     if (await act({ type: 'heart', c: s.c, n: i })) shake(el);
   };
+  const early = useFresh(v.turn);
   const lead = s.by === me, isHost = room.hostId === me, end = s.items.length === s.len, over = end && s.c + 1 === v.order.length;
-  const next = <button className={cls('btn', lead || !author?.online ? 'btn--primary' : 'btn--secondary')} type="button" onClick={() => act({ type: 'next', turn: v.turn })}>{over ? S.dlFinish : end ? S.dlNextChain : S.dlNext}<i className="i i-right" /></button>;
+  const next = <button className={cls('btn', lead || !author?.online ? 'btn--primary' : 'btn--secondary')} type="button" onClick={() => { if (!early()) void act({ type: 'next', turn: v.turn }); }}>{over ? S.dlFinish : end ? S.dlNextChain : S.dlNext}<i className="i i-right" /></button>;
   return (
     <main className="dl dl-show" data-game="doodle" data-phase="show">
       <h1 className="sr-only" tabIndex={-1}>{GAMES.doodle.title}</h1>
