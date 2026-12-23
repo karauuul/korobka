@@ -216,7 +216,7 @@
   .dl-play[data-kind="ink"]:not([data-done]){grid-template:"head sheet" 1fr "side sheet" auto "go sheet" auto/minmax(0,1fr) var(--sz)}
   .dl-play[data-first]{--sz:min((100dvh - var(--bar-h) - 24px - var(--sb))/.7,48vw)}
   .dl-play .dl-head{align-self:start}
-  .dl-brief{padding:8px 14px 10px;font-size:min(clamp(15px,calc(110vw/max(14,var(--n))),22px),calc((100cqw - 28px)/var(--wd)))}
+  .dl-brief{padding:8px 14px 10px;font-size:clamp(14px,calc((100cqw - 28px)/var(--wd)),clamp(15px,calc(110vw/max(14,var(--n))),22px))}
   .dl-side{display:contents}
   .dl-tray{grid-template-rows:58px 40px}
   .dl-tray::before{inset:40px 0 0}
