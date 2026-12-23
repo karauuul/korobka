@@ -37,8 +37,8 @@ export type Under = { by: PlayerId; target: Spot; kind: 'swap' | 'hare' };
 export type Claim = { by: PlayerId; mask: Mask; deadline: number; answers: Record<PlayerId, boolean> };
 /** Сила, що чекає на вибір: власник, оголошена маска і та, чию силу застосовує (Папуга повторює іншу). */
 export type Power = { owner: PlayerId; claimed: Mask; mask: Mask };
-/** Відкриття після заперечення: хто відкрив і що. Видно всім, поки не почався наступний хід. */
-export type Reveal = { claimed: Mask; shown: { spot: Spot; mask: Mask }[]; owner: PlayerId | null };
+/** Відкриття після заперечення: хто відкрив і що. Видно всім, поки не почався наступний хід. owner вийшов: його стілець. */
+export type Reveal = { claimed: Mask; shown: { spot: Spot; mask: Mask }[]; owner: Spot | null };
 export type OverReason = 'goal' | 'broke' | 'midnight' | 'ended';
 export type Over = { reason: OverReason; winners: PlayerId[]; players: PlayerId[]; coins: Record<PlayerId, number> };
 
@@ -63,6 +63,8 @@ export type State = {
   phase: Phase;
   /** Лобі: хто за столом (порядок посадки). У партії: порядок ходу за столом. */
   seats: PlayerId[];
+  /** Хто сам обрав дивитися (чи кого той, хто керує, зняв з місця): перезахід і нове лобі його не садять. Стан старої збірки без поля. */
+  out?: PlayerId[];
   chairs: Spot[];
   masks: Mask[];                                   // маски цієї партії (у порядку MASKS)
   /** ТАЄМНЕ: чия маска де. Лише сервер. */

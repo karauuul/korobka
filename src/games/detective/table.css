@@ -197,6 +197,7 @@
 .dc-act.dock{position:fixed}
 .dc-act .dock__in{position:relative;max-width:560px}
 .dc-act .btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-cut{min-width:0;line-height:1.4;overflow:hidden;text-overflow:ellipsis}
 .dc-act .btn--secondary{flex:1;min-width:0}
 .dc-act:has(.dc-compose) .btn--primary{flex:none;padding:0 16px;font-size:17px}
 .dc-act.is-wait .dock__in{align-items:center}

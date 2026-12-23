@@ -461,6 +461,36 @@ test('реванш: хто не на зв’язку, звільняє місц�
   assert.equal(g.s.schedule[0], next);
 });
 
+test('хто сам обрав дивитися, дивиться й після обриву, «Ще раз» і лобі; новенькі сідають', () => {
+  const g = launch(ids(5));
+  ok(g, 'p4', { type: 'seat', on: false });
+  join(g.s, 'p4', ctxOf(g));
+  assert.deepEqual(g.s.seats, ids(4));
+  assert.ok(!('out' in dc.view(g.s, 'p4')));
+  ok(g, 'p0', { type: 'start' });
+  g.members.push('new');
+  ok(g, 'p0', { type: 'endGame' });
+  ok(g, 'p0', { type: 'toSetup' });
+  assert.deepEqual(g.s.seats, [...ids(4), 'new']);
+  ok(g, 'p0', { type: 'start' });
+  g.members.push('late');
+  ok(g, 'p0', { type: 'endGame' });
+  ok(g, 'p0', { type: 'rematch' });
+  assert.deepEqual(g.s.seats, [...ids(4), 'new', 'late']);
+  ok(g, 'p0', { type: 'endGame' });
+  ok(g, 'p0', { type: 'toSetup' });
+  ok(g, 'p4', { type: 'seat', on: true });
+  assert.ok(g.s.seats.includes('p4'));
+  // вийшов з кімнати й повернувся: сідає, як новенький; стан старої збірки поля не має
+  ok(g, 'p4', { type: 'seat', on: false });
+  leave(g.s, 'p4', ctxOf(g));
+  join(g.s, 'p4', ctxOf(g));
+  assert.ok(g.s.seats.includes('p4'));
+  delete g.s.out;
+  join(g.s, 'old', ctxOf(g));
+  assert.ok(g.s.seats.includes('old'));
+});
+
 /* ---------- приховане: диференційні перевірки ---------- */
 
 /** Змінює одну таємницю в копії стану; view кожного, хто її не знає, має лишитись байт-у-байт тим самим. */

@@ -17,7 +17,7 @@ test('Змовник: перезавантаження, глядач, пропу
   test.setTimeout(240_000);
   const w = await world();
   try {
-    const people = await Promise.all([['Іван', false], ['Оля', true], ['Марко', false], ['Денис', true], ['Таня', false], ['Петро', true]]
+    const people = await Promise.all([['Іван', false], ['Оля', true], ['Щедрик Жмурівна', false], ['Святослав Ждан', true], ['Наталія-Вікторія', false], ['Петро', true]]
       .map(([n, ph]) => person(browser, w, n as string, ph as boolean)));
     const [ivan, , , , , petro] = people;
     let all: Person[] = people.slice(0, 5);
@@ -98,21 +98,37 @@ test('Змовник: перезавантаження, глядач, пропу
     expect(st().phase).toBe('discuss');
     neverSaw(petro, [secret], 0, seenTill);   // до обговорення глядач слова не отримав; з обговорення воно відкрите
 
+    // ---------- «Далі» з довгим ніком на вузькому телефоні: початок напису на кнопці, обрізано лише кінець ----------
+    const speakers = [st().r!.ap, ...st().r!.queue.slice(0, 4)];
+    while (by(speakers[st().r!.speaker + 1]).name.length < 10) await ivan.remote!.must({ type: 'speak', index: st().r!.speaker + 1 });
+    await ivan.page.setViewportSize({ width: 360, height: 640 });
+    const next1 = ivan.page.getByRole('button', { name: S.dcNext(by(speakers[st().r!.speaker + 1]).name) });
+    await expect(next1).toBeVisible();
+    expect(await next1.evaluate((b) => {
+      const r = document.createRange();
+      r.selectNodeContents(b);
+      return r.getBoundingClientRect().left - b.getBoundingClientRect().left;
+    })).toBeGreaterThanOrEqual(0);
+    await ivan.page.setViewportSize({ width: 1440, height: 900 });
+
     // ---------- голосування: A звинувачує T зі сторінки, T іде, голос A знято, A обирає знову; off без мережі голосує після ----------
     await by(st().r!.ap).remote!.must({ type: 'toVote' });
     await synced(w, id, all);
     const r = st().r!, x = by(r.conspirator!), voters = r.voters.map(by);
-    const T = voters.find((p) => p !== x)!, A = voters.find((p) => p !== x && p !== T)!, off = voters.find((p) => p !== T && p !== A)!;
+    const T = voters.find((p) => p !== x)!, A = voters.find((p) => p !== x && p !== T)!, off = voters.find((p) => p !== T && p !== A)!, V = voters.find((p) => p !== T && p !== A && p !== off)!;
     await setOffline(off.page, true);
     await accuse(A, T);
-    for (const v of voters) if (v !== off && v !== A && v !== T) await v.remote!.must({ type: 'vote', target: v === x ? A.id : x.id, turn: st().turn });
+    // V обрав T, але ще не звинуватив
+    await V.page.locator(`button.dc-dos__pick[aria-label="${T.name}"]`).click();
+    await expect(V.page.getByRole('button', { name: S.dcAccuse(T.name) })).toBeEnabled();
     expect((await T.remote!.send({ t: 'room.leave' })).ok).toBe(true);
     await T.page.waitForURL(`${w.base}/`);
     expect(T.errors).toEqual([]);
     all = all.filter((p) => p !== T);
     expect(st().phase).toBe('vote');
     expect(Object.hasOwn(st().r!.votes, A.id)).toBe(false);
-    await expect(A.page.getByRole('button', { name: S.dcWhom })).toBeDisabled();
+    for (const p of [A, V]) await expect(p.page.getByRole('button', { name: S.dcWhom })).toBeDisabled();
+    await V.remote!.must({ type: 'vote', target: V === x ? A.id : x.id, turn: st().turn });
     await accuse(A, x);
     expect(st().phase).toBe('vote');
     await setOffline(off.page, false);

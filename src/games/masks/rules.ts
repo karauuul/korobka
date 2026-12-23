@@ -38,6 +38,8 @@ const live = (ctx: Ctx) => {
   return (p: PlayerId) => on.has(p);
 };
 
+const canSit = (s: State, p: PlayerId) => !s.seats.includes(p) && !s.out?.includes(p) && s.seats.length < MAX_SEATS;
+
 // ---------- дукати ----------
 
 /** Переказ з гаманця в гаманець, не більше, ніж є. Банк безмежний; bank рахує, скільки він видав (збереження в sim). */
@@ -102,7 +104,9 @@ function deal(s: State, ctx: Ctx) {
   } satisfies Partial<State>);
 }
 
-function toSetup(s: State) {
+/** Лобі після балу: хто зайшов посеред нього, сідає, як кожен новенький. */
+function toSetup(s: State, ctx: Ctx) {
+  for (const m of ctx.members) if (m.online && canSit(s, m.id)) s.seats.push(m.id);
   Object.assign(s, {
     phase: 'setup', chairs: [], masks: [], at: {}, know: {}, peeked: {}, coins: {}, pot: 0, bank: 0, step: 0, deadline: 0, ready: [],
     under: null, claim: null, power: null, reveal: null, last: null, over: null, log: [],
@@ -243,10 +247,15 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
         host();
         need(ctx.members.some((m) => m.id === p), 'NO_PLAYER');
       }
-      if (!a.sit) return void (s.seats = s.seats.filter((x) => x !== p));
+      if (!a.sit) {
+        s.seats = s.seats.filter((x) => x !== p);
+        if (!s.out?.includes(p)) s.out = [...s.out ?? [], p];
+        return;
+      }
       if (s.seats.includes(p)) return;
       need(s.seats.length < MAX_SEATS, 'TABLE_FULL');
       s.seats.push(p);
+      if (s.out) s.out = s.out.filter((x) => x !== p);
       return;
     }
     case 'clock':
@@ -290,6 +299,7 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       const u = s.under!;
       need(u.by === by, 'NOT_YOUR_TURN');
       swapUnder(s, by, u.target, a.did === 1);
+      s.reveal = null;   // заперечений Заєць: відкриті лиця вже могли помінятися (гасне в обох гілках, інакше це видало б обмін)
       log(s, { kind: 'swap', by, target: u.target, hare: u.kind === 'hare' });
       return nextTurn(s);
     }
@@ -342,7 +352,7 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       const table = s.seats.filter(on);
       if (blockers(table.length).length) {
         s.seats = table;
-        return toSetup(s);
+        return toSetup(s, ctx);
       }
       s.seats = table;
       s.first = (s.first + 1) % table.length;
@@ -350,7 +360,7 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
     }
     case 'toSetup':
       host(); phase('over');
-      return toSetup(s);
+      return toSetup(s, ctx);
   }
 }
 
@@ -400,11 +410,12 @@ export const masks: GameDef<State, Action, View> = {
   view,
   /** Новенький у лобі сідає, якщо є місце; посеред партії дивиться до наступної. */
   join(s, p) {
-    if (s.phase === 'setup' && !s.seats.includes(p) && s.seats.length < MAX_SEATS) s.seats.push(p);
+    if (s.phase === 'setup' && canSit(s, p)) s.seats.push(p);
   },
   /** Вихід посеред партії: місце стає порожнім стільцем з тією самою маскою, дукати повертаються в банк. Хід, що на ньому висів, іде далі.
    *  За столом менше трьох: бал закінчується без переможця. */
   leave(s, p) {
+    if (s.out) s.out = s.out.filter((x) => x !== p);
     const i = s.seats.indexOf(p);
     if (i < 0) return;
     if (!PLAY.includes(s.phase)) {
@@ -429,7 +440,12 @@ export const masks: GameDef<State, Action, View> = {
     const a = s.active, mine = a === i;
     s.seats.splice(i, 1);
     s.ready = s.ready.filter((x) => x !== p);
-    if (s.reveal) for (const x of s.reveal.shown) if (x.spot === p) x.spot = chair;
+    if (s.reveal) {
+      for (const x of s.reveal.shown) if (x.spot === p) x.spot = chair;
+      if (s.reveal.owner === p) s.reveal.owner = chair;
+      // полонез уже повіз відкриті лиця далі за столом: без цього місця їх не простежити
+      if (s.log.findLast((e) => e.kind === 'reveal' || e.kind === 'polonaise')?.kind === 'polonaise') s.reveal = null;
+    }
     if (s.under?.target === p) s.under.target = chair;
     log(s, { kind: 'left', by: p, chair });
     const n = s.seats.length;

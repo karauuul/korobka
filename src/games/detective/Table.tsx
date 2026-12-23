@@ -138,13 +138,13 @@ export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (li
   else if (v.phase === 'discuss') {
     const canSpeak = me === v.ap || isHost || me === cur, next = v.speakers[v.speaker + 1];
     if (canSpeak && next || me === v.ap || isHost) action = <>
-      {canSpeak && next && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'speak', index: v.speaker + 1 }, true)}>{S.dcNext(name(next))}</button>}
+      {canSpeak && next && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'speak', index: v.speaker + 1 }, true)}><span className="dc-cut">{S.dcNext(name(next))}</span></button>}
       {(me === v.ap || isHost) && <button className="btn btn--primary" type="button" onClick={() => act({ type: 'toVote' })}>{S.dcToVote}</button>}
     </>;
   } else if (voting) {
-    const t = target ? who(target) : undefined, same = !!target && target === v.myVote;
+    const t = target && v.seats.includes(target) ? who(target) : undefined, same = !!target && target === v.myVote;
     action = <button className="btn btn--primary" type="button" disabled={!t || same} onClick={(e) => target && holdDown(e.currentTarget, act({ type: 'vote', target, turn: v.turn }))}>
-      {t ? (same ? S.dcAccused(t.name) : S.dcAccuse(t.name)) : S.dcWhom}
+      <span className="dc-cut">{t ? (same ? S.dcAccused(t.name) : S.dcAccuse(t.name)) : S.dcWhom}</span>
     </button>;
   }
   // чекаю на когось: наліпки в нього (room/Throw.tsx). Кого саме, вже сказано на плиті десктопа; док телефона й рядок вироку кажуть самі
