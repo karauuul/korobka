@@ -14,7 +14,7 @@ import { styled } from '../shared/styled.ts';
 import { keyAction } from '../shared/keys.ts';
 import { cleanText, clipNick, isCode, nickParts, roomCode, roomLink } from '../shared/text.ts';
 import { GAMES, GAME_IDS, isGame, type GameId, type GameMeta } from '../games/meta.ts';
-import { openRules, plainClick, rulesOpen } from '../shared/rules.ts';
+import { openRules, plainClick, revive, rulesOpen } from '../shared/rules.ts';
 import { chip, googleMark, ic } from './chips.ts';
 import { layout, SEATS, seats, type View } from './layout.ts';
 import { linkRoom } from './live.ts';
@@ -40,10 +40,11 @@ function sheetApi() {
     },
   };
 }
-const loadSheet = () => (sheetLoad ??= import('./sheet.ts').then((m) => { m.setupSheet(sheetApi()); return (sheetMod = m); }));
+const sheetChunk = () => import('./sheet.ts');
+const loadSheet = () => (sheetLoad ??= sheetChunk().then((m) => { m.setupSheet(sheetApi()); return (sheetMod = m); }));
 function openSheet(from: HTMLElement) {
   if (sheetMod) return sheetMod.openSheet(from);
-  void loadSheet().then((m) => m.openSheet(from));
+  void loadSheet().then((m) => m.openSheet(from), () => revive(sheetChunk, () => location.reload()));
 }
 /** Друзі акаунта наперед, щоб профіль відкрився одразу на них. */
 const loadFriends = () => void loadSheet().then((m) => m.loadFriends(), () => {});
