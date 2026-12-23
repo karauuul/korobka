@@ -110,8 +110,10 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   };
   /** Сокет, що садить за стіл: кімнатний завжди, головної лише поза партією (підготовка, підсумки). */
   const seated = (r: Room, u: UserId) => { let p: boolean | undefined; for (const c of r.clients) if (c.user === u && (!c.home || !(p ??= playing(r)))) return true; return false; };
-  /** Онлайн для правил: сокет столу або звичайний grace. Лише ці люди сідають за стіл (init, join, ctx.members). */
-  const online = (r: Room, u: UserId, now: number) => seated(r, u) || now - (r.away.get(u) ?? -Infinity) < GRACE;
+  /** Онлайн для правил: сокет столу або звичайний grace. Лише ці люди сідають за стіл (init, join, ctx.members). Посеред партії ще й
+   *  ті, хто перепідключається після рестарту: інакше крок чи питання закривав би сам перший, хто повернувся. */
+  const online = (r: Room, u: UserId, now: number) => seated(r, u) || now - (r.away.get(u) ?? -Infinity) < GRACE
+    || (now < bootAt + resume && r.resumed.has(u) && playing(r));
   /** Онлайн для показу: будь-який сокет (і головна), grace, ще й ті, хто був онлайн до рестарту і перепідключається (до bootAt + resume). */
   const shown = (r: Room, u: UserId, now: number) => near(r, u, now, GRACE) || (now < bootAt + resume && r.resumed.has(u));
   // Хто був онлайн, коли попередній процес зупинявся (stop пише стовпець online). Читається й стирається один раз на буті,
@@ -628,7 +630,9 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const atTable = mine.some((x) => !x.home);
     r.clients.add(c);
     r.away.delete(me.id);
-    r.resumed.delete(me.id);   // повернувся: далі звичайні правила, і новий обрив дає 5 с grace, а не решту запасу рестарту
+    // повернувся: далі звичайні правила, і новий обрив дає 5 с grace, а не решту запасу рестарту. Головна не рахується: за столом
+    // його ще немає, а без resumed кінець запасу не перерахував би стіл без нього (lapse)
+    if (!home) r.resumed.delete(me.id);
     ws.on('message', (data) => {
       // Остання сітка: виняток у слухачі ws інакше валив би весь процес
       try { onMessage(r, c, String(data)); } catch { log('message_error'); ws.close(1011); }
@@ -882,8 +886,11 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
   ];
   // hostId міняє лише broadcast: коли запас після рестарту мине, корона переходить без чекання на наступну подію
   clock.after(hostGrace + 50, () => live.forEach(broadcast));
-  // запас тихого рестарту минув: хто так і не перепідключився, зникає зі складу без чекання на наступну подію
-  clock.after(resume + 50, () => { atBoot.clear(); live.forEach(broadcast); });
+  // запас тихого рестарту минув: хто так і не перепідключився, зникає зі складу без чекання на наступну подію, і гра йде без нього
+  clock.after(resume + 50, () => {
+    atBoot.clear();
+    for (const r of live.values()) try { for (const u of r.resumed) lapse(r, u); broadcast(r); } catch { log('lapse_error'); }
+  });
 
   /** SIGTERM і тести: bye і 1012 кожному сокету (клієнт перепідключається кожні 500 мс), далі БД закриває main.
    *  Перед bye кожна жива кімната запам’ятовує, хто онлайн: наступний процес тримає їх онлайн на час перепідключення. */

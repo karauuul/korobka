@@ -111,6 +111,10 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
         v = cleanText(v);
         need(/[\p{L}\d]/u.test(v) && [...v].length <= TEXT_MAX, 'BAD_TEXT');
       }
+      if (a.open) {   // чернетка: крок на неї не зважає, а здане не відкриває
+        if (!s.made[by] || s.made[by].open) s.made[by] = { v, open: true };
+        return;
+      }
       s.made[by] = { v };
       return settle(s, ctx);
     }

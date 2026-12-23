@@ -15,6 +15,7 @@ import { CLOSE, type RoomView, type ServerMsg } from '../src/shared/protocol.ts'
 import type { View as CnView } from '../src/games/codenames/types.ts';
 import type { View as WhView } from '../src/games/whoami/types.ts';
 import type { View as DcView } from '../src/games/detective/types.ts';
+import type { State as DlState, View as DlView } from '../src/games/doodle/types.ts';
 import { makeDetective } from '../src/games/detective/rules.ts';
 import { listCards } from '../src/server/cards.ts';
 import { start } from '../src/server/main.ts';
@@ -1159,6 +1160,41 @@ test('тихий рестарт: ті, хто не повернувся, не с
     assert.deepEqual(on(O), [O.me]);
   } finally {
     [O, S, G, X].forEach((b) => b.ws?.close());
+    await srv.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('рестарт посеред партії: крок «Каляк» чекає тих, хто перепідключається, а після запасу йде без того, хто не повернувся', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'korobka-sim-'));
+  const clock = fakeClock(), opts = { port: 0, dataDir, resume: 9000, clock };
+  let srv = await start(opts);
+  port = srv.port;
+  const bots = ['Аня', 'Богдан', 'Віра', 'Гліб'].map((n) => new Bot(n)), [A, B, C, D] = bots;
+  const dv = (b: Bot) => b.room!.session!.view as unknown as DlView;
+  const say = async (b: Bot) => ok(await b.send({ t: 'game.action', a: { type: 'submit', turn: dv(b).turn, v: `фраза ${b.name}` } }));
+  try {
+    for (const b of bots) assert.equal((await b.profile()).status, 200);
+    ({ id: room, code } = (await A.http('POST', '/api/rooms', { game: 'doodle' })).body);
+    for (const b of bots) await b.connect();
+    ok(await A.send({ t: 'game.action', a: { type: 'start' } }));
+    await srv.close();
+    srv = await start({ ...opts, port });
+    await A.connect();
+    await say(A);
+    assert.equal(dv(A).step, 0, 'перший, хто повернувся, крок не закриває');
+    for (const b of [B, C]) { await b.connect(); await say(b); }
+    // D відкрив лише головну: за столом його немає, але й запас його не забуває
+    D.open(room, base(), true);
+    await D.until(() => true);
+    clock.advance(8999);
+    assert.equal(dv(A).step, 0);
+    clock.advance(51);
+    await A.until((r) => (r.session!.view as unknown as DlView).step === 1, 'крок без D');
+    const { chains, order } = srv.hub.live.get(room)!.session!.state as DlState;
+    for (const b of [A, B, C]) assert.equal(chains[order.indexOf(b.me)][0].v, `фраза ${b.name}`);
+  } finally {
+    bots.forEach((b) => b.ws?.close());
     await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
   }
