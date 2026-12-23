@@ -23,6 +23,7 @@ import { openDb } from './db.ts';
 import { EARLY_CSP } from './early.ts';
 import { listen } from './listen.ts';
 import { createHub, type Clock, type Defs } from './rooms.ts';
+import { PRIVACY } from './privacy.ts';
 import { CARD_PATH, cardsDir, devCard, listCards } from './cards.ts';
 
 const DIST = resolve(import.meta.dirname, '../../dist');
@@ -587,6 +588,7 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
       );
       return html(req, res, rendered);
     }
+    if (get && p === '/privacy') return html(req, res, PRIVACY);
     if (p.startsWith('/api/')) return json(res, 404, { error: 'not_found' });
     if (get && p.startsWith('/cards/')) return serveCard(req, res, p, dataDir);
     if (get) return serveStatic(req, res, p);
