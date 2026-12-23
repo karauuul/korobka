@@ -27,6 +27,7 @@
 
 /* лице коробки */
 .door__box{position:relative;padding:calc(var(--flap) + 30px) 40px 36px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,560px);justify-content:space-between;gap:16px 48px;align-items:start}
+.door .ct--back{position:absolute}   /* сторінка гортається: стінка їде з лицем, а не стоїть за екраном, як у лобі телефона (box.css) */
 .door__box>.ct{z-index:2}
 .door__box>:not(.ct){position:relative;z-index:3}
 .door__me{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -59,20 +60,29 @@
   .door__hero{left:calc(50% + 200*var(--u))}
   .app--invite .rw{--hx:200}
 }
+/* телефон боком (цей самий запит у invite.ts): той самий розворот, лише вужчий; у стовпці поле ніка лежало під доком */
+@media (min-width:560px) and (max-width:767px) and (max-height:500px){
+  .door__box{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;padding-inline:18px}
+  .door__hero{left:calc(50% + 200*var(--u))}
+  .app--invite .rw{--hx:200}
+  .door .mk-grid{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+  .door .mk-grid--pat .opt{grid-column:span 2}
+}
 /* низьке вікно: герой і знак поступаються ніку й «Увійти» */
-@media (min-width:768px) and (max-height:640px){
+@media (min-width:768px) and (max-height:640px),(min-width:560px) and (max-height:500px){
   .app--invite{height:auto;min-height:100dvh;padding-top:10px}
   .app--invite .rw{--fh:180px}
   .door__t{flex:none;padding:0 0 14px}
   .door__title,.door__title.is-long{font-size:32px}
   .door__title br{display:none}
-  :is(.door__room,.door__live){margin-top:6px;font-size:15px}
+  .door__t :is(.door__room,.door__live){margin-top:6px;font-size:15px}
   .door__hero{height:220px}
   .door__row{--col:min(96px,62cqw/var(--n));--z:min(56px,var(--col) - 10px)}
   .door__box{padding-block:calc(var(--flap) + 24px) 20px}
+  @media (max-width:1023px){.door.is-many .door__row{--w:70cqw;--col:calc(var(--w)/var(--n));flex-wrap:nowrap}}   /* другий ряд забирав місце в ніка */
 }
 /* телефон: усе те саме одним стовпцем, «Увійти» в доці під пальцем, док і коробка це один картон */
-@media (max-width:767px){
+@media (max-width:767px) and (min-height:500.02px),(max-width:559.98px){
   .app--invite{height:auto;min-height:max(100dvh,560px)}
   .app--invite .rw{--hx:0}
   .app--invite .rw .ly:has(.disc){--su:calc(var(--u)*.8);--fh:calc(var(--bh,340px) - 40*var(--u))}

@@ -160,6 +160,7 @@ test('Бал масок, нічия двох і трьох: нік у два р�
       await host.page.evaluate(() => document.fonts.ready);
       for (const [width, height] of [[360, 640], [360, 740], [390, 844], [412, 915]]) {
         await host.page.setViewportSize({ width, height });
+        // лише рядки плити: на 360x740 аркуш із маскою й двома переможцями гортається на 27 px, як і раніше
         expect.soft((await faults(host.page)).filter((x) => x.startsWith('рядки')), `${n}, ${width}x${height}`).toEqual([]);
       }
     }

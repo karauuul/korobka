@@ -22,7 +22,7 @@ function avatar(el: HTMLElement, a: Avatar) {
 
 export function invite(root: HTMLElement, { code, present, pick, game }: Info, join: Join) {
   // Зняти геометрію до вставки форми, щоб не вимагати від браузера зайвого layout.
-  const vv = window.visualViewport, phone = matchMedia('(max-width: 767px)');
+  const vv = window.visualViewport, phone = matchMedia('(max-width: 767px) and (min-height: 500.02px), (max-width: 559.98px)');
   const inset = () => {
     if (vv) document.documentElement.style.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px');
   };

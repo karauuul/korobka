@@ -796,7 +796,7 @@ button.history__c{display:inline-flex;align-self:flex-start;width:fit-content;co
   .cmp__num{gap:3px}
   .cmp__num button,.cmp__num button.is-on{width:30px;height:40px;border-radius:9px}
   .cmp__gap{width:4px}
-  .cmp__word{height:44px;padding:0 10px;margin-left:0}
+  .cmp__word{height:44px;padding:0 10px;margin-left:0;font-size:18px}   /* не менше 16: iOS не зумить */
   .cn-bar.is-cmp .btn--primary.is-send{font-size:0;gap:0;width:48px;padding:0;justify-content:center}
   .clue__n{width:32px;height:32px;font-size:17px}
 }
