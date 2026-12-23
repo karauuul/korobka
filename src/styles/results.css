@@ -181,7 +181,7 @@
 .res__next{display:flex;gap:8px;margin:0 0 12px}
 .res__game{--edge:4px;flex:1 1 0;min-width:0;position:relative;isolation:isolate;height:var(--gh,88px);padding:10px 12px;border:0;border-bottom:5px solid var(--g);border-radius:16px;container-type:size;background:var(--f);
   color:#fff;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 rgb(255 255 255/.2),var(--sh-vol);transition:transform var(--d-fast) var(--ease-out)}
-.res__gt{position:absolute;left:10px;right:4px;top:9px;font:600 min(13px,calc((100cqw + 10px)/5.2))/1.12 var(--font-body);letter-spacing:-.01em}
+.res__gt{position:absolute;left:10px;right:4px;top:9px;font:600 min(13px,calc((100cqw + 10px)/5.4))/1.12 var(--font-body);letter-spacing:-.01em}
 .res__film{position:absolute;z-index:-1;inset:0;overflow:hidden;border-radius:16px 16px 12px 12px}
 .res__game .cov{--ct:39px;--u:min(calc((100cqh - var(--ct))/132),.445cqw)}
 @media (hover:hover){.res__game:hover .cov{translate:0 -4px}}
@@ -370,7 +370,7 @@
 @media (min-width:1024px){
   .app.is-over:has(.res.is-slim){--res-h:152px;--res-g:24px}
   .res.is-slim{--p:14px}
-  .res.is-slim .res__in{grid-template:"top win foot" minmax(0,1fr)/auto minmax(0,1fr) clamp(320px,30.6cqw,416px);gap:0 24px;align-items:center;padding:0 var(--p) 0 26px}
+  .res.is-slim .res__in{grid-template:"top win foot" minmax(0,1fr)/auto minmax(0,1fr) clamp(360px,34cqw,440px);gap:0 24px;align-items:center;padding:0 var(--p) 0 26px}
   .res.is-slim .res__top{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;justify-content:center;gap:8px;max-width:30cqw;min-height:44px;padding-right:50px}
   .res.is-slim .res__top:not(:has(.rail)){padding-right:0}
   .res.is-slim .res__top>.rail{right:-2px;top:50%;translate:0 -50%}
@@ -417,8 +417,8 @@
     .res.is-slim .res__socks{--w:72px}
     .res.is-slim .res__cta .res__again{padding:0 10px}
     .res.is-slim .res__go>.i{display:none}
-    .res.is-slim .res__gt{left:8px;right:2px;font-size:12px}
-    .res.is-none .res__in{grid-template:"top foot" auto "win foot" minmax(0,1fr)/minmax(0,1fr) 320px;gap:6px 24px}
+    .res.is-slim .res__gt{left:8px;right:2px;font-size:min(12px,calc((100cqw + 14px)/4.5))}
+    .res.is-none .res__in{grid-template:"top foot" auto "win foot" minmax(0,1fr)/minmax(0,1fr) 392px;gap:6px 24px}
     .res.is-none .res__top{flex-direction:row;flex-wrap:wrap;gap:4px 14px;align-items:baseline;justify-content:flex-start;max-width:none}
     .res.is-none .res__win{margin:0}
   }
@@ -429,7 +429,7 @@
   .app[data-game="codenames"] .res.is-none .res__win{display:none}   /* гравці стоять у рейках обабіч поля */
   html.chat-side .app.is-over:not([data-game="codenames"]):has(.res.is-none){--res-h:var(--none-h,206px)}
   @container res (max-width:760px){.res.is-slim .res__win:is([data-n="2"],[data-n="3"]){--k:1}}   /* двоє в стовпчик лежачими, а не двома смужками */
-  @container res (max-width:760px){.res.is-none .res__in{grid-template:"top foot" auto "win win" minmax(0,1fr)/minmax(0,1fr) 320px}}
+  @container res (max-width:760px){.res.is-none .res__in{grid-template:"top foot" auto "win win" minmax(0,1fr)/minmax(0,1fr) 380px}}
 }
 @media (min-width:1024px) and (max-width:1199px){html.chat-side .app{--none-h:240px}}
 /* плита на 46 px (четверо й більше в команді): лише нік і знак, приріст лишається скрінрідеру */
@@ -487,10 +487,10 @@
   .res:not(.is-flat) .res__rest:is([data-n="1"],[data-n="2"]){--rr:1}
   .res:not(.is-flat) .res__win{margin:0 22px calc(-1*var(--sink))}
   .res:not(.is-flat) .res__body>.rail{top:auto;right:34px;bottom:14px}
-  .res:not(.is-flat) .res__foot{--gh:46px;display:grid;grid-template:"top acts" auto "rest acts" minmax(0,1fr)/minmax(0,1fr) clamp(320px,38cqw,420px);gap:6px 28px;padding:36px 28px 24px}
+  .res:not(.is-flat) .res__foot{--gh:46px;display:grid;grid-template:"top acts" auto "rest acts" minmax(0,1fr)/minmax(0,1fr) clamp(340px,47cqw,560px);gap:6px 28px;padding:36px 28px 24px}
   .res__acts{grid-area:acts}
   .res:not(.is-flat) .rhero{display:none}
-  .res:not(.is-flat) .res__next{margin-bottom:12px}
+  .res:not(.is-flat) .res__next{gap:6px;margin-bottom:12px}
   .res:not(.is-flat) .res__cta .btn{--h:56px}
   /* герой гри вітає з коробки поруч: очі над краєм, як на головній */
   @container res (min-width:900px){
