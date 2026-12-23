@@ -43,11 +43,14 @@ function up(el: HTMLElement, spring = true) {
 /** Подвійний тап, між яким під пальцем змінився екран: «До кімнати» ставала «Почати», і другий тап роздавав нову партію. Другий click
  *  у те саме місце по іншій кнопці губиться. Сусідня кнопка лежить поза першою (межі зняті на її click), тож швидкі тапи по сусідах проходять.
  *  Подвійний клік мишею рахує сама система (detail 2), а на дотик detail щоразу 1. */
+let was: { el?: Element; r: DOMRect; x: number; y: number; at: number } | null = null;
+/** «Грати» на головній відкриває кімнату, де на тому ж місці «Почати»: останній тап їде на нову сторінку. Кличе лише головна перед входом. */
+export function carryTap() {
+  try { if (was) sessionStorage.setItem(TAP, JSON.stringify({ ...was, el: undefined })); } catch { /* сховище закрите */ }
+}
 function oneTap() {
-  let was: { el?: Element; r: DOMRect; x: number; y: number; at: number } | null = null, mouse = false;
-  // «Грати» на головній відкриває кімнату, де на тому ж місці «Почати»: останній тап їде з нами на нову сторінку
+  let mouse = false;
   try { was = JSON.parse(sessionStorage.getItem(TAP) ?? 'null'); sessionStorage.removeItem(TAP); } catch { /* сховище закрите */ }
-  addEventListener('pagehide', () => { try { if (was) sessionStorage.setItem(TAP, JSON.stringify({ ...was, el: undefined })); } catch { /* сховище закрите */ } });
   addEventListener('pointerdown', (e) => { mouse = e.pointerType === 'mouse'; }, { capture: true, passive: true });   // у click WebKit пише mouse і на дотик
   addEventListener('click', (e) => {
     if (!e.detail) return;   // клавіатура й el.click()

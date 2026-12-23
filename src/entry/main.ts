@@ -6,7 +6,7 @@ import { COLORS, SHAPES, PATTERNS, type Avatar } from '../shared/avatar.ts';
 import { canVibrate, isMuted, isStill, play as sfx, setMuted, setStill, wakeOnGesture, warmAudio } from '../shared/audio.ts';
 import { randomAvatar, store, stored } from '../shared/me.ts';
 import { A, bump, EIN, EO, pop, shake, SPR, still, T } from '../shared/motion.ts';
-import { holdDown, touchFeedback } from '../shared/press.ts';
+import { carryTap, holdDown, touchFeedback } from '../shared/press.ts';
 import type { Friends, HomeMember, IndexBoot, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { watchHidden } from '../shared/hidden.ts';
@@ -155,6 +155,7 @@ function adopt(p: ProfileUpdate) {
 /** Перехід у кімнату: спершу профіль на сервер, щоб кімната не питала його вдруге (не довше 2 с). */
 async function go(url: string) {
   await Promise.race([push(), wait(2000)]);
+  carryTap();
   location.assign(url);
   await wait(8000);   // сторінка вже йде; якщо перехід обірвався, кнопка відпускається
 }
