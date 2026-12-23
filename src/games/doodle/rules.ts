@@ -42,10 +42,11 @@ function begin(s: State, ctx: Ctx) {
   const table = [...new Set([...s.seats.filter(on), ...ctx.members.filter((m) => m.online).map((m) => m.id)])].slice(0, MAX);
   need(table.length >= MIN, 'NEED_PLAYERS');
   const order = shuffled(table, ctx.rng);
-  let free = IDEAS.filter((x) => !s.used.includes(x));
-  if (free.length < order.length * 3) { s.used = []; free = [...IDEAS]; }
+  // роздане пам’ятає кімната, а не сесія: лобі чи інша гра посередині не повертають старих ідей
+  let used = ctx.memory.usedIdeas ?? [], free = IDEAS.filter((x) => !used.includes(x));
+  if (free.length < order.length * 3) { used = []; free = [...IDEAS]; }
   const deal = shuffled(free, ctx.rng).slice(0, order.length * 3);
-  s.used.push(...deal);
+  ctx.memory.usedIdeas = [...used, ...deal];
   Object.assign(s, {
     phase: 'play', seats: [...order], order, steps: Math.min(order.length, MAX_STEPS), step: 0, chains: order.map(() => []), made: {},
     ideas: Object.fromEntries(order.map((p, i) => [p, deal.slice(i * 3, i * 3 + 3)])), at: { c: 0, n: 0 }, votes: order.map(() => ({})), over: null,
@@ -173,7 +174,7 @@ export const doodle: GameDef<State, Action, View> = {
   init(members) {
     return {
       phase: 'setup', time: 90, seats: members.slice(0, MAX), order: [], steps: 0, step: 0, until: 0, turn: 0, chains: [], made: {}, ideas: {},
-      at: { c: 0, n: 0 }, votes: [], over: null, used: [],
+      at: { c: 0, n: 0 }, votes: [], over: null,
     };
   },
   act,
@@ -199,6 +200,9 @@ export const doodle: GameDef<State, Action, View> = {
   },
   away(s, _p, ctx) {
     if (s.phase === 'play') settle(s, ctx);
+  },
+  restore(s, memory) {
+    memory.usedIdeas ??= (s as State & { used?: string[] }).used;   // стан з часів, коли роздане пам’ятала сесія
   },
   playing: (s) => s.phase === 'play' || s.phase === 'show',
   result(s) {
