@@ -189,10 +189,12 @@ test('Каляки: сторінку сховали чи весь стіл бе�
     await synced(w, id, all);
     // ---------- мережа зникла в усіх довше за grace, нуль минув понад 4 с тому ----------
     for (const p of all) await field(p).fill(`Фраза ${p.name}`);
+    st().until = Date.now() + 3000;   // нуль знають і сторінки: їхній відлік минув, поки зв’язку не було
+    await all[0].remote!.must({ type: 'edit', turn: st().turn });
+    for (const p of all) await expect(p.page.locator('.dl-clock')).toHaveClass(/is-low/);
     for (const p of all) { p.remote!.close(); await setOffline(p.page, true); }
-    st().until = Date.now() + 1000;
     await expect(all[0].page.locator('.app')).toHaveClass(/is-offline/);
-    await all[0].page.waitForTimeout(6500);
+    await all[0].page.waitForTimeout(8000);
     expect(st().step).toBe(0);
     for (const p of all) await setOffline(p.page, false);
     await expect.poll(() => st().step, { timeout: 15_000 }).toBe(1);
