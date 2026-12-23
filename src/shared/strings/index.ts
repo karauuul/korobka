@@ -8,6 +8,7 @@ import { profile } from './profile.ts';
 import { codenames } from './codenames.ts';
 import { whoami } from './whoami.ts';
 import { detective } from './detective.ts';
+import { doodle } from './doodle.ts';
 import { masks } from './masks.ts';
 
-export const S = { ...common, ...entry, ...room, ...profile, ...codenames, ...detective, ...masks, ...whoami } as const;
+export const S = { ...common, ...entry, ...room, ...profile, ...codenames, ...detective, ...masks, ...whoami, ...doodle } as const;

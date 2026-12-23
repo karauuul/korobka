@@ -1,4 +1,4 @@
-// Подорожі на рівні правил (бриф t3/journeys): випадкова гра чотирьох ігор з виходом, прибиранням, входом посеред партії, обривом
+// Подорожі на рівні правил (бриф t3/journeys): випадкова гра всіх ігор з виходом, прибиранням, входом посеред партії, обривом
 // і поверненням у кожній фазі, а дії приходять як через рушій (клон, GameError лишає стан). Після кожного кроку: view кожного
 // учасника й глядача не падає, прихованого не видно, посилання стану не ведуть на того, хто пішов, і гра не застрягла
 // (хтось може зробити крок, крім «Завершити»). Детермінований rng: падіння відтворюється з тим самим seed.
@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { GameError, type Ctx, type GameDef, type Memory, type PlayerId } from './types.ts';
 import { codenames } from './codenames/rules.ts';
 import { makeDetective } from './detective/rules.ts';
+import { doodle } from './doodle/rules.ts';
 import { masks } from './masks/rules.ts';
 import { whoami } from './whoami/rules.ts';
 import { seeded, type Rng } from './masks/bots.ts';
@@ -14,6 +15,7 @@ import { MASKS } from './masks/types.ts';
 import { MIN_DECK } from './detective/types.ts';
 import type { State as CnState, View as CnView } from './codenames/types.ts';
 import type { State as DcState, View as DcView } from './detective/types.ts';
+import type { State as DlState, View as DlView } from './doodle/types.ts';
 import type { State as MkState, View as MkView } from './masks/types.ts';
 import type { State as WhState, View as WhView } from './whoami/types.ts';
 
@@ -105,6 +107,13 @@ const mkCands: Cands = (w, p) => {
   for (const x of spots.slice(0, 3)) out.push({ type: 'under', turn: s.turn, target: x }, { type: 'power', turn: s.turn, target: x, guess: pick(s.masks.length ? s.masks : MASKS, w.rng) });
   return out;
 };
+const dlCands: Cands = (w, p) => {
+  const s = w.s as DlState, turn = s.turn, kind = (doodle.view(s, p) as DlView).task?.kind;
+  const out: unknown[] = [{ type: 'start' }, { type: 'rematch' }, { type: 'time', turn }, { type: 'next', turn }, { type: 'edit', turn }, { type: 'heart', c: s.at.c, n: Math.floor(w.rng() * Math.max(1, s.at.n)) }];
+  if (kind) out.push({ type: 'submit', turn, v: kind === 'ink' ? '01AAAABBBB' : `фраза ${p}` });
+  if (w.rng() < 0.05) out.push({ type: 'go', turn });
+  return out;
+};
 /** Аварійні дії того, хто керує: вони теж рух, а не застрягання. Завершення партії не рахується. */
 const END = new Set(['endGame']);
 
@@ -167,6 +176,24 @@ const mkCheck: Check = (w) => {
     if (view.peek) assert.equal(v !== null && s.peeked[v] !== null, true);
   }
 };
+const dlCheck: Check = (w) => {
+  const s = w.s as DlState, n = s.order.length;
+  for (const p of s.seats) assert.ok(ids(w).includes(p), `місце того, кого немає: ${p}`);
+  if (s.phase === 'play') for (const p of s.seats) assert.ok(s.order.includes(p), `не в колі: ${p}`);
+  if (s.phase !== 'setup') assert.equal(s.chains.length, n, 'ланцюжків не стільки, скільки людей у колі');
+  for (const chain of s.chains) chain.forEach((x, i) => assert.equal(x.kind, i % 2 ? 'ink' : 'text', 'два однакові аркуші поспіль'));
+  for (const v of [...ids(w), null]) {
+    const view = doodle.view(s, v) as DlView;
+    if (s.phase !== 'over') assert.equal(view.over, null, 'усі ланцюжки до кінця');
+    if (s.phase === 'play') {
+      assert.equal(view.show, null);
+      const seen = v !== null && s.seats.includes(v) ? s.chains[(s.order.indexOf(v) - s.step + n) % n].at(-1)?.v ?? null : null;
+      assert.equal(view.task?.from ?? null, seen, 'видно не свій аркуш');
+      if (v !== null) assert.ok(s.chains.every((c) => c.filter((x) => x.by === v).length <= 1), 'двічі в одному ланцюжку');
+    }
+    if (view.show) assert.equal(view.show.items.length, s.at.n, 'невідкритий аркуш');
+  }
+};
 
 type Game = { name: string; def: Def; min: number; max: number; cands: Cands; check: Check; playing: (s: unknown) => boolean };
 const GAMES_: Game[] = [
@@ -175,6 +202,7 @@ const GAMES_: Game[] = [
   { name: 'whoami', def: whoami as Def, min: 3, max: 10, cands: whCands, check: whCheck, playing: (s) => ['write', 'play'].includes((s as WhState).phase) },
   { name: 'detective', def: detective as Def, min: 4, max: 8, cands: dcCands, check: dcCheck, playing: (s) => ['word', 'play', 'discuss', 'vote'].includes((s as DcState).phase) },
   { name: 'masks', def: masks as Def, min: 4, max: 8, cands: mkCands, check: mkCheck, playing: (s) => ['show', 'turn', 'under', 'claim', 'power'].includes((s as MkState).phase) },
+  { name: 'doodle', def: doodle as Def, min: 3, max: 10, cands: dlCands, check: dlCheck, playing: (s) => ['play', 'show'].includes((s as DlState).phase) },
 ];
 
 /** Кодові імена вдвох: один із двох не на зв’язку, другий чекає (замінити нікого, вихід лише «Завершити»). */

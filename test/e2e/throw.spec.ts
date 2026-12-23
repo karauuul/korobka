@@ -6,6 +6,7 @@ import type { GameId } from '../../src/games/meta.ts';
 import { actor as cn } from '../../src/games/codenames/signal.ts';
 import { actor as dc } from '../../src/games/detective/signal.ts';
 import { actor as mk } from '../../src/games/masks/signal.ts';
+import { actor as dl } from '../../src/games/doodle/signal.ts';
 import { actor as wh } from '../../src/games/whoami/signal.ts';
 import { bot, clean, enter, makeRoom, person, remote, synced, world } from './journeys-kit.ts';
 import { closeContexts } from './support.ts';
@@ -13,7 +14,7 @@ import { closeContexts } from './support.ts';
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
 
-const ACTOR = { codenames: cn, detective: dc, masks: mk, whoami: wh } as Record<GameId, (v: never) => string | null>;
+const ACTOR = { codenames: cn, detective: dc, masks: mk, whoami: wh, doodle: dl } as Record<GameId, (v: never) => string | null>;
 /** Скільки видимих фішок-якорів у кожного з ids: в аркуші підсумків чи поза ним. */
 const anchors = (page: Page, ids: string[], res: boolean) => page.evaluate(([ids, res]) => ids.map((id) => [...document.querySelectorAll(`[data-who~="${id}"]`)]
   .filter((e) => !!e.closest('.res') === res && e.getBoundingClientRect().width > 0).length), [ids, res] as const);

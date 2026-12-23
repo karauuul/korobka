@@ -174,7 +174,7 @@ body.is-lock{overflow:hidden}
 
 /* ---------- телефон і стоячий планшет ---------- */
 /* у низькому вікні назва стоїть на місці люстри й штор */
-.is-short .ly:is(.top,.left,.right){display:none}
+.is-short :is(.ly:is(.top,.left,.right),.low){display:none}
 .is-short .is-room .call{width:calc(300*var(--u))}
 .is-short .is-room .hkey b{font-size:calc(62*var(--u))}
 body[data-m="phone"]{

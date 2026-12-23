@@ -8,7 +8,7 @@ import { closeContexts } from './support.ts';
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
 
-for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
+for (const game of ['codenames', 'whoami', 'masks', 'detective', 'doodle'] as const) {
   test(`${game}: новачок падає на місце раз, місця лобі`, async ({ browser }) => {
     test.setTimeout(60_000);
     const w = await world();
@@ -28,7 +28,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       });
       const id = await makeRoom(w, host, game);
       await enter(w, host, id);
-      const { min, max } = GAMES[game], own = game !== 'codenames';
+      const { min, max } = GAMES[game], own = game !== 'codenames', pick = game === 'masks' || game === 'detective';   // pick: місце беруть і лишають самі
       if (own) await expect(seats).toHaveCount(min);
       if (own) await expect(free).toHaveCount(min - 1);
       const olia = await bot(w, 'Оля', id), marko = await bot(w, 'Марко', id);
@@ -52,7 +52,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
         await expect(from).toBeFocused();
       };
       await menu(page.locator('button.seat.pp', { hasText: 'Марко' }));
-      if (game !== 'whoami') {
+      if (pick) {
         await marko.must(game === 'masks' ? { type: 'seat', sit: false } : { type: 'seat', on: false });
         await menu(page.locator('.seats__w button.who', { hasText: 'Марко' }));
         await marko.must(game === 'masks' ? { type: 'seat', sit: true } : { type: 'seat', on: true });
@@ -82,7 +82,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       // старт: плити падають завісою, після неї в шарі польотів нічого
       await start.click();
       await expect(page.locator('.flights .seat')).toHaveCount(max);
-      if (game !== 'whoami') await expect(page.locator('.flights > .av').first(), 'фішка зривається з плити й летить на своє місце').toBeAttached();
+      if (pick) await expect(page.locator('.flights > .av').first(), 'фішка зривається з плити й летить на своє місце').toBeAttached();
       await expect(page.locator('.flights > *')).toHaveCount(0);
       await expect(page.locator('.lob')).toHaveCount(0);
     } finally {

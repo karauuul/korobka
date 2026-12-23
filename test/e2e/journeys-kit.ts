@@ -13,6 +13,7 @@ import { reader } from '../../src/shared/delta.ts';
 import type { RoomView, ServerMsg } from '../../src/shared/protocol.ts';
 import type { View as CnView } from '../../src/games/codenames/types.ts';
 import type { View as DcView } from '../../src/games/detective/types.ts';
+import type { View as DlView } from '../../src/games/doodle/types.ts';
 import type { View as MkView } from '../../src/games/masks/types.ts';
 import type { View as WhView } from '../../src/games/whoami/types.ts';
 import { offlineable } from './support.ts';
@@ -207,6 +208,12 @@ export function leak(game: GameId, view: unknown, me: string): string | null {
     if (v.phase !== 'show' && v.phase !== 'over' && v.faces !== null) return 'лиця масок посеред балу';
     if (v.peek && v.you !== me) return 'чуже підглядання';
     if (v.mine && !v.me) return 'маска глядачеві';
+  }
+  if (game === 'doodle') {
+    const v = view as DlView;
+    if (v.phase === 'play' && (v.show || v.over)) return 'ланцюжки до показу';
+    if (v.phase !== 'over' && v.over) return 'книжка до кінця';
+    if (v.task && v.you !== me) return 'аркуш глядачеві';
   }
   return null;
 }
