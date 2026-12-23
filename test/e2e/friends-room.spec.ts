@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openDb } from '../../src/server/db.ts';
 import { S } from '../../src/shared/strings/index.ts';
 import { fakeGoogle } from '../fake-google.ts';
-import { enter, makeRoom, person, remote, world } from './journeys-kit.ts';
+import { enter, makeRoom, person, remote, watchPage, world } from './journeys-kit.ts';
 import { closeContexts } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -71,6 +71,68 @@ test('друзі одразу після партії: «+» у підсумка
   expect([...h.errors, ...o.errors, ...g.errors]).toEqual([]);
   await w.close();
   await fg.close();
+});
+
+test('той самий профіль деінде: стіл і головна беруть новий нік самі, а незбережена правка не відкочується', async ({ browser }) => {
+  const w = await world();
+  const h = await person(browser, w, 'Соломія'), o = await person(browser, w, 'Оля');
+  const id = await makeRoom(w, h, 'whoami');
+  for (const p of [h, o]) await enter(w, p, id);
+  const home = await h.ctx.newPage();
+  watchPage(h, home);
+  await home.goto(`${w.base}/`);
+  await expect(home.locator('.ps-name', { hasText: 'Соломія' })).toBeVisible();
+  const server = async () => ((await (await h.ctx.request.get(`${w.base}/api/me`)).json()) as { name: string; avatar: { c: number; s: string } });
+  /** Інший пристрій того самого профілю. */
+  const elsewhere = (name: string, c: number) => h.ctx.request.post(`${w.base}/api/profile`, { data: { name, avatar: { c, s: 'leaf', p: 'solid' } }, headers: { origin: w.base } });
+  const chip = h.page.locator('.me-chip'), nick = h.page.locator('#pf-nick'), look = (f: string, i: number) => h.page.locator(`dialog.pf .mk-row[data-field="${f}"] button`).nth(i);
+
+  // шторки відкриті, поле ніка на ПК у фокусі: обидві показують новий нік, і зміна вигляду його не повертає
+  await chip.getByRole('button').click();
+  await home.locator('.meb').click();
+  await expect(home.locator('#acNick')).toBeFocused();
+  await elsewhere('Капітан', 7);
+  await expect(chip.locator('.me-chip__t')).toHaveText('Капітан');
+  await expect(nick).toHaveValue('Капітан');
+  await expect(home.locator('#acNick')).toHaveValue('Капітан');
+  await look('s', 2).click();
+  await expect.poll(async () => (await server()).avatar.s).not.toBe('leaf');
+  expect(await server()).toMatchObject({ name: 'Капітан', avatar: { c: 7 } });
+  await expect(home.locator('.panel .ac-h .av')).toHaveAttribute('data-shape', (await server()).avatar.s);
+  await home.locator('.pk--c button').nth(1).click();
+  await expect.poll(async () => (await server()).avatar.c).not.toBe(7);
+  expect((await server()).name).toBe('Капітан');
+
+  // запит ще летить, а нік уже дописують: профіль з іншого пристрою не чіпає ні поля, ні фішки, а останнім на сервер іде дописане
+  for (const [page, field, face, name] of [[h.page, nick, chip.locator('.me-chip__t'), 'Марічка'], [home, home.locator('#acNick'), home.locator('.ps-name').first(), 'Меланія']] as const) {
+    let open = () => {};
+    const gate = new Promise<void>((r) => { open = r; });
+    await page.route('**/api/profile', async (r) => { await gate; await r.continue(); });
+    const sent = page.waitForRequest('**/api/profile');
+    await field.fill(name.slice(0, -2));
+    await sent;
+    await field.press('End');
+    await field.pressSequentially(name.slice(-2));
+    const heard = page === home ? home.waitForResponse('**/api/boot') : expect.poll(() => h.frames.some(({ m }) => m.t === 'me' && m.me.name === 'Телефон')).toBe(true);
+    await elsewhere('Телефон', 3);
+    await heard;
+    await page.waitForTimeout(200);   // відповідь дійшла: має час (не) застосуватись
+    await expect(field).toHaveValue(name);
+    await expect(face).toHaveText(name);
+    open();
+    await expect.poll(async () => (await server()).name).toBe(name);
+    for (const f of [nick, home.locator('#acNick')]) await expect(f).toHaveValue(name);
+    await expect(chip.locator('.me-chip__t')).toHaveText(name);
+    await page.unroute('**/api/profile');
+  }
+
+  // правка збережена: далі сервер знову головний. Чужий профіль іншим не йде
+  await elsewhere('Соломія', 5);
+  await expect(nick).toHaveValue('Соломія');
+  await expect(chip.locator('.me-chip__t')).toHaveText('Соломія');
+  expect(o.frames.some(({ m }) => m.t === 'me')).toBe(false);
+  expect([...h.errors, ...o.errors]).toEqual([]);
+  await w.close();
 });
 
 test('рейтинг: свій рядок видно, хоч би скільки друзів попереду', async ({ browser }) => {

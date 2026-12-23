@@ -3,12 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Avatar } from '../shared/avatar.ts';
 import { isMuted, setMuted } from '../shared/audio.ts';
 import { randomAvatar, saveProfile, store } from '../shared/me.ts';
-import type { ProfileUpdate } from '../shared/protocol.ts';
+import type { Profile, ProfileUpdate } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { useSure } from '../shared/sure.ts';
 import { cleanText } from '../shared/text.ts';
 import { arrive } from './arrive.ts';
-import { connect, send } from './net.ts';
+import { connect, edit, send } from './net.ts';
 import { get, set, useStore } from './store.ts';
 import { Av, cls, lightDismiss, shut, softCancel } from './ui.tsx';
 import { Maker, NameBar } from './Door.tsx';
@@ -33,48 +33,68 @@ export function ProfileStep({ retry }: { retry: ReactNode }) {
 }
 
 // ---------- панель профілю (04): живі зміни без «Зберегти» ----------
+// Правка живе довше за шторку: її можна закрити й відкрити знову, поки запит ще летить.
+let timer: ReturnType<typeof setTimeout> | undefined, queued: ProfileUpdate | null = null, busy = false;
+/** Рядок помилки відкритої шторки; null: закрита. */
+let tell: ((err: string) => void) | null = null;
+
+/** Один POST за раз: інакше старший запит, що прийшов на сервер пізніше, перезаписав би новіший нік.
+ *  Зміни, що набігли за час запиту, летять одним наступним, коли він закінчиться. */
+function flush() {
+  clearTimeout(timer);
+  if (busy) return;
+  const p = queued;
+  queued = null;
+  if (!p) return;
+  busy = true;
+  saveProfile(p).then((saved) => {
+    store(p);
+    if (!queued) tell?.('');
+    if (edit.mine === p) release(saved);
+  }, () => { if (!queued) tell?.(S.saveFailed); }).finally(() => {
+    busy = false;
+    if (queued) flush();
+    else if (!tell) release();
+  });
+}
+/** Своєї правки більше немає: далі знову діє профіль сервера, найновіший із тих, що чекали. */
+function release(saved?: Profile) {
+  const { mine, server } = edit, me = get().me;   // між POST і відповіддю сокет міг закритися 4001: тоді профіль знову крок профілю
+  edit.mine = edit.server = null;
+  if (mine && me) set({ me: server ?? { ...me, name: saved?.name ?? me.name } });
+}
+
 export function ProfileSheet({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { me, room } = useStore();
   const [name, setNameState] = useState(me!.name);
   const [err, setErr] = useState(''), [sure, tapLeave] = useSure(), [sound, setSound] = useState(!isMuted());
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined), queued = useRef<ProfileUpdate | null>(null), busy = useRef(false);
   const stat = room?.members.find((m) => m.id === me!.id) ?? { wins: 0, plays: 0 };
   const avatar = me!.avatar;
 
-  /** Один POST за раз: інакше старший запит, що прийшов на сервер пізніше, перезаписав би новіший нік.
-   *  Зміни, що набігли за час запиту, летять одним наступним, коли він закінчиться. */
-  const flush = () => {
-    clearTimeout(timer.current);
-    if (busy.current) return;
-    const p = queued.current;
-    queued.current = null;
-    if (!p) return;
-    busy.current = true;
-    saveProfile(p).then((saved) => {
-      store(p);
-      const me = get().me;   // між POST і відповіддю сокет міг закритися 4001: тоді профіль знову крок профілю
-      if (!queued.current && me) { setErr(''); set({ me: { ...me, name: saved.name } }); }
-    }, () => { if (!queued.current) setErr(S.saveFailed); }).finally(() => {
-      busy.current = false;
-      flush();
-    });
-  };
   /** Зміна видна одразу на всіх моїх аватарах (стор), на сервер летить з debounce 400 мс; порожній нік не шлемо. */
   const change = (next: { name?: string; avatar?: Avatar }) => {
     const nm = next.name ?? name, av = next.avatar ?? avatar, clean = cleanText(nm);
     if (next.name !== undefined) setNameState(nm);
     set({ me: { ...get().me!, avatar: av, ...(clean ? { name: clean } : {}) } });
+    edit.mine = { name: clean, avatar: av };
     if (!clean) return;
-    queued.current = { name: clean, avatar: av };
-    clearTimeout(timer.current);
-    timer.current = setTimeout(flush, 400);
+    queued = edit.mine;
+    clearTimeout(timer);
+    timer = setTimeout(flush, 400);
   };
 
   useEffect(() => {
     ref.current?.showModal();
-    return flush;   // закрили раніше за 400 мс: зміна однаково йде на сервер
+    tell = setErr;
+    return () => {
+      tell = null;
+      flush();   // закрили раніше за 400 мс: зміна однаково йде на сервер
+      if (!busy) release();
+    };
   }, []);
+  // нік змінився не звідси (інша вкладка чи пристрій): поле бере його, інакше наступна зміна вигляду повернула б старий
+  useEffect(() => { if (cleanText(name) !== me!.name) setNameState(me!.name); }, [me!.name]);
   const leave = () => tapLeave(() => void send({ t: 'room.leave' }));   // далі сервер закриває 4003, net веде на /
 
   return (
