@@ -76,7 +76,7 @@ export function Canvas({ strokes, color, size, disabled, label, onStroke }: { st
     <span className="dl-pad" style={{ '--tip': SIZES[size] / FIELD, '--c': COLORS[color] } as CSSProperties}>
       <canvas className="dl-ink" width={1200} height={1200} role="img" aria-label={label} ref={ref}
         onPointerDown={(e) => {
-          if (disabled || now.current || !e.isPrimary || e.button > 0) return;   // другий палець і долоня не малюють
+          if (disabled || now.current || e.button > 0) return;   // поки йде штрих, другий палець і долоня не малюють; палець, що тримає край екрана, не заважає
           e.preventDefault();
           e.currentTarget.setPointerCapture(e.pointerId);
           const s = { c: color, s: size, p: points(e).slice(-2) };
@@ -97,9 +97,11 @@ export function Canvas({ strokes, color, size, disabled, label, onStroke }: { st
   );
 }
 
+/** Ширини слів фрази, em (Unbounded): рядок рветься по пробілах і після дефіса. */
+export const wordEms = (text: string) => text.split(/\s+|(?<=-)/).map((w) => upperEm(w) * 0.95);
 /** Кегль фрази на аркуші завширшки 100cqi й заввишки h його ширин: найдовше слово вміщається в рядок, усі рядки в аркуш. */
 export function phraseSize(text: string, h = 1) {
-  const words = text.split(/\s+|(?<=-)/).map((w) => upperEm(w) * 0.95), all = words.reduce((a, b) => a + b + 0.3, 0);
+  const words = wordEms(text), all = words.reduce((a, b) => a + b + 0.3, 0);
   return Math.min(0.17, 0.84 / Math.max(1, ...words), Math.sqrt(0.84 * h * 0.62 / (Math.max(all, 1) * 1.16)));
 }
 /** Фраза плакатом на аркуші. */

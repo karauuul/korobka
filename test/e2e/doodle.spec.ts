@@ -1,7 +1,7 @@
 // «Каляки» (docs/spec-doodle.md): повна партія зі сторінок з перезавантаженням посеред фрази й посеред малюнка, показ, сердечка,
 // книжка, «Ще раз»; час скінчився: здається те, що є; хтось вийшов і хтось прийшов посеред партії. Чужих аркушів до показу немає в жодному кадрі.
 import { expect, test, type Page } from '@playwright/test';
-import type { State } from '../../src/games/doodle/types.ts';
+import type { State, View } from '../../src/games/doodle/types.ts';
 import { INK_MAX, isInk, pack, unpack } from '../../src/games/doodle/ink.ts';
 import { S } from '../../src/shared/strings/index.ts';
 import { closeContexts } from './support.ts';
@@ -131,10 +131,17 @@ test('Каляки: час скінчився посеред фрази й шт�
     await ivan.remote!.must({ type: 'start' });
     await synced(w, id, all);
     await ivan.page.getByRole('textbox', { name: S.dlWrite }).fill('Недописана фра');
+    // дивиться на кімнату, коли час скінчився: її чернетка теж здається
+    await olia.page.getByRole('textbox', { name: S.dlWrite }).fill('Недописана з кімна');
+    await olia.page.getByRole('button', { name: S.room, exact: true }).click();
+    await expect(olia.page.locator('main[data-phase]')).toHaveAttribute('data-phase', 'peek');
     await rush(1500, ivan);
     await expect.poll(() => st().step, { timeout: 15_000 }).toBe(1);
     const order = [...st().order], texts = st().chains.map((c) => c[0].v), at = order.indexOf(ivan.id);
     expect(texts[at]).toBe('Недописана фра');
+    expect(texts[order.indexOf(olia.id)]).toBe('Недописана з кімна');
+    await olia.page.locator('main .live').click();
+    await expect(olia.page.locator('main[data-phase]')).toHaveAttribute('data-phase', 'play');
     expect(texts.every((t) => t.length > 0)).toBe(true);   // решті дала фразу гра
 
     // той, хто прийшов, дивиться; той, хто малює, не відпустив мишу до самого кінця
@@ -161,6 +168,10 @@ test('Каляки: час скінчився посеред фрази й шт�
     noLeaks([...all, denys]);
     await ivan.remote!.must({ type: 'endGame' });
     await synced(w, id, [...rest, denys]);
+    // хто зайшов по тому, не знає кольору того, хто вийшов: його фраза однаково на папері, а не темна на темному
+    await ivan.page.reload();
+    await expect(ivan.page.locator('.dl-page.is-text')).toHaveCount(st().chains.length);
+    expect(await ivan.page.locator('.dl-page.is-text').evaluateAll((all) => all.map((e) => getComputedStyle(e, '::after').backgroundColor))).not.toContain('rgba(0, 0, 0, 0)');
     await ivan.remote!.must({ type: 'rematch' });
     expect(st().seats).toContain(denys.id);
     await clean([...rest, denys]);
@@ -190,10 +201,16 @@ test('Каляки: штрих пальцем не гортає сторінку
     for (let i = 1; i <= 20; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(0.3 + i * 0.01, 0.2 + i * 0.03) }); await olia.page.waitForTimeout(16); }
     await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     expect(await olia.page.evaluate(() => [scrollY, String(getSelection())])).toEqual([y0, '']);
+    // великий палець тримає телефон за край: другий однаково малює
+    const thumb = { x: 3, y: 540, id: 1 }, two = (x: number) => [thumb, { ...at(x, 0.5)[0], id: 2 }];
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [thumb] });
+    await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: two(0.2) });
+    for (let i = 1; i <= 10; i++) await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: two(0.2 + i * 0.05) });
+    await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await olia.page.locator('.dl-done').click();
     await expect.poll(() => Boolean(st().made[olia.id])).toBe(true);
     const got = unpack(st().made[olia.id].v);
-    expect(got).toHaveLength(1);
+    expect(got).toHaveLength(2);
     expect([...got[0].p.slice(0, 2), ...got[0].p.slice(-2)].map((x) => Math.round(x / 100))).toEqual([3, 2, 5, 8]);
     const p: number[] = []; let ink = '';
     for (let i = 0; ; i++) { p.push(500 + 480 * Math.cos(i * 1.7), 500 + 480 * Math.sin(i * 2.3)); const n = pack([{ c: 1, s: 1, p }]); if (n.length > INK_MAX) break; ink = n; }
@@ -202,6 +219,61 @@ test('Каляки: штрих пальцем не гортає сторінку
     await expect.poll(() => st().step).toBe(2);
     expect([a.closed, b.closed]).toEqual([null, null]);
     await expect(olia.page.locator('.dl-sheet canvas')).toBeVisible();
+    expect(olia.errors).toEqual([]);
+  } finally {
+    await w.close();
+  }
+});
+
+test('Каляки: за повним столом усе для ходу на екрані, боком і в низькому вікні; фраза не рветься посеред слова', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const w = await world();
+  try {
+    const olia = await person(browser, w, 'Оля'), id = await makeRoom(w, olia, 'doodle'), p = olia.page, st = () => truth<State>(w, id);
+    await enter(w, olia, id);
+    const all = [await remote(w, olia, id)];
+    for (let i = 1; i < 10; i++) all.push(await bot(w, i === 1 ? 'Наталія-Вікторія' : `Гравець ${i}`, id));
+    /** Усі здають крок. */
+    const step = async (text: string) => {
+      const { turn } = st();
+      for (const x of all) {
+        await x.until((r) => (r.session?.view as { turn?: number }).turn === turn);
+        await x.must({ type: 'submit', turn, v: x.view<View>().task!.kind === 'ink' ? pack([{ c: 1, s: 2, p: [100, 100, 900, 900] }]) : text });
+      }
+      expect(st().turn).toBe(turn + 1);
+    };
+    /** Кожен з sel цілком у вікні, аркуш не дрібний, сторінка не гортається. */
+    const fits = async (sizes: number[][], paper: string, sel: string[]) => {
+      for (const [width, height] of sizes) {
+        await p.setViewportSize({ width, height });
+        await expect.poll(() => p.evaluate(({ paper, sel }) => {
+          const bad = sel.filter((s) => { const q = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()); return !q.length || q.some((r) => !r.width || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight); });
+          if (document.querySelector(paper)!.getBoundingClientRect().width < 230) bad.push('дрібний аркуш');
+          if (document.documentElement.scrollHeight > innerHeight) bad.push('прокрутка');
+          return bad;
+        }, { paper, sel }), { message: `${width}x${height}` }).toEqual([]);
+      }
+    };
+    const LOW = [[667, 375], [740, 360], [844, 390], [932, 430]], LAPTOP = [[1366, 625], [1280, 600]], head = ['.dl-step', '.dl-label', '.dl-clock', '.dl-sheet', '.dl-done'];
+    await all[0].must({ type: 'start' });
+    await synced(w, id, [olia]);
+    await fits([...LOW, ...LAPTOP], '.dl-sheet', head);
+    await step('Динозавр і маленька парасолька під мостом у Кропивницькому');
+    await expect(p.locator('.dl-brief')).toBeVisible();
+    await fits([...LOW, ...LAPTOP, [768, 1024]], '.dl-sheet', [...head, '.dl-brief', '.dl-cr', '.dl-sizes button', '.dl-undo button']);
+    for (const [width, height] of [[768, 1024], [820, 1180], [1024, 768], [844, 390]]) {
+      await p.setViewportSize({ width, height });
+      expect(await p.locator('.dl-brief').evaluate((e) => {
+        const t = e.firstChild!, r = document.createRange();
+        return [...t.textContent!.matchAll(/\S+/g)].filter((m) => { r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); return r.getClientRects().length > 1; }).map(String);
+      }), `${width}x${height}`).toEqual([]);
+    }
+    await step('');
+    await expect(p.locator('.dl-answer')).toBeVisible();
+    await fits([...LOW, ...LAPTOP], '.dl-sheet', [...head, '.dl-answer']);
+    while (st().phase === 'play') await step('Хрестик');
+    await synced(w, id, [olia]);
+    await fits(LOW, '.dl-page.is-big', ['.dl-step', '.dl-page.is-big', '.dl-heart', '.dl-strip', '.dl-dock .btn']);
     expect(olia.errors).toEqual([]);
   } finally {
     await w.close();
