@@ -11,6 +11,7 @@ import { GAMES, GAME_IDS, READY, isGame, type GameId } from '../games/meta.ts';
 import { codenames } from '../games/codenames/rules.ts';
 import { masks } from '../games/masks/rules.ts';
 import { doodle } from '../games/doodle/rules.ts';
+import { witness } from '../games/witness/rules.ts';
 import { whoami } from '../games/whoami/rules.ts';
 import { makeDetective } from '../games/detective/rules.ts';
 import { CLOSE, type Champ, type Film, type Friends, type IndexBoot, type Person, type ProfileUpdate, type RateRow, type RoomBoot, type UserId } from '../shared/protocol.ts';
@@ -39,7 +40,7 @@ const WS_ORIGIN = ORIGIN ? ORIGIN.replace(/^http/, 'ws') : '';
 // Серверний реєстр правил; тести передають власний через start({ games }). Колода Змовника з теки в dataDir.
 // Лише ігри зі статусом ready: гра «скоро» з правилами в реєстрі однаково не обирається (room.pick відмовляє грі поза реєстром).
 const defsFor = (dataDir: string): Defs => {
-  const all: Defs = { codenames, masks, whoami, doodle, detective: makeDetective(() => listCards(cardsDir(dataDir))) };
+  const all: Defs = { codenames, masks, whoami, doodle, witness, detective: makeDetective(() => listCards(cardsDir(dataDir))) };
   return Object.fromEntries(Object.entries(all).filter(([id]) => READY.includes(id as GameId)));
 };
 

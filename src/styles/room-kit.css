@@ -278,6 +278,7 @@
 .cov[data-g="detective"]{background-image:url(../assets/cover-detective.svg)}
 .cov[data-g="masks"]{background-image:url(../assets/cover-masks.svg)}
 .cov[data-g="doodle"]{background-image:url(../assets/cover-doodle.svg)}
+.cov[data-g="witness"]{background-image:url(../assets/cover-witness.svg)}
 /* плитка гри лице й грань кольору гри, назва й цифри вгорі, обкладинка зрізана краєм; обрана в світлому кільці */
 .switcher{display:flex;gap:16px}
 .switch{--edge:4px;width:208px;height:104px;border:0;border-bottom:5px solid var(--g);border-radius:var(--r-3);position:relative;isolation:isolate;container-type:size;overflow:hidden;flex:none;padding:0;text-align:left;
