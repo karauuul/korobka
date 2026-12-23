@@ -70,6 +70,11 @@ test('правила не звертаються до гравця в минул
   }
 });
 
+test('виправлені форми не повертаються: колоди, ідеї, стільці', () => {
+  const text = ['doodle/ideas.uk.txt', 'whoami/decks/animals.uk.txt', 'whoami/decks/world.uk.txt', 'masks/guide.ts'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
+  assert.equal(text.match(/утконіс|Мохаммед|Чемодан|Баба Яга|тарілку з супом|на столі ще/), null);
+});
+
 test('пошук: апостроф і ґ не заважають, кожне слово обов’язкове, заголовок важить більше', async () => {
   assert.equal(fold('  П’ЯТЬ  Ґанок '), 'пять ганок');
   const faq = [
