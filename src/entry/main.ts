@@ -120,7 +120,7 @@ async function save(name: string) {
       body: JSON.stringify({ name, avatar: me.avatar } satisfies ProfileUpdate), signal: AbortSignal.timeout(8000), keepalive: true,
     });
     if (!r.ok) throw new Error(String(r.status));
-    saved = n;
+    saved = Math.max(saved, n);   // старіша відповідь може прийти останньою
   } catch {
     synced = false;
   }
