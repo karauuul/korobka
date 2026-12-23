@@ -45,6 +45,13 @@ test('друзі одразу після партії: «+» у підсумка
   await expect(btn(h)).toHaveCount(0);   // додавати більше нікого
   await expect(btn(o).locator('.fr-b__n')).toHaveText('1');
   await btn(o).click();
+  // відхилений запит зникає, і покликати можна ще раз
+  await o.page.getByRole('dialog', { name: S.friends }).getByRole('button', { name: S.declineAria('Соломія') }).click();
+  await expect(o.page.getByRole('dialog', { name: S.friends }).getByRole('button', { name: S.addFriend('Соломія') })).toBeVisible();
+  await expect(o.page.locator('.fr-b__n')).toHaveCount(0);
+  await btn(h).click();
+  await dh.getByRole('button', { name: S.addFriend('Оля') }).click();
+  await h.page.keyboard.press('Escape');
   await o.page.getByRole('dialog', { name: S.friends }).getByRole('button', { name: S.accept }).click();
   await expect(o.page.locator('.fr-d').getByRole('img', { name: S.friends })).toBeVisible();
   await o.page.keyboard.press('Escape');

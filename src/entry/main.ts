@@ -30,7 +30,7 @@ function sheetApi() {
     phone, me, changed,
     sound: { get: () => !isMuted(), set: (v: boolean) => setMuted(!v) },
     vibration: () => (phone() && canVibrate() ? { get: () => !isStill(), set: (v: boolean) => setStill(!v) } : null),
-    auth: () => st.auth,
+    auth: () => (IN_APP && st.auth === 'guest' ? 'off' as const : st.auth),
     game: () => st.game,
     asks: (n: number) => { st.asks = n; paintTop(); },
     room: () => (st.room ? { url: `${location.origin}/r/${st.room.id}`, members: st.room.members.map((m) => m.id) } : null),

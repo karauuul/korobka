@@ -297,8 +297,10 @@ body[data-m="phone"] .pop{width:calc(100vw - 24px);max-width:340px}
 .fr-r>span:not(.av){min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
 .fr-r small{margin-left:auto;font:500 13px/1 var(--fb);color:var(--t3)}
 .fr-r .bt{margin-left:auto;height:40px}
-.fr-r .add{margin-left:auto;width:44px;height:44px;padding-bottom:var(--es);border-radius:13px;display:grid;place-items:center;color:var(--t2);background:var(--tile);box-shadow:var(--up)}
-@media (hover:hover){.fr-r .add:hover{background-color:var(--tile-mine);color:var(--t1)}}
+.fr-r .add{flex:none;margin-left:auto;width:44px;height:44px;padding-bottom:var(--es);border-radius:13px;display:grid;place-items:center;color:var(--t2);background:var(--tile);box-shadow:var(--up)}
+.fr-r :is(small,.bt)+.add{margin-left:0}
+.fr-r .bt.is-sure{background:var(--err);color:var(--ink)}
+@media (hover:hover){.fr-r .add:hover{background-color:var(--tile-mine);color:var(--t1)}.fr-r .bt.is-sure:hover{background-color:var(--err);color:var(--ink)}}
 .seg{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
 .seg button{flex:none;height:36px;padding:0 12px 2px;border-radius:11px;background:var(--tile);box-shadow:var(--up);font:600 13.5px/1 var(--fb);color:var(--t2);display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .seg button.is-on{background:var(--t1);color:var(--ink);box-shadow:inset 0 1px 0 #fff,inset 0 -2px 0 rgb(0 0 0/.3)}
@@ -339,8 +341,7 @@ body[data-m="phone"] .plist{margin:auto 0 0;width:100vw;max-width:none;border-ra
 @media (hover:hover){.pl-b:hover{background-color:var(--tile-mine);color:var(--t1)}.pl-b.is-sure:hover{background-color:var(--err);color:var(--ink)}}
 .pl-b[aria-busy]{opacity:.6}
 /* профіль: друг на зв’язку, покликати, історія партій */
-.fr-r small.is-on{color:var(--ok)}
-.fr-r small.is-on+.bt{margin-left:12px}
+.fr-r small.is-on{display:block;margin:2px 0 0;line-height:1.2;color:var(--ok)}
 .inv{position:relative;overflow:hidden;min-width:112px}
 .inv span{transition:transform var(--t-state,280ms) var(--ease-out),opacity var(--t-state,280ms) var(--ease-out)}
 .inv span+span{position:absolute;inset:0;display:grid;place-items:center;transform:translateY(100%);opacity:0;color:var(--ok)}

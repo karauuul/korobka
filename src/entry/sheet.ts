@@ -49,13 +49,24 @@ function lookHtml() {
     `<a class="ac-p" href="/privacy">${S.privacy}</a>`;
 }
 
-// ---------- друзі й рейтинг акаунта (product-v3 розділ 2): з GET /api/friends, дії POST /api/friends/{ask,accept} ----------
+// ---------- друзі й рейтинг акаунта (product-v3 розділ 2): з GET /api/friends, дії POST /api/friends/{ask,accept,drop} ----------
 // Вкладки з’являються, коли є що показати; у нового акаунта лише вигляд, як у гостя.
 const TABS = { friends: friendsHtml, rating: ratingHtml, history: historyHtml, look: lookHtml };
 type Tab = keyof typeof TABS;
 let friends: Friends | null = null, rateG: GameId | null = null, tab: Tab = 'look';
-const who = (p: Person, tail: string, act = '') =>
-  `<div class="fr-r"${act}>${chip(p.avatar, 34)}<span>${esc(p.name)}</span>${tail}</div>`;
+/** sub: другий рядок під ніком (де друг зараз), щоб кнопки праворуч нік не з’їдали. */
+const who = (p: Person, tail: string, sub = '') =>
+  `<div class="fr-r">${chip(p.avatar, 34)}<span>${esc(p.name)}${sub}</span>${tail}</div>`;
+const cross = (p: Person, label: string) => `<button class="add" type="button" data-fd="${esc(p.id)}" aria-label="${esc(label)}">${ic('x', 18, 2.4)}</button>`;
+/** Друг, про якого перший тап хрестика перепитує: 4 с, подвійний тап не рахується (як shared/sure.ts, там React). */
+let dropAsk = '', dropAt = 0, dropTimer: ReturnType<typeof setTimeout> | undefined;
+function askDrop(id: string) {
+  clearTimeout(dropTimer);
+  dropAsk = id;
+  dropAt = Date.now();
+  if (id) dropTimer = setTimeout(askDrop, 4000, '');
+  paintTabs();
+}
 const DAY = new Intl.DateTimeFormat('uk', { day: 'numeric', month: 'short' });
 /** Своя участь у партії: перемога, місце (гра з місцями), поразка або лише зіграно (гра без переможця). */
 const outcome = (m: PastMatch) => (m.won ? S.won : m.place === null ? S.playedOnly : (GAMES[m.game] as GameMeta).result === 'places' ? S.place(m.place) : S.lost);
@@ -63,14 +74,14 @@ function friendsHtml(f: Friends) {
   const room = api.room();
   // друг на зв’язку: де він; покликати можна лише в чинну кімнату, посиланням (model розділ 2: без сповіщень-запрошень)
   const friend = (p: Friends['friends'][number]) => {
-    if (room?.members.includes(p.id)) return `<small class="is-on">${S.friendWithMe}</small>`;
-    const on = p.on ? `<small class="is-on">${p.on === 'room' ? S.friendHere : S.friendSite}</small>` : '';
-    return on + (room ? `<button class="bt inv" type="button" data-fi="${esc(p.id)}" aria-label="${esc(S.inviteAria(p.name))}"><span>${S.invite}</span><span>${S.copied}</span></button>` : '');
+    if (dropAsk === p.id) return `<button class="bt is-sure" type="button" data-fd="${esc(p.id)}">${S.kickSure}</button>`;
+    return (room && !room.members.includes(p.id) ? `<button class="bt inv" type="button" data-fi="${esc(p.id)}" aria-label="${esc(S.inviteAria(p.name))}"><span>${S.invite}</span><span>${S.copied}</span></button>` : '') + cross(p, S.unfriendAria(p.name));
   };
+  const where = (p: Friends['friends'][number]) => (room?.members.includes(p.id) ? S.friendWithMe : p.on === 'room' ? S.friendHere : p.on ? S.friendSite : '');
   const list = [
-    ...f.incoming.map((p) => who(p, `<button class="bt" type="button" data-fa="${p.id}">${S.accept}</button>`)),
-    ...f.friends.map((p) => who(p, friend(p))),
-    ...f.outgoing.map((p) => who(p, `<small>${S.asked}</small>`)),
+    ...f.incoming.map((p) => who(p, `<button class="bt" type="button" data-fa="${p.id}">${S.accept}</button>${cross(p, S.declineAria(p.name))}`)),
+    ...f.friends.map((p) => who(p, friend(p), where(p) && `<small class="is-on">${where(p)}</small>`)),
+    ...f.outgoing.map((p) => who(p, `<small>${S.asked}</small>${cross(p, S.withdrawAria(p.name))}`)),
   ].join('');
   const played = f.played.map((p) => who(p, `<button class="add" type="button" data-fq="${p.id}" aria-label="${esc(S.addFriend(p.name))}">${ic('plus', 18, 2.4)}</button>`)).join('');
   return (list ? `<div class="fl">${list}</div>` : '') + (played ? `<div class="ac-t">${S.playedWith}</div><div class="fl">${played}</div>` : '');
@@ -135,6 +146,7 @@ export async function loadFriends(path = '/api/friends', body?: object) {
   try {
     const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) } : { signal: AbortSignal.timeout(8000) });
     if (r.ok) api.asks((friends = await r.json() as Friends).incoming.length);
+    else if (body) return loadFriends();   // друг устиг раніше (скасував запит): беремо, як є
   } catch { /* мережа: лишаємо, що було */ }
   paintTabs();
 }
@@ -182,6 +194,15 @@ function onClick(e: MouseEvent) {
   if (b.hasAttribute('data-x')) return closeSheet();
   if (b.hasAttribute('data-out')) { b.setAttribute('aria-busy', 'true'); return void api.signOut(); }
   if (b.dataset.fa) return void loadFriends('/api/friends/accept', { id: b.dataset.fa });
+  if (b.dataset.fd) {
+    const id = b.dataset.fd;
+    if (friends?.friends.some((p) => p.id === id)) {
+      if (dropAsk !== id) return askDrop(id);
+      if (Date.now() - dropAt < 400) return;
+    }
+    b.setAttribute('aria-busy', 'true');
+    return void loadFriends('/api/friends/drop', { id }).then(() => { b.removeAttribute('aria-busy'); askDrop(''); });
+  }
   if (b.dataset.fi) return void invite(b);
   if (b.dataset.fq) { b.setAttribute('aria-busy', 'true'); return void loadFriends('/api/friends/ask', { id: b.dataset.fq }).then(() => b.removeAttribute('aria-busy')); }
   if (b.dataset.t) {
