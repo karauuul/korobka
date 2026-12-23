@@ -79,6 +79,14 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective', 'doodle'] as co
       for (const p of [page, guest.page]) expect(await p.locator('.seat__t').evaluateAll((all) => all.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent)), 'обрізані ніки').toEqual([]);
       expect(await page.locator('.seat__n').evaluateAll((all) => new Set(all.map((n) => getComputedStyle(n).fontSize)).size), 'один кегль на стіл').toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'повний стіл у вікні').toBeLessThanOrEqual(0);
+      // «Запускає …» на картоні читається (5.4:1), а знаки не зникають, коли висоту плиті дає лише min-height (Chrome рахує тоді cqh нулем)
+      await expect(guest.page.locator('.hold__t').first()).toHaveCSS('color', 'rgb(74, 52, 36)');
+      for (const [p, width, height] of [[guest.page, 360, 560], [page, 844, 390]] as const) {
+        const was = p.viewportSize()!;
+        await p.setViewportSize({ width, height });
+        await expect.poll(() => p.locator('.seat.pp .sign').evaluateAll((all) => Math.min(...all.map((e) => e.getBoundingClientRect().width))), `знаки на ${width}x${height}`).toBeGreaterThanOrEqual(28);
+        await p.setViewportSize(was);
+      }
       // старт: плити падають завісою, після неї в шарі польотів нічого
       await start.click();
       await expect(page.locator('.flights .seat')).toHaveCount(max);
