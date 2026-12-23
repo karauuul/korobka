@@ -7,7 +7,7 @@ import { MASTER, SIGNALS, VOL, sfxUrl } from './audio.ts';
 // Мок Web Audio: лічить запущені джерела, їхній playbackRate, гучність, через яку вони йдуть, і зсув старту (тиша енкодера)
 type Node = { gain: { value: number }; connect(to: unknown): void; to?: unknown };
 let started: { rate: number; vol: number; offset: number }[] = [];
-let state: 'running' | 'suspended' = 'running';
+let state: 'running' | 'suspended' | 'interrupted' = 'running';
 /** Декодований семпл: 48 мс тиші енкодера, далі звук. */
 const LEAD = 0.048;
 class FakeCtx {
@@ -173,4 +173,18 @@ test('feel: звук і вібрація сигналу разом; kb_vibrate �
   hidden = true; a.feel('end'); hidden = false;
   a.setStill(true); a.feel('end');
   assert.deepEqual(felt, [8, [18, 40, 30]]);
+});
+
+test('iPhone зупинив контекст посеред вечора (interrupted): слухач жестів живий, наступний тап знову кличе resume() і звук вертається', async () => {
+  const a = await fresh('suspended'), taps: ((e: unknown) => void)[] = [];
+  Object.assign(globalThis, { addEventListener: (t: string, f: (e: unknown) => void) => { if (t === 'pointerdown') taps.push(f); }, removeEventListener: (_t: string, f: unknown) => { taps.splice(0, taps.length, ...taps.filter((x) => x !== f)); } });
+  const tap = async () => { for (const f of [...taps]) f({ isTrusted: true }); await settle(); };
+  a.wakeOnGesture();
+  await tap();
+  assert.ok(a.unlocked());
+  state = 'interrupted';
+  await tap();
+  assert.ok(a.unlocked(), 'контекст знову грає');
+  a.play('knock');
+  assert.equal(started.length, 1);
 });

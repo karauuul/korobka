@@ -33,7 +33,7 @@ const faults = (page: Page) => page.evaluate(() => {
     const sg = li.querySelector('.sign')!, g = document.createRange();   // чорне на чорному не прочитати
     g.selectNodeContents(n);
     if (getComputedStyle(sg).opacity === '1' && [...g.getClientRects()].some((r) => r.right > box(sg).left + 3 && r.left < box(sg).right && r.bottom > box(sg).top + 3 && r.top < box(sg).bottom - 3)) bad.push(`нік на знаку «${n.textContent}»`);
-    const parts = [...li.querySelectorAll('.res__n, .res__word, .res__end')].filter((e) => e.getClientRects().length && getComputedStyle(e).clipPath === 'none').map(box);
+    const parts = [...li.querySelectorAll('.res__n, .res__word, .res__x, .res__end')].filter((e) => e.getClientRects().length && getComputedStyle(e).clipPath === 'none').map(box);
     if (parts.some((b, i) => i > 0 && b.top < parts[i - 1].bottom - 3)) bad.push(`рядки плити «${li.textContent}»`);
   }
   // ручка на всю ширину не лежить на плитках ігор і наліпках: тап по них не згортає аркуш
@@ -131,6 +131,38 @@ test('Бал масок без переможця: стіл доходить д�
     for (const [width, height] of [[1024, 768], [1440, 900], [2000, 990]]) {
       await host.page.setViewportSize({ width, height });
       await expect.poll(() => host.page.evaluate(() => Math.round(document.querySelector('.res')!.getBoundingClientRect().top - document.querySelector('.mk-stage')!.getBoundingClientRect().bottom)), `${width}`).toBeLessThanOrEqual(32);
+    }
+    await clean([host]);
+  } finally {
+    await w.close();
+  }
+});
+
+test('Бал масок, нічия двох і трьох: нік у два рядки не штовхає маску й гаманець на приріст', async ({ browser }) => {
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван', true), id = await makeRoom(w, host, 'masks');
+    await enter(w, host, id); await remote(w, host, id);
+    const all = [];
+    for (const n of ['Анна-Марія', 'Дід Панас', 'Марко', 'Катя']) all.push(await bot(w, n, id));
+    await host.remote!.until((x) => x.members.length === 5, 'п’ятеро');
+    type M = { phase: string; seats: string[]; coins: Record<string, number>; step: number; limit: number; turn: number };
+    for (const n of [2, 3]) {
+      await host.remote!.must({ type: n === 2 ? 'start' : 'rematch' });
+      for (const r of [...all, host.remote!]) if (truth<M>(w, id).phase === 'show') await r.must({ type: 'ready' });
+      const s = truth<M>(w, id);
+      for (const x of s.seats) s.coins[x] = all.slice(0, n).some((b) => b.id === x) ? 9 : 6;
+      s.step = s.limit - 1; s.phase = 'turn';   // північ
+      await host.remote!.must({ type: 'skip', turn: s.turn });
+      await synced(w, id, [host]);
+      await host.page.reload();
+      await expect(host.page.locator('.res__win .res__x')).toHaveCount(n);
+      await host.page.evaluate(() => document.fonts.ready);
+      for (const [width, height] of [[360, 640], [360, 740], [390, 844], [412, 915]]) {
+        await host.page.setViewportSize({ width, height });
+        // лише рядки плити: на 360x740 аркуш із маскою й двома переможцями гортається на 27 px, як і раніше
+        expect.soft((await faults(host.page)).filter((x) => x.startsWith('рядки')), `${n}, ${width}x${height}`).toEqual([]);
+      }
     }
     await clean([host]);
   } finally {
