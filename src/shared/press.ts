@@ -3,7 +3,7 @@
 // Рух це властивість translate поверх наявної, тож :hover, .is-on і польоти на transform не збиваються.
 import { SPR, still } from './motion.ts';
 
-const SEL = 'button,a[href],[role="button"]', OFF = ':disabled,[aria-disabled="true"],.is-off', HOLD = 90, TWICE = 500, NEAR = 24;
+const SEL = 'button,a[href],[role="button"]', OFF = ':disabled,[aria-disabled="true"],.is-off', HOLD = 90, TWICE = 500, NEAR = 24, TAP = 'kb_tap';
 type Part = [el: Element, pseudo: string | undefined, dy: number];
 type Down = { at: number; parts: Part[]; anims: Animation[]; timer?: ReturnType<typeof setTimeout>; busy?: Promise<unknown> };
 const downs = new Map<HTMLElement, Down>();
@@ -44,12 +44,15 @@ function up(el: HTMLElement, spring = true) {
  *  у те саме місце по іншій кнопці губиться. Сусідня кнопка лежить поза першою (межі зняті на її click), тож швидкі тапи по сусідах проходять.
  *  Подвійний клік мишею рахує сама система (detail 2), а на дотик detail щоразу 1. */
 function oneTap() {
-  let was: { el: Element; r: DOMRect; x: number; y: number; at: number } | null = null, mouse = false;
+  let was: { el?: Element; r: DOMRect; x: number; y: number; at: number } | null = null, mouse = false;
+  // «Грати» на головній відкриває кімнату, де на тому ж місці «Почати»: останній тап їде з нами на нову сторінку
+  try { was = JSON.parse(sessionStorage.getItem(TAP) ?? 'null'); sessionStorage.removeItem(TAP); } catch { /* сховище закрите */ }
+  addEventListener('pagehide', () => { try { if (was) sessionStorage.setItem(TAP, JSON.stringify({ ...was, el: undefined })); } catch { /* сховище закрите */ } });
   addEventListener('pointerdown', (e) => { mouse = e.pointerType === 'mouse'; }, { capture: true, passive: true });   // у click WebKit пише mouse і на дотик
   addEventListener('click', (e) => {
     if (!e.detail) return;   // клавіатура й el.click()
-    const el = e.target instanceof Element ? e.target.closest(SEL) : null, { clientX: x, clientY: y, timeStamp: at } = e;
-    if (was && el && el !== was.el && (!mouse || e.detail > 1) && at - was.at < TWICE && Math.hypot(x - was.x, y - was.y) < NEAR
+    const el = e.target instanceof Element ? e.target.closest(SEL) : null, { clientX: x, clientY: y } = e, at = performance.timeOrigin + e.timeStamp;
+    if (was && el && el !== was.el && (!mouse || e.detail > 1 || !was.el) && at - was.at < (was.el ? TWICE : 800) && Math.hypot(x - was.x, y - was.y) < NEAR
       && x >= was.r.left && x <= was.r.right && y >= was.r.top && y <= was.r.bottom) {
       e.preventDefault();
       e.stopImmediatePropagation();

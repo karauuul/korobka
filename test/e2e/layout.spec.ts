@@ -207,6 +207,23 @@ test('Змовник на низькому екрані: картки ведуч
   }
 });
 
+test('Змовник на 9 у телефоні: з глядачем «Правила» в лобі лишаються на екрані', async ({ browser }) => {
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван', true), id = await makeRoom(w, host, 'detective');
+    await enter(w, host, id); await remote(w, host, id);
+    for (const n of [...NAMES.slice(1), 'Зайвий']) await bot(w, n, id);
+    await host.remote!.until((r) => r.members.length === NAMES.length + 1, 'усі');
+    for (const width of [360, 390]) {
+      await host.page.setViewportSize({ width, height: 740 });
+      const b = (await host.page.locator('.lob .meta a').boundingBox())!;
+      expect(b.x + b.width, String(width)).toBeLessThanOrEqual(width);
+    }
+  } finally {
+    await w.close();
+  }
+});
+
 test('«Хто я?» на 8: у того, хто здався, на малій картці видно нік', async ({ browser }) => {
   test.setTimeout(60_000);
   const w = await world();

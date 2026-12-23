@@ -445,7 +445,8 @@ export async function start({ port = Number(process.env.PORT ?? 3000), dataDir =
 
   async function postProfile(req: IncomingMessage, res: ServerResponse) {
     if (!sameOrigin(req)) return json(res, 403, { error: 'origin' });
-    if (limited(req, 'profile', 60)) return json(res, 429, { error: 'rate' });
+    // уся компанія за одним домашнім IP, а шторка вигляду шле кожен тап: 16 людей раз на 2 с це 480
+    if (limited(req, 'profile', 600)) return json(res, 429, { error: 'rate' });
     let body: ProfileUpdate;
     try { body = ProfileBody.parse(await readJson(req)); } catch { return json(res, 400, { error: 'bad_request' }); }
     const me = { id: identify(req, res), name: body.name, avatar: body.avatar };

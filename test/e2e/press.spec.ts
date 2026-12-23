@@ -68,3 +68,28 @@ test('подвійний тап по «До кімнати» не починає
     await clean([host]);
   } finally { await w.close(); }
 });
+
+test('подвійний тап по «Грати» на головній не роздає партію в лобі, що відкрилось', async ({ browser }) => {
+  const w = await world();
+  try {
+    const host = await person(browser, w, 'Іван', true), p = host.page, id = await makeRoom(w, host, 'whoami');
+    await enter(w, host, id); const r = await remote(w, host, id);
+    for (const n of ['Марко', 'Катя', 'Ліля']) await bot(w, n, id);
+    await r.until((x) => x.members.length === 4, 'четверо');
+    await p.goto(`${w.base}/`);
+    const go = p.locator('#slot .call');
+    await expect(go).toBeVisible();
+    await entered(p);
+    const b = (await go.boundingBox())!, spot = [b.x + b.width / 2, b.y + b.height / 2] as const;
+    await p.touchscreen.tap(...spot);
+    await p.waitForURL(/\/r\//, { waitUntil: 'commit' });
+    // другий тап щойно «Почати» стала під пальцем; час у сторінці, бо машина тесту може бути повільною
+    await p.waitForFunction(([x, y, t]) => document.elementFromPoint(x as number, y as number)?.closest('button')?.textContent?.includes(t as string), [...spot, S.whStart]);
+    await p.touchscreen.tap(...spot);
+    await p.waitForTimeout(900);
+    expect(truth<{ phase: string }>(w, id).phase).toBe('setup');
+    await p.touchscreen.tap(...spot);
+    await expect.poll(() => truth<{ phase: string }>(w, id).phase).not.toBe('setup');
+    await clean([host]);
+  } finally { await w.close(); }
+});

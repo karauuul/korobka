@@ -254,6 +254,8 @@ test('6 ботів: кімната, профілі, гра, обрив, рест
       assert.equal((await A.profile(AV, 'а'.repeat(17))).status, 400);
       assert.equal((await A.profile({ ...AV, c: 9 } as unknown as Avatar)).status, 400);
       assert.equal((await A.http('POST', '/api/profile', { name: 'Іван', avatar: AV }, 'http://evil.test')).status, 403);
+      // шторка вигляду шле кожен тап, а компанія за однією IP: новачок і після сотні збережень заходить
+      for (let i = 0; i < 100; i++) assert.equal((await A.profile()).status, 200);
       const made = await A.http('POST', '/api/rooms');
       assert.equal(made.status, 201);
       ({ id: room, code } = made.body);

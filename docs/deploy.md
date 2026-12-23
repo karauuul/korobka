@@ -130,7 +130,7 @@ ssh -F none -o BatchMode=yes root@100.80.115.57 'cd /root/korobka && old=$(sed -
 
 ## Зупинка й відкат
 
-- Відкат: `git checkout <коміт>` і `sh deploy.sh`, бо збирається HEAD.
+- Відкат назавжди: `git revert` у main, таймер викотить його сам. Швидкий: `git checkout <коміт>` і `sh deploy.sh`, бо збирається HEAD; автодеплой не поверне відкочений коміт (пам’ятає його в `.git/deployed` свого клону, якщо той простояв на проді хоч один тік, 2 хв) і чекає нового в main.
 - Зупинка: `ssh ... 'cd /root/korobka && docker compose stop'`. `data/` і `.env` лишаються.
 
 ## Новий сервер з нуля

@@ -45,7 +45,7 @@ export function said(v: View): Said[] {
 }
 
 /** Знайдені агенти в порядку, в якому їх відкривали. */
-const finds = (v: View) => v.log.flatMap((e) => (e.kind === 'reveal' && v.board[e.card].by !== null && v.board[e.card].key === 'b' ? [e.card] : []));
+const finds = (v: View) => v.log.flatMap((e) => (e.kind === 'reveal' && v.board[e.card].by === e.by && v.board[e.card].key === 'b' ? [e.card] : []));
 
 export default function Duo(c: Ctx & { endSession: (next?: GameId) => void; glow: number }) {
   const { v, room, me, act, play: phone, who } = c, duo = v.duo!;

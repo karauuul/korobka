@@ -195,11 +195,14 @@ for (const w of [1440, 390] as const) {
     await slot.locator('.leave').click();
     await expect(slot).toHaveClass(/is-leave/);
     await expect(slot.locator('.leave')).toHaveText(/Так, вийти/);
+    await host.waitForTimeout(450);
     await slot.locator('.leave').click();
     await expect(slot.locator('#code-l')).toHaveText('Немає зв’язку');
     await expect(slot).toHaveClass(/is-room/);
     await host.unroute('**/api/rooms/*/leave');
-    await slot.locator('.leave').click();
+    await slot.locator('.leave').dblclick();   // подвійний тап не підтверджує сам себе
+    await expect(slot).toHaveClass(/is-leave/);
+    await host.waitForTimeout(450);
     await slot.locator('.leave').click();
     await expect(slot).not.toHaveClass(/is-room/);
     await expect(slot.getByRole('button', { name: 'Створити кімнату' })).toBeVisible();

@@ -196,7 +196,7 @@
   .dl-heart{height:52px;border-radius:15px;font-size:19px;padding:0 16px}
   .dl-fans .av{--size:30px}
   .dl-dock{position:fixed;z-index:30;left:0;right:0;bottom:0;min-height:0;padding:10px var(--page-pad) calc(14px + env(safe-area-inset-bottom));background:var(--bg)}
-  .dl-dock .btn{--h:56px;height:56px;border-radius:16px;font-size:17px}
+  .dl-dock .btn{--h:56px;flex-shrink:0;height:56px;padding:0 16px;border-radius:16px;font-size:17px}
   .dl-dock .btn--primary{flex:1}
 }
 @media (max-width:767px) and (min-height:501px),(max-width:567px){

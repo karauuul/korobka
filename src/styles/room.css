@@ -143,7 +143,7 @@ button.seat--free .i{--s:32px;color:var(--acc)}
     .seat--free .sign{display:none}
   }
   .seats__w .who{height:44px}
-  .lob .meta{flex-wrap:nowrap;white-space:nowrap}
+  .lob .meta{white-space:nowrap}
 }
 
 /* ---------- рух від подій: хто прийшов, сідає; людей досить. Лише transform/opacity ---------- */

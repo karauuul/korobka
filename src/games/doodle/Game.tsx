@@ -275,7 +275,7 @@ function Show({ v, room, me, act, err, who }: Ctx) {
   };
   const early = useFresh(v.turn);
   const lead = s.by === me, isHost = room.hostId === me, end = s.items.length === s.len, over = end && s.c + 1 === v.order.length;
-  const next = <button className={cls('btn', lead || !author?.online ? 'btn--primary' : 'btn--secondary')} type="button" onClick={() => { if (!early()) void act({ type: 'next', turn: v.turn }); }}>{over ? S.dlFinish : end ? S.dlNextChain : S.dlNext}<i className="i i-right" /></button>;
+  const next = <button className={cls('btn', lead || !author?.online ? 'btn--primary' : 'btn--secondary')} type="button" onClick={() => { if (!early()) void act({ type: 'next', turn: v.turn }); }}>{over ? S.dlFinish : end && lead ? S.dlNextChain : S.dlNext}<i className="i i-right" /></button>;
   return (
     <main className="dl dl-show" data-game="doodle" data-phase="show">
       <h1 className="sr-only" tabIndex={-1}>{GAMES.doodle.title}</h1>

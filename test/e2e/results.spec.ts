@@ -9,7 +9,7 @@ if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
 
 const NAMES = ['Максиміліан', 'Наталія-Вікт', 'ЖОРА ЖОРЖОВИ', 'Жанна-Мирос', 'Ю', 'Христофор', 'Щедрий Мамо', 'Святослав', 'Оля'];
-const SIZES = [[667, 375], [844, 390], [360, 640], [390, 844], [768, 1024], [1024, 768], [1366, 650], [1440, 900], [2000, 990]] as const;
+const SIZES = [[667, 375], [844, 390], [360, 640], [360, 740], [430, 739], [412, 785], [390, 844], [768, 1024], [1024, 768], [1280, 800], [1366, 650], [1440, 900], [2000, 990]] as const;
 
 /** Що не так у розкладці: вилізло з коробки, накладається, за краєм аркуша чи прокручується. */
 const faults = (page: Page) => page.evaluate(() => {
@@ -160,8 +160,7 @@ test('Бал масок, нічия двох і трьох: нік у два р�
       await host.page.evaluate(() => document.fonts.ready);
       for (const [width, height] of [[360, 640], [360, 740], [390, 844], [412, 915]]) {
         await host.page.setViewportSize({ width, height });
-        // лише рядки плити: на 360x740 аркуш із маскою й двома переможцями гортається на 27 px, як і раніше
-        expect.soft((await faults(host.page)).filter((x) => x.startsWith('рядки')), `${n}, ${width}x${height}`).toEqual([]);
+        expect.soft(await faults(host.page), `${n}, ${width}x${height}`).toEqual([]);
       }
     }
     await clean([host]);
