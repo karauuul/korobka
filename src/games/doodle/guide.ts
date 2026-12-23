@@ -17,7 +17,7 @@ function now(raw: unknown, me: string): GuideNow | null {
   if (v.phase !== 'show' || !v.show) return null;
   return v.show.by === me
     ? { head: 'Показуєш ти', text: 'Відкривай аркуші кнопкою «Далі» й читай уголос. Сердечко став тому, що сподобалось.', faq: ['show', 'heart'] }
-    : { head: 'Показ', text: 'Дивись, як змінилась фраза, і постав сердечко найкращому аркушу.', faq: ['heart', 'show', 'win'] };
+    : { head: 'Показ', text: `Дивись, як змінилась фраза${v.you ? ', і постав сердечко найкращому аркушу' : ''}.`, faq: ['heart', 'show', 'win'] };
 }
 
 export const guide: GameGuide = {
