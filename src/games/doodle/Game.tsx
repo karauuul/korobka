@@ -14,7 +14,7 @@ import { useSure } from '../../shared/sure.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { COLORS, ERASER, INK_MAX, SIZES, pack, unpack, type Stroke } from './ink.ts';
-import { Canvas, Drawing, Phrase, phraseSize } from './paper.tsx';
+import { Canvas, Drawing, Phrase, phraseSize, wordEms } from './paper.tsx';
 import * as sfx from './sfx.ts';
 import { actor } from './signal.ts';
 import { GRACE_MS, TEXT_MAX, TEXT_MS, TIMES, type Action, type Item, type View } from './types.ts';
@@ -44,10 +44,15 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   const match = room.session ? `${room.session.id}:${room.session.match}` : '';
   const live = useEnding(v.phase === 'over');   // тут, а не в книжці: вона монтується вже з кінцем
   const c: Ctx = { v, room, me, act, err: err ?? notice, sealed, skew, match, who };
-  if (v.phase === 'setup' || peek) return <Lobby {...c} peek={peek} pick={pick} arrived={arrived} />;
-  if (v.phase === 'play') return <Play key={`${match}:${v.turn}`} {...c} />;
-  if (v.phase === 'show') return <Show key={match} {...c} />;
-  return <Book {...c} live={live} endSession={endSession} />;
+  const lobby = v.phase === 'setup' || !!peek;
+  // аркуш у руках живе й під «← Кімната»: час скінчиться, і те, що на ньому є, здасться
+  return (<>
+    {lobby && <Lobby {...c} peek={peek} pick={pick} arrived={arrived} />}
+    {v.phase === 'play' ? <Play key={`${match}:${v.turn}`} {...c} hide={lobby} />
+      : lobby ? null
+        : v.phase === 'show' ? <Show key={match} {...c} />
+          : <Book {...c} live={live} endSession={endSession} />}
+  </>);
 }
 
 const Err = ({ text }: { text: string | null }) => <p className="dl-err" role="status">{text}</p>;
@@ -101,8 +106,8 @@ const store = {
 };
 const tidy = (s: string) => s.replace(/['`ʼ‘]/g, '’').replace(/\s+/g, ' ').trim();
 
-function Play(c: Ctx) {
-  const { v, me, act, err, sealed, skew, match, who, room } = c;
+function Play(c: Ctx & { hide: boolean }) {
+  const { v, me, act, err, sealed, skew, match, who, room, hide } = c;
   const task = v.task, kind = task?.kind ?? null, done = v.ready.includes(me);
   const key = `kb_dl:${match}:${v.turn}`;
   const [first] = useState(() => store.get(key) ?? task?.mine ?? '');
@@ -127,12 +132,14 @@ function Play(c: Ctx) {
   useEffect(() => { if (low && left > 5000 && kind && !done) sfx.hurry(); }, [low]);
 
   const root = useRef<HTMLElement>(null), sheet = useRef<HTMLDivElement>(null);
-  // аркуш від сусіда приїздить праворуч і лягає
+  // аркуш від сусіда приїздить праворуч і лягає (і коли повернулись із кімнати)
   useLayoutEffect(() => {
+    if (hide) return;
     v.step === 0 ? sfx.deal() : sfx.sheet();
     A(sheet.current, [{ transform: 'translateX(70vw) rotate(9deg)' }, { transform: 'none' }], { duration: 620, easing: SPR });
     A(root.current?.querySelector('.dl-head'), [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 180 });
-  }, []);
+    if (matchMedia('(hover:hover)').matches) root.current?.querySelector<HTMLElement>('.dl-field')?.focus();
+  }, [hide]);
   // здано: печатка й підскок
   const was = useRef(done);
   useLayoutEffect(() => {
@@ -152,7 +159,7 @@ function Play(c: Ctx) {
   const [sure, tapClear] = useSure(strokes.length);
   const undo = () => setStrokes(strokes.slice(0, -1));
   useEffect(() => {
-    if (kind !== 'ink' || done) return;
+    if (kind !== 'ink' || done || hide) return;
     const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); undo(); } };
     addEventListener('keydown', f);
     return () => removeEventListener('keydown', f);
@@ -174,12 +181,12 @@ function Play(c: Ctx) {
     </ul>
   );
   return (
-    <main className="dl dl-play" data-game="doodle" data-phase="play" data-kind={kind ?? 'none'} data-first={task?.from === null || undefined} data-done={done || undefined} ref={root}>
+    <main className="dl dl-play" hidden={hide} data-game={hide ? undefined : 'doodle'} data-phase={hide ? undefined : 'play'} data-kind={kind ?? 'none'} data-first={task?.from === null || undefined} data-done={done || undefined} ref={root}>
       <h1 className="sr-only" tabIndex={-1}>{GAMES.doodle.title}</h1>
       <header className="dl-head">
         <p className="dl-step num">{S.dlOf(v.step + 1, v.steps)}</p>
         <h2 className="dl-label">{label}</h2>
-        {kind === 'ink' && <p className="dl-brief" style={{ '--n': task!.from!.length } as CSSProperties}>{task!.from}</p>}
+        {kind === 'ink' && <p className="dl-brief" style={{ '--n': task!.from!.length, '--wd': Math.max(1, ...wordEms(task!.from!)).toFixed(2) } as CSSProperties}>{task!.from}</p>}
         <span className={cls('dl-clock', low && 'is-low')} role="timer"><b className="num">{clock(left)}</b><i style={{ '--ms': `${total}ms`, '--at': `${Math.round(Math.max(0, left) - total)}ms` } as CSSProperties} key={v.until} /></span>
       </header>
       <div className={cls('dl-sheet', kind === null && 'is-none')} ref={sheet}>

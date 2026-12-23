@@ -15,7 +15,9 @@
 .dl-head{grid-area:head;align-self:center;justify-self:end;width:100%;max-width:400px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .dl-step{font:600 15px/1 var(--font-body);color:var(--t3);white-space:nowrap}
 .dl-label{font:600 clamp(24px,2.3vw,36px)/1.1 var(--font-display);letter-spacing:-.02em}
-.dl-brief{padding:18px 22px 20px;border-radius:16px;font:600 clamp(22px,2.1vw,32px)/1.14 var(--font-display);letter-spacing:-.02em;overflow-wrap:anywhere;rotate:-1.2deg}
+/* --wd: найдовше слово фрази, em: у вузькій колонці кегль менший, а слово ціле */
+.dl-play .dl-head{container-type:inline-size}
+.dl-brief{padding:18px 22px 20px;border-radius:16px;font:600 clamp(14px,calc((100cqw - 46px)/var(--wd)),clamp(22px,2.1vw,32px))/1.14 var(--font-display);letter-spacing:-.02em;overflow-wrap:anywhere;rotate:-1.2deg}
 .dl-play[data-kind="ink"] .dl-label{font-size:20px;color:var(--t2);letter-spacing:-.01em}
 .dl-clock{display:flex;align-items:center;gap:14px;width:100%;margin-top:6px}
 .dl-clock b{min-width:2.4em;font:600 30px/1 var(--font-display);letter-spacing:-.02em}
@@ -85,6 +87,8 @@
 .dl-crew .is-ok .av{opacity:1}
 .dl-crew .i{--s:18px;color:var(--ok);animation:dl-pop .32s var(--ease-pop)}
 .dl-crew .is-away{text-decoration:line-through}
+/* повний стіл у низькому вікні: список не вищий за аркуш, інакше крейди й «Готово» під краєм */
+@media (min-width:768px) and (max-height:740px){.dl-crew:where(:has(li:nth-child(8))){flex-wrap:wrap;max-height:calc(100dvh - 236px);gap:clamp(4px,calc(10dvh - 54px),12px) 16px}.dl-crew:where(:has(li:nth-child(8))) .av{--size:28px}}
 @keyframes dl-pop{from{scale:0}}
 .dl-stamp{position:absolute;z-index:3;right:-14px;top:22px;pointer-events:none}
 .dl-stamp span{display:block;rotate:8deg;padding:12px 22px;border-radius:14px;background:#6fd8ae;color:var(--ink);border-bottom:4px solid #2f7a5c;font:700 26px/1 var(--font-display);text-transform:uppercase}
@@ -99,7 +103,7 @@
 .dl-by b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dl-stage{grid-area:stage;align-self:center;display:flex;flex-direction:column;gap:18px;width:var(--sz)}
 .dl-page{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:14px;--e:4px;container-type:inline-size}
-.dl-page.is-text{--f:var(--av);--fe:color-mix(in oklab,var(--av) 52%,#000)}
+.dl-page.is-text{--f:var(--av,var(--paper));--fe:color-mix(in oklab,var(--av,var(--paper)) 52%,#000)}   /* автор вийшов, і кольору вже ніхто не знає: папір */
 .dl-page.is-big{border-radius:24px;--e:8px}
 .dl-votes{position:absolute;right:-6px;top:-8px;display:flex;align-items:center;gap:4px;height:26px;padding:0 8px;border-radius:9px;background:#ff5d73;color:#2a060d;border-bottom:2px solid #a3283a;font:700 14px/1 var(--font-body)}
 .dl-votes .i{--s:14px}
@@ -134,8 +138,8 @@
 .dl-card svg{display:block;width:100%;height:100%;border-radius:inherit;background:#fffaf0;fill:none;stroke:#1d1a26;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 .seats__deck>:nth-child(1) svg{stroke:#ff9d2e}.seats__deck>:nth-child(3) svg{stroke:#2f7fe0}
 
-/* ---------- телефон ---------- */
-@media (max-width:767px){
+/* ---------- телефон, планшет стоячи й усе, що боком (нижче) ---------- */
+@media (max-width:767px),(max-width:1023px) and (orientation:portrait),(max-width:1023px) and (max-height:500px){
   .app--game:has(.dl-play){gap:8px}
   .dl-play,.dl-play:not([data-kind="ink"]){--sz:min(100vw - 24px,100dvh - 378px);display:flex;flex-direction:column;align-items:center;gap:12px}
   .dl-head{max-width:none;display:grid;grid-template:"label step clock" auto "brief brief brief" auto/auto 1fr auto;align-items:center;gap:8px 10px}
@@ -192,9 +196,41 @@
   .dl-dock{position:fixed;z-index:30;left:0;right:0;bottom:0;min-height:0;padding:10px var(--page-pad) calc(14px + env(safe-area-inset-bottom));background:var(--bg)}
   .dl-dock .btn{--h:56px;height:56px;border-radius:16px;font-size:17px}
   .dl-dock .btn--primary{flex:1}
-
+}
+@media (max-width:767px) and (min-height:501px),(max-width:567px){
   .dl-chains>li{grid-template-columns:minmax(0,1fr);gap:12px}
   .dl-chains ol{display:flex;gap:12px;overflow-x:auto;margin:0 calc(var(--page-pad)*-1);padding:10px var(--page-pad) 8px;scrollbar-width:none;scroll-snap-type:x proximity}
   .dl-chains ol li{flex:none;width:38vw;scroll-snap-align:center}
+}
+/* планшет стоячи: поля й шапка більші за телефонні */
+@media (min-width:768px) and (max-width:1023px) and (min-height:501px) and (orientation:portrait){
+  .dl-play,.dl-play:not([data-kind="ink"]){--sz:min(100vw - 48px,100dvh - 424px)}
+  .dl-show{--sz:min(100vw - 48px,100dvh - 392px)}
+}
+/* телефон боком: аркуш на всю висоту під шапкою, усе решта колонкою ліворуч. Під пальцем крейди й «Готово» внизу, а поле відповіді
+   вгорі, над клавіатурою */
+@media (min-width:568px) and (max-width:1023px) and (max-height:500px){
+  .app--game:has(.dl-play,.dl-show){--sb:max(8px,env(safe-area-inset-bottom));padding-top:8px;padding-bottom:var(--sb);gap:8px}
+  :is(.dl-play,.dl-play:not([data-kind="ink"]),.dl-show){--sz:min(100dvh - var(--bar-h) - 24px - var(--sb),54vw);display:grid;gap:10px 16px;align-items:start}
+  .dl-play{grid-template:"head sheet" auto "side sheet" auto "go sheet" auto "crew sheet" 1fr/minmax(0,1fr) var(--sz)}
+  .dl-play[data-kind="ink"]:not([data-done]){grid-template:"head sheet" 1fr "side sheet" auto "go sheet" auto/minmax(0,1fr) var(--sz)}
+  .dl-play[data-first]{--sz:min((100dvh - var(--bar-h) - 24px - var(--sb))/.7,48vw)}
+  .dl-play .dl-head{align-self:start}
+  .dl-brief{padding:8px 14px 10px;font-size:min(clamp(15px,calc(110vw/max(14,var(--n))),22px),calc((100cqw - 28px)/var(--wd)))}
+  .dl-side{display:contents}
+  .dl-tray{grid-template-rows:58px 40px}
+  .dl-tray::before{inset:40px 0 0}
+  .dl-tray::after{inset:16px 4px 10px}
+  .dl-go .btn,.dl-dock .btn{--h:48px;height:48px}
+  .dl-crew{align-self:start}
+
+  .dl-show{grid-template:"head page" auto "strip page" 1fr "sign page" auto "dock page" auto/minmax(0,1fr) var(--sz);padding-bottom:0}
+  .dl-stage{display:contents}
+  .dl-page.is-big{grid-area:page;width:var(--sz)}
+  .dl-fans{top:-8px}
+  .dl-sign{grid-area:sign;min-height:0}
+  .dl-heart{height:48px}
+  .dl-strip{align-self:center;grid-template-columns:repeat(var(--cols),minmax(0,min(64px,(100dvh - 250px)/2)))}
+  .dl-dock{position:relative;gap:8px;padding:0;background:none}
 }
 @media (prefers-reduced-motion:reduce){.dl-crew .i,.dl-fans .av{animation:none}}
