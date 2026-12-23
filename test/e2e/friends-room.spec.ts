@@ -45,8 +45,9 @@ test('друзі одразу після партії: «+» у підсумка
   await expect(btn(h)).toHaveCount(0);   // додавати більше нікого
   await expect(btn(o).locator('.fr-b__n')).toHaveText('1');
   await btn(o).click();
-  // відхилений запит зникає, і покликати можна ще раз
-  await o.page.getByRole('dialog', { name: S.friends }).getByRole('button', { name: S.declineAria('Соломія') }).click();
+  // відхилений запит зникає, і покликати можна ще раз; подвійний тап по хрестику не кличе сам: «+» стає на його місце
+  await o.page.getByRole('dialog', { name: S.friends }).getByRole('button', { name: S.declineAria('Соломія') }).dblclick({ delay: 80 });
+  await o.page.waitForTimeout(500);
   await expect(o.page.getByRole('dialog', { name: S.friends }).getByRole('button', { name: S.addFriend('Соломія') })).toBeVisible();
   await expect(o.page.locator('.fr-b__n')).toHaveCount(0);
   await btn(h).click();

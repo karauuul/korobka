@@ -43,6 +43,7 @@ function Sheet({ rows, act, onClose }: { rows: Row[]; act: (path: string, id: Us
     if (busy) return;
     setBusy(id);
     await act(path, id);
+    if (path === '/drop') await new Promise((ok) => setTimeout(ok, 400));   // на місці хрестика вже «+»: подвійний тап не кличе щойно відхиленого
     setBusy(null);
     if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
   };

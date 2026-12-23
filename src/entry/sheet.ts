@@ -196,10 +196,8 @@ function onClick(e: MouseEvent) {
   if (b.dataset.fa) return void loadFriends('/api/friends/accept', { id: b.dataset.fa });
   if (b.dataset.fd) {
     const id = b.dataset.fd;
-    if (friends?.friends.some((p) => p.id === id)) {
-      if (dropAsk !== id) return askDrop(id);
-      if (Date.now() - dropAt < 400) return;
-    }
+    if (Date.now() - dropAt < 400) return;   // і після відповіді: на місце хрестика став сусідній рядок
+    if (dropAsk !== id && friends?.friends.some((p) => p.id === id)) return askDrop(id);
     b.setAttribute('aria-busy', 'true');
     return void loadFriends('/api/friends/drop', { id }).then(() => { b.removeAttribute('aria-busy'); askDrop(''); });
   }
