@@ -386,16 +386,19 @@ test('заперечений Заєць: після «Міняти» чи «Ли
 });
 
 test('відкриття, коли хтось вийшов: справжній власник лишається власником на стільці, після полонезу відкриття згасає', () => {
-  const duel = (mask: Mask) => {
+  const duel = (mask: Mask, coins = START) => {
     const s = table(5, ['lion', 'cat', 'moth', 'raven', 'fox', 'owl']), owner = s.seats.find((p) => s.at[p] === mask)!;
     openRound(s);
+    s.coins[owner] = coins;
     act(s, 'a', { type: 'claim', turn: s.turn, mask });
     for (const p of ['b', 'c', 'd', 'e']) act(s, p, { type: 'answer', turn: s.turn, contest: p === owner });
+    assert.equal(s.phase, coins === START ? 'turn' : 'over');
     masks.leave!(s, owner, cx(s));
     return v(s, null).reveal;
   };
   assert.deepEqual(duel('cat'), { claimed: 'cat', shown: [{ spot: 'a', mask: 'lion' }, { spot: '#1', mask: 'cat' }], owner: '#1' });
   assert.equal(duel('moth'), null);
+  assert.equal(duel('moth', GOAL - 2), null);   // і на підсумках
 });
 
 test('лобі після балу: новенькі сідають, а хто сам обрав дивитися, дивиться, хоч би скільки разів перезайшов', () => {

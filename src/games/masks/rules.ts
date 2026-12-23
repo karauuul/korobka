@@ -418,6 +418,8 @@ export const masks: GameDef<State, Action, View> = {
     if (s.out) s.out = s.out.filter((x) => x !== p);
     const i = s.seats.indexOf(p);
     if (i < 0) return;
+    // полонез уже повіз відкриті лиця далі за столом: без цього місця їх не простежити
+    if (s.log.findLast((e) => e.kind === 'reveal' || e.kind === 'polonaise')?.kind === 'polonaise') s.reveal = null;
     if (!PLAY.includes(s.phase)) {
       s.seats.splice(i, 1);
       return;
@@ -443,8 +445,6 @@ export const masks: GameDef<State, Action, View> = {
     if (s.reveal) {
       for (const x of s.reveal.shown) if (x.spot === p) x.spot = chair;
       if (s.reveal.owner === p) s.reveal.owner = chair;
-      // полонез уже повіз відкриті лиця далі за столом: без цього місця їх не простежити
-      if (s.log.findLast((e) => e.kind === 'reveal' || e.kind === 'polonaise')?.kind === 'polonaise') s.reveal = null;
     }
     if (s.under?.target === p) s.under.target = chair;
     log(s, { kind: 'left', by: p, chair });
