@@ -154,8 +154,11 @@ function seatAll(s: State, ids: PlayerId[], ctx: Ctx) {
 
 const log = (s: State, e: LogEvent) => s.log.push({ n: ++s.logN, ...e });
 
-const toSetup = (s: State) =>
+function toSetup(s: State) {
+  // замінений капітан дивився лише до кінця партії: далі він без місця, як новенький (sitLate, join)
+  for (const p of s.exCaptains) if (s.seats[p] === null) delete s.seats[p];
   set(s, { touched: true, phase: 'setup', board: [], maxEm: 0, clues: [], marks: {}, over: null, exCaptains: [], log: [], guessesLeft: null, guessesMade: 0, duo: null });
+}
 
 /** Новенький сідає в меншу команду (при рівності в сині): у підготовці перший у команді підказує, у грі лише відгадують. */
 function sit(s: State, p: PlayerId) {
@@ -167,7 +170,7 @@ function sit(s: State, p: PlayerId) {
   s.seats[p] = { team, role: s.phase === 'setup' && captainOf(s, team) === undefined ? 'captain' : 'guesser' };
 }
 
-/** Хто зайшов посеред партії двох, є в order, а місця не має (join): у підготовці він сідає, як кожен новенький. null (сам обрав
+/** Хто зайшов посеред партії двох (join) чи був заміненим капітаном (toSetup), є в order, а місця не має: у підготовці він сідає, як кожен новенький. null (сам обрав
  *  дивитися) лишається. Хто зараз не на зв’язку, сяде, коли повернеться (join). */
 const sitLate = (s: State, ctx: Ctx) => { for (const p of s.order.filter(live(ctx))) if (seatOf(s, p) === undefined) sit(s, p); };
 
@@ -340,6 +343,7 @@ function apply(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       rotateCaptains(s);
       s.first = other(s.first);
       toSetup(s);
+      if (!pair) sitLate(s, ctx);
       // інакше лобі зі збереженими місцями і причиною. Від великого столу лишилось двоє: теж лобі, гра вдвох починається з «Почати»
       if (blockers(s.seats, live(ctx)).length === 0 && pair === (seated(s) === 2)) newMatch(s, ctx);
       else sitLate(s, ctx);
