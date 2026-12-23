@@ -47,11 +47,13 @@ function flush() {
   queued = null;
   if (!p) return;
   busy = true;
+  edit.echo = p;
   saveProfile(p).then((saved) => {
     store(p);
     if (!queued) tell?.('');
+    if (edit.echo) edit.server = null;   // луна ще в дорозі: усе, що чекало, старіше за збережене
     if (edit.mine === p) release(saved);
-  }, () => { if (!queued) tell?.(S.saveFailed); }).finally(() => {
+  }, () => { edit.echo = null; if (!queued) tell?.(S.saveFailed); }).finally(() => {
     busy = false;
     if (queued) flush();
     else if (!tell) release();

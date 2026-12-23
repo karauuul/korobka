@@ -141,6 +141,32 @@ test('той самий профіль деінде: стіл і головна 
   await w.close();
 });
 
+test('сокет повільніший за POST: луна власної правки не відкочує ніка, який ще дописують', async ({ browser }) => {
+  const w = await world(), h = await person(browser, w, 'Соломія'), id = await makeRoom(w, h, 'whoami');
+  await h.page.routeWebSocket(/\/ws\?room=/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => void setTimeout(() => ws.send(m), 300));
+  });
+  await enter(w, h, id);
+  await h.page.locator('.me-chip').getByRole('button').click();
+  const nick = h.page.locator('#pf-nick');
+  await nick.fill('');
+  // паузи то довші, то коротші за debounce 400 мс: збереження і луни перемежовуються з літерами
+  for (const [i, ch] of [...'Меланія'].entries()) {
+    await nick.press('End');
+    await h.page.keyboard.type(ch);
+    await h.page.waitForTimeout(i % 2 ? 250 : 450);
+    expect(await nick.inputValue()).toBe('Меланія'.slice(0, i + 1));
+  }
+  await h.page.waitForTimeout(800);
+  await expect(nick).toHaveValue('Меланія');
+  // луна дійшла: зміна з іншого пристрою знову діє
+  await h.ctx.request.post(`${w.base}/api/profile`, { data: { name: 'Капітан', avatar: { c: 7, s: 'leaf', p: 'solid' } }, headers: { origin: w.base } });
+  await expect(nick).toHaveValue('Капітан');
+  await w.close();
+});
+
 test('рейтинг: свій рядок видно, хоч би скільки друзів попереду', async ({ browser }) => {
   const fg = await fakeGoogle(), w = await world({ google: fg.conf });
   const a = await person(browser, w, 'Аня'), ids = [a.id];
