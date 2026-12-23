@@ -178,7 +178,7 @@ test('«Хто я?»: стіл догорює попередній хід, фі�
     for (const p of all) await enter(w, p, id);
     for (const p of all) await remote(w, p, id);
     await all[1].page.setViewportSize({ width: 360, height: 640 });
-    const st = () => truth(w, id) as { asker: string; q: number; turn: number };
+    const st = () => truth(w, id) as { seats: string[]; asker: string; q: number; turn: number; votes: Record<string, string> };
     const stage = (p: (typeof all)[number]) => p.page.locator('.wh-seat.is-asker');
     await all[0].remote!.must({ type: 'start' });
     for (const p of all) await expect(p.page.locator('.wh-seat:not(.is-me) .wh-word')).toHaveCount(2);
@@ -209,6 +209,19 @@ test('«Хто я?»: стіл догорює попередній хід, фі�
     expect(await seen()).toContain(`${asker.id} ні`);
     // картка переїхала зі сцени в ряд, а поле те саме: фокус і текст на місці
     await expect(asker.page.locator('.wh-seat.is-me .wh-notes input:focus')).toHaveValue('має хвіст');
+
+    // стіл ще стоїть на закритому питанні: тап по ньому не лягає голосом на питання наступного
+    const { seats, asker: by } = st(), to = seats[(seats.indexOf(by) + 1) % 3], late = all.find((p) => p.id !== by && p.id !== to)!;
+    await expect(late.page.locator('.wh-stamp')).toHaveCount(0);
+    const tapped = late.page.evaluate(() => new Promise<void>((ok) => {
+      const f = () => { if (!document.querySelector('.wh-stamp.is-no')) return void requestAnimationFrame(f); document.querySelector<HTMLElement>('button.wh-a.is-no')!.click(); ok(); };
+      f();
+    }));
+    for (const p of all) if (p.id !== by) await p.remote!.must({ type: 'vote', q: st().q, answer: 'no' });
+    const asked = st().q;
+    await tapped;
+    await expect(stage(late)).toHaveAttribute('data-id', to);
+    expect([st().asker, st().q, st().votes]).toEqual([to, asked, {}]);
 
     // кілька пропусків посеред руху: сцена одна, у того, хто питає, і нічого не висить
     for (let i = 0; i < 4; i++) { await all[0].remote!.must({ type: 'skip', turn: st().turn }); await all[0].page.waitForTimeout(120); }

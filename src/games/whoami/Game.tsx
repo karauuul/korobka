@@ -47,6 +47,7 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   // Роздача (useDeal): нова партія на цьому ж екрані. Звідки: віяло лобі, картка, яку щойно писали, або середина столу («Ще раз»);
   // прямокутник знято до коміту, що прибирає старий екран. Повернення з підгляду й перший знімок картки не роздають
   const match = room.session ? `${room.session.id}:${room.session.match}` : '', screen = v.phase === 'setup' || peek ? 'lobby' : v.phase === 'write' ? 'write' : 'table';
+  const [draft, setDraft] = useState<{ match: string; text: string } | null>(null);   // чернетка своєї картки переживає «← Кімната», але не партію
   const was = useRef({ match, screen, phase: v.phase }), deck = useRef<Deck3 | null>(null);
   if (was.current.match !== match || was.current.screen !== screen) {
     const b = was.current;
@@ -54,7 +55,7 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
     was.current = { match, screen, phase: v.phase };
   } else was.current.phase = v.phase;
   if (screen === 'lobby') return <Lobby {...c} peek={peek} pick={pick} arrived={arrived} />;
-  if (screen === 'write') return <Write {...c} />;
+  if (screen === 'write') return <Write {...c} draft={draft?.match === match ? draft.text : null} setDraft={(text) => setDraft({ match, text })} />;
   return <Table key={match} {...c} deck={deck.current} endSession={endSession} />;
 }
 type Deck3 = { r: DOMRect; cards: HTMLElement[] };
@@ -187,10 +188,10 @@ function Lobby({ v, room, me, act, err, who, peek, pick, arrived }: Ctx & Pick<G
 
 /* ---------- свої картки ---------- */
 
-function Write({ v, room, me, act, err, sealed, who }: Ctx) {
+function Write({ v, room, me, act, err, sealed, who, draft, setDraft }: Ctx & { draft: string | null; setDraft: (text: string) => void }) {
   const w = v.write!;
   const to = who(w.to);
-  const [text, setText] = useState(w.word ?? '');
+  const text = draft ?? w.word ?? '';
   const [busy, setBusy] = useState(false);
   const clean = text.replace(/['`ʼ‘]/g, '’').replace(/\s+/g, ' ').trim();
   const valid = clean.length > 0 && [...clean].length <= OWN_MAX && OWN_RE.test(clean);
@@ -209,7 +210,7 @@ function Write({ v, room, me, act, err, sealed, who }: Ctx) {
           <Card m={to} word={clean || null} back={!clean} stage label={<span className="wh-asks">{S.whWriteFor}</span>} />
           <form className="wh-pen__f" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
             <input className="field" value={text} maxLength={OWN_MAX + 8} autoComplete="off" enterKeyHint="done" placeholder={S.whWordField} aria-label={`${S.whWriteFor} ${to.name}`}
-              onChange={(e) => setText(e.target.value)} />
+              onChange={(e) => setDraft(e.target.value)} />
             <button className="btn btn--primary" type="submit" disabled={!valid || busy || (w.word === clean)}><i className="i i-check" />{S.whWrite}</button>
           </form>
           <Err text={err} />
@@ -446,11 +447,11 @@ function Table(c: Ctx & { deck: Deck3 | null; endSession: (next?: GameId) => voi
   // мій голос видно в кадрі тапу; чужий і підсумок лише з сервера
   const [soon, setSoon] = useState<{ q: number; a: Answer } | null>(null);
   const votes = soon && soon.q === s.q && s.me && asker !== me ? { ...s.votes, [me]: soon.a } : s.votes;
-  const my = soon?.q === v.q ? soon.a : v.votes[me];
+  const my = soon?.q === s.q ? soon.a : s.votes[me];
   useChips(root, votes, s.q);
   const vote = async (a: Answer, el: HTMLElement) => {
     if (v.phase !== 'play' || v.asker === me) return;   // стіл ще догорює попередній хід, а питаю вже я
-    const was = my, q = v.q;
+    const was = my, q = s.q;   // голос за питання, яке на столі: воно вже закрите, то STALE, а не голос за наступне
     setSoon({ q, a });
     if (await act({ type: 'vote', q, answer: a })) { setSoon((x) => (x?.q === q && x.a === a ? (was ? { q, a: was } : null) : x)); shake(el); }
   };

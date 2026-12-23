@@ -262,6 +262,22 @@ test('вихід: той, хто питає, передає хід наступ�
   assert.equal(h.s.phase, 'over');
 });
 
+test('вихід на підсумках: переможець і його картка лишаються, «Ще раз» їх прибирає', () => {
+  const g = started(4);
+  const [win, loser] = g.s.seats;
+  all(g, 'got');
+  ok(g, 'p0', { type: 'endGame' });
+  const was = result(g.s), cards = structuredClone(g.s.cards);
+  assert.deepEqual(was!.winners, [win]);
+  leave(g.s, win, ctxOf(g));
+  assert.deepEqual(result(g.s), was);
+  assert.deepEqual(g.s.cards, cards);
+  g.members = g.members.filter((p) => p !== win);
+  g.host = loser;
+  ok(g, loser, { type: 'rematch' });
+  assert.deepEqual(Object.keys(g.s.cards).sort(), [...g.members].sort());
+});
+
 test('прихід посеред гри: сідає в кінець з новою карткою; на підсумках дивиться; повернення дає нову картку', () => {
   const g = started(3);
   const old = g.s.cards.p1.word;
