@@ -2,6 +2,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { bot, clean, enter, makeRoom, noLeaks, person, remote, synced, truth, world, type Person } from './journeys-kit.ts';
 import { closeContexts } from './support.ts';
+import { S } from '../../src/shared/strings/index.ts';
 import { DECK, type State } from '../../src/games/witness/types.ts';
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
@@ -124,5 +125,30 @@ test('запізнілий дивиться без нотатника; карт�
     await expect(olia.page.locator('dialog.res .res__win')).toContainText('Оля');
     noLeaks([olia, late]);
     await clean([olia, late]);
+  } finally { await w.close(); }
+});
+
+test('меню корони: «Пропустити хід» передає хід, «Завершити партію» закінчує без переможця', async ({ browser }) => {
+  const w = await world();
+  try {
+    const olia = await person(browser, w, 'Оля', true), id = await makeRoom(w, olia, 'witness');
+    await enter(w, olia, id);
+    const r = await remote(w, olia, id);
+    for (const n of ['Марко', 'Ліна']) await bot(w, n, id);
+    await r.must({ type: 'start' });
+    await synced(w, id, [olia]);
+    const st = () => truth<State>(w, id), pg = olia.page, first = st().turn, acts = pg.locator('dialog[open] .pm__act');
+    await pg.locator('.crown-btn').first().click();
+    await acts.filter({ hasText: S.wtSkip }).click();
+    await expect.poll(() => st().turn).not.toBe(first);
+    await expect(acts).toHaveCount(0);
+    await pg.locator('.crown-btn').first().click();
+    await acts.filter({ hasText: S.endGame }).click();
+    await pg.waitForTimeout(450);
+    await acts.filter({ hasText: S.endGameSure }).click();
+    await synced(w, id, [olia]);
+    await expect(pg.locator('dialog.res')).toContainText(S.wtNobody);
+    await expect(pg.locator('.wt-rack')).toHaveCount(3);
+    await clean([olia]);
   } finally { await w.close(); }
 });

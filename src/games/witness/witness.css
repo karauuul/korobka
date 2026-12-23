@@ -64,6 +64,7 @@ button.wt-rack{--edge:3px}
 /* ---------- мій нотатник: три закриті картки, під ними хто, де й чим за кольорами ---------- */
 .wt-me{display:flex;flex-direction:column;gap:14px}
 .wt-notes{--bh:clamp(96px,15dvh,132px);--nh:clamp(36px,5.2dvh,44px);display:grid;grid-template-columns:34px repeat(3,minmax(0,1fr));gap:10px 6px}
+.wt-notes{scroll-margin-top:14px}
 .wt-back{position:relative;height:var(--bh);display:grid;place-items:center;align-content:center;border-radius:16px;background:var(--s3);border-bottom:5px solid #000;outline:3px solid var(--k,rgb(255 255 255/.16));outline-offset:-3px;box-shadow:var(--sh-vol);color:var(--t1)}
 .wt-back[data-k]{border-bottom-color:var(--ke);color:var(--k)}
 .wt-back>b{position:absolute;left:12px;top:11px;font:600 15px/1 var(--font-body);color:var(--t1)}

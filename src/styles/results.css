@@ -504,7 +504,7 @@
   }
   @container res (min-width:1320px){
     .res:not(.is-flat) .res__foot{--gh:88px;grid-template-columns:minmax(0,1fr) auto}
-    .res:not(.is-flat) .res__acts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 16px;width:min(720px,52cqw)}
+    .res:not(.is-flat) .res__acts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 16px;width:min(860px,63cqw)}
     .res:not(.is-flat) .res__msg{flex:1 0 100%}
     .res:not(.is-flat) .res__next{flex:1 1 0;margin:0}
     .res:not(.is-flat) .res__cta{flex:1 1 0;padding-bottom:0}

@@ -215,7 +215,7 @@ function Table({ v, room, me, act, err, sealed, match, who, endSession }: Ctx & 
   const start = () => {   // уже вирахувані стають одразу
     setPicks(CATS.map((k) => { const left = DECK.filter((d) => d.cat === k && !no.has(d.id) && !crossed.includes(d.id)); return left.length === 1 ? left[0].id : null; }));
     setNaming(true);
-    root.current?.querySelector('.wt-notes')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    root.current?.querySelector('.wt-notes')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
   const tap = (id: string) => (naming ? setPicks(picks.map((x, i) => (CATS[i] !== CARD[id].cat ? x : x === id ? null : id))) : cross(id));
   const turnM = who(v.turn), narrow = useMedia('(max-width: 1023px)');

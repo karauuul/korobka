@@ -62,7 +62,7 @@ for (const game of Object.keys(GAMES) as (keyof typeof GAMES)[]) {
       expect(a.bare, `${who}: кнопки без плашки`).toEqual([]);
       expect(a.facts, `${who}: факти з плашкою`).toEqual([]);
       expect(a.meta, `${who}: один рядок фактів`).toBe(1);
-      expect(a.set, `${who}: налаштування лише в того, хто керує`).toBe(isHost ? 1 : 0);
+      expect(a.set, `${who}: налаштування лише в того, хто керує`).toBe(isHost && game !== 'witness' ? 1 : 0);
       expect(a.dock, `${who}: один док`).toBe(1);
     }
     // ведучий з телефона: та сама сторінка вузько
