@@ -72,3 +72,28 @@ test('друзі одразу після партії: «+» у підсумка
   await w.close();
   await fg.close();
 });
+
+test('рейтинг: свій рядок видно, хоч би скільки друзів попереду', async ({ browser }) => {
+  const fg = await fakeGoogle(), w = await world({ google: fg.conf });
+  const a = await person(browser, w, 'Аня'), ids = [a.id];
+  for (let i = 0; i < 7; i++) ids.push((await person(browser, w, `Друг${i}`)).id);
+  const room = await makeRoom(w, a, 'codenames'), db = openDb(w.dataDir);
+  ids.forEach((id, i) => {
+    db.setGoogle(`sub-${i}`, id);
+    if (i) { db.askFriend(a.id, id, 1); db.acceptFriend(id, a.id, 2); }
+  });
+  db.addMatch(room, 'codenames', ids.map((id, i) => ({ id, won: i ? 1 : 0, place: i ? 1 : 2 })), '{}', Date.now() - 1000, Date.now());
+  db.close();
+  await a.page.goto(`${w.base}/`);
+  await a.page.locator('.champ').click();
+  await expect(a.page.locator('#pop .rr')).toHaveCount(7);
+  await expect(a.page.locator('#pop .rr.is-me .rk')).toHaveText('8');
+  await expect(a.page.locator('#pop .rr.is-me')).toBeInViewport({ ratio: 1 });
+  await a.page.keyboard.press('Escape');
+  await a.page.locator('.meb').click();
+  await a.page.getByRole('button', { name: S.rating }).click();
+  await expect(a.page.locator('.panel .rr')).toHaveCount(6);
+  await expect(a.page.locator('.panel .rr.is-me .rk')).toHaveText('8');
+  await w.close();
+  await fg.close();
+});

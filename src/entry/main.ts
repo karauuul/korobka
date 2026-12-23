@@ -434,7 +434,7 @@ async function openPop(id: GameId, from: HTMLElement) {
   if (st.auth === 'account') {
     const f = await fetch('/api/friends', { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() as Promise<Friends> : null)).catch(() => null);
     if (st.pop !== id) return;
-    rows = (f?.rating[id] ?? []).slice(0, 6).map(rateRow).join('');
+    rows = (f?.rating[id] ?? []).filter((r, i) => i < 6 || r.me).map(rateRow).join('');
   } else rows = (st.champs[id] ?? []).map((c) => rateRow({ ...c, place: 1 })).join('');
   if (!rows) return closePop();
   const el = document.createElement('div');
