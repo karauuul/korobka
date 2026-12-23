@@ -76,18 +76,18 @@ export function unlock(after?: Promise<unknown>): Promise<void> {
   // семпли з першим жестом: головна до нього їх не вантажує; якщо щось не приїхало, наступний жест довантажить
   // Жест одразу дає Safari активацію. На запрошенні сім файлів чекають на модуль столу, щоб не затримувати вхід.
   loading ??= (after ? after.then(() => fetchAll(c)) : fetchAll(c)).then((ok) => { if (!ok) loading = null; });
-  if (c.state !== 'suspended') return Promise.resolve();
+  if (c.state === 'running' || c.state === 'closed') return Promise.resolve();   // на iPhone після блокування чи дзвінка це 'interrupted'
   // resume() у кожному жесті, поки контекст не грає: жест без активації (модифікатор, Safari) лишає попередній завислим
   const w: Promise<void> = waking = c.resume().catch(() => {}).finally(() => { if (waking === w) waking = null; });
   return w;
 }
 
-/** Перший жест на сторінці розблоковує звук; слухач живе, доки контекст не запрацює (перший жест міг не розблокувати).
- *  Capture і синхронно: обробник тапу, що грає звук, іде вже після unlock(). */
+/** Перший жест на сторінці розблоковує звук; слухач живе весь вечір: перший жест міг не розблокувати, а блокування екрана чи дзвінок
+ *  на iPhone зупиняють контекст, і сам він не вертається. Capture і синхронно: обробник тапу, що грає звук, іде вже після unlock(). */
 export function wakeOnGesture(after?: Promise<unknown>) {
   const ts = ['pointerdown', 'keydown'];
   const wake = (e: Event) => {
-    if (e.isTrusted && !muted) void unlock(after).then(() => { if (unlocked()) for (const t of ts) removeEventListener(t, wake, true); });
+    if (e.isTrusted && !muted && !unlocked()) void unlock(after);
   };
   for (const t of ts) addEventListener(t, wake, true);
 }
