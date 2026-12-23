@@ -84,6 +84,8 @@ const nickLines = (name: string): [string[], number] => {
   const i = name.indexOf('-') + 1, rows = i > 1 && i < name.length && em(name) > 5 ? [name.slice(0, i), name.slice(i)] : [name];
   return [rows, Math.max(1, ...rows.map(em))];
 };
+/** Те саме, коли рядок рветься ще й на пробілі (вузька плита): ширина ширшого з двох рядків. Номер однофамільця лишається з ніком. */
+const nickEm2 = (name: string) => Math.max(1, ...(/^(.+?(?:-| (?!\d+$)))(.+)$/.exec(name)?.slice(1) ?? [name]).map(em));
 /** Найширше слово (воно не рветься), em. */
 const wordsEm = (t: string) => Math.max(1, ...t.split(/[ -]/).map((x) => upperEm(x) * 1.03));
 
@@ -153,7 +155,7 @@ function Sheet(p: ResultsProps) {
     const [rows, w] = nickLines(m.name);
     const hasX = !!x?.art || (x?.pts !== undefined && !said(x.pts));   // клас, а не :has(…)>*: такий :has перераховує стилі всієї сторінки на кожен новий вузол
     return (
-      <li key={id} className={cls('pp', hasX && 'has-x', id === me && 'is-me', !m.online && 'is-away')} style={{ '--i': i, '--em': w, '--em1': Math.max(1, em(m.name)) } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
+      <li key={id} className={cls('pp', hasX && 'has-x', id === me && 'is-me', !m.online && 'is-away')} style={{ '--i': i, '--em': w, '--em1': Math.max(1, em(m.name)), '--em2': nickEm2(m.name) } as CSSProperties} data-c={m.avatar.c} data-pat={m.avatar.p === 'solid' ? undefined : m.avatar.p}>
         <span className="pp__cut"><i className="sign" data-shape={m.avatar.s} {...(fly ? vtAv(id) : who(id))} /></span>
         <b className="res__n">{rows.length > 1 ? <>{rows[0]}<wbr />{rows[1]}</> : <Nick name={m.name} />}</b>
         {x?.word && <span className="res__word" style={{ '--em': wordsEm(x.word) } as CSSProperties}>{x.word}</span>}

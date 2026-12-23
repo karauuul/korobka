@@ -36,7 +36,8 @@
   font-size:min(var(--wmax),calc((100cqi - 2*var(--p)) / (var(--em) * 1.01)),calc((100cqh - 6px - var(--p) - var(--hd) - var(--bot)) / (var(--ln) * 1.05)))}
 .wh-word>span{display:block;white-space:pre}
 /* вузька картка ряду: лічильник поступається ніку */
-@container (max-width:210px){.wh-card:not(.is-stage) .wh-id{--room:56px}.wh-card:not(.is-stage) .wh-n.num{display:none}}
+@container (max-width:210px){.wh-card:not(.is-stage) .wh-id{--room:56px}.wh-card:not(.is-stage) .wh-n.num{display:none}
+  .wh-card:not(.is-stage) .wh-n.is-missed{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}   /* і «не вгадано»: картка вже згасла, а скрінрідеру лишається */
 /* сорочка: темна, «?» кольором власника; моя картка й усі, поки летять з колоди */
 .wh-card:is(.is-back,.st-out,.st-gave){--t1:#f3f1ec;--t2:#a9a8b4}   /* темні картки: у підсумках навколо вже палітра неба (box.css), а текст тут лишається світлим */
 .is-back{color:var(--t1)}

@@ -109,10 +109,7 @@
   .res__win .res__end{max-width:none;left:0;right:0;justify-content:center;bottom:calc(var(--e) + 5cqh);font-size:clamp(12px,5.2cqh,20px)}
   .res__win:not([data-n="1"]) .res__cup{display:inline-flex}
 }
-/* вузька стояча: довгий нік з дефісом двома рядками */
-@container plate (max-aspect-ratio:11/10) and (max-width:150px){
-  .res__win li .res__n:has(wbr){white-space:normal;line-height:1.04;font-size:min(11.5cqh,calc((100cqw - 2*var(--pw))/var(--em)))}
-}
+@container plate (max-aspect-ratio:11/10) and (max-width:210px){.res__win li>*{--sg:min(36cqh,66cqw);--st:8cqh}}   /* вузька: нік буває у два рядки */
 @container plate (max-aspect-ratio:11/10) and (max-height:180px){
   .res__win li>*{--sg:min(37cqh,66cqw);--st:7.5cqh;--gp:3.5cqh}
   .res__win li.has-x>*{--sg:min(32cqh,60cqw);--st:6cqh;--gp:3cqh}
@@ -121,8 +118,17 @@
 }
 /* низькі плити (шестеро): слово вже на столі над аркушем, нік з дефісом одним рядком */
 @container plate (min-aspect-ratio:11/10) and (max-height:130px){.res__win li wbr{display:none}.res__win li .res__n:has(wbr){white-space:nowrap;max-width:calc(100cqw - 2*var(--pw));line-height:1.14;font-size:min(24cqh,calc(var(--lw)/var(--em1)))}}
-@container plate (max-aspect-ratio:11/10) and (max-height:150px){.res__win .res__word{display:none}}
+/* вузька плита (телефон): довгий нік двома рядками, на дефісі чи пробілі (--em2), а не одним дрібним; у нижчу два не стають */
+@container plate (max-width:210px) and (min-height:39px){
+  .res__win li>*{--em1:var(--em2)}
+  .res__win li .res__n:nth-child(n){max-width:calc(100cqw - 2*var(--pw));white-space:normal;line-height:1.04}
+  .res__n .nk{display:inline}
+}
+@container plate (max-width:210px) and (min-aspect-ratio:11/10){.res__win li .res__n:nth-child(n){font-size:min(18cqh,calc((100cqw - 2*var(--pw))/var(--em1)))}.res__win .sign{--sz:min(62cqh,66cqw)}}   /* другий рядок не лягає на знак */
+@container plate (max-width:210px) and (min-aspect-ratio:2/1){.res__win li .res__n:nth-child(n){max-width:var(--lw);font-size:min(21cqh,calc(var(--lw)/var(--em1)))}}
+@container plate (max-aspect-ratio:11/10) and (max-height:180px){.res__win .res__word{display:none}}
 @container plate (max-aspect-ratio:11/10) and (max-height:125px){.res__win li>*{--sg:min(34cqh,60cqw);--st:6cqh;--gp:2cqh}.res__win:not([data-n="1"]) .res__w:has(+.streak) .res__cup{display:none}}
+@container plate (max-width:100px){.res__win .res__end{font-size:11px}.res__win:not([data-n="1"]) .res__w:has(+.streak) .res__cup{display:none}}   /* серія поруч з приростом, а не другим рядком на ніку */
 @container plate (max-width:200px) and (max-height:112px){.res__win .res__w:has(~.capt) .res__cup{display:none}}   /* око того, хто підказував, стоїть поруч з приростом, а не другим рядком на ніку */
 @container plate (max-height:100px){.res__win .res__word,.res__win .res__x{display:none}.res__end{font-size:12px}}
 
@@ -258,7 +264,7 @@
   .res__in{flex-direction:row;align-items:stretch}
   .res__body{--h:calc(60dvh - 34px)!important;flex:1;display:grid;grid-template:"top" auto "win" minmax(0,1fr)/minmax(0,1fr);gap:6px;padding:20px 0 14px var(--p)}
   .res__body>*{min-width:0}
-  .res__win{grid-area:win;order:0;min-height:0;grid-auto-rows:minmax(0,1fr)}
+  .res__win{grid-area:win;order:0;min-height:0;grid-auto-rows:minmax(40px,1fr)}   /* нижча плита ріже нік, хай краще підросте аркуш */
   .res__top{grid-area:top;min-height:0}
   .res:not(.is-slim) .res__top{display:none}
   .res.is-slim .res__top{min-height:42px}
@@ -427,13 +433,17 @@
 @media (min-width:1024px) and (max-width:1199px){html.chat-side .app{--none-h:240px}}
 /* плита на 46 px (четверо й більше в команді): лише нік і знак, приріст лишається скрінрідеру */
 @container plate (max-height:60px){
-  .res__win li .res__n:nth-child(n){align-self:flex-start;margin:0 0 0 var(--pw);line-height:calc(100cqh - var(--e));font-size:min(17px,calc((100cqw - 100cqh)/var(--em1)))}
+  .res__win li .res__n:nth-child(n){align-self:flex-start;max-width:calc(100cqw - 100cqh);margin:auto 0 auto var(--pw);padding-bottom:var(--e);font-size:min(17px,var(--nk,17px),calc((100cqw - 100cqh)/var(--em1)))}
   .res__win .sign{--sz:118cqh;right:calc(var(--sz)*-.2);top:50%;bottom:auto;translate:0 -50%}
   .res__end{clip-path:inset(50%)}
 }
-@container plate (max-height:60px) and (max-width:150px){
+@container plate (min-height:39px) and (max-height:60px) and (max-width:210px){
+  .res__win li>*{--nk:34cqh}   /* два рядки з полями */
+  .res__win li .res__n:nth-child(n){--lw:calc(100cqw - 100cqh - var(--pw));max-width:var(--lw);font-size:min(17px,var(--nk),calc(var(--lw)/var(--em1)))}   /* нік, що став одним рядком, не заходить на знак */
+}
+@container plate (max-height:60px) and (max-width:160px){
   .res__win .sign{opacity:.13}
-  .res__win li .res__n:nth-child(n){font-size:min(17px,calc((100cqw - 2*var(--pw))/var(--em1)))}
+  .res__win li .res__n:nth-child(n){max-width:calc(100cqw - 2*var(--pw));font-size:min(17px,var(--nk,17px),calc((100cqw - 2*var(--pw))/var(--em1)))}
 }
 
 /* ---------- у світі гри й у коробці ---------- */
@@ -452,7 +462,7 @@
 .res__eve{--f:var(--cream);--g:#a26e35}
 .res__want:not(.is-on){--action:var(--cream);--action-edge:#a26e35;--on-action:var(--kink)}
 .res.is-flat .ct--back{display:none}
-.res:not(.is-flat) .res__foot{position:relative;z-index:2;isolation:isolate;padding-top:28px;--t2:#4a3424;--t3:#5f4a3c}
+.res:not(.is-flat) .res__foot{position:relative;z-index:2;isolation:isolate;padding-top:28px}
 .res:not(.is-flat) .res__body{padding-bottom:6px;margin-bottom:calc(-1*var(--sink) - 6px)}   /* 6 px: обводка своєї плити в нижньому ряду, без них зайва прокрутка */
 .res:not(.is-flat) .res__move{order:0}   /* хід над плитами: у коробці стоять переможці */
 .res:not(.is-flat) .res__win li{--e:0px;padding-bottom:var(--sink)}
