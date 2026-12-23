@@ -13,6 +13,7 @@ import { useHeld } from '../../shared/hold.ts';
 import { A, burst, hop, off } from '../../shared/motion.ts';
 import { holdDown } from '../../shared/press.ts';
 import { feel } from '../../shared/audio.ts';
+import { useFresh } from '../../shared/sure.ts';
 import { S } from '../../shared/strings/index.ts';
 import { GAMES } from '../meta.ts';
 import { Av, Card, Envelope, Letter, preload, upper, type Ctx } from './bits.tsx';
@@ -31,7 +32,8 @@ const big = (t: string) => { const k = /\p{Ll}{2}/u.test(t) ? 1.12 : 1;   // о�
 /** «Пояснює» з «Пояснює Оля»: підпис окремо від ніка. */
 const verb = (f: (name: string) => string) => f('').trim();
 
-export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (live: boolean) => ReactNode }) {
+type Draft = { sel: string | null; setSel: (card: string | null) => void; word: string; setWord: (w: string) => void };
+export function Table({ final, began, sel, setSel, word, setWord, ...c }: Ctx & Draft & { began: boolean; final: (live: boolean) => ReactNode }) {
   const { v, room, me, act } = c;
   const glow = useGlow(), wide = useMedia('(min-width: 1024px)');
   // хто вийшов з кімнати після вироку, лишається на плиті з ніком і знаком, що були видно
@@ -60,17 +62,13 @@ export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (li
   const votes = beat === 'v0' || beat === 'v1';
   const stage = v.phase === 'over' && !late ? 'over' : recap ? (look || votes ? 'talk' : 'verdict') : v.phase === 'word' ? 'word' : v.phase === 'play' || beat === 't0' ? 'play' : 'talk';
   const ending = useEnding(stage === 'over');
-  const [sel, setSel] = useState<string | null>(null);
   // нова картка лягає на місце зіграної: решта руки не рухається
   const kept = useRef<string[]>([]), handX = useRef(0);
   if (v.hand) kept.current = keepHand(kept.current, v.hand);
   const [target, setTarget] = useState<UserId | null>(null);
-  const [word, setWord] = useState('');
 
-  // обране скидається, коли картки вже немає в руці
-  useEffect(() => { if (sel && !v.hand?.includes(sel)) setSel(null); }, [v.hand?.join()]);
   useEffect(() => { setTarget(v.myVote); }, [v.turn, v.myVote]);
-  useEffect(() => { if (v.phase !== 'word') setWord(''); setLook(false); }, [v.phase, v.ri]);
+  useEffect(() => { setLook(false); }, [v.phase, v.ri]);
 
   // звуки й удари сцен (audio.ts): картки перевертаються, слово й штамп лягають, кінець партії. Без руху звук лунає одразу
   const shot = useRef<string>(stage);   // яку фазу стіл показував на минулому русі
@@ -131,6 +129,7 @@ export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (li
       maxLength={64} autoComplete="off" spellCheck={false} enterKeyHint="send" /></span>
     <button className="btn btn--primary" type="submit" disabled={!sel || !clean}>{S.dcDeal}</button>
   </form>;
+  const early = useFresh(`${v.phase}:${v.speaker}`);
   let action: ReactNode = null;
   if (recap && look) action = <button className="btn btn--secondary" type="button" onClick={() => setLook(false)}>{S.dcClose}</button>;
   else if (v.phase === 'word' && myTurn) action = stage === 'verdict' ? compose('is-bar') : null;   // без вироку поле стоїть на самій плиті
@@ -138,8 +137,8 @@ export function Table({ final, began, ...c }: Ctx & { began: boolean; final: (li
   else if (v.phase === 'discuss') {
     const canSpeak = me === v.ap || isHost || me === cur, next = v.speakers[v.speaker + 1];
     if (canSpeak && next || me === v.ap || isHost) action = <>
-      {canSpeak && next && <button className="btn btn--secondary" type="button" onClick={() => act({ type: 'speak', index: v.speaker + 1 }, true)}><span className="dc-cut">{S.dcNext(name(next))}</span></button>}
-      {(me === v.ap || isHost) && <button className="btn btn--primary" type="button" onClick={() => act({ type: 'toVote' })}>{S.dcToVote}</button>}
+      {canSpeak && next && <button className="btn btn--secondary" type="button" onClick={() => { if (!early()) void act({ type: 'speak', index: v.speaker + 1 }, true); }}><span className="dc-cut">{S.dcNext(name(next))}</span></button>}
+      {(me === v.ap || isHost) && <button className="btn btn--primary" type="button" onClick={() => { if (!early()) void act({ type: 'toVote' }); }}>{S.dcToVote}</button>}
     </>;
   } else if (voting) {
     const t = target && v.seats.includes(target) ? who(target) : undefined, same = !!target && target === v.myVote;

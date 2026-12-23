@@ -281,3 +281,60 @@ test('Змовник: розкриття й вирок по черзі, рука
     await w.close();
   }
 });
+
+test('Змовник: слово й картка чекають під «← Кімната»; подвійний тап «Далі» не перескакує того, хто пояснює', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const w = await world();
+  try {
+    const olia = await person(browser, w, 'Оля', true), id = await makeRoom(w, olia, 'detective'), p = olia.page, st = () => truth<State>(w, id);
+    await enter(w, olia, id);
+    const all = [Object.assign(await remote(w, olia, id), { id: olia.id })];
+    for (const n of ['А', 'Б', 'В']) all.push(await bot(w, n, id));
+    const by = (x: string) => all.find((b) => b.id === x)!;
+    const playOne = async () => { const s = st(), x = by(s.r!.queue[s.r!.qi]); await x.must({ type: 'playCard', card: s.hands[x.id][0], turn: s.turn }); };
+    await all[0].must({ type: 'start' });
+    while (st().r!.ap !== olia.id) await all[0].must({ type: 'skip', turn: st().turn });
+    await synced(w, id, [olia]);
+
+    // ---------- кімната посеред вибору слова ----------
+    const field = p.getByRole('textbox', { name: S.dcWordField }).first(), picked = p.locator('.dc-hand__pick[aria-pressed="true"]');
+    await p.locator('.dc-hand__pick').first().click();
+    await field.fill('перон');
+    await p.getByRole('button', { name: S.room, exact: true }).click();
+    await expect(p.locator('main[data-phase]')).toHaveAttribute('data-phase', 'peek');
+    await p.locator('main .live').click();
+    await expect(field).toHaveValue('перон');
+    await expect(picked).toHaveCount(1);
+    // дивиться на кімнату, а раунд пішов далі: старе слово наступного разу не чекає
+    await p.getByRole('button', { name: S.room, exact: true }).click();
+    await all[0].must({ type: 'chooseWord', card: st().hands[olia.id][0], word: 'перон' });
+    await p.locator('main .live').click();
+    await expect(picked).toHaveCount(0);
+
+    // ---------- обговорення: другий тап падає на кнопку вже з наступним ----------
+    while (st().phase === 'play') await playOne();
+    await expect(p.locator('main.dc-play')).not.toHaveAttribute('data-beat');
+    await p.waitForTimeout(600);
+    const twice = (was: string) => p.getByRole('button', { name: was }).evaluate(async (e: HTMLElement) => {
+      const box = e.parentElement!, t = box.textContent;
+      e.click();
+      while (box.textContent === t) await new Promise(requestAnimationFrame);
+      box.querySelector('button')!.click();
+    });
+    const name = (i: number) => by([st().r!.ap, ...st().r!.queue][i]).name;
+    await twice(S.dcNext(name(1)));
+    await p.waitForTimeout(600);
+    expect(st().r!.speaker).toBe(1);
+    await p.getByRole('button', { name: S.dcNext(name(2)) }).click();
+    await expect(p.getByRole('button', { name: S.dcNext(name(3)) })).toBeVisible();
+    await p.waitForTimeout(600);
+    await twice(S.dcNext(name(3)));   // останній: на місці «Далі» вже «До голосування»
+    await p.waitForTimeout(600);
+    expect([st().phase, st().r!.speaker]).toEqual(['discuss', 3]);
+    await p.getByRole('button', { name: S.dcToVote }).click();
+    await expect.poll(() => st().phase).toBe('vote');
+    await clean([olia]);
+  } finally {
+    await w.close();
+  }
+});

@@ -34,10 +34,14 @@ export default function Game({ view: v, room, me, send, endSession, sealed = fal
   const who = (id: UserId | undefined | null) => (id ? room.members.find((m) => m.id === id) : undefined);
   const c: Ctx = { v, room, me, act, err, notice, sealed, who, peek, pick, arrived, open: setZoom };
   useEffect(() => { v.hand?.forEach(preload); }, [(v.hand ?? []).join()]);
+  // обрана картка й слово чекають і під «← Кімната». Обране скидається, коли картки вже немає в руці
+  const [sel, setSel] = useState<string | null>(null), [word, setWord] = useState('');
+  useEffect(() => { if (sel && !v.hand?.includes(sel)) setSel(null); }, [v.hand?.join()]);
+  useEffect(() => { if (v.phase !== 'word') setWord(''); }, [v.phase, v.ri]);
   const setup = useRef(false), began = setup.current && v.phase === 'word';   // партія почалась на цьому екрані
   useEffect(() => { setup.current = v.phase === 'setup'; }, [v.phase]);
   return <>
-    {v.phase === 'setup' || peek ? <Lobby {...c} /> : <Table {...c} began={began} final={(live) => <Final {...c} endSession={endSession} live={live} />} />}
+    {v.phase === 'setup' || peek ? <Lobby {...c} /> : <Table {...c} sel={sel} setSel={setSel} word={word} setWord={setWord} began={began} final={(live) => <Final {...c} endSession={endSession} live={live} />} />}
     {zoom && <Viewer z={zoom} sealed={sealed} onClose={() => setZoom(null)} />}
   </>;
 }
