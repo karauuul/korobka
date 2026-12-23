@@ -7,6 +7,8 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start } from '../../src/server/main.ts';
+import { S } from '../../src/shared/strings/index.ts';
+import { bot, enter, makeRoom, person, world } from './journeys-kit.ts';
 import { offlineable, setOffline } from './support.ts';
 
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
@@ -270,5 +272,47 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     for (const p of all) await p.ctx.close();
     await srv.close();
     rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('сокет, що мовчить на дію, і закритий за 4429 замінює новий; рестарт сервера не лишає числа на порожньому чаті', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const w = await world();
+  const a = await person(browser, w, 'Іван'), id = await makeRoom(w, a, 'codenames');
+  let opened = 0, dead = 0, flood = () => {};
+  await a.page.routeWebSocket(/\/ws\?room=/, (ws) => {
+    const n = ++opened, server = ws.connectToServer();
+    flood = () => void ws.close({ code: 4429 });
+    ws.onMessage((m) => { if (n !== dead) server.send(m); });
+    server.onMessage((m) => { if (n !== dead) ws.send(m); });
+  });
+  try {
+    await enter(w, a, id);
+    const say = async (text: string) => { await a.page.locator('.chat__in').fill(text); await a.page.keyboard.press('Enter'); };
+    await btn(a).click();
+    // напіввідкрите з’єднання: ні події, ні close. Дія без відповіді 5 с відкриває новий сокет, а не чекає 60 с watchdog
+    dead = opened;
+    await say('раз');
+    await expect.poll(() => opened, { timeout: 9000 }).toBe(2);
+    await say('два');
+    await expect(a.page.locator('.chat__t')).toHaveText(['два']);
+    // 4429 (тапи з завислої мережі прийшли разом): пауза й новий сокет, а не «Немає зв’язку» до перезавантаження
+    flood();
+    await expect(a.page.locator('.conn--off.is-on')).toBeVisible();
+    await expect(a.page.locator('.conn--off.is-on')).toHaveCount(0, { timeout: 9000 });
+    expect(opened).toBe(3);
+    await a.page.keyboard.press('Escape');
+
+    const b = await bot(w, 'Оля', id);
+    for (const text of ['а', 'б']) expect((await b.send({ t: 'chat.say', text })).ok).toBe(true);
+    await expect(btn(a)).toHaveAccessibleName(S.chatAria(2));
+    const { port } = w.srv;
+    await w.srv.close();
+    w.srv = await start({ port, dataDir: w.dataDir });
+    await expect(btn(a)).toHaveAccessibleName(S.chatAria(0), { timeout: 15_000 });
+  } finally {
+    await a.ctx.close();
+    await w.srv.close();   // не w.close(): він тримає перший сервер
+    rmSync(w.dataDir, { recursive: true, force: true });
   }
 });

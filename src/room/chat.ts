@@ -28,11 +28,11 @@ export const onFx = (f: (x: Fx) => void) => { fx.add(f); return () => { fx.delet
 const mine = (l: ChatLine) => l.by === get().me?.id;
 
 /** chat.history після кожного welcome: заміна списку. Перша історія сторінки вся прочитана; після перепідключення непрочитане те,
- *  що прийшло, поки зв’язку не було. Бульбашок з історії немає. */
+ *  що прийшло, поки зв’язку не було, але не більше, ніж чужих рядків у списку: рестарт сервера чат стирає. Бульбашок з історії немає. */
 export function history(lines: ChatLine[]) {
   const fresh = seen < 0 || state.open ? 0 : lines.filter((l) => l.n > seen && !mine(l)).length;
   seen = Math.max(seen, lines.at(-1)?.n ?? 0);   // усе до останнього або прочитане, або вже в лічильнику
-  set({ lines, unread: state.unread + fresh });
+  set({ lines, unread: Math.min(state.unread + fresh, lines.filter((l) => !mine(l)).length) });
 }
 export function line(l: ChatLine) {
   seen = Math.max(seen, l.n);

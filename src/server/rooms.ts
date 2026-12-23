@@ -397,7 +397,8 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     }
   }
 
-  const closeUser = (r: Room, u: UserId, code: number) => { for (const c of r.clients) if (c.user === u) c.ws.close(code); };
+  /** why 'left': вийшов сам, а не прибрали; головна тоді не каже «Тебе прибрали з кімнати» (net.ts onClose). */
+  const closeUser = (r: Room, u: UserId, code: number, why = '') => { for (const c of r.clients) if (c.user === u) c.ws.close(code, why); };
 
   /** room.leave і room.kick (v2 2.10): def.leave у сесії, рядок members геть. Власник переходить найдавнішому, хто на зв’язку
    *  (product-v3 розділ 1), а коли нікого немає, першому, хто зайде (connect: ownerId ??=). */
@@ -582,7 +583,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     send(c.ws, code ? { t: 'ack', id: m.id, ok: false, code } : { t: 'ack', id: m.id, ok: true, rev: r.rev });
     if (code) return;
     // Після ack: той, хто вийшов, і прибраний більше не в кімнаті, їхні сокети закриваються без перепідключення
-    if (m.t === 'room.leave') closeUser(r, c.user, CLOSE.KICKED);
+    if (m.t === 'room.leave') closeUser(r, c.user, CLOSE.KICKED, 'left');
     if (m.t === 'room.kick') closeUser(r, m.user, CLOSE.KICKED);
     broadcast(r);
   }
@@ -714,7 +715,7 @@ export function createHub(db: Db, defs: Defs, log: Log, build: string,
     const r = load(id);
     if (!r || !r.members.has(u)) return false;
     if (remove(r, u)) return false;
-    closeUser(r, u, CLOSE.KICKED);
+    closeUser(r, u, CLOSE.KICKED, 'left');
     broadcast(r);
     return true;
   }
