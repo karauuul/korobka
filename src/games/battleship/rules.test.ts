@@ -172,6 +172,26 @@ test('пішла вся команда посеред партії: кінець
   assert.equal(result(g.s)!.winners.length, 0);
 });
 
+test('«Ще раз» саджає того, хто прийшов посеред партії, у меншу команду; кому місця немає чи хто не на зв’язку, далі дивиться', () => {
+  const g = room(3);
+  toFire(g);
+  g.members.push('p8', 'p9');
+  g.offline.add('p9');
+  for (const p of ['p8', 'p9']) join(g.s, p, ctxOf(g));
+  ok(g, 'p0', { type: 'endGame' });
+  ok(g, 'p0', { type: 'rematch' });
+  assert.equal(g.s.phase, 'place');
+  assert.equal(g.s.teams.p8, 'b');
+  assert.equal(g.s.teams.p9, undefined);
+  const big = room(12);
+  toFire(big);
+  big.members.push('p12');
+  join(big.s, 'p12', ctxOf(big));
+  ok(big, 'p0', { type: 'endGame' });
+  ok(big, 'p0', { type: 'rematch' });
+  assert.equal(big.s.teams.p12, undefined);
+});
+
 test('той, хто керує: завершити партію, перемішати команди', () => {
   const g = room(6);
   ok(g, 'p0', { type: 'mix' });

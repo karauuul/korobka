@@ -22,6 +22,8 @@ const live = (ctx: Ctx) => {
 export const members = (s: Pick<State, 'teams'>, t: Team) => Object.keys(s.teams).filter((p) => s.teams[p] === t);
 /** Команда, де менше людей (нарівні перша). */
 const lighter = (s: State): Team => (members(s, 'a').length <= members(s, 'b').length ? 'a' : 'b');
+/** Сідає в меншу команду, поки за столом є місце. */
+const sit = (s: State, p: PlayerId) => { if (!s.teams[p] && Object.keys(s.teams).length < MAX) s.teams[p] = lighter(s); };
 
 const sunkOf = (ships: Ship[], shots: number[]) => {
   const hit = new Set(shots);
@@ -149,6 +151,8 @@ function act(s: State, by: PlayerId, a: Action, ctx: Ctx): void {
       host(); phase('over');
       s.first = other(s.first);
       const on = live(ctx);
+      // хто прийшов посеред партії й дивився, сідає тепер
+      for (const m of ctx.members) if (m.online) sit(s, m.id);
       if (Object.keys(s.teams).filter(on).length >= MIN && TEAMS.every((t) => members(s, t).some(on))) return begin(s, ctx);
       Object.assign(s, { phase: 'setup', last: null, over: null, log: [] });
       s.n++;
@@ -198,8 +202,7 @@ export const battleship: GameDef<State, Action, View> = {
   /** Новий учасник сідає в меншу команду в лобі й на підсумках, поки є місце. Посеред партії дивиться: інакше той, хто вийшов з
    *  однієї команди й зайшов знову, міг би сісти в другу, уже бачивши її флот. */
   join(s, p) {
-    if (s.teams[p] || Object.keys(s.teams).length >= MAX || s.phase === 'place' || s.phase === 'fire') return;
-    s.teams[p] = lighter(s);
+    if (s.phase !== 'place' && s.phase !== 'fire') sit(s, p);
   },
   /** Команда, що лишилась без людей посеред партії, закінчує партію без переможця. */
   leave(s, p) {

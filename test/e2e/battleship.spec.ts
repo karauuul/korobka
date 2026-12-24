@@ -100,6 +100,8 @@ test('Морський бій: команди, розстановка, пост�
     await btn(host, 'Ще раз').click();
     await synced(w, id, all);
     await expect.poll(() => s().first, 'реванш: першими інші').toBe('a');
+    expect(s().teams[late.id], 'хто дивився, сідає в меншу команду').toBe('a');
+    await expect(ships(late, 'a')).toHaveCount(10);
     noLeaks(all);
     await clean(all);
   } finally {
