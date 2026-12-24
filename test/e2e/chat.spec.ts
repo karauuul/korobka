@@ -294,8 +294,13 @@ test('сокет, що мовчить на дію, і закритий за 4429
     dead = opened;
     await say('раз');
     await expect.poll(() => opened, { timeout: 9000 }).toBe(2);
+    // «раз» сервер не отримав: лишилось у стрічці з повтором, а «два» вже пішло новим сокетом і стоїть над ним
     await say('два');
-    await expect(a.page.locator('.chat__t')).toHaveText(['два']);
+    await expect(a.page.locator('.chat__l:not(.is-wait) .chat__t')).toHaveText(['два', 'раз']);
+    await expect(a.page.locator('.chat__l.is-fail .chat__t')).toHaveText(['раз']);
+    await a.page.getByRole('button', { name: S.chatResend }).click();
+    await expect(a.page.locator('.chat__l.is-fail, .chat__l.is-wait')).toHaveCount(0);
+    await expect(a.page.locator('.chat__t')).toHaveText(['два', 'раз']);
     // 4429 (тапи з завислої мережі прийшли разом): пауза й новий сокет, а не «Немає зв’язку» до перезавантаження
     flood();
     await expect(a.page.locator('.conn--off.is-on')).toBeVisible();
@@ -336,5 +341,48 @@ test('телефон боком і клавіатура на низькому: �
       }, height - kb);
       await expect.poll(look, `${width}x${height}, клавіатура ${kb}`).toEqual({ field: true, top: true, log: true });
     }
+  } finally { await w.close(); }
+});
+
+test('повідомлення видно одразу, не чекаючи сервера, і рівно раз; хто гортає вгору, того нове не смикає', async ({ browser }) => {
+  const w = await world();
+  try {
+    const p = await person(browser, w, 'Іван'), id = await makeRoom(w, p, 'codenames');
+    let held: (() => void)[] | null = null;
+    await p.page.routeWebSocket(/\/ws\?room=/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => server.send(m));
+      server.onMessage((m) => { if (held) held.push(() => ws.send(m)); else ws.send(m); });
+    });
+    await enter(w, p, id);
+    await open(p);
+    const rows = p.page.locator('.chat__t'), field = p.page.locator('.chat__in');
+    held = [];
+    await field.fill('на  зв’язку');
+    await field.press('Enter');
+    await expect(rows).toHaveText(['на зв’язку']);   // відповідь сервера ще в дорозі
+    await expect(field).toHaveValue('');
+    await expect(p.page.locator('.chat__l.is-wait')).toHaveCount(1);
+    await p.page.evaluate(() => { document.querySelector<HTMLElement>('.chat__l')!.dataset.same = '1'; });
+    for (const f of held.splice(0)) f();
+    held = null;
+    await expect(p.page.locator('.chat__l.is-wait')).toHaveCount(0);
+    await expect(rows).toHaveCount(1);
+    await expect(p.page.locator('.chat__l[data-same]')).toHaveCount(1);   // той самий вузол: бульбашка не вскакує вдруге
+
+    const b = await bot(w, 'Оля', id), c = await bot(w, 'Марко', id), d = await bot(w, 'Денис', id);
+    for (let i = 0; i < 5; i++) for (const x of [b, c, d]) expect((await x.send({ t: 'chat.say', text: `рядок ${i}` })).ok).toBe(true);
+    await expect(rows).toHaveCount(16);
+    const log = p.page.locator('.chat__log'), gap = () => log.evaluate((l) => Math.round(l.scrollHeight - l.scrollTop - l.clientHeight));
+    await expect.poll(gap).toBeLessThanOrEqual(1);
+    await log.evaluate((l) => { l.scrollTop = 0; });
+    await expect(p.page.locator('.chat__down')).toBeVisible();
+    const e = await bot(w, 'Таня', id);
+    expect((await e.send({ t: 'chat.say', text: 'нове' })).ok).toBe(true);
+    await expect(p.page.getByRole('button', { name: S.chatDown(1) })).toBeVisible();
+    expect(await log.evaluate((l) => l.scrollTop)).toBe(0);
+    await p.page.locator('.chat__down').click();
+    await expect.poll(gap).toBeLessThanOrEqual(1);
+    await expect(p.page.locator('.chat__down')).toHaveCount(0);
   } finally { await w.close(); }
 });
