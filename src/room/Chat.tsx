@@ -190,7 +190,7 @@ const Log = memo(function Log({ me, watch }: { me: UserId; watch: string }) {
         }}>
         {all.map((l, i) => {
           const p = all[i - 1], q = all[i + 1];
-          return <Line key={l.k} l={l} cont={!!p && p.by === l.by && l.at - p.at < GROUP_MS} tail={!q || q.by !== l.by || q.at - l.at >= GROUP_MS} me={l.by === me} watch={ids.includes(l.by)} />;
+          return <Line key={l.k} l={l} cont={!!p && p.by === l.by && l.at - p.at < GROUP_MS} tail={!q || q.by !== l.by || q.at - l.at >= GROUP_MS} me={!!l.st || l.by === me} watch={ids.includes(l.by)} />;
         })}
       </ol>
       {!all.length && <div className="chat__none" aria-hidden="true"><Sticker i={1} /><Sticker i={0} /><Sticker i={7} /></div>}

@@ -298,9 +298,14 @@ test('сокет, що мовчить на дію, і закритий за 4429
     await say('два');
     await expect(a.page.locator('.chat__l:not(.is-wait) .chat__t')).toHaveText(['два', 'раз']);
     await expect(a.page.locator('.chat__l.is-fail .chat__t')).toHaveText(['раз']);
+    // той самий текст ще раз полем: підтверджується новий рядок, а не давніший «не пішло»
+    await say('раз');
+    await expect(a.page.locator('.chat__l.is-wait')).toHaveCount(0);
+    await expect(a.page.locator('.chat__l.is-fail .chat__t')).toHaveText(['раз']);
+    await expect(a.page.locator('.chat__t')).toHaveText(['два', 'раз', 'раз']);
     await a.page.getByRole('button', { name: S.chatResend }).click();
     await expect(a.page.locator('.chat__l.is-fail, .chat__l.is-wait')).toHaveCount(0);
-    await expect(a.page.locator('.chat__t')).toHaveText(['два', 'раз']);
+    await expect(a.page.locator('.chat__t')).toHaveText(['два', 'раз', 'раз']);
     // 4429 (тапи з завислої мережі прийшли разом): пауза й новий сокет, а не «Немає зв’язку» до перезавантаження
     flood();
     await expect(a.page.locator('.conn--off.is-on')).toBeVisible();
@@ -348,9 +353,10 @@ test('повідомлення видно одразу, не чекаючи се
   const w = await world();
   try {
     const p = await person(browser, w, 'Іван'), id = await makeRoom(w, p, 'codenames');
-    let held: (() => void)[] | null = null;
+    let held: (() => void)[] | null = null, push = (_: string) => {};
     await p.page.routeWebSocket(/\/ws\?room=/, (ws) => {
       const server = ws.connectToServer();
+      push = (m) => ws.send(m);
       ws.onMessage((m) => server.send(m));
       server.onMessage((m) => { if (held) held.push(() => ws.send(m)); else ws.send(m); });
     });
@@ -369,6 +375,13 @@ test('повідомлення видно одразу, не чекаючи се
     await expect(p.page.locator('.chat__l.is-wait')).toHaveCount(0);
     await expect(rows).toHaveCount(1);
     await expect(p.page.locator('.chat__l[data-same]')).toHaveCount(1);   // той самий вузол: бульбашка не вскакує вдруге
+
+    // злиття гостя з акаунтом шле історію з іншим автором тих самих рядків: стрічка бере його
+    const [own] = w.srv.hub.live.get(id)!.chat;
+    push(JSON.stringify({ t: 'chat.history', lines: [{ ...own, by: 'other' }] }));
+    await expect(p.page.locator('.chat__l.is-me')).toHaveCount(0);
+    push(JSON.stringify({ t: 'chat.history', lines: [own] }));
+    await expect(p.page.locator('.chat__l.is-me')).toHaveCount(1);
 
     const b = await bot(w, 'Оля', id), c = await bot(w, 'Марко', id), d = await bot(w, 'Денис', id);
     for (let i = 0; i < 5; i++) for (const x of [b, c, d]) expect((await x.send({ t: 'chat.say', text: `рядок ${i}` })).ok).toBe(true);

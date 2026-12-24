@@ -30,6 +30,11 @@ const fx = new Set<(x: Fx) => void>();
 export const onFx = (f: (x: Fx) => void) => { fx.add(f); return () => { fx.delete(f); }; };
 
 const row = (l: ChatLine): Row => ({ ...l, k: `n${l.n}` });
+/** Мій рядок без підтвердження, якому відповідає рядок сервера: спершу той, що в дорозі, а тоді «не пішло», яке таки дійшло. */
+const match = (rows: Row[], l: ChatLine) => {
+  const i = rows.findIndex((x) => x.st === 'wait' && x.text === l.text);
+  return i < 0 ? rows.findIndex((x) => x.text === l.text) : i;
+};
 const mine = (l: ChatLine) => l.by === get().me?.id;
 
 /** chat.history після кожного welcome: заміна списку. Перша історія сторінки вся прочитана; після перепідключення непрочитане те,
@@ -39,15 +44,17 @@ export function history(lines: ChatLine[]) {
   // рядок, чия відповідь загубилась в обриві, міг дійти: тоді він уже в історії, і копія «не надіслано» зайва
   const old = new Map(state.lines.map((l) => [l.n, l])), left = [...state.mine];
   const rows = lines.map((l) => {
-    const i = !old.has(l.n) && mine(l) ? left.findIndex((x) => x.text === l.text) : -1;
-    return old.get(l.n) ?? (i < 0 ? row(l) : { ...row(l), k: left.splice(i, 1)[0].k });
+    const was = old.get(l.n);
+    if (was) return { ...was, ...l };   // вміст сервера головний: після входу в акаунт автор рядка вже інший (rooms.ts)
+    const i = mine(l) ? match(left, l) : -1;
+    return i < 0 ? row(l) : { ...row(l), k: left.splice(i, 1)[0].k };
   });
   seen = Math.max(seen, lines.at(-1)?.n ?? 0);   // усе до останнього або прочитане, або вже в лічильнику
   set({ lines: rows, mine: left, unread: Math.min(state.unread + fresh, lines.filter((l) => !mine(l)).length) });
 }
 export function line(l: ChatLine) {
   seen = Math.max(seen, l.n);
-  const i = mine(l) ? state.mine.findIndex((x) => x.text === l.text) : -1;
+  const i = mine(l) ? match(state.mine, l) : -1;
   const next: Row = i < 0 ? { ...row(l), live: true } : { ...row(l), k: state.mine[i].k, live: true };
   set({ lines: [...state.lines.slice(-(CHAT_KEEP - 1)), next], mine: i < 0 ? state.mine : state.mine.filter((_, j) => j !== i), unread: state.open || mine(l) ? state.unread : state.unread + 1 });
   if (!mine(l)) play('tuk');   // чуже повідомлення (audio.ts: tuk, тихо); своє не звучить, його й так видно під пальцем
@@ -113,8 +120,9 @@ export function sendReact(e: number, to?: UserId | null, from?: DOMRect): boolea
 }
 let tmp = 0;
 const post = (r: Row) => void send({ t: 'chat.say', text: r.text }).then((a) => {
-  // рядок сервера йде тим самим сокетом перед ack, тож за успіху тут уже нічого немає
-  if (!a.ok) set({ mine: state.mine.map((x) => (x.k === r.k ? { ...x, st: 'fail' } : x)) });
+  // рядок сервера йде тим самим сокетом перед ack, тож за успіху тут зазвичай уже нічого немає
+  if (!state.mine.some((x) => x.k === r.k)) return;
+  set({ mine: a.ok ? state.mine.filter((x) => x.k !== r.k) : state.mine.map((x) => (x.k === r.k ? { ...x, st: 'fail' } : x)) });
 });
 /** Повідомлення видно одразу, не чекаючи сервера; відмова лишає його в стрічці з повтором. false: зачасто, нічого не пішло. */
 export function say(raw: string): boolean {
