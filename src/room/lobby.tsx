@@ -11,7 +11,7 @@ import { SHAPES } from '../shared/avatar.ts';
 import onest from '../shared/onest600.json' with { type: 'json' };
 import { useHeld } from '../shared/hold.ts';
 import { openRules, plainClick } from '../shared/rules.ts';
-import type { RoomView, UserId } from '../shared/protocol.ts';
+import type { MemberView, RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
 import { Evening } from './Evening.tsx';
 import { GamePick } from './pick.tsx';
@@ -164,6 +164,35 @@ const adv: Record<string, number> = onest.adv, WIDEST = Math.max(...Object.value
 /** Ширина ніка в em (Onest 600), не менша за справжню: літеру поза таблицею рахуємо найширшою. */
 export const nickEm = (name: string) => [...name].reduce((w, ch) => w + (ch === ' ' ? 300 : adv[ch] ?? WIDEST), 0) / onest.upm;
 
+/** Меню гравця з його місця: коли є кому й навіщо його відкрити (ro, підгляд посеред партії: лише там, де воно щось дає). */
+type WhoProps = { room: RoomView; me: UserId; host: UserId; ro?: boolean; onPick?: (id: UserId, at: Anchor) => void };
+const menuOf = ({ room, me, ro, onPick }: WhoProps, id: UserId, name: string) => (onPick && (!ro || menuable(room, me, id))
+  ? { type: 'button' as const, 'aria-haspopup': 'dialog' as const, 'aria-label': S.cnPlayerMenu(name), onClick: (e: { currentTarget: Element }) => onPick(id, anchorOf(e.currentTarget)) }
+  : null);
+
+/** Місце людини: плита її кольору зі знаком, ніком і перемогами. n: порядковий номер. */
+export function Seat({ m, n, ...w }: WhoProps & { m: MemberView; n?: number }) {
+  const p = { className: cls('seat pp', !m.online && 'is-away'), 'data-c': m.avatar.c, 'data-pat': m.avatar.p === 'solid' ? undefined : m.avatar.p }, menu = menuOf(w, m.id, m.name);
+  const body = <>
+    <span className="seat__n">{n !== undefined && <b className="seat__i num">{n}</b>}<span className="seat__t"><Nick name={m.name} /></span>{m.id === w.me && <span className="sr-only">{S.you}</span>}</span>
+    <span className="av-wrap seat__s" {...vtAv(m.id)}><i className="sign" data-shape={m.avatar.s} />
+      {m.id === w.host && <span className="host" role="img" aria-label={S.hostTitle(m.name)}><i className="i i-crown" /></span>}</span>
+    {m.online ? <span className="seat__w num" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span> : <span className="seat__w">{S.away}</span>}
+  </>;
+  return <li data-me={m.id === w.me || undefined}>{menu ? <button {...p} {...menu}>{body}</button> : <div {...p}>{body}</div>}</li>;
+}
+/** Вільне місце з тінню знака. */
+export const Free = ({ k }: { k: number }) => <div className="seat seat--free"><i className="sign" data-shape={SHAPES[k % SHAPES.length]} /><span className="sr-only">{S.dcFree}</span></div>;
+/** Глядачі рядком під місцями. */
+export const Watchers = ({ list, ...w }: WhoProps & { list: readonly MemberView[] }) => (list.length > 0 && (
+  <ul className="seats__w" aria-label={S.cnWatchers}>
+    {list.map((m) => {
+      const menu = menuOf(w, m.id, m.name), body = <><Av a={m.avatar} me={m.id === w.me} vt={m.id} /><span><Nick name={m.name} /></span></>;
+      return <li key={m.id}>{menu ? <button className="who" {...menu}>{body}</button> : <span className="who">{body}</span>}</li>;
+    })}
+  </ul>
+));
+
 /**
  * Місця лобі: кожен за столом це плита свого кольору на весь зріст (телефон: дві колонки до доку), під ними глядачі.
  * min: скільки місць стоїть, навіть вільними. onPick: меню гравця (ro, підгляд посеред партії: лише там, де воно щось дає).
@@ -176,38 +205,19 @@ export function Seats({ room, seats, me, host, min, ro, order, deck, arrived, on
   const ref = useRef<HTMLElement>(null);
   useSeatsFx(ref, arrived);
   const sat = seats.flatMap((id) => room.members.find((m) => m.id === id) ?? []);
-  const watch = room.members.filter((m) => m.online && !seats.includes(m.id));
+  const watch = room.members.filter((m) => m.online && !seats.includes(m.id)), who = { room, me, host, ro, onPick };
   const n = Math.max(min, sat.length + (onSit ? 1 : 0));
   const longest = Math.max(4, ...sat.map((m) => nickEm(m.name)));   // один кегль на всіх, з найдовшого ніка
-  const can = (id: UserId) => !!onPick && (!ro || menuable(room, me, id));
-  const pick = (id: UserId, name: string) => ({ type: 'button' as const, 'aria-haspopup': 'dialog' as const, 'aria-label': S.cnPlayerMenu(name),
-    onClick: (e: { currentTarget: Element }) => onPick!(id, anchorOf(e.currentTarget)) });
   return (
     <section className="seats" ref={ref} aria-label={S.seated} style={{ '--n': n, '--rows': Math.ceil(n / 2), '--l': longest, '--ix': order ? 0.9 : 0, '--fan': `${deck && deck.length < 5 ? 19 : 11}deg` } as CSSProperties}>
       {deck && <div className="seats__deck" aria-hidden="true">{deck.map((x, i) => <span key={i} style={{ '--i': i - (deck.length - 1) / 2 } as CSSProperties}>{x}</span>)}</div>}
       <ol className="seats__l">
-        {sat.map((m, i) => {
-          const p = { className: cls('seat pp', !m.online && 'is-away'), 'data-c': m.avatar.c, 'data-pat': m.avatar.p === 'solid' ? undefined : m.avatar.p };
-          const body = <>
-            <span className="seat__n">{order && <b className="seat__i num">{i + 1}</b>}<span className="seat__t"><Nick name={m.name} /></span>{m.id === me && <span className="sr-only">{S.you}</span>}</span>
-            <span className="av-wrap seat__s" {...vtAv(m.id)}><i className="sign" data-shape={m.avatar.s} />
-              {m.id === host && <span className="host" role="img" aria-label={S.hostTitle(m.name)}><i className="i i-crown" /></span>}</span>
-            {m.online ? <span className="seat__w num" role="img" aria-label={S.winsN(m.wins)}><i className="i i-cup" />{m.wins}</span> : <span className="seat__w">{S.away}</span>}
-          </>;
-          return <li key={m.id} data-me={m.id === me || undefined}>{can(m.id) ? <button {...p} {...pick(m.id, m.name)}>{body}</button> : <div {...p}>{body}</div>}</li>;
-        })}
+        {sat.map((m, i) => <Seat key={m.id} m={m} n={order ? i + 1 : undefined} {...who} />)}
         {Array.from({ length: n - sat.length }, (_, i) => <li key={`free${i}`}>{onSit && i === 0
           ? <button className="seat seat--free" type="button" onClick={onSit}><i className="i i-plus" />{S.dcSeat}</button>
-          : <div className="seat seat--free"><i className="sign" data-shape={SHAPES[(sat.length + i) % SHAPES.length]} /><span className="sr-only">{S.dcFree}</span></div>}</li>)}
+          : <Free k={sat.length + i} />}</li>)}
       </ol>
-      {watch.length > 0 && (
-        <ul className="seats__w" aria-label={S.cnWatchers}>
-          {watch.map((m) => {
-            const body = <><Av a={m.avatar} me={m.id === me} vt={m.id} /><span><Nick name={m.name} /></span></>;
-            return <li key={m.id}>{can(m.id) ? <button className="who" {...pick(m.id, m.name)}>{body}</button> : <span className="who">{body}</span>}</li>;
-          })}
-        </ul>
-      )}
+      <Watchers list={watch} {...who} />
     </section>
   );
 }

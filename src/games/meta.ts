@@ -50,6 +50,10 @@ export const GAMES = {
     title: 'Свідки', min: 3, max: 6, minutes: 15, status: 'ready', format: 'table', result: 'winners', device: 'any', spectators: true,
     paint: { face: '#8f5f0c', edge: '#4d3204', accent: '#8fd0ff' },
   },
+  battleship: {
+    title: 'Морський бій', min: 2, max: 12, minutes: 15, status: 'ready', format: 'table', result: 'team', device: 'any', spectators: true,
+    paint: { face: '#17486e', edge: '#0b2338', accent: '#ffc24a' },
+  },
 } as const satisfies Record<string, GameMeta>;
 
 export type GameId = keyof typeof GAMES;

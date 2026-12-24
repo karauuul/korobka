@@ -7,6 +7,7 @@ import { actor as cn } from '../../src/games/codenames/signal.ts';
 import { actor as dc } from '../../src/games/detective/signal.ts';
 import { actor as mk } from '../../src/games/masks/signal.ts';
 import { actor as dl } from '../../src/games/doodle/signal.ts';
+import { actor as bs } from '../../src/games/battleship/signal.ts';
 import { actor as wt } from '../../src/games/witness/signal.ts';
 import { actor as wh } from '../../src/games/whoami/signal.ts';
 import { bot, clean, enter, makeRoom, person, remote, synced, world } from './journeys-kit.ts';
@@ -15,7 +16,7 @@ import { closeContexts } from './support.ts';
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
 
-const ACTOR = { codenames: cn, detective: dc, masks: mk, whoami: wh, doodle: dl, witness: wt } as Record<GameId, (v: never) => string | null>;
+const ACTOR = { codenames: cn, detective: dc, masks: mk, whoami: wh, doodle: dl, witness: wt, battleship: bs } as Record<GameId, (v: never) => string | null>;
 /** Скільки видимих фішок-якорів у кожного з ids: в аркуші підсумків чи поза ним. */
 const anchors = (page: Page, ids: string[], res: boolean) => page.evaluate(([ids, res]) => ids.map((id) => [...document.querySelectorAll(`[data-who~="${id}"]`)]
   .filter((e) => !!e.closest('.res') === res && e.getBoundingClientRect().width > 0).length), [ids, res] as const);
@@ -34,7 +35,7 @@ const covers = (page: Page, sel: string) => page.evaluate((sel) => {
   return [...document.querySelectorAll(sel)].some((e) => under.some((u) => hit(e.getBoundingClientRect(), u)));
 }, sel);
 
-for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
+for (const game of ['codenames', 'whoami', 'masks', 'detective', 'battleship'] as const) {
   test(`${game}: один якір на людину, наліпка летить у того, на кого чекають`, async ({ browser }) => {
     test.setTimeout(90_000);
     const w = await world();
@@ -53,6 +54,7 @@ for (const game of ['codenames', 'whoami', 'masks', 'detective'] as const) {
       for (const p of people) await expect.poll(() => anchors(p.page, ids, false), `лобі ${p.name}`).toEqual(one);
       await host.remote!.must({ type: 'start' });
       if (game === 'masks') for (const r of everyone) await r.must({ type: 'ready' });
+      if (game === 'battleship') await host.remote!.must({ type: 'ready', on: true });   // помаранчеві готові: чекають на синіх
       await synced(w, id, people);
       for (const p of people) await expect.poll(() => anchors(p.page, ids, false), `гра ${p.name}`).toEqual(one);
       for (const p of people) {

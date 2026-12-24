@@ -8,7 +8,7 @@ import { closeContexts } from './support.ts';
 if (process.env.NODE_TEST_CONTEXT) process.exit(0);
 test.afterEach(closeContexts);
 
-for (const game of ['codenames', 'whoami', 'masks', 'detective', 'doodle', 'witness'] as const) {
+for (const game of ['codenames', 'whoami', 'masks', 'detective', 'doodle', 'witness', 'battleship'] as const) {
   test(`${game}: новачок падає на місце раз, місця лобі`, async ({ browser }) => {
     test.setTimeout(60_000);
     const w = await world();
