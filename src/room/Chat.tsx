@@ -1,7 +1,7 @@
-// Чат і реакції столу (decisions-log 2026-12-05): кнопка в шапці з лічильником непрочитаного, панель праворуч (від 1024, гра
-// посувається й дошку не закрито) чи шторка знизу (телефон, планшет), шар над столом: реакція злітає над фішкою того, хто її
+// Чат і реакції столу (decisions-log 2026-12-05): кнопка в шапці з лічильником непрочитаного, віконце над грою (від 1024, його
+// можна перетягнути, гра під ним не рухається) чи шторка знизу (телефон, планшет), шар над столом: реакція злітає над фішкою того, хто її
 // кинув, повідомлення коротко спливає бульбашкою біля неї. Текст лише вузлами React, жодного innerHTML.
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type PointerEvent as Press, type RefObject } from 'react';
 import type { GameId } from '../games/meta.ts';
 import { CHAT_RAW, REACTIONS, clipChat, type Status } from '../shared/chat.ts';
 import { keyAction } from '../shared/keys.ts';
@@ -44,6 +44,7 @@ function useViewport(ref: RefObject<HTMLElement | null>, on: boolean) {
       el.style.setProperty('--chat-kb', `${kb}px`);
       el.style.setProperty('--chat-vh', `${vh}px`);
       el.classList.toggle('is-low', vh < 280);
+      el.classList.toggle('is-kb', kb > 80);
     };
     vv.addEventListener('resize', f);
     vv.addEventListener('scroll', f);
@@ -53,9 +54,43 @@ function useViewport(ref: RefObject<HTMLElement | null>, on: boolean) {
       vv.removeEventListener('scroll', f);
       el.style.removeProperty('--chat-kb');
       el.style.removeProperty('--chat-vh');
-      el.classList.remove('is-low');
+      el.classList.remove('is-low', 'is-kb');
     };
   }, [on]);
+}
+
+/** Віконце тягнеться за шапку й лишається цілим у вікні; місце тримається, поки жива сторінка. Рух лише властивістю translate. */
+function useDrag(ref: RefObject<HTMLElement | null>, on: boolean) {
+  const at = useRef({ x: 0, y: 0 });
+  const put = (x: number, y: number) => {
+    const el = ref.current;
+    if (!el) return;
+    // offset*: місце без зсуву й без масштабу анімації відкриття
+    const l = el.offsetLeft, t = el.offsetTop, m = 8;
+    at.current = { x: Math.max(m - l, Math.min(innerWidth - m - el.offsetWidth - l, x)), y: Math.max(m - t, Math.min(innerHeight - m - el.offsetHeight - t, y)) };
+    el.style.setProperty('--dx', `${at.current.x}px`);
+    el.style.setProperty('--dy', `${at.current.y}px`);
+  };
+  useLayoutEffect(() => {
+    if (!on) return;
+    const fit = () => { if (at.current.x || at.current.y) put(at.current.x, at.current.y); };
+    fit();
+    addEventListener('resize', fit);
+    return () => removeEventListener('resize', fit);
+  }, [on]);
+  return (e: Press<HTMLElement>) => {
+    if (e.button || (e.target as Element).closest('button')) return;
+    const h = e.currentTarget, { x, y } = at.current, dx = x - e.clientX, dy = y - e.clientY;
+    const move = (m: PointerEvent) => put(m.clientX + dx, m.clientY + dy);
+    const end = () => {
+      h.removeEventListener('pointermove', move);
+      ref.current?.classList.remove('is-drag');
+    };
+    h.setPointerCapture(e.pointerId);
+    ref.current?.classList.add('is-drag');
+    h.addEventListener('pointermove', move);
+    h.addEventListener('lostpointercapture', end, { once: true });
+  };
 }
 
 type Session = { game: GameId; view: unknown } | null;
@@ -67,16 +102,9 @@ const keep = (e: MouseEvent) => e.preventDefault();
 export function ChatPanel({ room, me, session, actor }: { room: RoomView; me: UserId; session: Session; actor: UserId | null }) {
   const open = useChatOpen(), side = useMedia(SIDE);
   const ref = useRef<HTMLElement>(null);
-  useViewport(ref, open && !side);
+  useViewport(ref, open);
 
-  // від 1024 гра посувається вліво на ширину панелі: дошка не під панеллю
-  // Ширина гри змінилась без зміни вікна: те, що гра міряє на resize (пігулка ходу, кегль плиток), міряє наново
-  useLayoutEffect(() => {
-    const root = document.documentElement, was = root.classList.contains('chat-side');
-    root.classList.toggle('chat-side', open && side);
-    if (was !== (open && side)) dispatchEvent(new Event('resize'));
-    return () => root.classList.remove('chat-side');
-  }, [open, side]);
+  const drag = useDrag(ref, open && side);
 
   // закрили: фокус на кнопку
   useEffect(() => {
@@ -126,10 +154,10 @@ export function ChatPanel({ room, me, session, actor }: { room: RoomView; me: Us
   const watch = session ? room.members.filter((m) => watchingOf(session.game, session.view, m.id)).map((m) => m.id).join(' ') : '';
 
   return (
-    <section id="chat" ref={ref} className={cls('chat', open && 'is-open', side ? 'chat--side' : 'chat--sheet')} role="dialog" aria-label={S.chat}
+    <section id="chat" ref={ref} className={cls('chat', open && 'is-open', side ? 'chat--win' : 'chat--sheet')} role="dialog" aria-label={S.chat}
       inert={!open} aria-hidden={!open || undefined}
       onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setOpen(false); } }}>
-      <header className="chat__head">
+      <header className="chat__head" onPointerDown={side ? drag : undefined}>
         <b className="chat__h">{S.chat}</b>
         <Typing room={room} />
         <button className="btn btn--quiet btn--icon btn--sm chat__x" type="button" aria-label={S.close} onClick={() => setOpen(false)}><i className="i i-close" /></button>

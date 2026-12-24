@@ -63,7 +63,6 @@
 /* вузьке лобі (планшет сторч, 1024 з чатом): факти йдуть над колодою, поступаються їй лише налаштування під ними */
 @media (min-width:768px){@container (max-width:760px){.lob__row{max-width:none;flex-direction:column;align-items:flex-start}.lob__row>.lset{max-width:calc(100cqw - var(--dw)*3.9)}}}
 /* шапка кімнати поруч з чатом на 1024: «← Головна» знаком, інакше вона налазить на лого */
-@media (min-width:768px) and (max-width:1339px){html.chat-side .app:has(>.play>.lob) .capsule>a.btn{width:var(--h);padding:0;gap:0;font-size:0}}
 .lob__err{font:500 var(--fs-small)/1.3 var(--font-body);color:var(--danger)}
 .lob .hold{min-width:0}
 /* док телефона: «Почати» не стискається нижче свого тексту, «Запускає …» бере місце, а не ділить навпіл */

@@ -14,35 +14,23 @@
 @keyframes nod{30%{transform:rotate(-12deg)}60%{transform:rotate(7deg)}}
 
 /* ---------- панель ---------- */
-/* Від 1024 колонка праворуч. Гра посувається на її ширину лише там, де колонка дошки не стає вужчою за найвужчу природну тієї ж
-   розкладки (стос 1024–1279: 688 px, тож панель до 100vw − 768). Партія від 1280 (рейка · поле · рейка, брейкпойнти від вікна):
-   посунути не можна, панель стає на місце правої рейки від краю поля до краю вікна, під шапкою; рейка під нею закрита
-   (decisions-log 2026-12-05). */
-:root{--chat-w:min(340px,calc(100vw - 768px))}
+/* Від 1024 віконце над грою: гра під ним не рухається й не міняє ширини (decisions-log 2026-12-25). Стає під кнопкою чату, тягнеться
+   за шапку (--dx, --dy). У партії Кодових імен від 1280 вужче, рівно на праву рейку, тож поля не закриває. */
+:root{--win-w:340px;--win-r:max(var(--page-pad),calc((100vw - var(--page-max))/2));--win-t:calc(18px + var(--bar-h) + 12px)}
 @media (min-width:1280px){
-  :root:has(.app .cn){--chat-w:calc((100vw - min(100vw,var(--page-max) + 2 * var(--page-pad))) / 2 + var(--page-pad) + var(--cn-rail) + 16px)}
+  :root:has(.app .cn){--win-r:max(16px,calc((100vw - var(--page-max))/2 - 24px));--win-w:min(360px,calc(var(--page-pad) + var(--cn-rail) + max(0px,calc((100vw - var(--page-max))/2 - var(--page-pad))) - var(--win-r) + 12px))}
 }
 .chat{position:fixed;z-index:40;display:flex;flex-direction:column;min-height:0;color:var(--t1);container-type:inline-size;
   transition:transform var(--d-base) var(--ease-out),opacity var(--d-base) var(--ease-out),visibility 0s}
 .chat:not(.is-open){opacity:0;visibility:hidden;pointer-events:none;   /* закриття дзеркальне: швидше й з прискоренням за край */
   transition:transform 170ms var(--ease-in),opacity 150ms var(--ease-in),visibility 0s linear 170ms}
-.chat--side{top:0;right:0;bottom:0;width:var(--chat-w);background:var(--s1);border-left:1px solid var(--line-2);padding:24px 16px 20px}
-.chat--side:not(.is-open){transform:translateX(24px)}
-html.chat-side .app{margin-left:auto;margin-right:var(--chat-w)}
-html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
-@media (min-width:1280px){
-  html.chat-side .app:has(.cn){margin-right:auto}
-  html.chat-side:has(.app .cn) .dock,html.chat-side:has(.app .cn) .res{right:0}
-  :root:has(.app .cn) .chat--side{top:calc(18px + var(--bar-h) + 16px);border-top:1px solid var(--line-2);border-top-left-radius:var(--r-4);padding-top:16px}
-}
-/* лобі тримає розкладку від 1024 (смуга «Почати» на всю ширину): посувається лише від 1340, коли лишається понад 1000;
-   до того панель карткою праворуч між шапкою й смугою лобі, поверх правої команди */
-@media (min-width:1024px) and (max-width:1339px){
-  html.chat-side .app:has(.launch){margin-right:auto}
-  :root:has(.app .launch){--chat-w:320px}
-  :root:has(.app .launch) .chat--side{top:calc(18px + var(--bar-h) + 16px);right:16px;bottom:136px;border:1px solid var(--line-2);border-radius:var(--r-4);
-    background:var(--s2);box-shadow:var(--sh-pop);padding-top:16px}
-}
+.chat--win{--vh:var(--chat-vh,100dvh);top:var(--win-t);right:var(--win-r);width:var(--win-w);height:min(520px,var(--vh) - var(--win-t) - 148px);contain:layout style;
+  translate:var(--dx,0px) var(--dy,0px);transform-origin:calc(100% - 100px) 0;padding:12px 14px 14px;background:var(--s1);border:1px solid var(--line-2);border-radius:var(--r-4);box-shadow:var(--sh-pop)}
+.chat--win:not(.is-open){transform:translateY(-10px) scale(.96)}
+.chat--win.is-kb{height:min(520px,var(--vh) - var(--win-t) - 8px)}   /* планшет боком з клавіатурою */
+:root:has(.app.is-over:not([data-game="codenames"])) .chat--win:not(.is-kb){height:max(280px,min(520px,100dvh - var(--win-t) - clamp(312px,48dvh,520px) - 28px))}   /* над смугою підсумків */
+.chat--win .chat__head{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.chat--win.is-drag .chat__head{cursor:grabbing}
 /* телефон і планшет: шторка знизу над клавіатурою (--chat-kb, --chat-vh з visualViewport) */
 .chat--sheet{--vh:var(--chat-vh,100dvh);--g:8px;left:0;right:0;bottom:0;height:min(480px,max(var(--vh) - 96px,min(280px,var(--vh) - var(--g))));   /* де видно мало, до самого верху: поле має влізти */
   border-radius:var(--r-4) var(--r-4) 0 0;
@@ -57,7 +45,6 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 .chat__h{font:700 17px/1 var(--font-display);letter-spacing:-.02em;color:var(--t1)}
 .chat__x{flex:none;margin-left:auto}
 .chat .btn--quiet{background:var(--line)}   /* і на картоні лобі плашку видно */
-.chat--side .chat__x{display:none}   /* у колонці закриває та сама кнопка в шапці */
 .chat__typ{display:flex;align-items:center;gap:4px;animation:typ-in .2s var(--ease-out)}
 .chat__typ[hidden]{display:none}
 .chat__typ .av{--size:22px}
@@ -174,23 +161,6 @@ html.chat-side .dock,html.chat-side .res{right:var(--chat-w)}
 @media (max-width:359px){.app--game .mbar:has(.chat-btn) .snd{display:none}}
 /* кімната на 320–359: знак, «Запросити» з кодом, чат, звук і я не влазять; знак іде, як поруч з короною (код потрібен друзям) */
 @media (max-width:359px){.mbar:has(.chat-btn) .logo--mark{display:none}}
-/* партія з колонкою на 1024–1279: гра вужча (768–939), ніж її брейкпойнт від вікна, тож шапка компактна, як на 768–1023
-   (base.css), інакше довга фішка профілю зсуває чат під пігулку ходу */
-@media (min-width:1024px) and (max-width:1279px){
-  html.chat-side .app:has(.cn) .capsule__back{width:var(--h);padding:0;gap:0;font-size:0}
-  html.chat-side .app:has(.cn) .me-chip{padding:0 6px}
-  html.chat-side .app:has(.cn) .me-chip__t{display:none}
-}
-/* лобі з колонкою на 1340–1619: гра 1000–1279, тож рейки й смуга «Почати» як на 768–1279 (codenames.css), а не за вікном */
-@media (min-width:1340px) and (max-width:1619px){
-  html.chat-side .launch{--rail:192px;column-gap:20px}
-  html.chat-side .lob-dock .btn--quiet{padding-inline:10px}
-  html.chat-side .launch .role{font-size:15px;margin-right:8px}
-  html.chat-side .launch .role .av{--size:32px}
-  html.chat-side .launch .ldock__t{flex-direction:column;align-items:flex-start;gap:5px}
-  html.chat-side .launch .ldock__t b+span::before{display:none}
-}
-
 /* ---------- статус біля фішки (decisions-log 2026-12-06) ----------
    наліпка над правим верхнім кутом фішки (позицію ставить StatusFx щокадру): вискакує з відскоком; книжка гойдається, три крапки «пишуть» */
 .tfx--st{z-index:39}   /* під панеллю чату (40): статус фішки, яку вона закрила, не висить над повідомленнями */
