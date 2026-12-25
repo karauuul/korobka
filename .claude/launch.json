@@ -4,7 +4,7 @@
     {
       "name": "korobka",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "cd /d C:\\Users\\ivank\\Projects\\korobka && set PORT=3200&& node src/server/main.ts"],
+      "runtimeArgs": ["/c", "set PORT=3200&& node src/server/main.ts"],
       "port": 3200
     }
   ]

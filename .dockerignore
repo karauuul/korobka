@@ -3,6 +3,7 @@
 node_modules
 dist
 data
+korobka-*.db
 agent
 test-results
 playwright-report
