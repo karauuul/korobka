@@ -31,8 +31,8 @@ export function layout(W: number, H: number, o: Ask): View {
   const flap = o.tabs ? (phone ? rows * Math.max(52, 44 / u + 6) + 20 : lite ? rows * (short ? 72 : 52) + 18 : short ? 87 : 92) : phone ? (o.people > 6 ? 70 : 46) : short ? 50 : 66;
   const row = o.room ? (phone ? 183 : short ? 124 : 162) : phone ? 158 : short ? 124 : 148;
   const fh = flap + row, sky = H / u - fh, peeks = !phone && !short && !o.room;
-  // біля країв екрана лишається місце на бічні клапани, коли коробка не стає від того затісною
-  const edge = Math.max(clamp((W / u - 1120) / 2, 12, 60), (o.safe ?? 0) / u);
+  // біля країв екрана завжди лишається місце на бічні клапани: без них коробка не схожа на відкриту
+  const edge = Math.max(clamp((W / u - 1120) / 2, 48, 60), (o.safe ?? 0) / u);
   return {
     phone, short, W, H, u, fh, flap, cols, lite, peeks,
     half: (phone ? W / u - 18 : Math.min(1220, W / u - 2 * edge)) / 2,

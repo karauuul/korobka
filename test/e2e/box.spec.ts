@@ -26,32 +26,33 @@ test('високий телефон: герой кожної гри не шир�
 });
 
 test('бічні клапани цілі, гравці й хвилини у своїй колонці', async ({ page }) => {
-  for (const [width, height] of [[667, 375], [844, 390], [700, 760], [1024, 768], [1440, 900]]) {
+  for (const [width, height] of [[568, 320], [667, 375], [740, 360], [844, 390], [700, 760], [1024, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await expect(page.locator('.hero.is-on')).toBeVisible();
     const [l, r] = await span(page, '#back path');
     expect(l, `${width}: лівий клапан`).toBeGreaterThanOrEqual(0);
     expect(r, `${width}: правий клапан`).toBeLessThanOrEqual(width);
+    if (width > height) {   // клапани є на кожному широкому екрані, а напис кнопки в неї вміщається
+      const [fl, fr] = await span(page, '#front path:nth-of-type(2)');
+      expect(Math.min(fl - l, r - fr), `${width}: клапан намальовано`).toBeGreaterThan(12);
+      expect(await page.locator('[data-act="call"]').evaluate((e) => e.firstElementChild!.getBoundingClientRect().width < e.clientWidth), `${width}: кнопка`).toBe(true);
+    }
     expect(await page.locator('.tab').evaluateAll((t) => t.filter((e) => e.lastElementChild!.getBoundingClientRect().width > e.clientWidth).length), `${width}: підписи ігор`).toBe(0);
   }
 });
 
-test('без бічних клапанів ніщо не стирчить за кути коробки', async ({ page }) => {
-  for (const [width, height] of [[667, 375], [740, 360], [390, 844]]) {
-    await page.setViewportSize({ width, height });
-    await page.goto('/');
-    await expect(page.locator('.hero.is-on')).toBeVisible();
-    // задні деталі не ширші за коробку, задній край не ширший за задню стінку
-    const out = await page.locator('#back svg').evaluate((svg) => {
-      const parts = [...svg.querySelectorAll('path')], wall = parts[1], box = wall.getBBox();
-      const rim = parts[0].getBBox(), inner = parts[2].getBBox();
-      const wide = parts.map((p) => p.getBBox()).filter((b) => b.x < box.x - 0.5 || b.x + b.width > box.x + box.width + 0.5).length;
-      return { wide, rim: Math.max(inner.x - rim.x, rim.x + rim.width - inner.x - inner.width) };
-    });
-    expect(out.wide, `${width}`).toBe(0);
-    expect(out.rim, `${width}: задній край`).toBeLessThan(0.5);
-  }
+test('телефон сторчма: без бічних клапанів ніщо не стирчить за кути коробки', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('.hero.is-on')).toBeVisible();
+  // задні деталі не ширші за коробку, задній край не ширший за задню стінку
+  const [wide, rim] = await page.locator('#back svg').evaluate((svg) => {
+    const b = [...svg.querySelectorAll('path')].map((p) => p.getBBox()), [edge, box, wall] = b;
+    return [b.filter((q) => q.x < box.x - 0.5 || q.x + q.width > box.x + box.width + 0.5).length, Math.max(wall.x - edge.x, edge.x + edge.width - wall.x - wall.width)];
+  });
+  expect(wide).toBe(0);
+  expect(rim).toBeLessThan(0.5);
 });
 
 test('лобі Кодових імен на стоячому планшеті: лице коробки в один рядок кнопок', async ({ browser }) => {
