@@ -11,10 +11,11 @@ export function boxUp(box: HTMLElement, back: HTMLElement, o: { phone: boolean; 
     if (!w || !h) return;
     // низ коробки видно, коли сторінка влазить; коли гортається, лице йде за край, щоб під ним не миготіли місця
     const out = o.fixed || document.documentElement.scrollHeight > innerHeight + 1 ? 200 : 0;
-    const sig = [w, h, out].join();
+    const at = on!.getBoundingClientRect(), side = Math.round(Math.min(at.left, document.documentElement.clientWidth - at.right));
+    const sig = [w, h, out, side].join();
     if (sig === drawn) return;   // перший виклик ResizeObserver приходить одразу після draw() нижче з тими самими розмірами
     drawn = sig;
-    const c = carton({ w, h: h + out, bw: phone ? w - 12 * u : w, fh: h + out, flap: o.flap, u, phone });
+    const c = carton({ w, h: h + out, bw: phone ? w - 12 * u : w, fh: h + out, flap: o.flap, u, phone, side });
     front.innerHTML = c.front;
     back.innerHTML = c.back;
     back.style.height = `${h}px`;

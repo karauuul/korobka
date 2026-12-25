@@ -1,12 +1,12 @@
 // Картонна коробка (макет agent/design/v7/box): зовні крафт, зсередини світлий папір, на кожному зрізі видно гофру. Два шари SVG:
-// back за героями (зріз задньої стінки й нутро), front перед ними (бічні клапани, тінь, лице, передній клапан, відгорнутий наперед).
+// back за героями (бічні клапани, зріз стінок і нутро), front перед ними (тінь, лице, передній клапан, відгорнутий наперед).
 // Заднього клапана не видно: він відгорнутий за коробку, лишається тільки зріз стінки.
 const C = { face: '#dca765', lit: '#ecc48b', low: '#c18a49', dark: '#a26e35', liner: '#fbecce', liner2: '#efd6a6', cut: '#e2c28b', wallB: '#bf9a68', wallS: '#9c7a50', left: '#edd6a6', right: '#e6cb98', core: '#a9743a', shade: '#0b0718' };
 type Pt = [number, number];
 
 /** w, h: полотно; bw: ширина коробки; fh: від низу полотна до краю; flap: висота переднього клапана (усе px); u: одиниця макета;
- *  phone: коробка на всю ширину, без бічних клапанів. */
-export function carton(o: { w: number; h: number; bw: number; fh: number; flap: number; u: number; phone: boolean }) {
+ *  side: скільки px вільно збоку від коробки, бічні клапани коротшають під це місце; phone: коробка на всю ширину, без бічних клапанів. */
+export function carton(o: { w: number; h: number; bw: number; fh: number; flap: number; u: number; phone: boolean; side?: number }) {
   const { w, h, bw, u, phone: ph } = o, y = h - o.fh, x = (w - bw) / 2, r = x + bw;
   const d = (ph ? 18 : 50) * u, k = (ph ? 16 : 64) * u, th = (ph ? 8 : 13) * u, bot = h - (ph ? 11 : 26) * u, n = (v: number) => v.toFixed(1);
   /** Багатокутник зі скругленими кутами: rad один на всі чи свій на кожен кут, u. */
@@ -32,18 +32,19 @@ export function carton(o: { w: number; h: number; bw: number; fh: number; flap: 
   };
 
   const e = (ph ? 3 : 5) * u;
-  const back = poly([[x + k - 9 * u, y - d + 1.5 * u], [x + k - e, y - d - e], [r - k + e, y - d - e], [r - k + 9 * u, y - d + 1.5 * u], [r - k, y - d + e], [x + k, y - d + e]], C.cut) +
+  let back = poly([[x + k - 9 * u, y - d + 1.5 * u], [x + k - e, y - d - e], [r - k + e, y - d - e], [r - k + 9 * u, y - d + 1.5 * u], [r - k, y - d + e], [x + k, y - d + e]], C.cut) +
     poly([[x, y], [x + k, y - d], [r - k, y - d], [r, y], [r, y + 20 * u], [x, y + 20 * u]], C.wallS) +
     poly([[x + k, y - d], [r - k, y - d], [r - k - 8 * u, y + 20 * u], [x + k + 8 * u, y + 20 * u]], C.wallB);
 
-  let s = '';
+  // бічні клапани: k2 частка повної довжини; зовсім короткий обрубок не малюємо, лишається зріз стінки
+  const k2 = Math.min(1, ((o.side ?? x) / u - 6) / 100);
   if (!ph) for (const m of [1, -1]) {
-    const q = ([[x, y + 2 * u], [x + k, y - d], [x + k - 122 * u, y - d + 15 * u], [x - 100 * u, y + 31 * u]] as Pt[]).map((p): Pt => [m > 0 ? p[0] : w - p[0], p[1]]);
+    const q = ([[x, y + 2 * u], [x + k, y - d], [x + k - 122 * k2 * u, y - d + 15 * k2 * u], [x - 100 * k2 * u, y + (2 + 29 * k2) * u]] as Pt[]).map((p): Pt => [m > 0 ? p[0] : w - p[0], p[1]]);
     const [a, b] = m > 0 ? [q[3], q[0]] : [q[0], q[3]];
-    s += slab(q, m > 0 ? C.left : C.right, [0, 0, 12, 10], a, b, true) + poly([q[0], q[1], [q[1][0] - m * 9 * u, q[1][1] + 1.5 * u], [q[0][0] - m * 9 * u, q[0][1] + 2.5 * u]], C.cut);
+    back += (k2 < 0.3 ? '' : slab(q, m > 0 ? C.left : C.right, [0, 0, 12, 10], a, b, true)) + poly([q[0], q[1], [q[1][0] - m * 9 * u, q[1][1] + 1.5 * u], [q[0][0] - m * 9 * u, q[0][1] + 2.5 * u]], C.cut);
   }
   const g = bot - 6 * u;
-  s += `<path d="M${n(x + 4 * u)} ${n(g)}H${n(r - 4 * u)}L${n(r + (ph ? 9 : 88) * u)} ${n(bot + (ph ? 7 : 17) * u)}H${n(x - (ph ? 4 : 8) * u)}Z" fill="${C.shade}" fill-opacity=".62"/>`;
+  let s = `<path d="M${n(x + 4 * u)} ${n(g)}H${n(r - 4 * u)}L${n(r + (ph ? 9 : 88) * u)} ${n(bot + (ph ? 7 : 17) * u)}H${n(x - (ph ? 4 : 8) * u)}Z" fill="${C.shade}" fill-opacity=".62"/>`;
   // тулуб трохи звужений донизу, зі світлим і темним краєм
   const t = (ph ? 4 : 10) * u, c = (ph ? 0.55 : 1) * u, rb = ph ? 6 : 9;
   s += poly([[x, y], [r, y], [r - t, bot], [x + t, bot]], C.face, ph ? [0, 0, 8, 8] : [0, 0, 12, 12]) +

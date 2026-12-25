@@ -11,6 +11,9 @@
 .door__hero{position:absolute;left:calc(50% + 330*var(--u));bottom:calc(var(--bh,300px) - 12px);height:calc(500*var(--u));translate:-50% 0;clip-path:inset(-20% -30% 0);pointer-events:none}
 .door__hero svg{width:100%;height:100%;overflow:visible;display:block}
 
+/* назва тут ближче до краю, ніж на головній: високий вітряк лягав на рядки під нею; у низькому вікні ховається й хата (box.css) */
+.app--invite .rw .tall{display:none}
+
 /* у коробці: стовпчик на людину, фішка за клапаном, нік на ньому. Стосу шарів ніхто не розриває: фішка 1, картон 2, ніки 3 */
 .door__row{--col:min(136px,62cqw/var(--n));--z:min(92px,var(--col) - 10px);display:flex;width:100%;padding-inline:calc(14px + 2cqw);margin-bottom:calc(-1*var(--flap))}
 .door__party{display:contents}

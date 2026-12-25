@@ -6,6 +6,7 @@
 .rw{--su:var(--u);--hx:0;position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:var(--night);animation:rw-in .4s var(--ease-out) backwards;--fh:calc(150*var(--u))}
 @keyframes rw-in{from{opacity:0}}
 .rw .tw{display:none}
+@media (max-height:640px) and (min-width:560px){.rw .low{display:none}}   /* низьке вікно: на місці млина й хати стоїть назва */
 /* ніч: небо гасне, сцена під темним шаром кольору гри; з кінцем партії він сходить, і світ світлішає на місці. Донизу шар суцільний:
    доки, липкі смуги й тло сторінки під панеллю Safari того самого --night, тож швів немає */
 .rw::before,.rw::after{content:"";position:absolute;inset:0;transition:opacity .7s var(--ease-out)}
@@ -91,7 +92,7 @@
   .app--launch .ldock{bottom:0;min-height:var(--box);border-radius:0;padding:44px 28px 22px}
   .app--launch .ldock::before,.app--launch .ldock::after{display:none}
   .app--launch .seats{margin:0 18px -34px}
-  .app--launch .seat.pp{--e:0px;padding-bottom:28px}
+  .app--launch .seat.pp{--e:0px;padding-bottom:28px;border-radius:var(--rr) var(--rr) 16px 16px}   /* за край коробки заходить 18 px: з більшим кутом плита кінчалась над ним */
 }
 @media (min-width:1024px){
   .app--launch .launch{grid-template-rows:auto minmax(min-content,1fr) auto var(--box);row-gap:16px}
@@ -104,6 +105,18 @@
   .app--launch .ldock .btn:not(.btn--primary){padding:0 12px}
   .app--launch .ldock .btn--primary{padding:0 18px 0 14px;margin-left:auto}
   .app--launch .band__mix{font-size:0;gap:0}   /* самий знак: док лишається одним рядком */
+}
+/* зайву висоту бере поле, а не коробка: рядки auto розтягували її удвічі */
+@media (min-width:768px) and (max-width:1023px){
+  .app--launch .launch{grid-template-rows:auto minmax(200px,1fr) auto auto auto}
+  .app--launch .launch.no-watch{grid-template-rows:auto minmax(200px,1fr) auto auto}
+  .app--launch .lob-dock{margin-top:14px}   /* команди не лягають на задню стінку */
+}
+@media (min-width:768px) and (max-width:859px){
+  .app--launch .ldock,.app--launch .ldock__acts{gap:4px}
+  .app--launch .ldock .btn:not(.btn--primary){padding:0 9px}
+  .app--launch .ldock .btn--primary{padding:0 14px 0 11px}
+  .app--launch .ldock :is(.ldock__acts .btn,.btn--more)>.i{display:none}
 }
 @media (min-width:768px) and (max-height:520px){
   .app--launch{--box:86px}
