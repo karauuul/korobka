@@ -63,7 +63,7 @@ body.is-lock{overflow:hidden}
 #back{z-index:2}
 #front{z-index:5}
 .desk{position:absolute;z-index:6;left:50%;bottom:0;width:calc(2*var(--half)*var(--u));height:var(--fh);translate:-50% 0;color:var(--kink)}
-.tabs{position:absolute;inset:0 0 auto;height:var(--th);display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));padding:calc(8*var(--u)) calc(8*var(--u)) calc(12*var(--u));gap:calc(6*var(--u))}
+.tabs{position:absolute;inset:0 0 auto;height:var(--th);display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);padding:calc(8*var(--u)) calc(8*var(--u)) calc(12*var(--u));gap:calc(6*var(--u))}
 .tab{border-radius:calc(14*var(--u));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(9*var(--u));min-width:0;container-type:inline-size;transition:background-color .3s,color .3s}
 .tab span{white-space:nowrap}
 .tab b{font:700 clamp(11.5px,12.3cqw,calc(20*var(--u)))/1.2 var(--fd);letter-spacing:-.045em;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -191,6 +191,7 @@ body[data-m="phone"]{
   .hero{bottom:calc(-6*var(--u))}
   .tabs{padding:calc(8*var(--u)) calc(7*var(--u)) calc(12*var(--u));gap:calc(5*var(--u))}
   .tab{border-radius:calc(12*var(--u));gap:calc(3*var(--u))}
+  .tab:last-child:nth-child(3n+1):nth-child(n+7){grid-column:2}   /* одна гра в останньому ряду стоїть посередині */
   .tab b{font-size:calc(15*var(--u))}
   .tabs.is-lite b{font-size:max(11px,12.5*var(--u))}
   .tabs.is-lite span>span+span{display:none}

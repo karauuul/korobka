@@ -1,6 +1,7 @@
 // Плакат підсумків (src/room/Results.tsx, results.css) на справжній партії «Хто я?»: від одного до шести переможців і без жодного, десятеро
 // за столом з ніками на 12 широких літер, на кожному розмірі, з чатом і без. Нічого не обрізано, не накладається й не ховається за смугою.
 import { expect, test, type Page } from '@playwright/test';
+import { READY } from '../../src/games/meta.ts';
 import { S } from '../../src/shared/strings/index.ts';
 import { bot, clean, enter, hide, makeRoom, person, remote, synced, truth, world } from './journeys-kit.ts';
 import { closeContexts } from './support.ts';
@@ -72,7 +73,7 @@ test('плакат: від нуля до шести переможців з де
         await expect(p.page.locator('.res__win li, .res__rest .who')).toHaveCount(ids.length);   // ніхто не виграв: плитами стоять усі
         for (const [width, height] of SIZES) {
           await p.page.setViewportSize({ width, height });
-          if (n === 1 && width === 1440) expect(await p.page.locator('.res__game .cov').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width > 60 && getComputedStyle(e).backgroundImage.includes('cover-')).length)).toBe(5);
+          if (n === 1 && width === 1440) expect(await p.page.locator('.res__game .cov').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width > 60 && getComputedStyle(e).backgroundImage.includes('cover-')).length)).toBe(READY.length - 1);
           expect.soft(await faults(p.page), `${n} з ${ids.length}, ${p.name}, ${width}x${height}`).toEqual([]);
         }
       }

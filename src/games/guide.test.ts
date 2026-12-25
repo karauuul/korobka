@@ -53,6 +53,7 @@ test('«Зараз» глядачеві: лише що відбувається,
     ['whoami', { phase: 'play', asker: 'u1', seats: ['u1', 'u2'], me: false }, /за столом/, /Тисни|Відповідай/],
     ['codenames', { phase: 'clue', team: 'a', seats: { u1: { team: 'a', role: 'captain' } }, clues: [] }, /чекають на підказку/, /Ви /],
     ['witness', { phase: 'play', turn: 'u1', seats: ['u1', 'u2'], out: [], me: false }, /всі картки за столом/, /Обери|тисни/],
+    ['battleship', { phase: 'fire', turn: 'b', me: null, boards: {} }, /Стріляють сині.*Глядачам/, /Обери|тисни/],
     ['doodle', { phase: 'show', show: { by: 'u1' }, you: null }, /змінилась фраза/, /постав/],
   ];
   for (const [id, view, has, not] of views) {

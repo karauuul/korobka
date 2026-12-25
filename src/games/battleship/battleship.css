@@ -1,0 +1,131 @@
+/* Морський бій (docs/spec-battleship.md 5): два поля в клітинку, на них корпуси кораблів. Класи з префіксом bs-.
+   Об’єм: лице над гранню свого кольору, коротка нейтральна тінь (tokens.css --sh-vol). Рух лише transform і opacity. */
+:is(.bs,.bs-lobby) .is-a{--tc:var(--team-a);--te:var(--ta-edge);--tt:var(--ta-t)}
+:is(.bs,.bs-lobby) .is-b{--tc:var(--team-b);--te:var(--tb-edge);--tt:var(--tb-t)}
+
+/* ---------- корпуси, влучання ---------- */
+.bs-ship{--h:var(--hull,#ece5d6);display:block;position:relative;margin:calc(var(--cell)*.09);border-radius:calc(var(--cell)*.42);background:var(--h);border-bottom:calc(var(--cell)*.09) solid var(--hull-e,#9d927c)}
+/* палуба: смуга кольору команди вздовж корпусу */
+.bs-ship::after{content:"";position:absolute;inset:32% calc(var(--cell)*.22);border-radius:calc(var(--cell)*.2);background:var(--tc)}
+.bs-ship.is-tall::after{inset:calc(var(--cell)*.22) 32%}
+.bs-ship.is-sunk{--hull:#4a2520;--hull-e:#2a1310}
+.bs-ship.is-sunk::after{opacity:.35}
+.bs-hit{position:relative;margin:calc(var(--cell)*.1);border-radius:calc(var(--cell)*.26);background:#ff5a36;border-bottom:calc(var(--cell)*.08) solid #8f2410}
+.bs-hit::before,.bs-hit::after{content:"";position:absolute;left:18%;right:18%;top:50%;height:calc(var(--cell)*.11);margin-top:calc(var(--cell)*-.055);border-radius:9px;background:var(--on-acc);rotate:45deg}
+.bs-hit::after{rotate:-45deg}
+.bs-hit.is-sunk{background:none;border-color:transparent}
+.bs-hit.is-sunk::before,.bs-hit.is-sunk::after{background:#ff8a6b}
+.bs-hit.is-last{outline:2px solid var(--t1);outline-offset:1px}
+
+/* ---------- лобі: дві команди плит ---------- */
+.bs-mini{--cell:calc(var(--dw)/4.6);display:block;aspect-ratio:3/4;padding:calc(var(--cell)*.3);border-radius:14px;background:#ece5d6;border-bottom:5px solid #a79f8d;--hull:#174a6b;--hull-e:#0a2436;--tc:#86d3d8}
+.bs-mini .bs-fleet{display:grid;grid-template:repeat(4,var(--cell))/repeat(4,var(--cell))}
+.bs-sides__l{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2.4cqi,40px)}
+.bs-side{min-width:0;display:flex;flex-direction:column;container-type:inline-size}
+/* табличка команди: плити стоять під нею */
+.bs-side__h{position:relative;z-index:1;align-self:flex-start;margin:0 0 10px;padding:9px 16px 10px;border-radius:12px;background:var(--tc);border-bottom:4px solid var(--te);color:var(--ink);font:600 20px/1 var(--font-display);letter-spacing:-.02em}
+/* колода ховається за плитами, а вони нижчі на табличку команди */
+@media (min-width:768px){.bs-sides .seats__deck{bottom:calc(100% - 52px)}}
+@media (max-width:380px){.bs-lobby .meta>span[role="img"]{display:none}}
+
+/* ---------- бій ---------- */
+.bs{--foot:116px;--cell:min((100vw - 2*var(--page-pad) - 190px)/20.8,max(26px,(100dvh - 298px - var(--foot))/10.6),62px);--lab:clamp(16px,calc(var(--cell)*.6),30px);
+  flex:1;min-width:0;width:100%;display:flex;flex-direction:column;gap:16px}
+.bs-head{display:flex;align-items:center;justify-content:center;gap:10px 18px;min-height:44px}
+.bs-head__t{font:600 26px/1.1 var(--font-display);letter-spacing:-.03em;color:var(--tt,var(--t1))}
+.bs-shot{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:11px;background:var(--s3);font:600 16px/1 var(--font-body)}
+.bs-shot.is-hit{background:#ff5a36;color:var(--on-acc)}
+.bs-seas{flex:1;display:flex;justify-content:center;align-items:center;gap:clamp(20px,3vw,56px)}
+.bs-seas[data-n="1"]{--cell:min(max(26px,(100dvh - 356px - var(--foot))/10.6),(100vw - 120px)/11,58px)}
+.bs-sea{--t1:#f3f1ec;padding:14px 18px 14px 12px;border-radius:24px;background:#103d5b;border-bottom:7px solid #082233;box-shadow:var(--sh-vol)}
+.bs-sea.is-target{outline:3px solid var(--tc);outline-offset:4px}
+.bs-sea__h{container-type:inline-size;display:flex;align-items:center;gap:12px;min-height:34px;padding-left:var(--lab)}
+.bs-sea__h h2{font:600 min(18px,4.8cqi)/1.1 var(--font-display);letter-spacing:-.02em;color:var(--tt);white-space:nowrap}
+.bs-crew{display:flex;gap:4px;margin-left:auto}
+.bs-crew .av{--size:28px}
+.bs-sea .bs-crew .av{--size:clamp(16px,8.4cqi - 4px,28px)}
+.bs-crew .is-away{opacity:.45}
+.bs-grid{position:relative;display:grid;grid-template:var(--lab) auto/var(--lab) auto;justify-content:start}
+.bs-cols,.bs-rows{display:grid;place-items:center;font:600 clamp(11px,calc(var(--cell)*.32),16px)/1 var(--font-body);color:#a9cbe0;font-variant-numeric:tabular-nums}
+.bs-cols{grid-area:1/2;grid-template-columns:repeat(10,var(--cell))}
+.bs-rows{grid-area:2/1;grid-template-rows:repeat(10,var(--cell))}
+.bs-cells{grid-area:2/2;border-radius:10px;overflow:hidden;background:#2f6f94}
+.bs-row{display:flex}
+.bs-c{position:relative;flex:none;display:block;width:var(--cell);height:var(--cell);padding:0;border:0;border-radius:0;background:none;box-shadow:inset -1px -1px 0 rgb(255 255 255/.16);color:inherit}
+button.bs-c{cursor:pointer}
+@media (hover:hover){button.bs-c:hover{background:#4a90b7}}
+.bs-c:focus-visible{outline:3px solid var(--t1);outline-offset:-3px}
+.bs-c:is(.is-miss,.is-auto){background:#1b5273}
+.bs-c:is(.is-miss,.is-auto)::after{content:"";position:absolute;inset:38%;border-radius:50%;background:#cfe6f3}
+.bs-c.is-auto::after{inset:43%;background:#7fa9c0}
+.bs-c.is-miss.is-last{outline:3px solid var(--t1);outline-offset:-3px}
+/* приціл */
+.bs-c.is-aim.is-aim{background:var(--t1)}
+.bs-c.is-aim::before{content:"";position:absolute;inset:20%;border-radius:50%;border:calc(var(--cell)*.1) solid #e2401c}
+.bs-c.is-aim::after{content:"";position:absolute;inset:44%;border-radius:50%;background:#e2401c}
+.bs-grid>.bs-fleet{grid-area:2/2;display:grid;grid-template:repeat(10,var(--cell))/repeat(10,var(--cell));pointer-events:none}
+.bs-afloat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:12px;padding-left:var(--lab);--cell:18px;font:600 15px/1 var(--font-body);color:var(--t1)}
+.bs-fl{display:inline-flex;align-items:center;gap:6px}
+.bs-fl .bs-ship{width:calc(var(--len)*14px);height:14px;margin:0;border-bottom-width:2px}
+.bs-fl .bs-ship::after{content:none}
+.bs-fl.is-gone{opacity:.38}
+.bs-foe{display:flex;align-items:center;justify-content:center;gap:8px;min-height:32px;color:var(--ok)}
+.bs-foe .bs-crew{margin:0}
+
+/* ---------- док ---------- */
+.bs-dock{--rail-bg:var(--s1);position:sticky;z-index:4;bottom:16px;display:flex;align-items:center;justify-content:center;gap:16px;align-self:center;min-height:84px;min-width:min(560px,100%);padding:12px 16px;border-radius:var(--r-4);background:var(--s1)}
+.bs-dock .btn{--h:60px;height:60px;border-radius:16px;font-size:18px}
+.bs-dock .bs-go{flex:1;gap:10px}
+.bs-dock__w{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px 16px;font:600 16px/1.2 var(--font-body);color:var(--t1)}
+.bs-dock__w>span{display:inline-flex;align-items:center;gap:8px}
+.bs-dock__w .av{--size:28px}
+.bs-err{position:absolute;left:50%;bottom:100%;translate:-50% -8px;padding:12px 16px;border-radius:12px;background:var(--s3);font:600 14px/1.2 var(--font-body);color:var(--danger);white-space:nowrap}
+
+/* ---------- підсумки: обидва флоти відкриті над коробкою ---------- */
+.bs[data-over]{--foot:calc(var(--res-h,152px) + 8px)}
+.bs[data-over] .bs-seas{align-items:flex-start}
+
+/* ---------- телефон ---------- */
+@media (max-width:767px){
+  .bs-side__h{align-self:stretch;margin-bottom:8px;padding:7px 10px 8px;font-size:min(15px,3.9vw);text-align:center}
+  .bs-sides__l{gap:10px}
+  .bs-sides .seats__l{--w:100cqi;flex-direction:column;flex-wrap:nowrap}
+  .bs-sides .seats__l>li{flex:1 1 0}
+  .bs{--lab:18px;--cell:min((100vw - 2*var(--page-pad) - 34px)/10,max(24px,(100dvh - 400px)/10),52px);gap:12px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .bs-seas,.bs-seas[data-n="1"]{--cell:inherit;flex:none;flex-direction:column;gap:14px}
+  .bs-head{min-height:36px;flex-wrap:wrap}
+  .bs-head__t{font-size:20px}
+  .bs-shot{height:32px;padding:0 11px;border-radius:9px;font-size:14px}
+  .bs-sea{padding:8px 10px 10px 6px;border-radius:18px;border-bottom-width:5px}
+  .bs-sea.is-target{outline:0}
+  .bs-crew .av{--size:22px}
+  .bs-tabs~.bs-seas .bs-sea__h{display:none}
+  .bs-afloat{margin-top:9px;gap:6px 14px}
+  .bs-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .bs-tabs button{display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:58px;padding:8px 10px;border-radius:14px;background:var(--s2);border-bottom:4px solid transparent;color:var(--t2);text-align:left}
+  .bs-tabs b{font:600 15px/1 var(--font-body)}
+  .bs-tabs button[aria-selected="true"]{background:var(--s3);border-color:var(--tc);color:var(--t1)}
+  .bs-tabs .bs-crew{margin:0;gap:3px}
+  .bs-tabs .av{--size:min(22px,5.6vw)}
+  .bs-dock{position:fixed;z-index:30;left:0;right:0;bottom:0;align-self:auto;min-width:0;min-height:0;gap:10px;padding:10px var(--page-pad) calc(12px + env(safe-area-inset-bottom));border-radius:0;background:var(--bg);--rail-bg:var(--bg)}
+  .bs-dock .btn{--h:52px;height:52px;padding:0 14px;border-radius:14px;font-size:17px}
+  .bs-dock__w{gap:6px 12px;font-size:14px}
+  .bs-dock__w .av{--size:22px}
+}
+
+/* телефон боком: поле ліворуч на всю висоту, хід, вкладки й док стовпчиком праворуч */
+@media (max-height:500px) and (orientation:landscape){
+  .bs:not([data-over]){--lab:16px;--cell:clamp(20px,min((100dvh - 132px)/10,(100vw - 2*var(--page-pad) - 260px)/20),34px);display:grid;grid-template:auto auto auto minmax(0,1fr)/auto minmax(150px,1fr);gap:10px 18px;align-items:start;padding-bottom:12px}
+  .bs:not([data-over]):has(.bs-tabs){--cell:clamp(22px,calc((100dvh - 108px)/10),34px)}
+  .bs:not([data-over]) .bs-seas{--cell:inherit;grid-area:1/1/-1/2;flex-direction:row;align-items:flex-start;gap:12px}
+  .bs:not([data-over])>:not(.bs-seas,.sr-only){grid-column:2}
+  .bs:not([data-over]) .bs-sea{padding:4px 12px 8px 4px;border-radius:16px;border-bottom-width:5px}
+  .bs:not([data-over]) .bs-sea__h{min-height:28px}
+  .bs:not([data-over]) .bs-afloat{margin-top:7px;gap:4px 12px}
+  .bs-head{flex-wrap:wrap;min-height:0;justify-content:flex-start}
+  .bs-head__t{font-size:19px}
+  .bs-dock{position:static;align-self:start;min-width:0;min-height:0;flex-wrap:wrap;padding:0;background:none;--rail-bg:var(--bg)}
+  .bs-dock .btn{--h:50px;height:50px;flex:1 1 130px;padding:0 10px;font-size:16px}
+  .bs-dock__w{flex:1 1 100%;gap:6px 10px;font-size:14px}
+  .bs-err{position:static;flex:1 1 100%;translate:none;white-space:normal}
+}

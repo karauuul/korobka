@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { READY } from '../../src/games/meta.ts';
 import { world } from './journeys-kit.ts';
 import { closeContexts, entered } from './support.ts';
 
@@ -29,7 +30,7 @@ test('хто на головній, той у кімнаті: ніхто не с
   await host.goto('/');
   await entered(host);
   // поза кімнатою всі ігри на клапані, і ясна дія: створити кімнату
-  await expect(host.locator('.tab:visible')).toHaveCount(6);
+  await expect(host.locator('.tab:visible')).toHaveCount(READY.length);
   await host.fill('#nick', 'Хост');
   await host.getByRole('button', { name: 'Створити кімнату' }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9]{10}$/);

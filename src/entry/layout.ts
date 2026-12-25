@@ -28,7 +28,7 @@ export function layout(W: number, H: number, o: Ask): View {
   const short = !phone && H / u < 700, n = o.games;
   const cols = phone ? (n < 5 ? Math.min(n, 2) : 3) : n < 7 ? n : Math.ceil(n / 2), rows = Math.ceil(n / cols);
   const lite = phone ? n > 4 : n > 6;
-  const flap = o.tabs ? (phone ? rows * Math.max(52, 44 / u + 6) + 20 : lite ? rows * (short ? 72 : 52) + 18 : short ? 87 : 92) : phone ? (o.people > 6 ? 70 : 46) : short ? 50 : 66;
+  const flap = o.tabs ? (phone ? rows * Math.max(52, 44 / u + 6) + 20 : lite ? rows * Math.max(short ? 72 : 62, 44 / u + 6) + 18 : short ? 87 : 92) : phone ? (o.people > 6 ? 70 : 46) : short ? 50 : 66;
   const row = o.room ? (phone ? 183 : short ? 124 : 162) : phone ? 158 : short ? 124 : 148;
   const fh = flap + row, sky = H / u - fh, peeks = !phone && !short && !o.room;
   // біля країв екрана завжди лишається місце на бічні клапани: без них коробка не схожа на відкриту

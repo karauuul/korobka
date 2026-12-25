@@ -11,6 +11,7 @@ import { start } from '../../src/server/main.ts';
 import type { GameId } from '../../src/games/meta.ts';
 import { reader } from '../../src/shared/delta.ts';
 import type { RoomView, ServerMsg } from '../../src/shared/protocol.ts';
+import type { View as BsView } from '../../src/games/battleship/types.ts';
 import type { View as CnView } from '../../src/games/codenames/types.ts';
 import type { View as DcView } from '../../src/games/detective/types.ts';
 import type { View as DlView } from '../../src/games/doodle/types.ts';
@@ -222,6 +223,11 @@ export function leak(game: GameId, view: unknown, me: string): string | null {
     if (v.phase === 'play' && !v.out.includes(me) && v.racks[me]) return 'свої картки';
     if (v.alibi.length && !v.seats.includes(me)) return 'підказки глядачеві';
     if (v.log.some((e) => 'selfs' in e)) return 'чужі висновки';
+  }
+  if (game === 'battleship') {
+    const v = view as BsView;
+    if (v.phase !== 'over' && (['a', 'b'] as const).some((t) => t !== v.me && v.boards[t].ships !== null)) return 'чужий флот до кінця';
+    if (v.me !== (v.teams[me] ?? null)) return 'поле не своєї команди';
   }
   return null;
 }
