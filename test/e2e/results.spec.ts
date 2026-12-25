@@ -76,12 +76,12 @@ test('плакат: від нуля до шести переможців з де
           expect.soft(await faults(p.page), `${n} з ${ids.length}, ${p.name}, ${width}x${height}`).toEqual([]);
         }
       }
-      // чат колонкою: смуга вужча, а не під панеллю
+      // чат віконцем: смуга не рухається, віконце над нею
       await host.page.locator('.chat-btn').click();
       for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
         await host.page.setViewportSize({ width, height });
         expect.soft(await faults(host.page), `${n}, чат, ${width}`).toEqual([]);
-        expect(await host.page.evaluate(() => document.querySelector('.res')!.getBoundingClientRect().right <= document.querySelector('.chat')!.getBoundingClientRect().left + 24), `${n}: смуга поруч з чатом`).toBe(true);
+        expect(await host.page.evaluate(() => document.querySelector('.chat')!.getBoundingClientRect().bottom <= document.querySelector('.res')!.getBoundingClientRect().top + 1), `${n}, ${width}: віконце над смугою`).toBe(true);
       }
       await host.page.locator('.chat-btn').click();
       await host.remote!.must({ type: 'rematch' });
