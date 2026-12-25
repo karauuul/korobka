@@ -70,7 +70,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { me, room } = useStore();
   const [name, setNameState] = useState(me!.name);
-  const [err, setErr] = useState(''), [sure, tapLeave] = useSure(), [sound, setSound] = useState(!isMuted());
+  const [err, setErr] = useState(''), [sure, tapLeave] = useSure(undefined, 0), [sound, setSound] = useState(!isMuted());
   const stat = room?.members.find((m) => m.id === me!.id) ?? { wins: 0, plays: 0 };
   const avatar = me!.avatar;
 

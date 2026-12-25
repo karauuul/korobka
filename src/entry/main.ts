@@ -636,7 +636,7 @@ async function manage(t: 'crown' | 'kick', user: string, b: HTMLElement) {
   paintList();
 }
 
-let leaving = false, leaveAt = 0, leaveTimer: ReturnType<typeof setTimeout> | undefined;
+let leaving = false, leaveTimer: ReturnType<typeof setTimeout> | undefined;
 async function leaveRoom() {
   const room = st.room;
   if (!room || leaving) return;
@@ -777,14 +777,13 @@ document.addEventListener('click', (e) => {
   } else if (act === 'go') { if (inRoom()) holdDown(a, play(st.game)); }
   else if (act === 'copy') void copyLink();
   else if (act === 'leave') {
-    // перший тап питає «Так, вийти», другий виходить; сам питання знімається за 4 с
+    // перший тап питає «Так, вийти», другий виходить, хоч би як швидко; сам питання знімається за 4 с
     if (!st.leaveAsk) {
       st.leaveAsk = true;
-      leaveAt = e.timeStamp;
       paintSlot();
       clearTimeout(leaveTimer);
       leaveTimer = setTimeout(() => { st.leaveAsk = false; paintSlot(); }, 4000);
-    } else if (e.timeStamp - leaveAt > 400) { st.leaveAsk = false; clearTimeout(leaveTimer); void leaveRoom(); }   // подвійний тап не підтверджує сам себе
+    } else { st.leaveAsk = false; clearTimeout(leaveTimer); void leaveRoom(); }
   } else if (act === 'all') openAll(a.dataset.k);
   else if (act === 'acct') openSheet(a);
   else if (act === 'rate') {
