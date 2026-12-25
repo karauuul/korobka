@@ -74,9 +74,7 @@ test('прибраний з кімнати бачить на головній «
     await expect(host.locator('#code-l')).not.toHaveText('Тебе прибрали з кімнати');
   };
   await host.getByRole('button', { name: 'Профіль' }).click();
-  await host.locator('.pf-leave').click();
-  await host.waitForTimeout(450);
-  await host.locator('.pf-leave').click();
+  await host.locator('.pf-leave').dblclick();   // другий клік одразу за першим теж виходить
   await alone();
   await host.goto(room);
   await expect(host.locator('main.launch')).toBeVisible();
