@@ -26,7 +26,7 @@ test('високий телефон: герой кожної гри не шир�
 });
 
 test('бічні клапани цілі, гравці й хвилини у своїй колонці', async ({ page }) => {
-  for (const [width, height] of [[568, 320], [667, 375], [740, 360], [844, 390], [700, 760], [1024, 768], [1440, 900]]) {
+  for (const [width, height] of [[568, 320], [667, 375], [740, 360], [844, 390], [1024, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await expect(page.locator('.hero.is-on')).toBeVisible();
@@ -42,17 +42,16 @@ test('бічні клапани цілі, гравці й хвилини у св
   }
 });
 
-test('телефон сторчма: без бічних клапанів ніщо не стирчить за кути коробки', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await expect(page.locator('.hero.is-on')).toBeVisible();
-  // задні деталі не ширші за коробку, задній край не ширший за задню стінку
-  const [wide, rim] = await page.locator('#back svg').evaluate((svg) => {
-    const b = [...svg.querySelectorAll('path')].map((p) => p.getBBox()), [edge, box, wall] = b;
-    return [b.filter((q) => q.x < box.x - 0.5 || q.x + q.width > box.x + box.width + 0.5).length, Math.max(wall.x - edge.x, edge.x + edge.width - wall.x - wall.width)];
-  });
-  expect(wide).toBe(0);
-  expect(rim).toBeLessThan(0.5);
+test('стоячий екран: бічні клапани є з обох боків, однакові, їх ріже край екрана', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [390, 844], [700, 760], [820, 1180]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(page.locator('.hero.is-on')).toBeVisible();
+    const [l, r] = await span(page, '#back path');
+    expect(l, `${width}`).toBeLessThan(0);
+    expect(Math.abs(l + r - width), `${width}: лівий і правий`).toBeLessThan(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: прокрутка`).toBe(true);
+  }
 });
 
 test('лобі Кодових імен на стоячому планшеті: лице коробки в один рядок кнопок', async ({ browser }) => {
