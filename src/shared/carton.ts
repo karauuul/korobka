@@ -5,8 +5,8 @@ const C = { face: '#dca765', lit: '#ecc48b', low: '#c18a49', dark: '#a26e35', li
 type Pt = [number, number];
 
 /** w, h: полотно; bw: ширина коробки; fh: від низу полотна до краю; flap: висота переднього клапана (усе px); u: одиниця макета;
- *  side: скільки px вільно збоку від коробки, бічні клапани коротшають під це місце, але є завжди: чого не вмістив екран, те ріже його край; phone: коробка на всю ширину. */
-export function carton(o: { w: number; h: number; bw: number; fh: number; flap: number; u: number; phone: boolean; side?: number }) {
+ *  phone: коробка на всю ширину. Бічні клапани завжди повної довжини: чого не вмістив екран, те ріже його край. */
+export function carton(o: { w: number; h: number; bw: number; fh: number; flap: number; u: number; phone: boolean }) {
   const { w, h, bw, u, phone: ph } = o, y = h - o.fh, x = (w - bw) / 2, r = x + bw;
   const d = (ph ? 18 : 50) * u, k = (ph ? 16 : 64) * u, th = (ph ? 8 : 13) * u, bot = h - (ph ? 11 : 26) * u, n = (v: number) => v.toFixed(1);
   /** Багатокутник зі скругленими кутами: rad один на всі чи свій на кожен кут, u. */
@@ -31,15 +31,13 @@ export function carton(o: { w: number; h: number; bw: number; fh: number; flap: 
     return poly(dn(th), C.liner2, rd) + poly(dn(th * 0.8), C.core, rd) + wave(a, b, th, Math.max(...rad) * u * 0.8) + poly(q, f, rad);
   };
 
-  // бічні клапани: k2 частка повної довжини
-  const k2 = ph ? 0.36 : Math.max(0.36, Math.min(1, ((o.side ?? x) / u - 6) / 100));
-  const e = (ph ? 3 : 5) * u, ov = (ph ? 5 : 9) * u;
+  const e = (ph ? 3 : 5) * u, ov = (ph ? 5 : 9) * u, z = (ph ? 0.5 : 1) * u;   // z: одиниця бічних клапанів
   let back = poly([[x + k - ov, y - d + 1.5 * u], [x + k - e, y - d - e], [r - k + e, y - d - e], [r - k + ov, y - d + 1.5 * u], [r - k, y - d + e], [x + k, y - d + e]], C.cut) +
     poly([[x, y], [x + k, y - d], [r - k, y - d], [r, y], [r, y + 20 * u], [x, y + 20 * u]], C.wallS) +
     poly([[x + k, y - d], [r - k, y - d], [r - k - 8 * u, y + 20 * u], [x + k + 8 * u, y + 20 * u]], C.wallB);
 
   for (const m of [1, -1]) {
-    const q = ([[x, y + 2 * u], [x + k, y - d], [x + k - 122 * k2 * u, y - d + 15 * k2 * u], [x - 100 * k2 * u, y + (2 + 29 * k2) * u]] as Pt[]).map((p): Pt => [m > 0 ? p[0] : w - p[0], p[1]]);
+    const q = ([[x, y + 2 * u], [x + k, y - d], [x + k - 122 * z, y - d + 15 * z], [x - 100 * z, y + 2 * u + 29 * z]] as Pt[]).map((p): Pt => [m > 0 ? p[0] : w - p[0], p[1]]);
     const [a, b] = m > 0 ? [q[3], q[0]] : [q[0], q[3]];
     back += slab(q, m > 0 ? C.left : C.right, [0, 0, 12, 10], a, b, true) + poly([q[0], q[1], [q[1][0] - m * ov, q[1][1] + 1.5 * u], [q[0][0] - m * ov, q[0][1] + 2.5 * u]], C.cut);
   }

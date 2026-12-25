@@ -1,4 +1,4 @@
-// Картонна коробка (shared/carton.ts) на головній і в лобі: герой у ній, клапани в кадрі, підписи ігор не налазять, док одним рядком.
+// Картонна коробка (shared/carton.ts) на головній і в лобі: герой у ній, клапани цілі, підписи ігор не налазять, док одним рядком.
 import { expect, test, type Page } from '@playwright/test';
 import { GAME_IDS } from '../../src/games/meta.ts';
 import { enter, makeRoom, person, world } from './journeys-kit.ts';
@@ -25,32 +25,18 @@ test('високий телефон: герой кожної гри не шир�
   }
 });
 
-test('бічні клапани цілі, гравці й хвилини у своїй колонці', async ({ page }) => {
-  for (const [width, height] of [[568, 320], [667, 375], [740, 360], [844, 390], [1024, 768], [1440, 900]]) {
+test('бічні клапани повної довжини на кожному екрані, гравці й хвилини у своїй колонці', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [390, 844], [820, 1180], [700, 760], [568, 320], [667, 375], [740, 360], [844, 390], [1024, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await expect(page.locator('.hero.is-on')).toBeVisible();
-    const [l, r] = await span(page, '#back path');
-    expect(l, `${width}: лівий клапан`).toBeGreaterThanOrEqual(0);
-    expect(r, `${width}: правий клапан`).toBeLessThanOrEqual(width);
-    if (width > height) {   // клапани є на кожному широкому екрані, а напис кнопки в неї вміщається
-      const [fl, fr] = await span(page, '#front path:nth-of-type(2)');
-      expect(Math.min(fl - l, r - fr), `${width}: клапан намальовано`).toBeGreaterThan(12);
-      expect(await page.locator('[data-act="call"]').evaluate((e) => e.firstElementChild!.getBoundingClientRect().width < e.clientWidth), `${width}: кнопка`).toBe(true);
-    }
-    expect(await page.locator('.tab').evaluateAll((t) => t.filter((e) => e.lastElementChild!.getBoundingClientRect().width > e.clientWidth).length), `${width}: підписи ігор`).toBe(0);
-  }
-});
-
-test('стоячий екран: бічні клапани є з обох боків, однакові, їх ріже край екрана', async ({ page }) => {
-  for (const [width, height] of [[320, 568], [390, 844], [700, 760], [820, 1180]]) {
-    await page.setViewportSize({ width, height });
-    await page.goto('/');
-    await expect(page.locator('.hero.is-on')).toBeVisible();
-    const [l, r] = await span(page, '#back path');
-    expect(l, `${width}`).toBeLessThan(0);
+    // край екрана клапан ріже, але сам він не коротшає: від коробки щонайменше 7 % її ширини, з обох боків однаково
+    const [l, r] = await span(page, '#back path'), [fl, fr] = await span(page, '#front path:nth-of-type(2)');
+    expect(Math.min(fl - l, r - fr) / (fr - fl), `${width}: довжина клапана`).toBeGreaterThan(0.07);
     expect(Math.abs(l + r - width), `${width}: лівий і правий`).toBeLessThan(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: прокрутка`).toBe(true);
+    expect(await page.locator('[data-act="call"]').evaluate((e) => e.firstElementChild!.getBoundingClientRect().width < e.clientWidth), `${width}: кнопка`).toBe(true);
+    expect(await page.locator('.tab').evaluateAll((t) => t.filter((e) => e.lastElementChild!.getBoundingClientRect().width > e.clientWidth).length), `${width}: підписи ігор`).toBe(0);
   }
 });
 
@@ -62,8 +48,7 @@ test('лобі Кодових імен на стоячому планшеті: �
     for (const width of [768, 834, 1000]) {
       await host.page.setViewportSize({ width, height: 1024 });
       await expect.poll(() => host.page.locator('.ldock').evaluate((e) => e.clientHeight), `${width}`).toBeLessThan(140);
-      const [l, r] = await span(host.page, '.ct--back path');
-      expect([l >= 0, r <= width], `${width}: клапани`).toEqual([true, true]);
+      expect(await host.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: прокрутка`).toBe(true);
     }
   } finally {
     await w.close();
