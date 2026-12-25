@@ -159,19 +159,6 @@ button.wt-rack{--edge:3px}
 }
 @media (min-width:1024px) and (max-width:1199px){.wt-dock{gap:10px;padding-inline:10px}.wt-dock .btn{flex:none;padding:0 14px;font-size:16px}.wt-dock .wt-go{min-width:150px}.wt-traits{gap:6px}.wt-traits button{width:48px}.wt-dock .lseg button{padding:0 11px}}
 @media (min-width:600px) and (max-width:1023px) and (min-height:900px){.wt-rack .wt-card__p{height:92px}.wt-racks[data-n="5"] .wt-card__p{height:60px}.wt-rack__l{font-size:16px}.wt-rack__l .av{--size:38px}}
-@media (min-width:1024px) and (max-width:1599px){
-  html.chat-side .wt-in:has(.wt-me){grid-template-columns:minmax(0,1fr) clamp(370px,29vw,430px);column-gap:20px}
-  html.chat-side .wt-n{gap:4px;padding-inline:4px;font-size:12.5px;letter-spacing:-.03em}
-  html.chat-side .wt-n .i{margin:0 3px}
-  html.chat-side .wt-l.is-big{gap:8px;font-size:17px}
-  html.chat-side .wt-l.is-big .av{--size:30px}
-  html.chat-side .wt-dock{gap:10px;padding-inline:10px}
-  html.chat-side .wt-dock .btn{flex:none;padding:0 12px;font-size:15px}
-  html.chat-side .wt-dock .wt-go{min-width:126px}
-  html.chat-side .wt-traits{gap:6px}
-  html.chat-side .wt-traits button{width:44px}
-  html.chat-side .wt-dock .lseg button{padding:0 9px;font-size:15px}
-}
 /* телефон боком: стійки й нотатник поруч, док одним рядком */
 @media (min-width:568px) and (max-width:1023px) and (max-height:500px){
   .wt{padding-bottom:calc(74px + env(safe-area-inset-bottom))}

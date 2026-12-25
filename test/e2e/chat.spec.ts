@@ -1,6 +1,6 @@
 // Чат і реакції столу (decisions-log 2026-12-05): 4 контексти через UI, справжній сервер і сокети.
 // Реакція видна в інших над фішкою того, хто кинув; повідомлення доходить лише текстом; лічильник непрочитаного; глядач позначений;
-// перепідключення віддає історію й рахує пропущене; Enter шле, Esc закриває; шторка телефона над клавіатурою; панель не на дошці.
+// перепідключення віддає історію й рахує пропущене; Enter шле, Esc закриває; шторка телефона над клавіатурою; віконце на десктопі не рухає гри.
 // Знімки: E2E_SHOTS=<тека> npx playwright test chat.spec (390x844, 1024x768, 1440x900).
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -142,7 +142,7 @@ test('чат і реакції столу: лобі й партія, 4 конт�
     await open(marko);
     await expect(marko.page.locator('.chat-btn__n')).toHaveCount(0);
     await expect(marko.page.locator('.chat__t')).toHaveText(['Привіт <b>усім</b>']);
-    // лобі з панеллю (1440 посунуте, 1024 карткою): смуга «Почати» не стиснута до накладання, панель не на ній
+    // віконце над лобі: смуга «Почати» не стиснута до накладання, віконце не на ній
     for (const p of [host, marko]) {
       await expect.poll(() => p.page.evaluate(() => {
         const ks = [...document.querySelectorAll<HTMLElement>('.lob-dock > :not(.ct)')].filter((e) => e.getBoundingClientRect().width > 0);
@@ -212,14 +212,20 @@ test('чат і реакції столу: лобі й партія, 4 конт�
       vv.dispatchEvent(new Event('resize'));
     });
 
-    // партія: кнопка під рукою, панель від 1024 не закриває дошку
+    // партія: кнопка під рукою, віконце від 1024 не рухає гри
     await host.page.getByRole('button', { name: 'Почати' }).click();
     for (const p of all) await expect(p.page.locator('.cn-board .tile')).toHaveCount(25);   // і глядач
     for (const p of all) await expect(btn(p)).toBeVisible();
-    await open(host);
-    await open(marko);
+    await host.page.waitForTimeout(1200);   // поле доростає з лобі
     for (const p of [host, marko]) {
-      await expect.poll(async () => hit(await rect(p, '#chat'), await rect(p, '.cn-board')), `${p.name}: панель не на дошці`).toBe(false);
+      const spots = () => p.page.evaluate(() => ['.app', '.bar', '.cn-board', '.cn-bar, .cn-dock', '.me-chip'].map((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
+      const was = await spots();
+      await open(p);
+      expect(await spots(), `${p.name}: чат не рухає гри`).toEqual(was);
+    }
+    // від 1280 віконце стає рівно на рейку, поле ціле
+    await expect.poll(async () => hit(await rect(host, '#chat'), await rect(host, '.cn-board')), 'віконце не на дошці').toBe(false);
+    for (const p of [host, marko]) {
       await expect.poll(async () => hit(await rect(p, '#chat'), await rect(p, '.cn-bar, .cn-dock')), `${p.name}: панель не на смузі ходу`).toBe(false);
       // поле не стиснуте понад найвужчу природну розкладку (стос на 768: колонка 688, поле на плиті 656 px), смуга ходу без обрізаного
       // poll: одразу після «Почати» поле ще росте з лобі переходом
@@ -294,8 +300,18 @@ test('сокет, що мовчить на дію, і закритий за 4429
     dead = opened;
     await say('раз');
     await expect.poll(() => opened, { timeout: 9000 }).toBe(2);
+    // «раз» сервер не отримав: лишилось у стрічці з повтором, а «два» вже пішло новим сокетом і стоїть над ним
     await say('два');
-    await expect(a.page.locator('.chat__t')).toHaveText(['два']);
+    await expect(a.page.locator('.chat__l:not(.is-wait) .chat__t')).toHaveText(['два', 'раз']);
+    await expect(a.page.locator('.chat__l.is-fail .chat__t')).toHaveText(['раз']);
+    // той самий текст ще раз полем: підтверджується новий рядок, а не давніший «не пішло»
+    await say('раз');
+    await expect(a.page.locator('.chat__l.is-wait')).toHaveCount(0);
+    await expect(a.page.locator('.chat__l.is-fail .chat__t')).toHaveText(['раз']);
+    await expect(a.page.locator('.chat__t')).toHaveText(['два', 'раз', 'раз']);
+    await a.page.getByRole('button', { name: S.chatResend }).click();
+    await expect(a.page.locator('.chat__l.is-fail, .chat__l.is-wait')).toHaveCount(0);
+    await expect(a.page.locator('.chat__t')).toHaveText(['два', 'раз', 'раз']);
     // 4429 (тапи з завислої мережі прийшли разом): пауза й новий сокет, а не «Немає зв’язку» до перезавантаження
     flood();
     await expect(a.page.locator('.conn--off.is-on')).toBeVisible();
@@ -336,5 +352,85 @@ test('телефон боком і клавіатура на низькому: �
       }, height - kb);
       await expect.poll(look, `${width}x${height}, клавіатура ${kb}`).toEqual({ field: true, top: true, log: true });
     }
+  } finally { await w.close(); }
+});
+
+test('повідомлення видно одразу, не чекаючи сервера, і рівно раз; хто гортає вгору, того нове не смикає', async ({ browser }) => {
+  const w = await world();
+  try {
+    const p = await person(browser, w, 'Іван'), id = await makeRoom(w, p, 'codenames');
+    let held: (() => void)[] | null = null, push = (_: string) => {};
+    await p.page.routeWebSocket(/\/ws\?room=/, (ws) => {
+      const server = ws.connectToServer();
+      push = (m) => ws.send(m);
+      ws.onMessage((m) => server.send(m));
+      server.onMessage((m) => { if (held) held.push(() => ws.send(m)); else ws.send(m); });
+    });
+    await enter(w, p, id);
+    await open(p);
+    const rows = p.page.locator('.chat__t'), field = p.page.locator('.chat__in');
+    held = [];
+    await field.fill('на  зв’язку');
+    await field.press('Enter');
+    await expect(rows).toHaveText(['на зв’язку']);   // відповідь сервера ще в дорозі
+    await expect(field).toHaveValue('');
+    await expect(p.page.locator('.chat__l.is-wait')).toHaveCount(1);
+    await p.page.evaluate(() => { document.querySelector<HTMLElement>('.chat__l')!.dataset.same = '1'; });
+    for (const f of held.splice(0)) f();
+    held = null;
+    await expect(p.page.locator('.chat__l.is-wait')).toHaveCount(0);
+    await expect(rows).toHaveCount(1);
+    await expect(p.page.locator('.chat__l[data-same]')).toHaveCount(1);   // той самий вузол: бульбашка не вскакує вдруге
+
+    // злиття гостя з акаунтом шле історію з іншим автором тих самих рядків: стрічка бере його
+    const [own] = w.srv.hub.live.get(id)!.chat;
+    push(JSON.stringify({ t: 'chat.history', lines: [{ ...own, by: 'other' }] }));
+    await expect(p.page.locator('.chat__l.is-me')).toHaveCount(0);
+    push(JSON.stringify({ t: 'chat.history', lines: [own] }));
+    await expect(p.page.locator('.chat__l.is-me')).toHaveCount(1);
+
+    const b = await bot(w, 'Оля', id), c = await bot(w, 'Марко', id), d = await bot(w, 'Денис', id);
+    for (let i = 0; i < 5; i++) for (const x of [b, c, d]) expect((await x.send({ t: 'chat.say', text: `рядок ${i}` })).ok).toBe(true);
+    await expect(rows).toHaveCount(16);
+    const log = p.page.locator('.chat__log'), gap = () => log.evaluate((l) => Math.round(l.scrollHeight - l.scrollTop - l.clientHeight));
+    await expect.poll(gap).toBeLessThanOrEqual(1);
+    await log.evaluate((l) => { l.scrollTop = 0; });
+    await expect(p.page.locator('.chat__down')).toBeVisible();
+    const e = await bot(w, 'Таня', id);
+    expect((await e.send({ t: 'chat.say', text: 'нове' })).ok).toBe(true);
+    await expect(p.page.getByRole('button', { name: S.chatDown(1) })).toBeVisible();
+    expect(await log.evaluate((l) => l.scrollTop)).toBe(0);
+    await p.page.locator('.chat__down').click();
+    await expect.poll(gap).toBeLessThanOrEqual(1);
+    await expect(p.page.locator('.chat__down')).toHaveCount(0);
+  } finally { await w.close(); }
+});
+
+test('віконце тягнеться за шапку, лишається цілим у вікні й пам’ятає місце', async ({ browser }) => {
+  const w = await world();
+  try {
+    const p = await person(browser, w, 'Іван'), id = await makeRoom(w, p, 'whoami');
+    await enter(w, p, id);
+    await open(p);
+    const at = async () => { const r = await rect(p, '#chat'); return [Math.round(r.l), Math.round(r.t)]; };
+    await p.page.waitForTimeout(400);
+    const [x, y] = await at();
+    const drag = async (dx: number, dy: number) => {
+      const h = await rect(p, '.chat__h');
+      await p.page.mouse.move(h.l + 5, h.t + 5);
+      await p.page.mouse.down();
+      await p.page.mouse.move(h.l + 5 + dx, h.t + 5 + dy, { steps: 4 });
+      await p.page.mouse.up();
+    };
+    await drag(-300, 60);
+    expect(await at()).toEqual([x - 300, y + 60]);
+    await p.page.keyboard.press('Escape');
+    await btn(p).click();
+    await expect.poll(at).toEqual([x - 300, y + 60]);
+    await drag(-3000, 3000);   // за край не йде
+    const r = await rect(p, '#chat');
+    expect([Math.round(r.l), Math.round(r.b)]).toEqual([8, 892]);
+    await p.page.setViewportSize({ width: 1024, height: 700 });
+    await expect.poll(async () => { const q = await rect(p, '#chat'); return q.l >= 8 && q.t >= 0 && q.r <= 1024 && q.b <= 700; }).toBe(true);
   } finally { await w.close(); }
 });

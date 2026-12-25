@@ -99,6 +99,8 @@ export const room = {
   reactions: 'Реакції',
   reactAria: (e: string) => `Реакція ${e}`,
   reactBy: (name: string, e: string) => `${name}: ${e}`,
+  chatResend: 'Не надіслано, повторити',
+  chatDown: (n: number) => (n ? `Донизу, нових ${n}` : 'Донизу'),
   chatWatcher: 'дивиться',
   stRules: 'Читає правила',
   stTyping: 'Пише',

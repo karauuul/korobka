@@ -98,7 +98,6 @@
   .app--launch .launch.no-watch{grid-template-rows:auto minmax(min-content,1fr) var(--box)}
   .app--launch .band__art{margin-bottom:-22px}
 }
-@media (min-width:1340px){html.chat-side .app--launch .rw .ly:has(.disc){translate:calc(var(--chat-w)/-2)}}   /* поле з’їхало вліво від панелі чату */
 @media (min-width:768px) and (max-width:1023px){
   .app--launch .ldock{padding-inline:18px;gap:6px}
   .app--launch .ldock .btn:not(.btn--primary){padding:0 12px}

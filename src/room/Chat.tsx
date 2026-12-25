@@ -1,15 +1,15 @@
-// Чат і реакції столу (decisions-log 2026-12-05): кнопка в шапці з лічильником непрочитаного, панель праворуч (від 1024, гра
-// посувається й дошку не закрито) чи шторка знизу (телефон, планшет), шар над столом: реакція злітає над фішкою того, хто її
+// Чат і реакції столу (decisions-log 2026-12-05): кнопка в шапці з лічильником непрочитаного, віконце над грою (від 1024, його
+// можна перетягнути, гра під ним не рухається) чи шторка знизу (телефон, планшет), шар над столом: реакція злітає над фішкою того, хто її
 // кинув, повідомлення коротко спливає бульбашкою біля неї. Текст лише вузлами React, жодного innerHTML.
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type PointerEvent as Press, type RefObject } from 'react';
 import type { GameId } from '../games/meta.ts';
 import { CHAT_RAW, REACTIONS, clipChat, type Status } from '../shared/chat.ts';
 import { keyAction } from '../shared/keys.ts';
 import { A, EIN, EO, SPR, shake, still } from '../shared/motion.ts';
 import type { Avatar } from '../shared/avatar.ts';
-import type { ChatLine, RoomView, UserId } from '../shared/protocol.ts';
+import type { RoomView, UserId } from '../shared/protocol.ts';
 import { S } from '../shared/strings/index.ts';
-import { onFx, say, sendReact, setMine, setOpen, useChat, useChatOpen, useStatuses, chatState } from './chat.ts';
+import { chatState, onFx, resay, say, sendReact, setMine, setOpen, useChat, useChatOpen, useStatuses, type Row } from './chat.ts';
 import { watchingOf } from './games.ts';
 import { Sticker } from './Sticker.tsx';
 import { get } from './store.ts';
@@ -31,14 +31,20 @@ export function ChatBtn() {
   );
 }
 
-/** Висота клавіатури телефона й видима висота з visualViewport: шторка стоїть над клавіатурою, розкладка під нею не стрибає. */
-function useViewport(on: boolean) {
+/** Висота клавіатури телефона й видима висота з visualViewport: шторка стоїть над клавіатурою, розкладка під нею не стрибає.
+ *  Змінні на самій панелі: на html вони перераховували б стиль усієї гри на кожен кадр, поки клавіатура їде. */
+function useViewport(ref: RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
-    const vv = window.visualViewport, root = document.documentElement.style;
-    if (!vv || !on) return;
+    const vv = window.visualViewport, el = ref.current;
+    if (!vv || !on || !el) return;
+    let was = '';
     const f = () => {
-      root.setProperty('--chat-kb', `${Math.max(0, Math.round(document.documentElement.clientHeight - vv.height - vv.offsetTop))}px`);
-      root.setProperty('--chat-vh', `${Math.round(vv.height)}px`);
+      const kb = Math.max(0, Math.round(document.documentElement.clientHeight - vv.height - vv.offsetTop)), vh = Math.round(vv.height);
+      if (was === (was = `${kb} ${vh}`)) return;
+      el.style.setProperty('--chat-kb', `${kb}px`);
+      el.style.setProperty('--chat-vh', `${vh}px`);
+      el.classList.toggle('is-low', vh < 280);
+      el.classList.toggle('is-kb', kb > 80);
     };
     vv.addEventListener('resize', f);
     vv.addEventListener('scroll', f);
@@ -46,39 +52,63 @@ function useViewport(on: boolean) {
     return () => {
       vv.removeEventListener('resize', f);
       vv.removeEventListener('scroll', f);
-      root.removeProperty('--chat-kb');
-      root.removeProperty('--chat-vh');
+      el.style.removeProperty('--chat-kb');
+      el.style.removeProperty('--chat-vh');
+      el.classList.remove('is-low', 'is-kb');
     };
   }, [on]);
 }
 
-type Session = { game: GameId; view: unknown } | null;
-
-/** Панель чату: реакції, лог, поле. Живе завжди (чернетка не губиться), закрита лише виїжджає й стає inert. Enter шле, Esc закриває.
- *  actor: на кого чекає стіл (Room.tsx), клавіші 1–8 кидають наліпку в нього. */
-export function ChatPanel({ room, me, session, actor }: { room: RoomView; me: UserId; session: Session; actor: UserId | null }) {
-  const { lines, open } = useChat();
-  const side = useMedia(SIDE);
-  const [text, setText] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLElement>(null), log = useRef<HTMLOListElement>(null), field = useRef<HTMLInputElement>(null);
-  useViewport(open && !side);
-
-  // від 1024 гра посувається вліво на ширину панелі: дошка не під панеллю
-  // Ширина гри змінилась без зміни вікна: те, що гра міряє на resize (пігулка ходу, кегль плиток), міряє наново
+/** Віконце тягнеться за шапку й лишається цілим у вікні; місце тримається, поки жива сторінка. Рух лише властивістю translate. */
+function useDrag(ref: RefObject<HTMLElement | null>, on: boolean) {
+  const at = useRef({ x: 0, y: 0 });
+  const put = (x: number, y: number) => {
+    const el = ref.current;
+    if (!el) return;
+    // offset*: місце без зсуву й без масштабу анімації відкриття
+    const l = el.offsetLeft, t = el.offsetTop, m = 8;
+    at.current = { x: Math.max(m - l, Math.min(innerWidth - m - el.offsetWidth - l, x)), y: Math.max(m - t, Math.min(innerHeight - m - el.offsetHeight - t, y)) };
+    el.style.setProperty('--dx', `${at.current.x}px`);
+    el.style.setProperty('--dy', `${at.current.y}px`);
+  };
   useLayoutEffect(() => {
-    const root = document.documentElement, was = root.classList.contains('chat-side');
-    root.classList.toggle('chat-side', open && side);
-    if (was !== (open && side)) dispatchEvent(new Event('resize'));
-    return () => root.classList.remove('chat-side');
-  }, [open, side]);
+    if (!on) return;
+    const fit = () => { if (at.current.x || at.current.y) put(at.current.x, at.current.y); };
+    fit();
+    addEventListener('resize', fit);
+    return () => removeEventListener('resize', fit);
+  }, [on]);
+  return (e: Press<HTMLElement>) => {
+    if (e.button || (e.target as Element).closest('button')) return;
+    const h = e.currentTarget, { x, y } = at.current, dx = x - e.clientX, dy = y - e.clientY;
+    const move = (m: PointerEvent) => put(m.clientX + dx, m.clientY + dy);
+    const end = () => {
+      h.removeEventListener('pointermove', move);
+      ref.current?.classList.remove('is-drag');
+    };
+    h.setPointerCapture(e.pointerId);
+    ref.current?.classList.add('is-drag');
+    h.addEventListener('pointermove', move);
+    h.addEventListener('lostpointercapture', end, { once: true });
+  };
+}
 
-  // відкрили: на десктопі одразу в поле (на телефоні клавіатура не вискакує сама, реакції під пальцем); закрили: фокус на кнопку
+type Session = { game: GameId; view: unknown } | null;
+/** Кнопки біля поля не забирають у нього фокус: на телефоні клавіатура не ховається після кожного повідомлення чи наліпки. */
+const keep = (e: MouseEvent) => e.preventDefault();
+
+/** Панель чату: шапка з тим, хто пише, стрічка, наліпки, поле. Живе завжди (чернетка не губиться), закрита лише виїжджає й стає
+ *  inert. Enter шле, Esc закриває. actor: на кого чекає стіл (Room.tsx), клавіші 1–8 кидають наліпку в нього. */
+export function ChatPanel({ room, me, session, actor }: { room: RoomView; me: UserId; session: Session; actor: UserId | null }) {
+  const open = useChatOpen(), side = useMedia(SIDE);
+  const ref = useRef<HTMLElement>(null);
+  useViewport(ref, open);
+
+  const drag = useDrag(ref, open && side);
+
+  // закрили: фокус на кнопку
   useEffect(() => {
-    if (open) {
-      if (matchMedia('(hover: hover) and (pointer: fine)').matches) field.current?.focus({ preventScroll: true });
-      return;
-    }
-    if (ref.current?.contains(document.activeElement)) document.querySelector<HTMLElement>('.chat-btn')?.focus();
+    if (!open && ref.current?.contains(document.activeElement)) document.querySelector<HTMLElement>('.chat-btn')?.focus();
   }, [open]);
 
   // Esc закриває й поза полем, якщо поверх немає модального dialog (той закривається сам)
@@ -92,14 +122,7 @@ export function ChatPanel({ room, me, session, actor }: { room: RoomView; me: Us
     return () => removeEventListener('keydown', k);
   }, [open]);
 
-  // новий рядок: лог донизу, якщо людина й так була внизу (чи це щойно відкрите)
-  const atEnd = useRef(true);
-  useLayoutEffect(() => {
-    const l = log.current;
-    if (l && (atEnd.current || lines.at(-1)?.by === me)) l.scrollTop = l.scrollHeight;
-  }, [lines, open]);
-
-  // статус біля моєї фішки в інших: шторка правил відкрита (клас на html, rules-sheet.ts) чи пишу в поле
+  // статус біля моєї фішки в інших: шторка правил відкрита (клас на html, rules-sheet.ts)
   useEffect(() => {
     const root = document.documentElement, f = () => setMine('rules', root.classList.contains('is-rules-open'));
     const mo = new MutationObserver(f);
@@ -107,14 +130,7 @@ export function ChatPanel({ room, me, session, actor }: { room: RoomView; me: Us
     f();
     return () => { mo.disconnect(); setMine('rules', false); };
   }, []);
-  const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const typing = (on: boolean) => {
-    clearTimeout(idle.current);
-    setMine('typing', on);
-    if (on) idle.current = setTimeout(() => setMine('typing', false), 6000);   // замовк посеред фрази: не «пише» вічно
-  };
-  useEffect(() => () => { clearTimeout(idle.current); setMine('typing', false); }, []);
-  useEffect(() => { if (!open) typing(false); }, [open]);
+
   const aim = useRef(actor);
   aim.current = actor === me ? null : actor;
   // клавіші 1–8 кидають реакцію, не відкриваючи чату: поза полями вводу, без модифікаторів і поки не відкрита інша шторка
@@ -134,73 +150,163 @@ export function ChatPanel({ room, me, session, actor }: { room: RoomView; me: Us
     return () => removeEventListener('keydown', key);
   }, []);
 
+  // рядком, а не масивом: стрічка перемальовується, коли змінились глядачі, а не на кожен знімок партії
+  const watch = session ? room.members.filter((m) => watchingOf(session.game, session.view, m.id)).map((m) => m.id).join(' ') : '';
+
+  return (
+    <section id="chat" ref={ref} className={cls('chat', open && 'is-open', side ? 'chat--win' : 'chat--sheet')} role="dialog" aria-label={S.chat}
+      inert={!open} aria-hidden={!open || undefined}
+      onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setOpen(false); } }}>
+      <header className="chat__head" onPointerDown={side ? drag : undefined}>
+        <b className="chat__h">{S.chat}</b>
+        <Typing room={room} />
+        <button className="btn btn--quiet btn--icon btn--sm chat__x" type="button" aria-label={S.close} onClick={() => setOpen(false)}><i className="i i-close" /></button>
+      </header>
+      <Log me={me} watch={watch} />
+      <Reacts />
+      <Compose open={open} />
+    </section>
+  );
+}
+
+/** Хто зараз пише: фішки й три крапки в шапці панелі, тож стрічка не стрибає. */
+function Typing({ room }: { room: RoomView }) {
+  const st = useStatuses(), who = room.members.filter((m) => st.get(m.id) === 'typing');
+  return (
+    <span className="chat__typ" role="img" aria-label={who.length ? `${S.stTyping}: ${who.map((m) => m.name).join(', ')}` : undefined} hidden={!who.length}>
+      {who.slice(0, 3).map((m) => <Av key={m.id} a={m.avatar} />)}<i className="chat__dots"><b /><b /><b /></i>
+    </span>
+  );
+}
+
+const GROUP_MS = 120_000;   // той самий автор за дві хвилини: одна група з одним ніком і часом
+
+const Log = memo(function Log({ me, watch }: { me: UserId; watch: string }) {
+  const { lines, mine, open } = useChat();
+  const ref = useRef<HTMLOListElement>(null), atEnd = useRef(true), had = useRef(0);
+  const [below, setBelow] = useState(-1);   // -1: стрічка внизу; інакше скільки нових під краєм
+  const all = mine.length ? [...lines, ...mine] : lines;
+  const last = all.at(-1);
+
+  // новий рядок: стрічка донизу, якщо людина й так була внизу, щойно відкрила чи написала сама; інакше число на кнопці «донизу»
+  useLayoutEffect(() => {
+    const l = ref.current, n = lines.at(-1)?.n ?? 0, fresh = lines.filter((x) => x.n > had.current && x.by !== me).length;
+    had.current = Math.max(had.current, n);
+    if (!l || !open) return;
+    if (atEnd.current || last?.st === 'wait') { l.scrollTop = l.scrollHeight; setBelow(-1); }
+    else if (fresh) setBelow((b) => Math.max(0, b) + fresh);
+  }, [lines, mine, open]);
+  // відкрита стрічка завжди починається з останнього; шторка стала нижчою (клавіатура): останнє лишається видно
+  useEffect(() => {
+    const l = ref.current;
+    if (!open || !l) return void (atEnd.current = true);
+    const ro = new ResizeObserver(() => { if (atEnd.current) l.scrollTop = l.scrollHeight; });
+    ro.observe(l);
+    return () => ro.disconnect();
+  }, [open]);
+
+  const down = () => { const l = ref.current; l?.scrollTo({ top: l.scrollHeight, behavior: still() ? 'auto' : 'smooth' }); };
+  const ids = watch.split(' ');
+  return (
+    <div className="chat__mid">
+      <ol className="chat__log" ref={ref} role="log" aria-label={S.chatLog}
+        onScroll={(e) => {
+          const l = e.currentTarget, end = l.scrollHeight - l.scrollTop - l.clientHeight < 24;
+          if (end === atEnd.current) return;
+          atEnd.current = end;
+          setBelow(end ? -1 : 0);
+        }}>
+        {all.map((l, i) => {
+          const p = all[i - 1], q = all[i + 1];
+          return <Line key={l.k} l={l} cont={!!p && p.by === l.by && l.at - p.at < GROUP_MS} tail={!q || q.by !== l.by || q.at - l.at >= GROUP_MS} me={!!l.st || l.by === me} watch={ids.includes(l.by)} />;
+        })}
+      </ol>
+      {!all.length && <div className="chat__none" aria-hidden="true"><Sticker i={1} /><Sticker i={0} /><Sticker i={7} /></div>}
+      {below >= 0 && <button className="btn btn--secondary btn--sm chat__down" type="button" aria-label={S.chatDown(below)} onMouseDown={keep} onClick={down}>
+        <i className="i i-down" />{below > 0 && <span className="num" aria-hidden="true">{below > 9 ? '9+' : below}</span>}
+      </button>}
+    </div>
+  );
+});
+
+const clock = new Intl.DateTimeFormat('uk', { hour: '2-digit', minute: '2-digit' });
+/** Лише знаки емодзі (до шести): без бульбашки, великі. */
+const EMOJI = /^(?:[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{FE0F}]\s?){1,6}$/u;
+
+/** Рядок бульбашкою кольору фішки автора: чужі ліворуч з фішкою, ніком і часом на початку групи, свої праворуч лише з часом. */
+const Line = memo(function Line({ l, cont, tail, me, watch }: { l: Row; cont: boolean; tail: boolean; me: boolean; watch: boolean }) {
+  const text = <p className="chat__t">{l.text}</p>;
+  return (
+    <li className={cls('chat__l', cont && 'is-cont', tail && 'is-tail', me && 'is-me', l.live && 'is-live', l.st && `is-${l.st}`, EMOJI.test(l.text) && 'is-emoji')} data-c={l.avatar.c}>
+      {!cont && <span className="chat__who">
+        {!me && <b className="chat__n"><Nick name={l.name} /></b>}
+        {!me && watch && <span className="chat__w"><i className="i i-eye" />{S.chatWatcher}</span>}
+        <time className="chat__at num">{clock.format(l.at)}</time>
+      </span>}
+      {!cont && !me && <Av a={l.avatar} className="chat__av" />}
+      {l.st === 'fail'
+        ? <button className="chat__bub" type="button" aria-label={`${l.text}. ${S.chatResend}`} title={S.chatResend} onMouseDown={keep} onClick={(e) => { if (!resay(l.k)) shake(e.currentTarget); }}>{text}<i className="i i-retry" /></button>
+        : <div className="chat__bub">{text}</div>}
+    </li>
+  );
+});
+
+const Reacts = memo(function Reacts() {
+  // натиск: наліпка в кнопці присідає й підстрибує; тротлінг: кнопка хитає головою
+  const tap = (i: number, el: HTMLElement) => {
+    if (!sendReact(i)) return void shake(el);
+    A(el.firstElementChild, PRESS, { duration: 320, easing: 'ease-out' });
+  };
+  return (
+    <div className="chat__react" role="group" aria-label={S.reactions}>
+      {REACTIONS.map((r, i) => (
+        <button key={r} type="button" className="chat__e" aria-label={S.reactAria(r)} aria-keyshortcuts={String(i + 1)} title={`${r} · ${i + 1}`} onMouseDown={keep} onClick={(e) => tap(i, e.currentTarget)}><Sticker i={i} /></button>
+      ))}
+    </div>
+  );
+});
+
+/** Поле зі своїм станом: літера перемальовує лише його, а не стрічку. */
+const Compose = memo(function Compose({ open }: { open: boolean }) {
+  const [text, setText] = useState(''), [msg, setMsg] = useState('');
+  const field = useRef<HTMLInputElement>(null), idle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const typing = useCallback((on: boolean) => {
+    clearTimeout(idle.current);
+    setMine('typing', on);
+    if (on) idle.current = setTimeout(() => setMine('typing', false), 6000);   // замовк посеред фрази: не «пише» вічно
+  }, []);
+  useEffect(() => () => { clearTimeout(idle.current); setMine('typing', false); }, []);
+  // відкрили: на десктопі одразу в поле (на телефоні клавіатура не вискакує сама, реакції під пальцем)
+  useEffect(() => {
+    if (!open) typing(false);
+    else if (matchMedia('(hover: hover) and (pointer: fine)').matches) field.current?.focus({ preventScroll: true });
+  }, [open]);
   useEffect(() => {
     if (!msg) return;
     const t = setTimeout(() => setMsg(''), 2500);
     return () => clearTimeout(t);
   }, [msg]);
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    const t = text.trim();
-    if (!t || busy) return;
-    setBusy(true);
-    const r = await say(t);
-    setBusy(false);
-    // поки чекали відповіді, людина могла писати далі: чистимо лише те, що пішло
-    if (r === 'ok') { setText((cur) => (cur.trim() === t ? '' : cur)); typing(false); }   // дописує далі: наступна літера знову «пише»
-    else setMsg(r === 'slow' ? S.chatSlow : navigator.onLine === false ? S.offline : S.tryAgain);
+    if (!text.trim()) return;
+    if (!say(text)) return setMsg(S.chatSlow);   // зачасто: текст лишається в полі
+    setText('');
+    setMsg('');
+    typing(false);
+    if (document.activeElement !== field.current && document.activeElement?.closest('.chat__form')) field.current?.focus();   // кнопка гасне й губить фокус
   };
-  // натиск: наліпка в кнопці присідає й підстрибує; тротлінг: кнопка хитає головою
-  const tapReact = (i: number, el: HTMLElement) => {
-    if (!sendReact(i)) return void shake(el);
-    A(el.firstElementChild, PRESS, { duration: 320, easing: 'ease-out' });
-  };
-  const watcher = (id: UserId) => !!session && room.members.some((m) => m.id === id) && watchingOf(session.game, session.view, id);
-
   return (
-    <section id="chat" ref={ref} className={cls('chat', open && 'is-open', side ? 'chat--side' : 'chat--sheet')} role="dialog" aria-label={S.chat}
-      inert={!open} aria-hidden={!open || undefined}
-      onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); setOpen(false); } }}>
-      <header className="chat__head">
-        <div className="chat__react" role="group" aria-label={S.reactions}>
-          {REACTIONS.map((r, i) => (
-            <button key={r} type="button" className="chat__e" aria-label={S.reactAria(r)} aria-keyshortcuts={String(i + 1)} title={`${r} · ${i + 1}`} onClick={(e) => tapReact(i, e.currentTarget)}><Sticker i={i} /></button>
-          ))}
-        </div>
-        <button className="btn btn--secondary btn--icon btn--sm chat__x" type="button" aria-label={S.close} onClick={() => setOpen(false)}><i className="i i-close" /></button>
-      </header>
-      <ol className="chat__log" ref={log} role="log" aria-label={S.chatLog}
-        onScroll={(e) => { const l = e.currentTarget; atEnd.current = l.scrollHeight - l.scrollTop - l.clientHeight < 24; }}>
-        {lines.map((l, i) => <Line key={l.n} l={l} cont={lines[i - 1]?.by === l.by && l.at - lines[i - 1].at < 120_000} me={l.by === me} watch={watcher(l.by)} />)}
-      </ol>
-      <form className="chat__form" onSubmit={submit}>
-        <input ref={field} className="field chat__in" value={text} onChange={(e) => { const v = clipChat(e.target.value); setText(v); typing(!!v.trim()); }} onBlur={() => typing(false)} maxLength={CHAT_RAW} placeholder={S.chatPlaceholder}
-          aria-label={S.chatPlaceholder} enterKeyHint="send" autoComplete="off" />
-        <button className="btn btn--secondary btn--icon chat__send" type="submit" aria-label={S.chatSend} disabled={!text.trim()} aria-busy={busy || undefined}>
-          <i className="i i-send" />
-        </button>
-        <p className="chat__msg" role="status">{msg}</p>
-      </form>
-    </section>
+    <form className="chat__form" onSubmit={submit}>
+      <input ref={field} className="field chat__in" value={text} onChange={(e) => { const v = clipChat(e.target.value); setText(v); typing(!!v.trim()); }} onBlur={() => typing(false)} maxLength={CHAT_RAW} placeholder={S.chatPlaceholder}
+        aria-label={S.chatPlaceholder} enterKeyHint="send" autoComplete="off" />
+      <button className={cls('btn btn--icon chat__send', text.trim() ? 'btn--primary' : 'btn--quiet')} type="submit" aria-label={S.chatSend} disabled={!text.trim()} onMouseDown={keep}>
+        <i className="i i-send" />
+      </button>
+      <p className="chat__msg" role="status">{msg}</p>
+    </form>
   );
-}
-
-/** Рядок бульбашкою в кольорі фішки автора: чужі ліворуч з фішкою й ніком на початку групи, свої праворуч без них. */
-function Line({ l, cont, me, watch }: { l: ChatLine; cont: boolean; me: boolean; watch: boolean }) {
-  return (
-    <li className={cls('chat__l', cont && 'is-cont', me && 'is-me')} data-c={l.avatar.c}>
-      {!me && (cont ? <i className="chat__gap" /> : <Av a={l.avatar} className="chat__av" />)}
-      <div className="chat__bub">
-        {!cont && !me && <span className="chat__who">
-          <b className="chat__n"><Nick name={l.name} /></b>
-          {watch && <span className="chat__w"><i className="i i-eye" />{S.chatWatcher}</span>}
-        </span>}
-        <p className="chat__t">{l.text}</p>
-      </div>
-    </li>
-  );
-}
+});
 
 // ---------- шар над столом ----------
 
