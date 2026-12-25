@@ -255,7 +255,7 @@ test('Бал масок: повна партія на 4, обмін під ст�
 
     // голос за іншу гру замінює «Хочу ще» і сидить фішкою на її плитці; повернувся до «Хочу ще»: плитка порожня
     const tile = (p: P) => p.page.locator('.res__game', { hasText: S.title('whoami') });
-    await expect(host.page.locator('.res__game')).toHaveText([S.title('codenames'), S.title('whoami'), S.title('detective'), S.title('doodle'), S.title('witness')]);
+    await expect(host.page.locator('.res__game')).toHaveText([S.title('codenames'), S.title('whoami'), S.title('detective'), S.title('doodle'), S.title('witness'), S.title('battleship')]);
     await tile(all[1]).click();
     await expect(tile(all[1])).toHaveAttribute('aria-pressed', 'true');
     await expect(voter).toHaveAttribute('aria-pressed', 'false');
