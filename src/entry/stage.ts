@@ -15,6 +15,16 @@ const world = $('#world'), head = $('#head'), cast = $('#cast'), back = $('#back
 let v: View, cur: GameId, ids: GameId[] = [], left = false;
 /** Ширина героя, u: малюнок заввишки hs. */
 const wide = (g: GameId) => { const [, , w, h] = sceneOf(g).hero.vb; return (w / h) * v.hs; };
+/** Стоячий екран: герой не ширший за отвір коробки (на високих телефонах він ховав її всю). */
+const fit = (g: GameId) => {
+  const { vb: [x, , w, h], base: [l, r] = [x, x + w] } = sceneOf(g).hero;
+  return v.phone ? Math.min(1, (2 * v.half - 26) / Math.max(wide(g), ((r - l) / h) * v.hs)) : 1;
+};
+/** Зсув, з яким тулуб героя на телефоні цілком у коробці, u. */
+const nudge = (g: GameId) => {
+  const { vb: [x, , w, h], base: [l, r] = [x, x + w] } = sceneOf(g).hero, k = (v.hs / h) * fit(g), m = v.half - 13;
+  return v.phone ? Math.max(0, (x + w / 2 - l) * k - m) - Math.max(0, (r - x - w / 2) * k - m) : 0;
+};
 /** Герой стоїть біля одного краю коробки, назва навпроти; у кімнаті завжди праворуч. */
 const at = () => (v.phone ? 0 : (left ? -1 : 1) * (v.half - 54 - wide(cur) / 2));
 
@@ -40,6 +50,7 @@ export function hop() {
 function openWorld(from: { x: number; y: number } | null, first: boolean) {
   const w = sceneOf(cur).world, old = $$('.world', world), el = document.createElement('div');
   el.className = 'world';
+  el.style.setProperty('--fit', fit(cur).toFixed(3));   // коло лишається за головою меншого героя
   el.style.background = `linear-gradient(${w.sky})`;
   el.innerHTML = drawWorld(w);
   world.append(el);
@@ -91,7 +102,7 @@ function placeHeroes() {
   const show = !v.peeks ? [] : ids.map((_, k) => k).filter((k) => k !== i).sort((a, b) => ((a - i + N) % N) - ((b - i + N) % N)).slice(0, 3).sort((a, b) => a - b).map((k) => ids[k]);
   const lo = left ? hx + wide(cur) / 2 - 6 : -(v.half - 72), hi = left ? v.half - 72 : hx - wide(cur) / 2 + 6;
   const head = (g: GameId) => { const q = sceneOf(g).hero; return ((q.hw + 12) / q.vb[3]) * v.hs; }, sum = show.reduce((a, g) => a + head(g), 0);
-  const s = Math.min(0.42, (hi - lo - 12 * (show.length + 1)) / (sum || 1)), gap = (hi - lo - sum * s) / (show.length + 1), pos = new Map<GameId, number[]>([[cur, [hx, 0, 1]]]);
+  const s = Math.min(0.42, (hi - lo - 12 * (show.length + 1)) / (sum || 1)), gap = (hi - lo - sum * s) / (show.length + 1), pos = new Map<GameId, number[]>([[cur, [hx + nudge(cur), 0, fit(cur)]]]);
   let x = lo;
   for (const g of show) {
     const q = sceneOf(g).hero, [bx, by, bw, bh] = q.vb;
@@ -124,7 +135,7 @@ export function show(view: View, g: GameId, o: { room: boolean; from?: { x: numb
     front.innerHTML = c.front;
   }
   placeHeroes();
-  if (fresh) openWorld(o.from ?? null, !!o.first);
+  if (fresh) openWorld(o.from ?? null, !!o.first); else (world.lastElementChild as HTMLElement).style.setProperty('--fit', fit(cur).toFixed(3));
   paintTitle(fresh);
   if (!fresh) return;
   clearTimeout(timer);
@@ -132,4 +143,4 @@ export function show(view: View, g: GameId, o: { room: boolean; from?: { x: numb
 }
 export const refit = () => { if (v) fitTitle(); };
 /** Коробка здригається, коли в неї сідає людина. */
-export const thud = () => { for (const e of [front, $('#desk')]) A(e, [{ transform: 'none' }, { transform: `translateY(${5 * v.u}px)`, offset: 0.3 }, { transform: 'none' }], 240); };
+export const thud = () => { for (const e of [back, cast, front, $('#desk')]) A(e, [{ transform: 'none' }, { transform: `translateY(${5 * v.u}px)`, offset: 0.3 }, { transform: 'none' }], 240); };

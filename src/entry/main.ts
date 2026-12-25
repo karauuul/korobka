@@ -350,10 +350,10 @@ function tight() {
   const all = $$('.tab b, .ps-name:not(:empty)', $('#desk')).filter((e) => e.clientWidth);
   for (const e of all) { e.style.fontSize = ''; e.classList.remove('is-wrap'); }
   for (const [e, k, f] of all.map((e) => [e, room(e), parseFloat(getComputedStyle(e).fontSize)] as const)) if (k < 1) {
-    // нік, якому замало й на п’яту частину меншого кегля, стає у два рядки
-    const two = k < 0.8 && e.matches('.ps-name') && !peopleBox.classList.contains('is-two');
+    // нік, якому замало й 9,5 px, стає у два рядки: інакше останній літері діставався свій рядок
+    const two = f * k * 0.98 < 9.5 && k < 0.8 && e.matches('.ps-name') && !peopleBox.classList.contains('is-two');
     e.classList.toggle('is-wrap', two);
-    e.style.fontSize = `${(two ? f * 0.8 : Math.max(f * k * 0.98, Math.min(f, Math.max(11, f * 0.75)))).toFixed(1)}px`;
+    e.style.fontSize = `${(two ? f * 0.8 : Math.max(f * k * 0.98, Math.min(f, e.matches('.ps-name') ? 9.5 : Math.max(11, f * 0.75)))).toFixed(1)}px`;
   }
 }
 /** Довгий нік у полі меншає, але не нижче 16 px: з меншим кеглем iOS наближає сторінку. */

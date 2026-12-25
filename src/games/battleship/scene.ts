@@ -32,8 +32,8 @@ export const scene: Scene = {
   world: {
     sky: ['#ff9f8e', '#ffe0b8'], fg: '#2b1838', sun: '#2b1838', on: '#174a6b', night: '#1b5f86', disc: ['#ffc59a', '#ffd6a0', '#fff0c4'],
     layers: () => [clouds('#ffd0b4') + gull(1010, 112, 0.9) + gull(1100, 76, 0.6) + gull(-300, 120, 1.1) + gull(1700, 130, 1), 'disc',
-      P('M-800 1600V566H2260V1600Z', '#3f9db0') + ship(1420, 566, 0.62, '#ff6b3d', '#ff6b3d') + ship(-330, 566, 0.9, '#5b82ff', '#5b82ff') + ship(1850, 566, 0.8, '#5b82ff', '#5b82ff'),
-      waves(606, 170, 18, '#2c8099') + lighthouse(40, 634, 1.02),
+      P('M-800 1600V566H2260V1600Z', '#3f9db0') + ship(1420, 566, 0.62, '#ff6b3d', '#ff6b3d') + `<g class="low">${ship(-330, 566, 0.9, '#5b82ff', '#5b82ff')}</g>` + ship(1850, 566, 0.8, '#5b82ff', '#5b82ff'),
+      waves(606, 170, 18, '#2c8099') + `<g class="low tall">${lighthouse(40, 634, 1.02)}</g>`,
       waves(654, 210, 24, '#1f6583'),
       waves(714, 250, 28, '#174a6b')],
   },

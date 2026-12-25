@@ -302,6 +302,7 @@ test('розміри від 320 до 2560, стоячи й боком: усе н
         await p.setViewportSize({ width, height });
         const at = `${width}x${height}${cookie ? ' у кімнаті' : ''}`;
         await expect.poll(() => p.evaluate(() => {
+          document.querySelectorAll('.is-room .hkey b').forEach((e) => { e.textContent = '0'; });   // найширший код: випадковий то вміщався, то ні
           const vis = (s: string) => [...document.querySelectorAll<HTMLElement>(s)].filter((e) => e.getClientRects().length);
           const box = (e: Element) => e.getBoundingClientRect(), name = (e: Element) => `${e.className}${e.id}`, bad: string[] = [];
           const all = vis('.logo, .top-r > *, #game-t, .gm > *, .tab, .ps-c, .shuf, #nick, .hkeys, .copy, .leave, .call');

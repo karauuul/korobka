@@ -17,7 +17,7 @@ body.is-lock{overflow:hidden}
 /* ---------- світ: одна система координат, y=688 це край коробки ---------- */
 .worlds,.world,.bx,.bx svg{position:absolute;inset:0}
 .worlds{--su:calc(var(--hh)/500);z-index:0}
-.world{overflow:hidden}
+.world{overflow:hidden;--su:calc(var(--hh)*var(--fit,1)/500)}
 /* ---------- шапка: лого, вхід, профіль ---------- */
 .top{position:absolute;z-index:8;left:0;right:0;top:0;padding:max(14px,20*var(--u)) max(16px,36*var(--u),env(safe-area-inset-right)) 0 max(16px,36*var(--u),env(safe-area-inset-left));display:flex;align-items:center;gap:10px;pointer-events:none}
 .top>*{pointer-events:auto}
@@ -64,13 +64,15 @@ body.is-lock{overflow:hidden}
 #front{z-index:5}
 .desk{position:absolute;z-index:6;left:50%;bottom:0;width:calc(2*var(--half)*var(--u));height:var(--fh);translate:-50% 0;color:var(--kink)}
 .tabs{position:absolute;inset:0 0 auto;height:var(--th);display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);padding:calc(8*var(--u)) calc(8*var(--u)) calc(12*var(--u));gap:calc(6*var(--u))}
-.tab{border-radius:calc(14*var(--u));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(9*var(--u));min-width:0;transition:background-color .3s,color .3s}
+.tab{border-radius:calc(14*var(--u));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(9*var(--u));min-width:0;container-type:inline-size;transition:background-color .3s,color .3s}
 .tab span{white-space:nowrap}
-.tab b{font:700 calc(20*var(--u))/1.2 var(--fd);letter-spacing:-.045em;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab b{font:700 clamp(11.5px,12.3cqw,calc(20*var(--u)))/1.2 var(--fd);letter-spacing:-.045em;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tabs.is-lite b{font-size:max(12px,17*var(--u));line-height:1.08;white-space:normal;text-wrap:balance;text-align:center}
 .tab span{display:flex;align-items:center;gap:.35em;font-size:max(12px,15*var(--u));color:#6d5648}
 .tab span span+span{margin-left:.5em}
 .tab .ic{width:1.15em;height:1.15em}
+@container (max-width:114px){.tab span>span+span{display:none}}   /* вузька колонка: хвилини налазили на сусідню гру */
+@container (max-width:88px){.tab b{white-space:normal;line-height:1;margin-bottom:-4px;text-align:center}}
 .tab[aria-checked=true]{background:var(--on);color:var(--cream)}
 .tab[aria-checked=true] span{color:inherit}
 .tab[aria-disabled=true]{opacity:.6}
@@ -176,6 +178,7 @@ body.is-lock{overflow:hidden}
 /* у низькому вікні назва стоїть на місці люстри й штор */
 .is-short :is(.ly:is(.top,.left,.right),.low){display:none}
 .is-short .is-room .call{width:calc(300*var(--u))}
+.is-short .is-room :is(.hcode,.racts){flex:none}   /* тісно: коротшає «Грати», а широкі цифри коду не лізуть на сусідню кнопку */
 .is-short .is-room .hkey b{font-size:calc(62*var(--u))}
 body[data-m="phone"]{
   .top{padding:calc(14*var(--u)) calc(16*var(--u)) 0}
@@ -189,6 +192,7 @@ body[data-m="phone"]{
   .hero{bottom:calc(-6*var(--u))}
   .tabs{padding:calc(8*var(--u)) calc(7*var(--u)) calc(12*var(--u));gap:calc(5*var(--u))}
   .tab{border-radius:calc(12*var(--u));gap:calc(3*var(--u))}
+  .tab:last-child:nth-child(3n+1):nth-child(n+7){grid-column:2}   /* одна гра в останньому ряду стоїть посередині */
   .tab b{font-size:calc(15*var(--u))}
   .tabs.is-lite b{font-size:max(11px,12.5*var(--u))}
   .tabs.is-lite span>span+span{display:none}
@@ -205,9 +209,14 @@ body[data-m="phone"]{
   .call{grid-column:1/-1;font-size:max(15px,18*var(--u))}
   .is-room .call{width:auto}
 }
+/* малий телефон боком: підпис коду ховається, як і на стоячому, інакше «Створити кімнату» не влазить у кнопку */
+@media (max-width:700px){.slot:not(.is-err,.is-room) .code-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media (max-width:600px){body:not([data-m="phone"]){.slot:not(.is-room) .hkey{width:calc(var(--fh1)*.48)}.call{font-size:14px}.leave em:not(.lv-s){display:none}.is-room :is(.copy,.leave){padding:0 14px}}}
 /* вузький телефон: клавіші коду вужчі, нік з 12 літер стає цілий */
-@media (max-width:350px){body[data-m="phone"] .gm{column-gap:7px}body[data-m="phone"] .tagb{padding:0 .5em}body:not(.is-in)[data-m="phone"]{.slot:not(.is-room) .hkey{width:19px}.hcode{padding:0 4px}.hkeys{gap:3px}.me{gap:7px;padding:0 5px}.shuf .av{--size:28px!important}}}
+@media (max-width:350px){body.is-in[data-m="phone"] .is-room .hkey b{font-size:25px}body[data-m="phone"] .gm{column-gap:7px}body[data-m="phone"] .tagb{padding:0 .5em}body:not(.is-in)[data-m="phone"]{.slot:not(.is-room) .hkey{width:19px}.hcode{padding:0 4px}.hkeys{gap:3px}.me{gap:7px;padding:0 5px}.shuf .av{--size:28px!important}}}
 body.is-in[data-m="phone"]{
+  .gm{column-gap:calc(8*var(--u))}   /* «Усі ігри» в тому самому рядку */
+  .tagb{padding:0 .6em}
   .row{display:grid;grid-template-columns:1fr auto;row-gap:calc(18*var(--u))}
   .hkey b{font-size:calc(34*var(--u))}
   .racts{gap:calc(8*var(--u))}

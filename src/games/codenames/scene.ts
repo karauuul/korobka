@@ -26,7 +26,7 @@ const tower = (x: number, y: number, f: string) => `<path fill="none" stroke="${
 
 export const scene: Scene = {
   hero: {
-    vb: [112, 4, 268, 246], eye: 154, hw: 196, hc: 263,
+    vb: [112, 4, 268, 246], eye: 154, hw: 196, hc: 263, base: [90, 368],
     svg: '<g transform="rotate(9 252 124)"><path fill="#0e1538" d="M224 83L314 65V155L365 198V250H132L216 156L203 140Z"/><path fill="#ff8358" d="M224 79L294 84L266 151L246 170L221 158L218 139L199 136L222 112Z"/><path fill="#b53532" d="M275 102L244 102L241 140L258 132L257 163L303 120V85Z"/><path fill="#0b1028" d="M219 110L281 102L272 120Q244 137 233 110L230 110L222 125L213 123Z"/><path class="glint" fill="#fff" d="M247 111L262 109L249 118Z"/><g class="hat"><path fill="#101737" d="M179 96L213 76L224 25L277 36L299 27L318 76L352 94Z"/><path fill="#ff7944" d="M214 73L316 65L320 78H212Z"/><path stroke="#151433" stroke-width="8" stroke-linecap="round" d="M171 96L354 93"/></g><path fill="#141a38" d="M127 250L236 174L278 241L312 145L369 172L414 400H50Z"/><path fill="#547bff" d="M230 225L260 164L333 122L310 183L368 223L372 330H262Z"/><path fill="#1d2b81" d="M218 223L195 155L257 181L249 229L252 330H200Z"/></g>',
     act: (e) => A(e.querySelector('.hat'), [{ translate: '0 0', rotate: '0deg' }, { translate: '6px -26px', rotate: '9deg', offset: 0.4 }, { translate: '0 0', rotate: '0deg' }], { duration: 620 }),
   },
