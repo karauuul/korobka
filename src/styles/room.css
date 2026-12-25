@@ -113,7 +113,8 @@ button.seat--free .i{--s:32px;color:var(--acc)}
 @media (min-width:768px) and (max-height:820px){.lob{gap:16px}}
 @media (max-width:767px){
   .lob{gap:14px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-  .lob__row{max-width:none;gap:10px}
+  .lob__top{gap:16px}
+  .lob__row{max-width:none;gap:16px 10px}   /* «Правила» вищі за рядок фактів на 8 px з кожного боку: до назви й ямки лишається по 8 */
   .lob__row .meta{column-gap:10px}
   .lob__row .meta>span{gap:5px}
   .lob__row>.lset{flex:1 0 100%}
