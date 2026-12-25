@@ -31,17 +31,18 @@ export function carton(o: { w: number; h: number; bw: number; fh: number; flap: 
     return poly(dn(th), C.liner2, rd) + poly(dn(th * 0.8), C.core, rd) + wave(a, b, th, Math.max(...rad) * u * 0.8) + poly(q, f, rad);
   };
 
-  const e = (ph ? 3 : 5) * u;
-  let back = poly([[x + k - 9 * u, y - d + 1.5 * u], [x + k - e, y - d - e], [r - k + e, y - d - e], [r - k + 9 * u, y - d + 1.5 * u], [r - k, y - d + e], [x + k, y - d + e]], C.cut) +
+  // бічні клапани: k2 частка повної довжини; зовсім короткий обрубок не малюємо (bare), тоді зрізи стінок не виходять за кути коробки
+  const k2 = Math.min(1, ((o.side ?? x) / u - 6) / 100), bare = ph || k2 < 0.3;
+  const e = (ph ? 3 : 5) * u, ov = bare ? 0 : 9 * u, tip = bare ? e : -e;
+  let back = poly([[x + k - ov, y - d + 1.5 * u], [x + k + tip, y - d - e], [r - k - tip, y - d - e], [r - k + ov, y - d + 1.5 * u], [r - k, y - d + e], [x + k, y - d + e]], C.cut) +
     poly([[x, y], [x + k, y - d], [r - k, y - d], [r, y], [r, y + 20 * u], [x, y + 20 * u]], C.wallS) +
     poly([[x + k, y - d], [r - k, y - d], [r - k - 8 * u, y + 20 * u], [x + k + 8 * u, y + 20 * u]], C.wallB);
 
-  // бічні клапани: k2 частка повної довжини; зовсім короткий обрубок не малюємо, лишається зріз стінки
-  const k2 = Math.min(1, ((o.side ?? x) / u - 6) / 100);
   if (!ph) for (const m of [1, -1]) {
-    const q = ([[x, y + 2 * u], [x + k, y - d], [x + k - 122 * k2 * u, y - d + 15 * k2 * u], [x - 100 * k2 * u, y + (2 + 29 * k2) * u]] as Pt[]).map((p): Pt => [m > 0 ? p[0] : w - p[0], p[1]]);
+    const q = ([[x, y + (bare ? 0 : 2) * u], [x + k, y - d], [x + k - 122 * k2 * u, y - d + 15 * k2 * u], [x - 100 * k2 * u, y + (2 + 29 * k2) * u]] as Pt[]).map((p): Pt => [m > 0 ? p[0] : w - p[0], p[1]]);
     const [a, b] = m > 0 ? [q[3], q[0]] : [q[0], q[3]];
-    back += (k2 < 0.3 ? '' : slab(q, m > 0 ? C.left : C.right, [0, 0, 12, 10], a, b, true)) + poly([q[0], q[1], [q[1][0] - m * 9 * u, q[1][1] + 1.5 * u], [q[0][0] - m * 9 * u, q[0][1] + 2.5 * u]], C.cut);
+    const out = bare ? -m : m;   // без клапана зріз лежить усередину
+    back += (bare ? '' : slab(q, m > 0 ? C.left : C.right, [0, 0, 12, 10], a, b, true)) + poly([q[0], q[1], [q[1][0] - out * 9 * u, q[1][1] + 1.5 * u], [q[0][0] - out * 9 * u, q[0][1] + 2.5 * u]], C.cut);
   }
   const g = bot - 6 * u;
   let s = `<path d="M${n(x + 4 * u)} ${n(g)}H${n(r - 4 * u)}L${n(r + (ph ? 9 : 88) * u)} ${n(bot + (ph ? 7 : 17) * u)}H${n(x - (ph ? 4 : 8) * u)}Z" fill="${C.shade}" fill-opacity=".62"/>`;

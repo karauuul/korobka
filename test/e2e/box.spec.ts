@@ -37,6 +37,23 @@ test('бічні клапани цілі, гравці й хвилини у св
   }
 });
 
+test('без бічних клапанів ніщо не стирчить за кути коробки', async ({ page }) => {
+  for (const [width, height] of [[667, 375], [740, 360], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(page.locator('.hero.is-on')).toBeVisible();
+    // задні деталі не ширші за коробку, задній край не ширший за задню стінку
+    const out = await page.locator('#back svg').evaluate((svg) => {
+      const parts = [...svg.querySelectorAll('path')], wall = parts[1], box = wall.getBBox();
+      const rim = parts[0].getBBox(), inner = parts[2].getBBox();
+      const wide = parts.map((p) => p.getBBox()).filter((b) => b.x < box.x - 0.5 || b.x + b.width > box.x + box.width + 0.5).length;
+      return { wide, rim: Math.max(inner.x - rim.x, rim.x + rim.width - inner.x - inner.width) };
+    });
+    expect(out.wide, `${width}`).toBe(0);
+    expect(out.rim, `${width}: задній край`).toBeLessThan(0.5);
+  }
+});
+
 test('лобі Кодових імен на стоячому планшеті: лице коробки в один рядок кнопок', async ({ browser }) => {
   const w = await world();
   try {
