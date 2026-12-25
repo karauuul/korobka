@@ -170,7 +170,7 @@ li.place--free{width:auto}
   .launch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 124px auto auto auto;column-gap:12px;row-gap:14px;
     grid-template-areas:"top top" "art art" "a b" "watch watch" "dock dock"}
   .launch.no-watch{grid-template-rows:auto 124px auto auto;grid-template-areas:"top top" "art art" "a b" "dock dock"}
-  .band{flex-flow:column;align-items:stretch;gap:10px}
+  .band{flex-flow:column;align-items:stretch;gap:16px}
   .band>:is(.gtitle,.cn-err){flex:none}
   .band__title{font:600 28px/32px var(--font-display)}
   .team__name{height:20px;gap:8px;font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis}

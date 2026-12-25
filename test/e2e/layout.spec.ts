@@ -128,6 +128,7 @@ test('низький ноут: «Почати» в кадрі в лобі кож
   for (const g of ['whoami', 'masks', 'doodle'] as const) {
     await host.locator('.gpick').first().click();
     await host.getByRole('dialog').getByRole('button', { name: TITLE[g] }).click();
+    await expect(host.locator(`.app[data-game="${g}"]`)).toBeVisible();   // «Почати» є і в попередньому лобі: без цього меню відкривалось у ньому й зникало зі зміною гри
     await expect(host.getByRole('button', { name: 'Почати' })).toBeVisible();
     await host.setViewportSize({ width: 1280, height: 600 });
     await inView(host, 'Почати');
@@ -135,6 +136,7 @@ test('низький ноут: «Почати» в кадрі в лобі кож
   }
   await host.locator('.gpick').first().click();
   await host.getByRole('dialog').getByRole('button', { name: TITLE.codenames }).click();
+  await expect(host.locator('.app[data-game="codenames"]')).toBeVisible();
   await host.getByRole('button', { name: 'Почати' }).click();
   await expect(host.locator('.cn-board .tile')).toHaveCount(25);
   for (const [width, height] of [[1366, 625], [1280, 600], [1024, 640]]) {

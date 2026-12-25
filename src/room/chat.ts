@@ -2,14 +2,18 @@
 // рендер, а кожна зміна перемальовує гру). Рядки й непрочитане це стан; реакції й бульбашки це події для шару над столом.
 import { useSyncExternalStore } from 'react';
 import { play } from '../shared/audio.ts';
-import { CHAT_KEEP, RATE, allow, type Status } from '../shared/chat.ts';
+import { CHAT_KEEP, RATE, allow, cleanChat, type Status } from '../shared/chat.ts';
 import type { GameId } from '../games/meta.ts';
 import type { ChatLine, UserId } from '../shared/protocol.ts';
 import { send } from './net.ts';
 import { get } from './store.ts';
 
-export type Chat = { lines: ChatLine[]; unread: number; open: boolean };
-let state: Chat = { lines: [], unread: 0, open: false };
+/** Рядок стрічки. k: ключ вузла, той самий від «надсилаю» до відповіді сервера, тож бульбашка не з’являється вдруге. live: прийшов
+ *  на очах, а не з історії (лише такі в’їжджають). st: мій рядок, якого сервер ще не підтвердив або не взяв. */
+export type Row = ChatLine & { k: string; live?: boolean; st?: 'wait' | 'fail' };
+/** lines: стрічка сервера; mine: мої непідтверджені, завжди під нею. */
+export type Chat = { lines: Row[]; mine: Row[]; unread: number; open: boolean };
+let state: Chat = { lines: [], mine: [], unread: 0, open: false };
 let seen = -1;   // n останнього прочитаного рядка; -1: історії ще не було
 const subs = new Set<() => void>();
 const set = (p: Partial<Chat>) => { state = { ...state, ...p }; for (const f of subs) f(); };
@@ -25,18 +29,34 @@ export type Fx = Thrown | { t: 'line'; line: ChatLine };
 const fx = new Set<(x: Fx) => void>();
 export const onFx = (f: (x: Fx) => void) => { fx.add(f); return () => { fx.delete(f); }; };
 
+const row = (l: ChatLine): Row => ({ ...l, k: `n${l.n}` });
+/** Мій рядок без підтвердження, якому відповідає рядок сервера: спершу той, що в дорозі, а тоді «не пішло», яке таки дійшло. */
+const match = (rows: Row[], l: ChatLine) => {
+  const i = rows.findIndex((x) => x.st === 'wait' && x.text === l.text);
+  return i < 0 ? rows.findIndex((x) => x.text === l.text) : i;
+};
 const mine = (l: ChatLine) => l.by === get().me?.id;
 
 /** chat.history після кожного welcome: заміна списку. Перша історія сторінки вся прочитана; після перепідключення непрочитане те,
  *  що прийшло, поки зв’язку не було, але не більше, ніж чужих рядків у списку: рестарт сервера чат стирає. Бульбашок з історії немає. */
 export function history(lines: ChatLine[]) {
   const fresh = seen < 0 || state.open ? 0 : lines.filter((l) => l.n > seen && !mine(l)).length;
+  // рядок, чия відповідь загубилась в обриві, міг дійти: тоді він уже в історії, і копія «не надіслано» зайва
+  const old = new Map(state.lines.map((l) => [l.n, l])), left = [...state.mine];
+  const rows = lines.map((l) => {
+    const was = old.get(l.n);
+    if (was) return { ...was, ...l };   // вміст сервера головний: після входу в акаунт автор рядка вже інший (rooms.ts)
+    const i = mine(l) ? match(left, l) : -1;
+    return i < 0 ? row(l) : { ...row(l), k: left.splice(i, 1)[0].k };
+  });
   seen = Math.max(seen, lines.at(-1)?.n ?? 0);   // усе до останнього або прочитане, або вже в лічильнику
-  set({ lines, unread: Math.min(state.unread + fresh, lines.filter((l) => !mine(l)).length) });
+  set({ lines: rows, mine: left, unread: Math.min(state.unread + fresh, lines.filter((l) => !mine(l)).length) });
 }
 export function line(l: ChatLine) {
   seen = Math.max(seen, l.n);
-  set({ lines: [...state.lines.slice(-(CHAT_KEEP - 1)), l], unread: state.open || mine(l) ? state.unread : state.unread + 1 });
+  const i = mine(l) ? match(state.mine, l) : -1;
+  const next: Row = i < 0 ? { ...row(l), live: true } : { ...row(l), k: state.mine[i].k, live: true };
+  set({ lines: [...state.lines.slice(-(CHAT_KEEP - 1)), next], mine: i < 0 ? state.mine : state.mine.filter((_, j) => j !== i), unread: state.open || mine(l) ? state.unread : state.unread + 1 });
   if (!mine(l)) play('tuk');   // чуже повідомлення (audio.ts: tuk, тихо); своє не звучить, його й так видно під пальцем
   for (const f of fx) f({ t: 'line', line: l });
 }
@@ -98,10 +118,30 @@ export function sendReact(e: number, to?: UserId | null, from?: DOMRect): boolea
   void send({ t: 'chat.react', ...d }).then((a) => { if (!a.ok && drawn.includes(d)) drawn.splice(drawn.indexOf(d), 1); });
   return true;
 }
-export async function say(text: string): Promise<'ok' | 'slow' | 'fail'> {
-  if (!allow(sent.say, Date.now(), RATE.say)) return 'slow';
-  const a = await send({ t: 'chat.say', text });
-  return a.ok ? 'ok' : a.code === 'SLOW' ? 'slow' : 'fail';
+let tmp = 0;
+const post = (r: Row) => void send({ t: 'chat.say', text: r.text }).then((a) => {
+  // рядок сервера йде тим самим сокетом перед ack, тож за успіху тут зазвичай уже нічого немає
+  if (!state.mine.some((x) => x.k === r.k)) return;
+  set({ mine: a.ok ? state.mine.filter((x) => x.k !== r.k) : state.mine.map((x) => (x.k === r.k ? { ...x, st: 'fail' } : x)) });
+});
+/** Повідомлення видно одразу, не чекаючи сервера; відмова лишає його в стрічці з повтором. false: зачасто, нічого не пішло. */
+export function say(raw: string): boolean {
+  const text = cleanChat(raw), { me, room } = get(), m = room?.members.find((x) => x.id === me?.id);
+  if (!text || !m) return true;
+  if (!allow(sent.say, Date.now(), RATE.say)) return false;
+  const r: Row = { n: 0, k: `m${++tmp}`, by: m.id, name: m.name, avatar: m.avatar, text, at: Date.now() - get().skew, live: true, st: 'wait' };
+  set({ mine: [...state.mine, r] });
+  post(r);
+  return true;
+}
+/** Ще раз те, що не пішло. */
+export function resay(k: string): boolean {
+  const r = state.mine.find((x) => x.k === k && x.st === 'fail');
+  if (!r) return true;
+  if (!allow(sent.say, Date.now(), RATE.say)) return false;
+  set({ mine: state.mine.map((x) => (x.k === k ? { ...x, st: 'wait' } : x)) });
+  post(r);
+  return true;
 }
 
 // ---------- статуси біля фішок (читає правила, пише) ----------

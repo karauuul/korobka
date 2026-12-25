@@ -68,6 +68,14 @@ for (const game of Object.keys(GAMES) as (keyof typeof GAMES)[]) {
     // ведучий з телефона: та сама сторінка вузько
     await host.setViewportSize({ width: 390, height: 844 });
     expect((await audit(host)).bare, 'ведучий 390: кнопки без плашки').toEqual([]);
+    // ямка вибору розтягнута на всю ширину: підпис посередині свого пункту, а не біля лівого краю
+    const off = await host.locator('.lset .lseg button').evaluateAll((els) => els.map((el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      const t = r.getBoundingClientRect(), b = el.getBoundingClientRect();
+      return Math.abs(t.left + t.right - b.left - b.right) / 2;
+    }));
+    expect(Math.max(0, ...off), 'ведучий 390: підписи вибору по центру').toBeLessThan(1);
   });
 }
 

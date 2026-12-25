@@ -313,12 +313,7 @@
   .app.is-over{overflow-y:clip}   /* стіл на мить більший за вікно (картки з’їжджаються, смуга штовхає): смуги прокрутки немає */
   /* у Кодових іменах смуга стає на місце рядка підказки (codenames.css): поле не рухається й не меншає */
   .app.is-over:not([data-game="codenames"]):has(.res:not([data-wait])){padding-bottom:calc(var(--res-h) + var(--res-g,24px))}
-  .res{--p:20px;width:min(var(--page-max),calc(100% - 2*var(--page-pad) - var(--side,0px)));height:var(--res-h);max-height:none;border-radius:0;background:none}
-  html.chat-side .res{--side:var(--chat-w)}
-  /* поле Кодових імен від 1280 під чат не посувається (chat.css): смуга стає під рейкою й полем, до краю панелі */
-  @media (min-width:1280px){
-    html.chat-side:has(.app .cn) .res{left:max(var(--page-pad),calc((100vw - var(--page-max))/2));right:calc(var(--chat-w) + 16px);width:auto;margin:0}
-  }
+  .res{--p:20px;width:min(var(--page-max),calc(100% - 2*var(--page-pad)));height:var(--res-h);max-height:none;border-radius:0;background:none}
   .res__handle{display:none}
   /* основа 0, а не вміст: інакше сітка спершу міряється без висоти, і контейнери в ній (плити, решта) рахують стилі двічі на кожну дрібницю */
   .res__in{flex:1 1 0px;display:grid;grid-template:"win" minmax(0,1fr) "foot" auto/minmax(0,1fr)}
@@ -421,7 +416,7 @@
   .app[data-game="codenames"].is-over:has(.res.is-slim){--res-h:136px}
   .app[data-game="codenames"] .res.is-slim{--p:10px}
 }
-/* смузі тісно (вікно до 1200 чи відкритий чат): менша назва, без знака «грати»; без переможця люди стають другим рядком на всю ширину */
+/* смузі тісно (вікно до 1200): менша назва, без знака «грати»; без переможця люди стають другим рядком на всю ширину */
 @media (min-width:1024px){
   @container res (max-width:1119px){
     .res.is-slim .res__top{max-width:232px}
@@ -436,14 +431,11 @@
   }
 }
 @media (min-width:1024px) and (max-width:1199px){.app.is-over:not([data-game="codenames"]):has(.res.is-none){--res-h:206px}}
-/* вікно до 1200 з чатом: двоє в ряд не стали б поруч з діями, тож люди окремим рядком під ними */
 @media (min-width:1024px){
   .app[data-game="codenames"] .res.is-none .res__win{display:none}   /* гравці стоять у рейках обабіч поля */
-  html.chat-side .app.is-over:not([data-game="codenames"]):has(.res.is-none){--res-h:var(--none-h,206px)}
   @container res (max-width:760px){.res.is-slim .res__win:is([data-n="2"],[data-n="3"]){--k:1}}   /* двоє в стовпчик лежачими, а не двома смужками */
   @container res (max-width:760px){.res.is-none .res__in{grid-template:"top foot" auto "win win" minmax(0,1fr)/minmax(0,1fr) 380px}}
 }
-@media (min-width:1024px) and (max-width:1199px){html.chat-side .app{--none-h:240px}}
 /* плита на 46 px (четверо й більше в команді): лише нік і знак, приріст лишається скрінрідеру */
 @container plate (max-height:60px){
   .res__win li .res__n:nth-child(n){align-self:flex-start;max-width:calc(100cqw - 100cqh);margin:auto 0 auto var(--pw);padding-bottom:var(--e);font-size:min(17px,var(--nk,17px),calc((100cqw - 100cqh)/var(--em1)))}
